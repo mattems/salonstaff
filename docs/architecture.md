@@ -17,7 +17,9 @@
   deleted once a decision is made.
 - **Email:** Resend (Mailpit locally). **SMS and calls:** Twilio; codes by Twilio Verify (D-23). Locally, Mailpit
   (`sms+<number>@local.test`), except numbers in `TWILIO_LOCAL_ALLOW`.
-- **Billing:** Stripe Checkout + Billing portal; Stripe Identity for ID checks. Off until set up.
+- **Billing:** Stripe Checkout + Billing portal. Off until set up.
+- **ID checks:** Vericheck (D-25), through `@vericheck/server` in the API only; the app and website get a
+  capture link or token. Results by signed webhook.
 - **Cron:** the API's daily trigger runs housekeeping (purges unreviewed verification evidence after 30 days).
 
 ## Sign-in (D-02)
@@ -40,9 +42,10 @@ the `staff` table, and dangerous changes need a staff passkey (D-06). Locally a 
 - Tables: `packages/db/src/schema.ts`. Access only through scopes in `packages/db/src/*` (see conventions).
 - IDs are UUIDv7 in the database and prefixed at the API edge (`usr_…`, `sln_…`, `job_…`).
 - `audit_log` records every change by people, staff and the system.
-- **Verification (D-03):** checks are `identity` (Stripe Identity: document + live selfie), `right_to_work`
+- **Verification (D-03):** checks are `identity` (Vericheck: document + live selfie, D-25), `right_to_work`
   (staff check VEVO from the visa grant number, erased on decision) and `qualification` (certificate reviewed by
-  staff). Once decided, only the verification ID (`SSV-XXXX-XXXX`), outcome, date and a minimal result remain.
+  staff). Once decided, only the verification ID (`SSV-XXXX-XXXX`), outcome, date and a minimal result remain
+  (and for an ID check, Vericheck's signed receipt and person ID).
   Salons see the IDs. **Now:** applying needs a profile and a passed ID check.
 - **Applicant trust (D-08, planned, not built):** Turnstile, application caps, a verified Australian mobile to
   apply, work rights matched against the job (salon default, per-job override), My VEVO emails for visa holders,

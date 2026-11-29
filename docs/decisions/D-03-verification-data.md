@@ -1,6 +1,7 @@
 # D-03 Verification: keep the verification ID, not the documents
 
-**Status:** Accepted (2026-11-25)
+**Status:** Accepted (2026-11-25). Identity provider replaced by Vericheck (D-25, 2026-11-29): a pass
+also keeps Vericheck's signed receipt and person ID.
 
 **Decision.**
 - **Identity:** Stripe Identity (government ID + live selfie). ID images never reach our servers. On a pass we

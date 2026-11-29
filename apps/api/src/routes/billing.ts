@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { billing, checks, type PaymentKind } from "@salonstaff/db";
+import { billing, type PaymentKind } from "@salonstaff/db";
 import {
   ApiError,
   BRAND,
@@ -31,8 +31,6 @@ import {
   createCustomer,
   currentSubscription,
   expireCheckout,
-  identityName,
-  redactIdentitySession,
   type StripeEvent,
   subscriptionPeriodEnd,
   verifiedEvent,
@@ -306,23 +304,6 @@ async function handle(c: Context<AppEnv>, event: StripeEvent): Promise<void> {
       await billing(db).syncSubscription(subscriptionId, now.status, now.periodEnd, system);
       return;
     }
-    case "identity.verification_session.verified": {
-      const sessionId = event.data.object.id;
-      const idName = await identityName(c.env, sessionId);
-      await checks(db).completeIdentity(sessionId, { status: "verified", idName }, system);
-      // Deletes the ID images, selfie and extracted details at Stripe (D-03). Retried by the
-      // next delivery of this event if it fails.
-      await redactIdentitySession(c.env, sessionId);
-      return;
-    }
-    case "identity.verification_session.requires_input":
-      await checks(db).completeIdentity(event.data.object.id, { status: "requires_input" }, system);
-      return;
-    case "identity.verification_session.canceled":
-      await checks(db).completeIdentity(event.data.object.id, { status: "failed" }, system);
-      // Nothing is kept of an attempt that's over, either (D-03).
-      await redactIdentitySession(c.env, event.data.object.id).catch(() => {});
-      return;
     default:
       return;
   }
@@ -334,7 +315,7 @@ billingRoutes.openapi(
     path: "/v1/webhooks/stripe",
     summary: "Stripe webhooks",
     description:
-      "Checkout payments, subscription changes and Stripe Identity results, signed with the webhook secret (`Stripe-Signature`). For Stripe only.",
+      "Checkout payments and subscription changes, signed with the webhook secret (`Stripe-Signature`). For Stripe only.",
     tags: ["Webhooks"],
     responses: {
       200: json(z.object({ received: z.literal(true) }).openapi("WebhookReceived"), "Handled"),

@@ -17,7 +17,6 @@
   "upload_source_maps": true,
   "vars": {
     "BILLING": "off",
-    "IDENTITY_PROVIDER": "mock",
     "APP_ORIGIN": "http://localhost:5300",
     "ADMIN_ORIGIN": "http://localhost:5301",
     "APP_ORIGINS": "http://localhost:5300,http://localhost:5301",
@@ -65,7 +64,6 @@
       "placement": { "region": "aws:ap-southeast-2" },
       "vars": {
         "BILLING": "off",
-        "IDENTITY_PROVIDER": "stripe",
         "APP_ORIGIN": "https://salonstaff.com.au",
         "ADMIN_ORIGIN": "https://admin.salonstaff.com.au",
         "APP_ORIGINS": "https://salonstaff.com.au,https://admin.salonstaff.com.au",

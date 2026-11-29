@@ -4,6 +4,7 @@ import type { EmailSender } from "@salonstaff/email";
 import type { TimingVariables } from "hono/timing";
 import type { JWTVerifyGetKey } from "jose";
 import type { SmsSender } from "./lib/sms";
+import type { Vericheck } from "./lib/vericheck";
 import type { PhoneVerify } from "./lib/verify";
 import type { ConversationRoom } from "./live/conversation-room";
 import type { RequestTimings } from "./middleware/request-context";
@@ -40,8 +41,6 @@ export interface Env {
   /** Cloudflare Access in front of the admin portal. Unset locally, where a staff picker stands in. */
   ACCESS_TEAM_DOMAIN?: string;
   ACCESS_AUD?: string;
-  /** `stripe` (Stripe Identity) deployed; `mock` locally. */
-  IDENTITY_PROVIDER?: "stripe" | "mock";
   /** `on` turns billing on (Stripe Checkout). Off: locally a mock checkout, deployed no purchases. */
   BILLING?: string;
 
@@ -77,6 +76,17 @@ export interface Env {
   ABR_GUID?: string;
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
+  /**
+   * Vericheck (D-25), the ID check: its API key, `vck_test_…` locally, `vck_live_…` deployed.
+   * Never leaves the API. Without it, a mock ID check stands in locally, and deployed none can start.
+   */
+  VERICHECK_KEY?: string;
+  /** Where Vericheck's API is. Default http://localhost:8970 (its local API). */
+  VERICHECK_URL?: string;
+  /** Our app at Vericheck (`svc_…`): receipts are checked to have been issued to it. */
+  VERICHECK_APP?: string;
+  /** The `whsec_…` secret of our webhook endpoint at Vericheck. */
+  VERICHECK_WEBHOOK_SECRET?: string;
 }
 
 export interface Variables extends TimingVariables {
@@ -92,6 +102,8 @@ export interface Variables extends TimingVariables {
   sms: () => SmsSender;
   /** Twilio Verify, when set up (D-23). */
   phoneVerify: () => PhoneVerify | null;
+  /** Vericheck, when VERICHECK_KEY is set (D-25). */
+  vericheck: () => Vericheck | null;
   auth: () => Promise<Auth>;
   /** The signed-in person (cookie or bearer token), or null. Looked up once, on first use. */
   session: () => Promise<CurrentSession | null>;

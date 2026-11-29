@@ -1065,7 +1065,7 @@ export interface paths {
     post?: never;
     /**
      * Delete a person
-     * @description Permanently deletes their account, profile, pictures, applications and checks (with any evidence waiting for review). A salon they made is deleted with its jobs; a directory listing they claimed goes back to unclaimed. Must be confirmed with your passkey (action `user.delete`, target their ID).
+     * @description Permanently deletes their account, profile, pictures, applications and checks (with any evidence waiting for review); Vericheck forgets them. A salon they made is deleted with its jobs; a directory listing they claimed goes back to unclaimed. Must be confirmed with your passkey (action `user.delete`, target their ID).
      */
     delete: {
       parameters: {
@@ -1500,7 +1500,7 @@ export interface paths {
     put?: never;
     /**
      * Reset a person's verifications
-     * @description Clears every check they have (identity, work rights, qualifications), so they're not verified and can verify again. Verification IDs go with them, and any certificate still waiting for a decision is deleted. Audited, with the reason.
+     * @description Clears every check they have (identity, work rights, qualifications), so they're not verified and can verify again. Verification IDs go with them, any certificate still waiting for a decision is deleted, and Vericheck forgets them (their face template there). Audited, with the reason.
      */
     post: {
       parameters: {
@@ -2680,7 +2680,7 @@ export interface paths {
     };
     /**
      * Checks for staff to decide
-     * @description Right-to-work and qualification checks. `pending` (the default): waiting for a decision, oldest first. `all`: every one, newest first. Identity checks are decided by Stripe Identity and aren't here.
+     * @description Right-to-work and qualification checks. `pending` (the default): waiting for a decision, oldest first. `all`: every one, newest first. Identity checks are decided by Vericheck and aren't here.
      */
     get: {
       parameters: {
@@ -3652,9 +3652,16 @@ export interface components {
       createdAt: string;
       decidedAt: string | null;
     };
-    RedirectUrl: {
-      /** @description Send the person here. */
+    IdentityCheckStarted: {
+      /** @description Send the person here: Vericheck's own capture page (or locally, without a Vericheck key, the mock page). The website uses it. */
       url: string;
+      /**
+       * @description Vericheck's session. Null for the local mock.
+       * @example ses_01kb2x8h4f7tbn3m9vz5cdr0e
+       */
+      sessionId: string | null;
+      /** @description For the app's `<VericheckCapture token=…>` (@vericheck/react-native): it runs the capture screens with this. Shown only here, once; keep it in memory, never log or store it. Null for the local mock. */
+      captureToken: string | null;
     };
     JobSearch: components["schemas"]["JobResultList"] & {
       facets: components["schemas"]["JobFacets"];
@@ -4673,6 +4680,10 @@ export interface components {
         status: "pending" | "paid" | "failed";
         createdAt: string;
       }[];
+    };
+    RedirectUrl: {
+      /** @description Send the person here. */
+      url: string;
     };
     Checkout: {
       /** @enum {string} */

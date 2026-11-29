@@ -12,6 +12,7 @@ import { Confirmation, requireConfirmation } from "../lib/staff-confirmation";
 import { requireStaff } from "../lib/staff-context";
 import { deleteUpload, mediaUrl } from "../lib/storage";
 import { cancelSubscriptions } from "../lib/stripe";
+import { forgetPeople } from "../lib/vericheck";
 import {
   admin,
   body,
@@ -459,7 +460,7 @@ admin.openapi(
     path: `${LIST}/{id}/reset-verifications`,
     summary: "Reset a person's verifications",
     description:
-      "Clears every check they have (identity, work rights, qualifications), so they're not verified and can verify again. Verification IDs go with them, and any certificate still waiting for a decision is deleted. Audited, with the reason.",
+      "Clears every check they have (identity, work rights, qualifications), so they're not verified and can verify again. Verification IDs go with them, any certificate still waiting for a decision is deleted, and Vericheck forgets them (their face template there). Audited, with the reason.",
     tags: ["Admin"],
     request: {
       params: IdParams,
@@ -481,6 +482,8 @@ admin.openapi(
         200,
       );
     }
+    // Vericheck forgets their face first: the person IDs go with the checks (D-25).
+    await forgetPeople(c, await data.users.rememberedPeople(user));
     const { removed, evidenceKeys } = await data.users.resetVerifications(user, actor, reason);
     await deleteFiles(c, { media: [], private: evidenceKeys });
     return c.json({ checks_removed: removed }, 200);
@@ -512,7 +515,7 @@ admin.openapi(
     path: `${LIST}/{id}`,
     summary: "Delete a person",
     description:
-      "Permanently deletes their account, profile, pictures, applications and checks (with any evidence waiting for review). A salon they made is deleted with its jobs; a directory listing they claimed goes back to unclaimed. Must be confirmed with your passkey (action `user.delete`, target their ID).",
+      "Permanently deletes their account, profile, pictures, applications and checks (with any evidence waiting for review); Vericheck forgets them. A salon they made is deleted with its jobs; a directory listing they claimed goes back to unclaimed. Must be confirmed with your passkey (action `user.delete`, target their ID).",
     tags: ["Admin"],
     request: {
       params: IdParams,
@@ -536,6 +539,8 @@ admin.openapi(
       confirmation,
     );
     if (c.get("dryRun")) return c.json({ deleted: true }, 200);
+    // Vericheck forgets their face first: if it can't be reached, nothing is deleted (D-25).
+    await forgetPeople(c, await ctx.data.users.rememberedPeople(user));
     await deleteFiles(c, await ctx.data.users.delete(user, reason, actor));
     return c.json({ deleted: true }, 200);
   },

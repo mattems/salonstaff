@@ -1,6 +1,6 @@
 /**
- * Everything the API asks of Stripe: Checkout and the billing portal (when `BILLING=on`),
- * Stripe Identity, and webhook signatures. Nothing else imports the Stripe SDK.
+ * Everything the API asks of Stripe: Checkout and the billing portal (when `BILLING=on`), and
+ * webhook signatures. Nothing else imports the Stripe SDK.
  */
 import Stripe from "stripe";
 import type { Env } from "../env";
@@ -16,49 +16,6 @@ function client(env: Env): Stripe {
     throw new ConfigurationError("STRIPE_SECRET_KEY is not set on this Worker.");
   }
   return new Stripe(env.STRIPE_SECRET_KEY, { httpClient: Stripe.createFetchHttpClient() });
-}
-
-// ---------- Stripe Identity ----------
-
-/** A document check with a live selfie. Stripe shows the person its own pages. */
-export async function createIdentitySession(
-  env: Env,
-  input: { userId: string; email: string | null; returnUrl: string },
-): Promise<{ id: string; url: string }> {
-  const session = await client(env).identity.verificationSessions.create({
-    type: "document",
-    options: {
-      document: {
-        allowed_types: ["driving_license", "passport", "id_card"],
-        require_live_capture: true,
-        require_matching_selfie: true,
-      },
-    },
-    ...(input.email ? { provided_details: { email: input.email } } : {}),
-    metadata: { userId: input.userId },
-    return_url: input.returnUrl,
-  });
-  if (!session.url) throw new Error("Stripe Identity returned no URL for the session");
-  return { id: session.id, url: session.url };
-}
-
-/** The name Stripe read from the ID, to compare with the profile (and then forget). */
-export async function identityName(
-  env: Env,
-  sessionId: string,
-): Promise<{ firstName: string | null; lastName: string | null }> {
-  const session = await client(env).identity.verificationSessions.retrieve(sessionId, {
-    expand: ["verified_outputs"],
-  });
-  return {
-    firstName: session.verified_outputs?.first_name ?? null,
-    lastName: session.verified_outputs?.last_name ?? null,
-  };
-}
-
-/** Asks Stripe to delete the ID images, selfie and extracted details (D-03). */
-export async function redactIdentitySession(env: Env, sessionId: string): Promise<void> {
-  await client(env).identity.verificationSessions.redact(sessionId);
 }
 
 // ---------- Billing ----------

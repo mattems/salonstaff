@@ -3,6 +3,7 @@ import type { MiddlewareHandler } from "hono";
 import type { AppEnv } from "../env";
 import { authFor, emailSenderFromEnv } from "../lib/auth-config";
 import { smsSenderFromEnv } from "../lib/sms";
+import { vericheckFromEnv } from "../lib/vericheck";
 import { type PhoneVerify, phoneVerifyFromEnv } from "../lib/verify";
 
 export interface AuthOptions {
@@ -10,6 +11,8 @@ export interface AuthOptions {
   emailSender?: import("@salonstaff/email").EmailSender;
   /** Replaces Twilio Verify. Used by tests. */
   phoneVerify?: PhoneVerify;
+  /** Where Vericheck's API calls go instead of the network. Used by tests. */
+  vericheckFetch?: typeof fetch;
 }
 
 /** Makes the email and SMS senders, Better Auth and the current session available, lazily. */
@@ -22,6 +25,7 @@ export function authContext(options: AuthOptions = {}): MiddlewareHandler<AppEnv
     });
     c.set("sms", () => smsSenderFromEnv(c.env, c.get("email")));
     c.set("phoneVerify", () => options.phoneVerify ?? phoneVerifyFromEnv(c.env));
+    c.set("vericheck", () => vericheckFromEnv(c.env, options.vericheckFetch));
     let auth: ReturnType<typeof authFor> | undefined;
     c.set("auth", () => {
       auth ??= authFor(c);

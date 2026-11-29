@@ -87,7 +87,7 @@ export interface paths {
     post?: never;
     /**
      * Delete your account
-     * @description Permanently deletes your account, profile, pictures, applications and checks, and signs you out everywhere. A salon you created is deleted with its jobs; a directory listing you claimed goes back to being unclaimed. Either way its Salon Plan is cancelled. This can't be undone.
+     * @description Permanently deletes your account, profile, pictures, applications and checks, and signs you out everywhere. Vericheck forgets your ID check (your face template there is deleted). A salon you created is deleted with its jobs; a directory listing you claimed goes back to being unclaimed. Either way its Salon Plan is cancelled. This can't be undone.
      */
     delete: {
       parameters: {
@@ -2761,7 +2761,7 @@ export interface paths {
     put?: never;
     /**
      * Start an identity check
-     * @description Returns a `url` to send the person to: Stripe Identity's pages (a government ID and a live selfie), or locally a mock page. Afterwards they come back to `returnUrl` (default: the website's /account/verify; the mobile app passes `salonstaff://verify-complete`). The result arrives by webhook: re-read GET /v1/me/checks. Needs a profile first, so the name on the ID can be compared with it.
+     * @description Starts a Vericheck ID check (a passport or AU/NZ driver licence, and a selfie that must match it). The app runs it with `captureToken` and Vericheck's React Native screens; the website sends the person to `url`, Vericheck's own page, which sends them back to `returnUrl` afterwards (default: the website's /account/verify; the app passes `salonstaff://verify-complete`). The result arrives by webhook: re-read GET /v1/me/checks (`identity` becomes `verified` or `failed`). Needs a profile first, so the name on the ID can be compared with it. Locally without a Vericheck key, `url` is a mock page and the token is null.
      */
     post: {
       parameters: {
@@ -2775,17 +2775,22 @@ export interface paths {
           "application/json": {
             /** @example salonstaff://verify-complete */
             returnUrl?: string;
+            /**
+             * @description With a Vericheck test key only (locally): how the check ends. `retry` asks for one more attempt, then approves.
+             * @enum {string}
+             */
+            testOutcome?: "approved" | "rejected" | "retry";
           };
         };
       };
       responses: {
-        /** @description Where to send the person */
+        /** @description The check's session */
         200: {
           headers: {
             [name: string]: unknown;
           };
           content: {
-            "application/json": components["schemas"]["RedirectUrl"];
+            "application/json": components["schemas"]["IdentityCheckStarted"];
           };
         };
         /** @description The request is not valid */
@@ -2824,8 +2829,90 @@ export interface paths {
             "application/problem+json": components["schemas"]["Problem"];
           };
         };
+        /** @description Too many ID checks today */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Vericheck didn't answer */
+        502: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
         /** @description Identity checks aren't set up here */
         503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/webhooks/vericheck": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Vericheck webhooks
+     * @description ID check results from Vericheck, signed with our endpoint's secret (Standard Webhooks: `webhook-id`, `webhook-timestamp`, `webhook-signature`). `session.approved` passes the check (its receipt is checked against Vericheck's keys first, and only the receipt and person ID are kept); `session.rejected` and `session.expired` fail it; `person.forgotten` drops the person ID. A delivery whose `webhook-id` was handled before changes nothing. For Vericheck only.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Handled (or already handled) */
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Not signed by Vericheck, or its receipt isn't good */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Vericheck webhooks aren't set up here */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Vericheck's signing keys couldn't be fetched: it retries later */
+        502: {
           headers: {
             [name: string]: unknown;
           };
@@ -7165,7 +7252,7 @@ export interface paths {
     put?: never;
     /**
      * Stripe webhooks
-     * @description Checkout payments, subscription changes and Stripe Identity results, signed with the webhook secret (`Stripe-Signature`). For Stripe only.
+     * @description Checkout payments and subscription changes, signed with the webhook secret (`Stripe-Signature`). For Stripe only.
      */
     post: {
       parameters: {
@@ -7261,7 +7348,7 @@ export interface paths {
     put?: never;
     /**
      * Finish a mock identity check (local only)
-     * @description What Stripe Identity's webhook does deployed. `verified` passes the check with the profile's own name, so the name matches.
+     * @description What Vericheck's webhook does when there's a Vericheck key. Only without one: a check started with a key is Vericheck's. `verified` passes the check with the profile's own name, so the name matches.
      */
     post: {
       parameters: {
@@ -7938,9 +8025,16 @@ export interface components {
       createdAt: string;
       decidedAt: string | null;
     };
-    RedirectUrl: {
-      /** @description Send the person here. */
+    IdentityCheckStarted: {
+      /** @description Send the person here: Vericheck's own capture page (or locally, without a Vericheck key, the mock page). The website uses it. */
       url: string;
+      /**
+       * @description Vericheck's session. Null for the local mock.
+       * @example ses_01kb2x8h4f7tbn3m9vz5cdr0e
+       */
+      sessionId: string | null;
+      /** @description For the app's `<VericheckCapture token=…>` (@vericheck/react-native): it runs the capture screens with this. Shown only here, once; keep it in memory, never log or store it. Null for the local mock. */
+      captureToken: string | null;
     };
     JobSearch: components["schemas"]["JobResultList"] & {
       facets: components["schemas"]["JobFacets"];
@@ -8959,6 +9053,10 @@ export interface components {
         status: "pending" | "paid" | "failed";
         createdAt: string;
       }[];
+    };
+    RedirectUrl: {
+      /** @description Send the person here. */
+      url: string;
     };
     Checkout: {
       /** @enum {string} */

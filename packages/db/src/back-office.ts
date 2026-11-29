@@ -31,6 +31,7 @@ import {
   sum,
 } from "drizzle-orm";
 import { type Actor, type Executor, recordAudit } from "./audit";
+import { checks } from "./checks";
 import type { Db } from "./index";
 import { contains } from "./like";
 import { type SalonChanges, salonScope } from "./salon";
@@ -78,7 +79,7 @@ export interface FilesToDelete {
 export const ADMIN_JOB_FILTERS = ["live", "expired", "draft", "closed", "featured"] as const;
 export type AdminJobFilter = (typeof ADMIN_JOB_FILTERS)[number];
 
-/** Kinds of check staff review by hand. Identity is automatic (Stripe Identity). */
+/** Kinds of check staff review by hand. Identity is automatic (Vericheck). */
 export const REVIEWED_CHECK_KINDS = ["right_to_work", "qualification"] as const;
 /** A check still waiting for a decision. */
 const OPEN_CHECK_STATUSES: VerificationStatus[] = ["pending", "requires_input"];
@@ -634,6 +635,9 @@ export function backOffice(db: Db) {
        * start again from not verified. Returns the PRIVATE bucket keys of any certificate still
        * waiting for a decision, for the caller to delete.
        */
+      /** The people Vericheck remembers for them: forgotten before they or their checks go. */
+      rememberedPeople: (user: AdminUser) => checks(db).rememberedPeople(user.id),
+
       async resetVerifications(
         user: AdminUser,
         actor: Actor,

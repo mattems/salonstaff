@@ -10,7 +10,8 @@ import { json, jsonBody, pathParam } from "../lib/schemas";
 import { billingOn } from "../lib/stripe";
 
 /**
- * Local stand-ins for Stripe: the website's mock identity and checkout pages finish here.
+ * Local stand-ins: the website's mock identity page (when there's no Vericheck key) and mock
+ * checkout page finish here.
  * Only when ENVIRONMENT is local; anywhere else every route is a 404.
  */
 export const devRoutes = createRouter();
@@ -34,7 +35,7 @@ devRoutes.openapi(
     path: "/v1/dev/identity/{ref}",
     summary: "Finish a mock identity check (local only)",
     description:
-      "What Stripe Identity's webhook does deployed. `verified` passes the check with the profile's own name, so the name matches.",
+      "What Vericheck's webhook does when there's a Vericheck key. Only without one: a check started with a key is Vericheck's. `verified` passes the check with the profile's own name, so the name matches.",
     tags: ["Development"],
     request: {
       params: z.object({ ref: pathParam("ref", "mock_4fQ9…") }),

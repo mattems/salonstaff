@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-11-28_
+_Last updated: 2026-11-29_
 
 ## Where things stand
 
@@ -261,6 +261,16 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   bumps for the Actions and the app's npm packages; its alerts and security updates were already off),
   and GitHub's secret scanning and push protection are off in the repo's settings (2026-11-28). Secrets
   are checked only by gitleaks in `bun run ci`, so run it before pushing; dependencies are updated by hand.
+- ID checks with Vericheck (D-25; migration 0017), replacing Stripe Identity. `POST /v1/me/checks/identity`
+  starts a Vericheck session (`reference` our user ID; asks for name, age over 18 and the document's
+  type, country and expiry; remembered) and returns `url` for the website plus `sessionId` and
+  `captureToken` for the app's `@vericheck/react-native` screens (not built yet). Results arrive at
+  `POST /v1/webhooks/vericheck`: each delivery once (`webhook_events`, kept 30 days), the receipt checked
+  against Vericheck's keys and our app ID, then the check keeps its receipt and `person_id`. Deleting an
+  account, or staff resetting checks, first has Vericheck forget the person. Test keys only locally;
+  without a key the mock page still stands in. Contract for the app: docs/identity-check.md; setup:
+  docs/runbooks/vericheck.md. Tested against a fake of Vericheck's test mode, not yet against the real
+  local Vericheck (needs Matt's test key and webhook secret).
 
 ### Known issues
 - Security audit (2026-11-27): 34 findings in docs/security-audit.md. Most are fixed (its "Where it stands" lists them; migrations 0012 and 0013); what's left needs Matt's decision, a setting in Stripe, Twilio or R2, or is listed there as not done.
@@ -276,7 +286,7 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   closing or relisting a job, or opening one from a push.
 - Not yet tried for real: connecting Google/Apple from the account page (needs keys; the API side is
   Better Auth's `link-social`).
-- Not yet tried for real: Google/Apple sign-in, Twilio SMS, Stripe, Stripe Identity, ABR lookup (all need keys),
+- Not yet tried for real: Google/Apple sign-in, Twilio SMS, Stripe, Vericheck, ABR lookup (all need keys),
   and a deploy.
 - Not yet tried on PlanetScale: migration 0003 creates a PL/pgSQL trigger function (plain Postgres; should work).
 

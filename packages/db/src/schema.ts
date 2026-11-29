@@ -414,11 +414,22 @@ export const seekerChecks = pgTable(
     kind: text("kind").$type<CheckKind>().notNull(),
     reference: text("reference").unique(),
     status: text("status").$type<VerificationStatus>().notNull().default("pending"),
-    /** `stripe`, `mock` (local only) or `manual` (reviewed by staff). */
+    /** `vericheck`, `stripe` (before D-25), `mock` (local only) or `manual` (reviewed by staff). */
     provider: text("provider").notNull(),
+    /** The provider's session ID (Vericheck's `ses_…`). */
     providerRef: text("provider_ref"),
     /** Minimal, non-identifying result, e.g. `{ nameMatched: true }` or `{ basis: "visa" }`. */
     result: jsonb("result").$type<Record<string, unknown>>().notNull().default({}),
+    /**
+     * A passed Vericheck identity check: Vericheck's signed receipt (a JWS), so the pass can be
+     * proved and re-checked later (D-25). Nothing else from Vericheck is kept.
+     */
+    receipt: text("receipt"),
+    /**
+     * Vericheck's remembered person (`per_…`): for a selfie-only re-check, and forgotten at
+     * Vericheck when the account closes or its checks are reset (D-25).
+     */
+    personId: text("person_id"),
     /** A certificate in the private bucket, only until a decision is made. */
     documentKey: text("document_key"),
     /** For a qualification: the education entry it verifies. Kept (null) if the entry is removed. */
@@ -436,6 +447,27 @@ export const seekerChecks = pgTable(
     index("seeker_checks_provider_ref_idx").on(table.providerRef),
     index("seeker_checks_pending_idx").on(table.status, table.createdAt),
     index("seeker_checks_education_idx").on(table.educationId),
+    index("seeker_checks_person_idx").on(table.personId),
+  ],
+);
+
+/**
+ * Webhook deliveries already handled, so a retry (same ID) changes nothing. Recorded in the same
+ * transaction as what the event did. The cron deletes them after 30 days, long after any retry.
+ */
+export const webhookEvents = pgTable(
+  "webhook_events",
+  {
+    /** Who sent it: `vericheck`. */
+    source: text("source").notNull(),
+    /** The delivery's ID (`webhook-id`), the same on every retry. */
+    eventId: text("event_id").notNull(),
+    type: text("type").notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.source, table.eventId] }),
+    index("webhook_events_created_idx").on(table.createdAt),
   ],
 );
 

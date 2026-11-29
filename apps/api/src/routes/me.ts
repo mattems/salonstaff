@@ -1,6 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import {
   type Account,
+  checks as checksOf,
   type Db,
   profileValues,
   type SeekerProfile,
@@ -45,6 +46,7 @@ import {
   storeUpload,
 } from "../lib/storage";
 import { cancelSubscription } from "../lib/stripe";
+import { forgetPeople } from "../lib/vericheck";
 import {
   jobSummaryJson,
   myApplicationJson,
@@ -689,7 +691,7 @@ meRoutes.openapi(
     path: "/v1/me",
     summary: "Delete your account",
     description:
-      "Permanently deletes your account, profile, pictures, applications and checks, and signs you out everywhere. A salon you created is deleted with its jobs; a directory listing you claimed goes back to being unclaimed. Either way its Salon Plan is cancelled. This can't be undone.",
+      "Permanently deletes your account, profile, pictures, applications and checks, and signs you out everywhere. Vericheck forgets your ID check (your face template there is deleted). A salon you created is deleted with its jobs; a directory listing you claimed goes back to being unclaimed. Either way its Salon Plan is cancelled. This can't be undone.",
     tags: TAGS,
     responses: { 200: json(Deleted, "Deleted"), 401: errors[401] },
   }),
@@ -711,6 +713,8 @@ meRoutes.openapi(
         });
       }
     }
+    // Vericheck forgets their face first: if it can't be reached, nothing is deleted (D-25).
+    await forgetPeople(c, await checksOf(db).rememberedPeople(session.user.id));
     const { mediaKeys, privateKeys } = await seeker(db, session.user.id).deleteAccount(
       userActor(c, session.user.id),
     );
