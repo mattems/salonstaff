@@ -29,6 +29,18 @@ export const siteUrl = (path: string) => `${SITE_URL}${path.startsWith('/') ? ''
 /** Deep link the identity check sends people back to when it finishes. */
 export const VERIFY_RETURN_URL = 'salonstaff://verify-complete';
 
+/**
+ * Where Vericheck's capture API is, for its native screens. Locally a phone or the Android
+ * emulator can't reach the `localhost` the API's link names, so EXPO_PUBLIC_VERICHECK_CAPTURE_URL
+ * says where it is instead. Otherwise it's wherever the API's capture `url` points (nothing about
+ * Vericheck's address is built into the app).
+ */
+export function vericheckCaptureBase(url: string): string {
+  const fromEnv = process.env.EXPO_PUBLIC_VERICHECK_CAPTURE_URL?.trim();
+  if (fromEnv) return fromEnv.replace(/\/+$/, '');
+  return new URL(url).origin;
+}
+
 /** Google OAuth client IDs (Google Cloud Console → Credentials). */
 export const GOOGLE_CLIENT_IDS = {
   ios: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID?.trim() || undefined,

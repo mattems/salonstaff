@@ -1,11 +1,32 @@
+import { CHECK_REJECT_REASONS, type CheckRejectReason, rejectionMessage } from "@salonstaff/shared";
+import { CardTable } from "@salonstaff/ui/card-table";
 import { Badge } from "@salonstaff/ui/components/badge";
 import { Button } from "@salonstaff/ui/components/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@salonstaff/ui/components/card";
-import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { Label } from "@salonstaff/ui/components/label";
+import { RadioGroup, RadioGroupItem } from "@salonstaff/ui/components/radio-group";
+import { Separator } from "@salonstaff/ui/components/separator";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@salonstaff/ui/components/sheet";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@salonstaff/ui/components/table";
+import { Textarea } from "@salonstaff/ui/components/textarea";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { FileText } from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
-import { ActionDialog } from "@/components/action-dialog";
 import {
   DetailList,
   EmptyList,
@@ -14,9 +35,10 @@ import {
   Section,
   useCursors,
 } from "@/components/page";
-import { api, errorMessage, unwrap } from "@/lib/api";
+import { PersonReview, StatusBadge } from "@/components/person-review";
+import { ApiProblem, api, errorMessage, unwrap } from "@/lib/api";
 import { CHECK_KINDS, formatDate, humanize } from "@/lib/format";
-import { type Check, checksQuery } from "@/lib/queries";
+import { type Check, checksQuery, refreshAll } from "@/lib/queries";
 
 const LABELS: Record<string, string> = {
   basis: "Basis",
@@ -32,6 +54,21 @@ const show = (value: unknown) =>
     : value === null || value === undefined
       ? "–"
       : String(value);
+
+const isOpen = (check: { status: string }) =>
+  check.status === "pending" || check.status === "requires_input";
+
+/** One line for the table: the qualification's title, or the right-to-work basis. */
+function sent(check: Check) {
+  const { title, basis, passportCountry } = check.details as Record<string, unknown>;
+  if (typeof title === "string") return title;
+  if (typeof basis === "string") {
+    return typeof passportCountry === "string"
+      ? `${humanize(basis)} · ${passportCountry}`
+      : humanize(basis);
+  }
+  return "–";
+}
 
 /** Fetches the certificate through the API (so it passes the staff gate) and opens it in a new tab. */
 async function openDocument(check: Check) {
@@ -52,82 +89,216 @@ async function openDocument(check: Check) {
   }
 }
 
-const decide = async (check: Check, decision: "verified" | "failed", note: string) =>
+type Decision =
+  | { decision: "verified"; note: string }
+  | { decision: "failed"; reason: CheckRejectReason; note: string };
+
+const decide = async (check: Check, input: Decision) =>
   unwrap(
     await api.POST("/admin/v1/checks/{id}/decision", {
       params: { path: { id: check.id } },
-      body: { decision, ...(note ? { note } : {}) },
+      body: { ...input, note: input.note.trim() || undefined },
     }),
   );
 
-function CheckCard({ check }: { check: Check }) {
-  const open = check.status === "pending" || check.status === "requires_input";
-  return (
-    <Card className="gap-3">
-      <CardHeader className="flex flex-row flex-wrap items-center gap-2">
-        <Badge variant="secondary">{CHECK_KINDS[check.kind] ?? check.kind}</Badge>
-        <CardTitle className="mr-auto text-base">
-          <Link to="/users/$userId" params={{ userId: check.person.id }}>
-            {check.person.name || check.person.email || "No name"}
-          </Link>
-        </CardTitle>
-        <span className="text-sm text-muted-foreground">Sent {formatDate(check.submitted_at)}</span>
-        {open ? null : (
-          <Badge variant={check.status === "verified" ? "default" : "destructive"}>
-            {humanize(check.status)}
-          </Badge>
-        )}
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3">
-        <DetailList
-          items={[
-            ["Email", check.person.email],
-            ["Mobile", check.person.phone],
-            ...Object.entries(check.details).map(
-              ([key, value]) => [LABELS[key] ?? key, show(value)] as [string, string],
-            ),
-            ...(check.reference
-              ? ([["Verification ID", check.reference]] as [string, string][])
-              : []),
-            ...(check.review_note ? ([["Note", check.review_note]] as [string, string][]) : []),
-          ]}
+/** Approve in one click, or pick why it's rejected: a listed reason, or Other in your own words. */
+function DecisionForm(props: { check: Check; onDecided: () => void }) {
+  const { check } = props;
+  const kind = check.kind;
+  const [mode, setMode] = useState<"choose" | "reject">("choose");
+  const [reason, setReason] = useState<CheckRejectReason | null>(null);
+  const [note, setNote] = useState("");
+  const action = useMutation({
+    mutationFn: (input: Decision) => decide(check, input),
+    onSuccess: async (_, input) => {
+      toast.success(input.decision === "verified" ? "Check approved" : "Check rejected");
+      props.onDecided();
+      await refreshAll();
+    },
+  });
+  const problem = action.error instanceof ApiProblem ? action.error : null;
+  const message = reason ? rejectionMessage(kind, reason, note) : null;
+
+  if (mode === "choose") {
+    return (
+      <SheetFooter className="border-t">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="approve-note">How you checked (optional)</Label>
+          <Textarea
+            id="approve-note"
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            placeholder={
+              kind === "right_to_work" ? "VEVO, full work rights" : "Checked with the RTO"
+            }
+            maxLength={500}
+            rows={2}
+          />
+        </div>
+        <FormError
+          message={action.error ? errorMessage(action.error) : null}
+          hint={problem?.hint}
         />
-        {check.kind === "right_to_work" && open ? (
-          <p className="text-sm text-muted-foreground">
-            Citizens and permanent residents: nothing more to check. Visa holders: confirm their
-            work conditions on the VEVO entitlement they sent before approving.
+        <div className="flex gap-2">
+          <Button
+            className="flex-1"
+            disabled={action.isPending}
+            onClick={() => action.mutate({ decision: "verified", note })}
+          >
+            {action.isPending ? "Working…" : "Approve"}
+          </Button>
+          <Button
+            variant="destructive"
+            className="flex-1"
+            disabled={action.isPending}
+            onClick={() => {
+              action.reset();
+              setNote("");
+              setMode("reject");
+            }}
+          >
+            Reject…
+          </Button>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Approving gives it a verification ID salons see. Either way the evidence is deleted.
+        </p>
+      </SheetFooter>
+    );
+  }
+
+  return (
+    <SheetFooter className="border-t">
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (reason && message) action.mutate({ decision: "failed", reason, note });
+        }}
+      >
+        <Label>Why it's rejected</Label>
+        <RadioGroup
+          value={reason ?? ""}
+          onValueChange={(value) => setReason(value as CheckRejectReason)}
+        >
+          {[...CHECK_REJECT_REASONS[kind], { value: "other" as const, label: "Other" }].map(
+            (option) => (
+              <Label key={option.value} className="flex items-center gap-2 font-normal">
+                <RadioGroupItem value={option.value} />
+                {option.label}
+              </Label>
+            ),
+          )}
+        </RadioGroup>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="reject-note">
+            {reason === "other" ? "Why (told to the person)" : "Anything to add (optional)"}
+          </Label>
+          <Textarea
+            id="reject-note"
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            maxLength={400}
+            rows={2}
+          />
+        </div>
+        {message ? (
+          <p className="rounded-md bg-muted p-3 text-sm">
+            <span className="text-muted-foreground">They're told: </span>
+            {message} You can send it again from your account.
           </p>
         ) : null}
-        {open ? (
-          <div className="flex flex-wrap gap-2">
-            {check.document_url ? (
-              <Button variant="outline" size="sm" onClick={() => openDocument(check)}>
-                <FileText />
-                Open the document
-              </Button>
-            ) : null}
-            <ActionDialog
-              label="Approve"
-              variant="default"
-              title="Approve this check"
-              description="It gets a verification ID that salons see. The evidence is deleted."
-              reason={{ label: "Note (optional)", placeholder: "How you checked", required: false }}
-              run={(note) => decide(check, "verified", note)}
-              done="Check approved"
-            />
-            <ActionDialog
-              label="Reject"
-              destructive
-              title="Reject this check"
-              description="The evidence is deleted. They can send it again."
-              reason={{ label: "Why", placeholder: "Told to the person", required: true }}
-              run={(note) => decide(check, "failed", note)}
-              done="Check rejected"
-            />
+        <FormError
+          message={action.error ? errorMessage(action.error) : null}
+          hint={problem?.hint}
+        />
+        <div className="flex gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            className="flex-1"
+            onClick={() => {
+              action.reset();
+              setReason(null);
+              setNote("");
+              setMode("choose");
+            }}
+          >
+            Back
+          </Button>
+          <Button
+            type="submit"
+            variant="destructive"
+            className="flex-1"
+            disabled={action.isPending || !message}
+          >
+            {action.isPending ? "Working…" : "Reject check"}
+          </Button>
+        </div>
+      </form>
+    </SheetFooter>
+  );
+}
+
+function Review(props: { check: Check; position: string | null; onDecided: () => void }) {
+  const { check } = props;
+  const open = isOpen(check);
+  return (
+    <>
+      <SheetHeader className="border-b">
+        <SheetTitle>
+          {CHECK_KINDS[check.kind] ?? check.kind}: {check.person.name || "No name"}
+        </SheetTitle>
+        <SheetDescription>
+          Sent {formatDate(check.submitted_at)}
+          {props.position ? ` · ${props.position}` : null}
+        </SheetDescription>
+      </SheetHeader>
+      <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-4">
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center gap-2">
+            <h3 className="mr-auto text-sm font-medium">What they sent</h3>
+            <StatusBadge status={check.status} />
           </div>
-        ) : null}
-      </CardContent>
-    </Card>
+          <DetailList
+            items={[
+              ...Object.entries(check.details).map(
+                ([key, value]) => [LABELS[key] ?? key, show(value)] as [string, string],
+              ),
+              ...(check.reference
+                ? ([["Verification ID", check.reference]] as [string, string][])
+                : []),
+              ...(check.review_note ? ([["Note", check.review_note]] as [string, string][]) : []),
+              ...(check.decided_at
+                ? ([["Decided", formatDate(check.decided_at)]] as [string, string][])
+                : []),
+            ]}
+          />
+          {check.document_url ? (
+            <Button variant="outline" onClick={() => openDocument(check)}>
+              <FileText />
+              Open the document
+            </Button>
+          ) : open ? (
+            <p className="text-sm text-muted-foreground">No document sent.</p>
+          ) : null}
+          {check.kind === "right_to_work" && open ? (
+            <p className="text-sm text-muted-foreground">
+              Citizens and permanent residents: nothing more to check. Visa holders: confirm their
+              work conditions on the VEVO entitlement they sent before approving.
+            </p>
+          ) : null}
+          {check.kind === "qualification" && open ? (
+            <p className="text-sm text-muted-foreground">
+              The name on the certificate should match their ID check.
+            </p>
+          ) : null}
+        </div>
+        <Separator />
+        <PersonReview title="The person" person={check.person} checkId={check.id} />
+      </div>
+      {open ? <DecisionForm key={check.id} check={check} onDecided={props.onDecided} /> : null}
+    </>
   );
 }
 
@@ -138,6 +309,17 @@ export function ChecksPage() {
   const { cursor, reset, pager } = useCursors();
   const checks = useQuery(checksQuery(status, cursor));
   const rows = checks.data?.data ?? [];
+  const [reviewing, setReviewing] = useState<Check | null>(null);
+  // The row's latest copy, once a refresh brings it; the one opened if it has left the list.
+  const current = reviewing ? (rows.find((row) => row.id === reviewing.id) ?? reviewing) : null;
+  const waiting = rows.filter(isOpen);
+  const index = current ? waiting.findIndex((row) => row.id === current.id) : -1;
+
+  /** After a decision, on to the next one waiting, or close when there are none. */
+  const next = () => {
+    const after = waiting.filter((row) => row.id !== current?.id);
+    setReviewing(after[Math.max(index, 0)] ?? after[0] ?? null);
+  };
 
   return (
     <>
@@ -157,17 +339,94 @@ export function ChecksPage() {
         </Button>
       </PageHeader>
       <FormError message={checks.isError ? errorMessage(checks.error) : null} />
-      {checks.isSuccess && rows.length === 0 ? (
-        <Section>
+      <Section>
+        <CardTable>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Person</TableHead>
+                <TableHead>Check</TableHead>
+                <TableHead>What they sent</TableHead>
+                <TableHead>ID check</TableHead>
+                <TableHead>Sent</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>
+                  <span className="sr-only">Review</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((check) => (
+                <TableRow
+                  key={check.id}
+                  className="cursor-pointer"
+                  data-state={current?.id === check.id ? "selected" : undefined}
+                  onClick={() => setReviewing(check)}
+                >
+                  <TableCell>
+                    <div className="font-medium">{check.person.name || "No name"}</div>
+                    {check.person.email ? (
+                      <div className="text-xs text-muted-foreground">{check.person.email}</div>
+                    ) : null}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    {CHECK_KINDS[check.kind] ?? check.kind}
+                  </TableCell>
+                  <TableCell>
+                    {sent(check)}
+                    {check.document_url ? (
+                      <FileText
+                        className="ml-1 inline size-3.5 text-muted-foreground"
+                        aria-label="Has a document"
+                      />
+                    ) : null}
+                  </TableCell>
+                  <TableCell>
+                    {check.person.id_verified ? (
+                      <Badge>Verified</Badge>
+                    ) : (
+                      <Badge variant="outline">Not verified</Badge>
+                    )}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    {formatDate(check.submitted_at)}
+                  </TableCell>
+                  <TableCell>
+                    <StatusBadge status={check.status} />
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Button
+                      size="sm"
+                      variant={isOpen(check) ? "default" : "outline"}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setReviewing(check);
+                      }}
+                    >
+                      {isOpen(check) ? "Review" : "View"}
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardTable>
+        {checks.isSuccess && rows.length === 0 ? (
           <EmptyList>{status === "pending" ? "All caught up." : "No checks yet."}</EmptyList>
-        </Section>
-      ) : null}
-      <div className="flex flex-col gap-4">
-        {rows.map((check) => (
-          <CheckCard key={check.id} check={check} />
-        ))}
-      </div>
+        ) : null}
+      </Section>
       {pager(checks.data?.next_cursor)}
+      <Sheet open={current !== null} onOpenChange={(open) => (open ? null : setReviewing(null))}>
+        <SheetContent className="gap-0 sm:max-w-lg">
+          {current ? (
+            <Review
+              check={current}
+              position={index >= 0 ? `${index + 1} of ${waiting.length} waiting here` : null}
+              onDecided={next}
+            />
+          ) : null}
+        </SheetContent>
+      </Sheet>
     </>
   );
 }

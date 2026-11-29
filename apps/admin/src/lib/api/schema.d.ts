@@ -2800,7 +2800,7 @@ export interface paths {
     put?: never;
     /**
      * Decide a check
-     * @description `verified` gives it a verification ID; `failed` needs a note saying why (the person is told). Either way the evidence is deleted: the certificate from the private bucket, and visa details from the record (D-03).
+     * @description `verified` gives it a verification ID; `note` optionally says how it was checked. `failed` needs a `reason` from `CHECK_REJECT_REASONS` for the check's kind (`note` adds to it), or `other` with `note` saying why; no `reason` counts as `other`. The person is told. Either way the evidence is deleted: the certificate from the private bucket, and visa details from the record (D-03).
      */
     post: {
       parameters: {
@@ -2816,6 +2816,16 @@ export interface paths {
           "application/json": {
             /** @enum {string} */
             decision: "verified" | "failed";
+            /** @enum {string} */
+            reason?:
+              | "no_work_rights"
+              | "visa_not_found"
+              | "visa_expired"
+              | "name_mismatch"
+              | "unreadable"
+              | "wrong_qualification"
+              | "not_a_certificate"
+              | "other";
             note?: string;
           };
         };
@@ -3015,7 +3025,7 @@ export interface paths {
     put?: never;
     /**
      * Reject a claim
-     * @description `note` says why: the claimant is told.
+     * @description `reason` from `CLAIM_REJECT_REASONS` (`note` adds to it), or `other` with `note` saying why; no `reason` counts as `other`. The claimant is told.
      */
     post: {
       parameters: {
@@ -3029,7 +3039,15 @@ export interface paths {
       requestBody: {
         content: {
           "application/json": {
-            note: string;
+            /** @enum {string} */
+            reason?:
+              | "other"
+              | "not_confirmed"
+              | "abn_mismatch"
+              | "not_linked"
+              | "has_owner"
+              | "wrong_listing";
+            note?: string;
           };
         };
       };
@@ -5072,6 +5090,8 @@ export interface components {
         name: string;
         email: string | null;
         phone: string | null;
+        /** @description Their ID check has passed (Vericheck). */
+        id_verified: boolean;
       };
       /** @description What they sent: the basis, visa grant number and passport country for right to work (until decided), or the qualification's title. Once decided only a minimal result is left. */
       details: {

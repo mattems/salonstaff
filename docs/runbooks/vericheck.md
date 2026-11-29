@@ -4,8 +4,8 @@ ID checks for job seekers go through Vericheck (D-25). The endpoints the website
 in [identity-check.md](../identity-check.md).
 
 ## Locally
-1. Run Vericheck (`bun dev` in `~/www/vericheck`): API on http://localhost:8970, admin on
-   http://localhost:5180.
+1. Run Vericheck (`bun dev` in `~/www/vericheck`): API on http://localhost:37402, admin on
+   http://localhost:37401.
 2. In Vericheck's admin, under Customers, make an app for Salon Staff (or use one you have).
    Note its ID (`svc_…`).
 3. On that app: make a **test** key (`vck_test_…`, shown once), and add a **test** webhook endpoint
@@ -15,13 +15,31 @@ in [identity-check.md](../identity-check.md).
 4. Put them in `apps/api/.dev.vars` yourself (never commit it):
    ```
    VERICHECK_KEY=vck_test_…
-   VERICHECK_URL=http://localhost:8970
+   VERICHECK_URL=http://localhost:37402
    VERICHECK_APP=svc_…
    VERICHECK_WEBHOOK_SECRET=whsec_…
    ```
    `bun dev` picks them up when the API restarts. Without `VERICHECK_KEY` the mock page stands in.
 5. With a test key, `POST /v1/me/checks/identity` takes `testOutcome`: `approved` (default),
-   `rejected`, or `retry` (one more attempt, then approved). No real checks run.
+   `rejected`, or `retry` (one more attempt, then approved). No real checks run. The app's
+   development builds ask which before each check.
+
+## The app (native screens)
+The app shows Vericheck's own screens (`@vericheck/react-native`, on expo-camera), so it needs a
+development build, not Expo Go: `npx expo run:ios` in `apps/mobile`, or `bun run ios:device` at the
+root for a real iPhone. Rebuild after the camera plugin (`app.json`) or the SDK's native needs change.
+A real try needs a phone: the simulator has no usable camera.
+- **Where the capture API is:** the app uses the origin of the API's capture link
+  (`http://localhost:37402`), which the iOS simulator reaches. On the Android emulator set
+  `EXPO_PUBLIC_VERICHECK_CAPTURE_URL=http://10.0.2.2:37402`, and on a phone
+  `http://<this Mac's network address>:37404` (Vericheck's `bun dev` prints it as "App capture
+  (React Native SDK, development)"), in `apps/mobile/.env.local`. Phone and Mac on the same Wi-Fi.
+- **Plain HTTP:** the development build allows local networking (`NSAllowsLocalNetworking`, Expo's
+  default), so the phone can reach the Mac's address.
+- **What to see:** Verification → Verify my identity → the notice and consent → a passport, or a
+  licence front and back → the selfie → back on Verification, showing the server's result. In
+  Vericheck's admin (Sessions) the receipt says `capture: "app"` and `attested: false`.
+- **Not in the SDK yet:** the circle selfie (head turns instead), attestation, the passport chip.
 
 ## Deployed
 Not hosted yet (Vericheck is local only). When it is:

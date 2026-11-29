@@ -5141,9 +5141,13 @@
               },
               "phone": {
                 "type": ["string", "null"]
+              },
+              "id_verified": {
+                "type": "boolean",
+                "description": "Their ID check has passed (Vericheck)."
               }
             },
-            "required": ["id", "name", "email", "phone"]
+            "required": ["id", "name", "email", "phone", "id_verified"]
           },
           "details": {
             "type": "object",
@@ -8393,7 +8397,7 @@
     "/admin/v1/checks/{id}/decision": {
       "post": {
         "summary": "Decide a check",
-        "description": "`verified` gives it a verification ID; `failed` needs a note saying why (the person is told). Either way the evidence is deleted: the certificate from the private bucket, and visa details from the record (D-03).",
+        "description": "`verified` gives it a verification ID; `note` optionally says how it was checked. `failed` needs a `reason` from `CHECK_REJECT_REASONS` for the check's kind (`note` adds to it), or `other` with `note` saying why; no `reason` counts as `other`. The person is told. Either way the evidence is deleted: the certificate from the private bucket, and visa details from the record (D-03).",
         "tags": ["Admin"],
         "parameters": [
           {
@@ -8415,6 +8419,19 @@
                   "decision": {
                     "type": "string",
                     "enum": ["verified", "failed"]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "no_work_rights",
+                      "visa_not_found",
+                      "visa_expired",
+                      "name_mismatch",
+                      "unreadable",
+                      "wrong_qualification",
+                      "not_a_certificate",
+                      "other"
+                    ]
                   },
                   "note": {
                     "type": "string",
@@ -8641,7 +8658,7 @@
     "/admin/v1/claims/{id}/reject": {
       "post": {
         "summary": "Reject a claim",
-        "description": "`note` says why: the claimant is told.",
+        "description": "`reason` from `CLAIM_REJECT_REASONS` (`note` adds to it), or `other` with `note` saying why; no `reason` counts as `other`. The claimant is told.",
         "tags": ["Admin"],
         "parameters": [
           {
@@ -8660,13 +8677,22 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "other",
+                      "not_confirmed",
+                      "abn_mismatch",
+                      "not_linked",
+                      "has_owner",
+                      "wrong_listing"
+                    ]
+                  },
                   "note": {
                     "type": "string",
-                    "minLength": 3,
                     "maxLength": 500
                   }
-                },
-                "required": ["note"]
+                }
               }
             }
           }

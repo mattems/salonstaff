@@ -5,7 +5,16 @@
  */
 import { createRoute, z } from "@hono/zod-openapi";
 import { type BackOffice, checks, claims, recordAudit } from "@salonstaff/db";
-import { ApiError, encodeId, salonPath } from "@salonstaff/shared";
+import {
+  ApiError,
+  CHECK_REJECT_REASON_VALUES,
+  CLAIM_REJECT_REASON_VALUES,
+  claimRejectionMessage,
+  encodeId,
+  type ReviewedCheckKind,
+  rejectionMessage,
+  salonPath,
+} from "@salonstaff/shared";
 import type { Context } from "hono";
 import type { AppEnv } from "../env";
 import { appUrl, notify, tellOwnersAboutClaim } from "../lib/notify";
@@ -25,7 +34,6 @@ import {
   Page,
   page,
   pathId,
-  Reason,
   realEmail,
 } from "./admin";
 import { deleteFiles } from "./admin-users";
@@ -48,6 +56,7 @@ const Check = z
       name: z.string(),
       email: z.string().nullable(),
       phone: z.string().nullable(),
+      id_verified: z.boolean().openapi({ description: "Their ID check has passed (Vericheck)." }),
     }),
     details: z.record(z.string(), z.unknown()).openapi({
       description:
@@ -78,6 +87,7 @@ function checkJson(row: CheckRow) {
       name,
       email: realEmail(user.email),
       phone: user.phoneNumber,
+      id_verified: Boolean(row.idVerified),
     },
     details: check.result,
     document_url: check.documentKey ? `${CHECKS}/${id}/document` : null,
@@ -172,11 +182,17 @@ admin.openapi(
     path: `${CHECKS}/{id}/decision`,
     summary: "Decide a check",
     description:
-      "`verified` gives it a verification ID; `failed` needs a note saying why (the person is told). Either way the evidence is deleted: the certificate from the private bucket, and visa details from the record (D-03).",
+      "`verified` gives it a verification ID; `note` optionally says how it was checked. `failed` needs a `reason` from `CHECK_REJECT_REASONS` for the check's kind (`note` adds to it), or `other` with `note` saying why; no `reason` counts as `other`. The person is told. Either way the evidence is deleted: the certificate from the private bucket, and visa details from the record (D-03).",
     tags: ["Admin"],
     request: {
       params: IdParams,
-      body: body(z.object({ decision: z.enum(["verified", "failed"]), note: Note.optional() })),
+      body: body(
+        z.object({
+          decision: z.enum(["verified", "failed"]),
+          reason: z.enum(CHECK_REJECT_REASON_VALUES).optional(),
+          note: Note.optional(),
+        }),
+      ),
     },
     responses: {
       200: ok(Check, "The check, decided"),
@@ -190,12 +206,26 @@ admin.openapi(
     const id = pathId(c, "check", CHECKS);
     const [row] = await data.checks.list({ limit: 1, status: "all", id });
     if (!row) missing("check", CHECKS);
-    const { decision, note } = c.req.valid("json");
-    if (decision === "failed" && (note ?? "").length < 3) {
+    const input = c.req.valid("json");
+    const { decision } = input;
+    const kindOf = row.check.kind as ReviewedCheckKind;
+    const reason = input.reason ?? "other";
+    const note = decision === "failed" ? rejectionMessage(kindOf, reason, input.note) : input.note;
+    if (note === null) {
       throw new ApiError("validation_failed", {
-        detail: "Say why it failed: the person is told",
-        hint: "Send `note`, at least 3 characters.",
-        errors: [{ path: "note", message: "Required when the check fails" }],
+        detail:
+          reason === "other"
+            ? "Say why it failed: the person is told"
+            : "That reason isn't one for this kind of check",
+        hint:
+          reason === "other"
+            ? "Send `note`, at least 3 characters, or pick a `reason`."
+            : `Pick a \`reason\` for ${kindOf} from CHECK_REJECT_REASONS, or \`other\` with a \`note\`.`,
+        errors: [
+          reason === "other"
+            ? { path: "note", message: "Required when the reason is other" }
+            : { path: "reason", message: "Not a reason for this kind of check" },
+        ],
       });
     }
     if (row.check.status !== "pending" && row.check.status !== "requires_input") {
@@ -428,9 +458,18 @@ admin.openapi(
     method: "post",
     path: `${CLAIMS}/{id}/reject`,
     summary: "Reject a claim",
-    description: "`note` says why: the claimant is told.",
+    description:
+      "`reason` from `CLAIM_REJECT_REASONS` (`note` adds to it), or `other` with `note` saying why; no `reason` counts as `other`. The claimant is told.",
     tags: ["Admin"],
-    request: { params: IdParams, body: body(z.object({ note: Reason })) },
+    request: {
+      params: IdParams,
+      body: body(
+        z.object({
+          reason: z.enum(CLAIM_REJECT_REASON_VALUES).optional(),
+          note: Note.optional(),
+        }),
+      ),
+    },
     responses: {
       200: ok(Claim, "The claim, rejected"),
       ...errors,
@@ -441,7 +480,15 @@ admin.openapi(
   async (c) => {
     const { data, staff, actor } = await requireStaff(c, "claims:review");
     const row = await findClaim(c, data);
-    const { note } = c.req.valid("json");
+    const input = c.req.valid("json");
+    const note = claimRejectionMessage(input.reason ?? "other", input.note);
+    if (note === null) {
+      throw new ApiError("validation_failed", {
+        detail: "Say why it was rejected: the claimant is told",
+        hint: "Send `note`, at least 3 characters, or pick a `reason`.",
+        errors: [{ path: "note", message: "Required when the reason is other" }],
+      });
+    }
     if (c.get("dryRun"))
       return c.json(claimJson({ ...row, claim: { ...row.claim, status: "rejected" } }), 200);
     const decided = await claims(await c.get("db")()).reject(row.claim.id, staff.id, note, actor);

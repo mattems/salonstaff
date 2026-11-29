@@ -2,8 +2,8 @@
 
 Job seekers verify their ID with Vericheck (D-25). The API holds the Vericheck key; the website
 and app only ever see a session's capture link or token. The capture screens themselves are
-Vericheck's: the hosted page for the website, `@vericheck/react-native` for the app (not built
-here yet).
+Vericheck's: the hosted page for the website, `@vericheck/react-native` for the app (the
+Verification screen, `apps/mobile/src/app/(app)/verification.tsx`; see apps/mobile/README.md).
 
 ```
 app ── POST /v1/me/checks/identity ──► API ── sessions.create ──► Vericheck
@@ -28,14 +28,15 @@ Request (JSON, all optional):
 
 ```json
 {
-  "url": "http://localhost:8970/capture/cap_…",
+  "url": "http://localhost:37402/capture/cap_…",
   "sessionId": "ses_…",
   "captureToken": "cap_…"
 }
 ```
 
-- **App:** pass `captureToken` to `<VericheckCapture>`. It's shown once: keep it in memory for this
-  attempt, never store or log it. To try again, start a new check.
+- **App:** pass `captureToken` to `<VericheckCapture>`, with `baseUrl` the origin of `url` (or
+  `EXPO_PUBLIC_VERICHECK_CAPTURE_URL`, locally on a phone or the Android emulator). It's shown once:
+  keep it in memory for this attempt, never store or log it. To try again, start a new check.
 - **Website:** send the person to `url`.
 - Locally without a Vericheck key, `url` is the mock page and `sessionId` and `captureToken` are
   `null`.
@@ -53,9 +54,11 @@ Errors (problem details with `code` and `hint`):
 
 ## 2. When the capture ends
 
-`onFinish` gets `approved`, `rejected` or `cancelled`. Don't show it as the result: re-read
-`GET /v1/me/checks` (the webhook may take a moment; poll a few times, every 2 seconds or so, or
-refresh when the screen comes back).
+`onFinish` gets `approved`, `rejected`, `cancelled`, or `finished` (the link was already used).
+Don't show it as the result: re-read `GET /v1/me/checks` (the webhook may take a moment: the app
+reads it every 2 seconds, up to 5 times, until `identity` isn't `pending`). `cancelled` just closes
+the screens; the check stays `pending` until Vericheck expires the session, so the app offers to
+start again.
 
 `verification.identity` there is:
 

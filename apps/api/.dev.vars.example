@@ -35,9 +35,9 @@ TWILIO_FROM=
 TWILIO_VOICE_FROM=
 
 # Vericheck, the ID check (docs/runbooks/vericheck.md): a vck_test_ key and the webhook secret from
-# Vericheck's admin (http://localhost:5180). Without a key, a mock ID check page stands in.
+# Vericheck's admin (http://localhost:37401). Without a key, a mock ID check page stands in.
 # VERICHECK_KEY=
-# VERICHECK_URL=http://localhost:8970
+# VERICHECK_URL=http://localhost:37402
 # VERICHECK_APP=
 # VERICHECK_WEBHOOK_SECRET=
 

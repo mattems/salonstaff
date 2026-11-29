@@ -5,6 +5,7 @@ import {
   abnNameMatches,
   boundingBox,
   claimMethods,
+  claimRejectionMessage,
   contactLimitReached,
   distanceKm,
   distinctiveWords,
@@ -25,6 +26,7 @@ import {
   profileIsStale,
   profileStrength,
   publicName,
+  rejectionMessage,
   roughCoordinate,
   salonAbnStatus,
   salonAccessTo,
@@ -505,5 +507,56 @@ describe("profileIsStale", () => {
     ["2025-01-01T00:00:00Z", true],
   ])("updated %s → %s", (updatedAt, stale) => {
     expect(profileIsStale(updatedAt, now)).toBe(stale);
+  });
+});
+
+describe("rejectionMessage", () => {
+  it.each([
+    [
+      "a preset reason",
+      "qualification",
+      "wrong_qualification",
+      undefined,
+      "The certificate doesn't show the qualification you listed.",
+    ],
+    [
+      "a preset reason with a note",
+      "right_to_work",
+      "visa_expired",
+      "  It ended  3 March. ",
+      "VEVO shows your visa has expired. It ended 3 March.",
+    ],
+    [
+      "other uses staff's words",
+      "qualification",
+      "other",
+      " Send the back page too. ",
+      "Send the back page too.",
+    ],
+    ["other needs words", "qualification", "other", "ok", null],
+    ["other with nothing", "right_to_work", "other", undefined, null],
+    ["a reason from the other kind", "qualification", "visa_expired", undefined, null],
+  ] as const)("%s", (_, kind, reason, note, expected) => {
+    expect(rejectionMessage(kind, reason, note)).toBe(expected);
+  });
+});
+
+describe("claimRejectionMessage", () => {
+  it.each([
+    [
+      "a preset reason",
+      "abn_mismatch",
+      undefined,
+      "The ABN you gave isn't registered to this salon.",
+    ],
+    [
+      "other uses staff's words",
+      "other",
+      "Call us on the listed number.",
+      "Call us on the listed number.",
+    ],
+    ["other needs words", "other", " ", null],
+  ] as const)("%s", (_, reason, note, expected) => {
+    expect(claimRejectionMessage(reason, note)).toBe(expected);
   });
 });

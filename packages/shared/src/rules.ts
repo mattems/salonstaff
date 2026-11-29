@@ -4,10 +4,15 @@
  */
 import {
   type AuState,
+  CHECK_REJECT_REASONS,
+  type CheckRejectReason,
+  CLAIM_REJECT_REASONS,
+  type ClaimRejectReason,
   CONTACT_LIMITS,
   type ContactBy,
   PRICING,
   type ProfileVisibility,
+  type ReviewedCheckKind,
   type VerificationStatus,
 } from "./constants";
 import { normaliseAuLandline, normaliseAuMobile } from "./schemas";
@@ -630,3 +635,33 @@ export function plainLine(text: string): string {
     .replace(/\s+/g, " ")
     .trim();
 }
+
+// ---------- Rejections ----------
+
+/**
+ * What a person is told when staff reject their check or claim: the chosen reason's sentence,
+ * then anything staff added. `other` is staff's own words, at least 3 characters. Null when the
+ * reason isn't in the list, or `other` has nothing to say.
+ */
+function reasonMessage(
+  reasons: readonly { value: string; message: string }[],
+  reason: string,
+  note: string | null | undefined,
+): string | null {
+  const extra = (note ?? "").trim().replace(/\s+/g, " ");
+  if (reason === "other") return extra.length >= 3 ? extra : null;
+  const preset = reasons.find((r) => r.value === reason);
+  if (!preset) return null;
+  return extra ? `${preset.message} ${extra}` : preset.message;
+}
+
+/** A rejected right-to-work or qualification check: reasons differ by kind. */
+export const rejectionMessage = (
+  kind: ReviewedCheckKind,
+  reason: CheckRejectReason,
+  note?: string | null,
+) => reasonMessage(CHECK_REJECT_REASONS[kind], reason, note);
+
+/** A rejected claim on a directory listing. */
+export const claimRejectionMessage = (reason: ClaimRejectReason, note?: string | null) =>
+  reasonMessage(CLAIM_REJECT_REASONS, reason, note);
