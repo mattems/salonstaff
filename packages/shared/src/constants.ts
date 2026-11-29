@@ -110,6 +110,114 @@ export type VerificationStatus = (typeof VERIFICATION_STATUSES)[number];
 export const VERIFICATION_KINDS = ["identity", "right_to_work", "qualification", "abn"] as const;
 export type VerificationKind = (typeof VERIFICATION_KINDS)[number];
 
+/**
+ * Why staff reject a right-to-work or qualification check: a set list per kind, or `other` with
+ * their own words. `message` is what the person is told; `rejectionMessage` in rules.ts builds it.
+ */
+export const CHECK_REJECT_REASONS = {
+  right_to_work: [
+    {
+      value: "no_work_rights",
+      label: "VEVO shows no work rights",
+      message: "VEVO doesn't show that your visa lets you work in Australia.",
+    },
+    {
+      value: "visa_not_found",
+      label: "VEVO can't find the visa",
+      message:
+        "We couldn't find your visa on VEVO with the grant number and passport country you gave. Check them and send it again.",
+    },
+    {
+      value: "visa_expired",
+      label: "Visa has expired",
+      message: "VEVO shows your visa has expired.",
+    },
+    {
+      value: "name_mismatch",
+      label: "Name doesn't match their ID",
+      message: "The name on your visa doesn't match the name on your ID check.",
+    },
+    {
+      value: "unreadable",
+      label: "Document can't be read",
+      message: "We couldn't read the document you sent. Send a clear, complete copy.",
+    },
+  ],
+  qualification: [
+    {
+      value: "name_mismatch",
+      label: "Name doesn't match their ID",
+      message: "The name on the certificate doesn't match the name on your ID check.",
+    },
+    {
+      value: "wrong_qualification",
+      label: "Not the qualification they listed",
+      message: "The certificate doesn't show the qualification you listed.",
+    },
+    {
+      value: "not_a_certificate",
+      label: "Not a certificate",
+      message:
+        "The document isn't a certificate or statement of attainment from a training provider.",
+    },
+    {
+      value: "unreadable",
+      label: "Document can't be read",
+      message: "We couldn't read the document you sent. Send a clear, complete copy.",
+    },
+  ],
+} as const;
+export type ReviewedCheckKind = keyof typeof CHECK_REJECT_REASONS;
+export type CheckRejectReason =
+  | (typeof CHECK_REJECT_REASONS)[ReviewedCheckKind][number]["value"]
+  | "other";
+export const CHECK_REJECT_REASON_VALUES = [
+  ...new Set([
+    ...Object.values(CHECK_REJECT_REASONS).flatMap((list) => list.map((r) => r.value)),
+    "other",
+  ]),
+] as [CheckRejectReason, ...CheckRejectReason[]];
+
+/**
+ * Why staff reject a claim on a directory listing: a set list, or `other` with their own words.
+ * `message` is what the claimant is told; `claimRejectionMessage` in rules.ts builds it.
+ */
+export const CLAIM_REJECT_REASONS = [
+  {
+    value: "not_confirmed",
+    label: "Salon couldn't confirm them",
+    message: "We contacted the salon on its listed details and couldn't confirm you manage it.",
+  },
+  {
+    value: "abn_mismatch",
+    label: "ABN isn't this salon's",
+    message: "The ABN you gave isn't registered to this salon.",
+  },
+  {
+    value: "not_linked",
+    label: "Can't link them to the business",
+    message:
+      "We couldn't link you to the business on the ABR, the salon's website or its social media.",
+  },
+  {
+    value: "has_owner",
+    label: "Someone already manages it",
+    message:
+      "This salon is already managed on Salon Staff. Ask its owner to add you from their team page.",
+  },
+  {
+    value: "wrong_listing",
+    label: "A different salon",
+    message:
+      "This looks like a different salon from yours. Search for your salon's listing, or add it as a new salon.",
+  },
+] as const;
+export type ClaimRejectReason = (typeof CLAIM_REJECT_REASONS)[number]["value"] | "other";
+export const CLAIM_REJECT_REASON_VALUES: [ClaimRejectReason, ...ClaimRejectReason[]] = [
+  "other",
+  ...CLAIM_REJECT_REASONS.map((r): ClaimRejectReason => r.value),
+];
+
 /** Pricing in Australian cents (GST inclusive). */
 export const PRICING = {
   singleListingCents: 4900,

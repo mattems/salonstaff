@@ -116,6 +116,27 @@ describe("the checks queue", () => {
     expect(failed.body.status).toBe("failed");
     expect(JSON.stringify(await checkRow(check.id))).not.toContain("0123456789012");
   });
+
+  it("fails a check for a listed reason, telling the person its sentence", async () => {
+    const support = await staffMember("support");
+    const sid = await seeker();
+    const check = await seedCheck(sid.uuid);
+    const checkId = encodeId("check", check.id);
+    const wrongKind = await admin(support, "POST", `/checks/${checkId}/decision`, {
+      decision: "failed",
+      reason: "wrong_qualification",
+    });
+    expect(wrongKind.status).toBe(400);
+    const failed = await admin<Check>(support, "POST", `/checks/${checkId}/decision`, {
+      decision: "failed",
+      reason: "visa_expired",
+      note: "It ended in March.",
+    });
+    expect(failed.body).toMatchObject({
+      status: "failed",
+      review_note: "VEVO shows your visa has expired. It ended in March.",
+    });
+  });
 });
 
 describe("claims", () => {
@@ -161,23 +182,29 @@ describe("claims", () => {
     expect(admin.sent.some((m) => m.to === claimant.email)).toBe(true);
   });
 
-  it("rejects a claim only with a note", async () => {
+  it("rejects a claim only with a reason or a note", async () => {
     const support = await staffMember("support");
     const claimant = await seeker("Casey");
     const salon = await seedSalon({ source: "directory" });
     const claim = await seedClaim(salon.id, claimant.uuid);
     const path = `/claims/${encodeId("claim", claim.id)}/reject`;
     expect((await admin(support, "POST", path, {})).status).toBe(400);
+    expect((await admin(support, "POST", path, { reason: "other", note: "ok" })).status).toBe(400);
     const rejected = await admin<Claim>(support, "POST", path, {
-      note: "Couldn't confirm with the salon",
+      reason: "abn_mismatch",
+      note: "It belongs to another salon.",
     });
-    expect(rejected.body.status).toBe("rejected");
+    expect(rejected.body).toMatchObject({
+      status: "rejected",
+      decision_note:
+        "The ABN you gave isn't registered to this salon. It belongs to another salon.",
+    });
     const team = await withDb((db) =>
       db.select().from(schema.salonMembers).where(eq(schema.salonMembers.salonId, salon.id)),
     );
     expect(team).toEqual([]);
     expect((await auditFor(claim.id, "claim.rejected"))[0]?.reason).toBe(
-      "Couldn't confirm with the salon",
+      "The ABN you gave isn't registered to this salon. It belongs to another salon.",
     );
   });
 

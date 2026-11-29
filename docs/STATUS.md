@@ -264,13 +264,35 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
 - ID checks with Vericheck (D-25; migration 0017), replacing Stripe Identity. `POST /v1/me/checks/identity`
   starts a Vericheck session (`reference` our user ID; asks for name, age over 18 and the document's
   type, country and expiry; remembered) and returns `url` for the website plus `sessionId` and
-  `captureToken` for the app's `@vericheck/react-native` screens (not built yet). Results arrive at
+  `captureToken` for the app's `@vericheck/react-native` screens. Results arrive at
   `POST /v1/webhooks/vericheck`: each delivery once (`webhook_events`, kept 30 days), the receipt checked
   against Vericheck's keys and our app ID, then the check keeps its receipt and `person_id`. Deleting an
   account, or staff resetting checks, first has Vericheck forget the person. Test keys only locally;
   without a key the mock page still stands in. Contract for the app: docs/identity-check.md; setup:
-  docs/runbooks/vericheck.md. Tested against a fake of Vericheck's test mode, not yet against the real
-  local Vericheck (needs Matt's test key and webhook secret).
+  docs/runbooks/vericheck.md. Tried by Matt against the local Vericheck on the website (2026-11-29):
+  approved, with the receipt and person ID kept.
+- The app's ID check uses Vericheck's native screens (`@vericheck/react-native`, a file dependency on
+  ~/www/vericheck, on expo-camera): Verification → Verify my identity opens them full screen with the
+  check's `captureToken`, then re-reads `GET /v1/me/checks` for the result. Without a Vericheck key
+  locally, the mock page in the browser as before. `metro.config.js` resolves the SDK's imports from
+  the app's own node_modules (one React). Needs a development build. Development builds ask for the
+  test outcome. Not yet tried on a phone.
+- Admin Checks queue is a table (person, check, what they sent, ID check, sent, status). A row opens
+  a review panel: what they sent and the document, the person (contact, suburb, declared work rights,
+  work, bans and open flags) and all their checks with status and verification ID, then Approve (one
+  click, optional note) or Reject with a reason from `CHECK_REJECT_REASONS` (packages/shared, per
+  kind) or Other in staff's words, previewing what the person is told. After a decision it moves to
+  the next one waiting. The decision route takes `reason` (no reason counts as `other`, so a `note`
+  is needed); `rejectionMessage` builds the stored note and the email. Queue rows carry
+  `person.id_verified`.
+- Admin Listing claims work the same way: a table (salon, claimed by, ABN and whether it matches,
+  proof, sent, status), and a review panel with the claim, the listing and the claimant (as above,
+  plus the salons they already manage). Approve still asks for a passkey; Reject takes a reason
+  from `CLAIM_REJECT_REASONS` or Other (`claimRejectionMessage`); `POST /admin/v1/claims/{id}/reject`
+  takes `reason`, and no reason needs a `note` as before. The person block is
+  `apps/admin/src/components/person-review.tsx`, shared by both panels. Both tables and decided
+  panels checked in the browser (2026-11-29); nothing was waiting locally, so the Approve and
+  Reject forms haven't been clicked through there (the API tests cover the decisions).
 
 ### Known issues
 - Security audit (2026-11-27): 34 findings in docs/security-audit.md. Most are fixed (its "Where it stands" lists them; migrations 0012 and 0013); what's left needs Matt's decision, a setting in Stripe, Twilio or R2, or is listed there as not done.

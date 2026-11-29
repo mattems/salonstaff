@@ -1263,6 +1263,7 @@ export function backOffice(db: Db) {
             },
             firstName: seekerProfiles.firstName,
             lastName: seekerProfiles.lastName,
+            idVerified,
           })
           .from(seekerChecks)
           .innerJoin(users, eq(users.id, seekerChecks.userId))
