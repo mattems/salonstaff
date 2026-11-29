@@ -139,9 +139,9 @@ checksRoutes.openapi(
           .max(500)
           .optional()
           .openapi({ example: "salonstaff://verify-complete" }),
-        testOutcome: z.enum(["approved", "rejected", "retry"]).optional().openapi({
+        testOutcome: z.enum(["approved", "rejected", "retry", "real"]).optional().openapi({
           description:
-            "With a Vericheck test key only (locally): how the check ends. `retry` asks for one more attempt, then approves.",
+            "With a Vericheck test key only (locally): how the check ends. `retry` asks for one more attempt, then approves. `real` runs Vericheck's real checks on the photos and the result is theirs (still a test session).",
         }),
       }),
     ),
@@ -184,8 +184,11 @@ checksRoutes.openapi(
         errors: [{ path: "testOutcome", message: "Only with a test key" }],
       });
     }
-    // Each one is a paid check at the provider.
-    if ((await checks(db).identityStartedToday(session.user.id)) >= LIMITS.identityChecksPerDay) {
+    // Each one is a paid check at the provider. Locally there's no limit: test checks cost nothing.
+    if (
+      !isLocal(c.env) &&
+      (await checks(db).identityStartedToday(session.user.id)) >= LIMITS.identityChecksPerDay
+    ) {
       throw new ApiError("rate_limited", {
         detail: `You can start up to ${LIMITS.identityChecksPerDay} ID checks a day`,
         hint: "Try again tomorrow, or contact support if something keeps going wrong.",

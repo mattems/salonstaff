@@ -2776,10 +2776,10 @@ export interface paths {
             /** @example salonstaff://verify-complete */
             returnUrl?: string;
             /**
-             * @description With a Vericheck test key only (locally): how the check ends. `retry` asks for one more attempt, then approves.
+             * @description With a Vericheck test key only (locally): how the check ends. `retry` asks for one more attempt, then approves. `real` runs Vericheck's real checks on the photos and the result is theirs (still a test session).
              * @enum {string}
              */
-            testOutcome?: "approved" | "rejected" | "retry";
+            testOutcome?: "approved" | "rejected" | "retry" | "real";
           };
         };
       };

@@ -2,7 +2,7 @@
  * The ID check with Vericheck (D-25), against a fake of its test mode (vericheck-fake.ts): the
  * SDK's real requests, receipts signed with a real key, webhooks signed with a real secret.
  */
-import { encodeId } from "@salonstaff/shared";
+import { encodeId, LIMITS } from "@salonstaff/shared";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import type { Env } from "../src/env";
@@ -165,6 +165,27 @@ describe("the ID check with Vericheck", () => {
     const approved = sent(await fake.finish(sessionId as string, { name: sam.idName }));
     expect((await deliver(approved)).status).toBe(204);
     expect(await verification(sam)).toMatchObject({ identity: "verified", nameMatched: true });
+  });
+
+  it('passes test_outcome "real" through, and its approval verifies them', async () => {
+    const { fake, deliver, seeker, start, verification } = await setup();
+    const sam = await seeker();
+    const started = await start(sam, { testOutcome: "real" });
+    expect(started.status).toBe(200);
+    expect(fake.created.at(-1)?.test_outcome).toBe("real");
+    const approved = sent(
+      await fake.finish(started.body.sessionId as string, { name: sam.idName }),
+    );
+    expect((await deliver(approved)).status).toBe(204);
+    expect(await verification(sam)).toMatchObject({ identity: "verified", nameMatched: true });
+  });
+
+  it("has no daily limit on starting checks locally", async () => {
+    const { seeker, start } = await setup();
+    const sam = await seeker();
+    for (let i = 0; i < LIMITS.identityChecksPerDay + 2; i++) {
+      expect((await start(sam)).status).toBe(200);
+    }
   });
 
   it("fails a session that expired unused", async () => {
