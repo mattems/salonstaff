@@ -1,5 +1,5 @@
 /**
- * The local stand-ins for Stripe Identity and Stripe Checkout. They exist only when the API is
+ * The local stand-ins for the ID check (without a Vericheck key) and Stripe Checkout. They exist only when the API is
  * the local one (`ENVIRONMENT=local`); anywhere else they're a 404.
  */
 import { Button } from "@salonstaff/ui/components/button";

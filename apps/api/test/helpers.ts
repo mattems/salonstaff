@@ -31,7 +31,10 @@ export const NO_OUTSIDE_SERVICES = {
   RESEND_API_KEY: undefined,
   APNS_KEY_ID: undefined,
   APNS_PRIVATE_KEY: undefined,
-  IDENTITY_PROVIDER: "mock" as const,
+  VERICHECK_KEY: undefined,
+  VERICHECK_URL: undefined,
+  VERICHECK_APP: undefined,
+  VERICHECK_WEBHOOK_SECRET: undefined,
 };
 
 /** A limiter that always allows, so a busy test file can't trip the real limits. */
@@ -45,12 +48,15 @@ export function createTestApp(
     env?: Partial<Env>;
     /** Stands in for Twilio Verify. */
     phoneVerify?: PhoneVerify;
+    /** Answers the Vericheck SDK's calls instead of the network (`fakeVericheck`). */
+    vericheckFetch?: typeof fetch;
   } = {},
 ) {
   const sent: EmailMessage[] = [];
   const app = createApp({
     ...(options.accessKeys ? { accessKeys: options.accessKeys } : {}),
     ...(options.phoneVerify ? { phoneVerify: options.phoneVerify } : {}),
+    ...(options.vericheckFetch ? { vericheckFetch: options.vericheckFetch } : {}),
     emailSender: {
       send: async (message) => {
         if (options.emailFails) throw new Error("The email provider is down");

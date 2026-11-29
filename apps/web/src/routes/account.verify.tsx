@@ -1,5 +1,5 @@
 /**
- * Verification (D-03): an identity check (Stripe Identity, or the local mock page, at the URL
+ * Verification (D-03): an identity check (Vericheck's page, or the local mock page, at the URL
  * the API returns), right to work, and qualification certificates. Only the verification IDs
  * are kept once decided.
  */

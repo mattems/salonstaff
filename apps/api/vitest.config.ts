@@ -16,7 +16,6 @@ export default defineConfig({
         bindings: {
           ENVIRONMENT: "local",
           AUTH_SECRET: "test-secret-at-least-32-characters-long",
-          IDENTITY_PROVIDER: "mock",
         },
       },
     }),

@@ -62,7 +62,9 @@ export function sentLocally(body: unknown, env: Partial<Env>): boolean {
 const withoutAccess: Partial<Env> = { ACCESS_AUD: "", ACCESS_TEAM_DOMAIN: "" };
 
 /** Requests to the admin API as a staff member, from an app of its own (e.g. with a fake Stripe). */
-export function adminCaller(options: { stripeFetch?: typeof fetch } = {}) {
+export function adminCaller(
+  options: { stripeFetch?: typeof fetch; vericheckFetch?: typeof fetch } = {},
+) {
   const { call, sent } = createTestApp({ accessKeys, ...options });
   const admin = async function admin<T = Record<string, unknown>>(
     who: { email: string },

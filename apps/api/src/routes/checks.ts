@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { type Check, checks, seeker, summarise } from "@salonstaff/db";
+import { type Check, checks, seeker, summarise, type VericheckEvent } from "@salonstaff/db";
 import { ApiError, encodeId, LIMITS, randomBase62, rightToWorkSchema } from "@salonstaff/shared";
 import type { Context } from "hono";
 import type { AppEnv } from "../env";
@@ -13,17 +13,23 @@ import {
   formBody,
   json,
   jsonBody,
-  UrlResponse,
   VerificationSchema,
 } from "../lib/schemas";
 import { idFrom, requireSeeker } from "../lib/session";
 import { deleteUploads, inspectUpload, requireUploadAllowance, storeUpload } from "../lib/storage";
-import { createIdentitySession } from "../lib/stripe";
+import {
+  IDENTITY_REQUEST,
+  requireVericheck,
+  VericheckError,
+  vericheckUnavailable,
+  verifyWebhook,
+} from "../lib/vericheck";
 import { verificationJson } from "../lib/views";
 
 /**
- * Verification checks: identity (Stripe Identity, or a mock page locally), right to work and
- * qualifications. Only the verification ID and outcome are kept once decided (D-03).
+ * Verification checks: identity (Vericheck, or a mock page locally), right to work and
+ * qualifications. Only the verification ID and outcome are kept once decided (D-03), and for a
+ * Vericheck pass its receipt and remembered person (D-25).
  */
 export const checksRoutes = createRouter();
 
@@ -65,8 +71,25 @@ async function checksJson(c: Context<AppEnv>, userId: string) {
   return { verification: verificationJson(summarise(rows)), checks: rows.map(checkJson) };
 }
 
+const IdentityStartSchema = z
+  .object({
+    url: z.string().openapi({
+      description:
+        "Send the person here: Vericheck's own capture page (or locally, without a Vericheck key, the mock page). The website uses it.",
+    }),
+    sessionId: z.string().nullable().openapi({
+      example: "ses_01kb2x8h4f7tbn3m9vz5cdr0e",
+      description: "Vericheck's session. Null for the local mock.",
+    }),
+    captureToken: z.string().nullable().openapi({
+      description:
+        "For the app's `<VericheckCapture token=…>` (@vericheck/react-native): it runs the capture screens with this. Shown only here, once; keep it in memory, never log or store it. Null for the local mock.",
+    }),
+  })
+  .openapi("IdentityCheckStarted");
+
 /**
- * Where Stripe (or the mock page) sends the person back to: the website, or the mobile app's
+ * Where Vericheck (or the mock page) sends the person back to: the website, or the mobile app's
  * own scheme. Anywhere else would make us an open redirect.
  */
 function returnUrlFor(c: Context<AppEnv>, requested: string | undefined): string {
@@ -107,7 +130,7 @@ checksRoutes.openapi(
     path: "/v1/me/checks/identity",
     summary: "Start an identity check",
     description:
-      "Returns a `url` to send the person to: Stripe Identity's pages (a government ID and a live selfie), or locally a mock page. Afterwards they come back to `returnUrl` (default: the website's /account/verify; the mobile app passes `salonstaff://verify-complete`). The result arrives by webhook: re-read GET /v1/me/checks. Needs a profile first, so the name on the ID can be compared with it.",
+      "Starts a Vericheck ID check (a passport or AU/NZ driver licence, and a selfie that must match it). The app runs it with `captureToken` and Vericheck's React Native screens; the website sends the person to `url`, Vericheck's own page, which sends them back to `returnUrl` afterwards (default: the website's /account/verify; the app passes `salonstaff://verify-complete`). The result arrives by webhook: re-read GET /v1/me/checks (`identity` becomes `verified` or `failed`). Needs a profile first, so the name on the ID can be compared with it. Locally without a Vericheck key, `url` is a mock page and the token is null.",
     tags: TAGS,
     request: jsonBody(
       z.object({
@@ -116,20 +139,26 @@ checksRoutes.openapi(
           .max(500)
           .optional()
           .openapi({ example: "salonstaff://verify-complete" }),
+        testOutcome: z.enum(["approved", "rejected", "retry"]).optional().openapi({
+          description:
+            "With a Vericheck test key only (locally): how the check ends. `retry` asks for one more attempt, then approves.",
+        }),
       }),
     ),
     responses: {
-      200: json(UrlResponse, "Where to send the person"),
+      200: json(IdentityStartSchema, "The check's session"),
       400: errors[400],
       401: errors[401],
       403: errors[403],
       409: problemResponse("Already verified, or no profile yet"),
+      429: problemResponse("Too many ID checks today"),
+      502: problemResponse("Vericheck didn't answer"),
       503: problemResponse("Identity checks aren't set up here"),
     },
   }),
   async (c) => {
     const session = await requireSeeker(c);
-    const { returnUrl } = c.req.valid("json");
+    const { returnUrl, testOutcome } = c.req.valid("json");
     const back = returnUrlFor(c, returnUrl);
     const db = await c.get("db")();
     const me = seeker(db, session.user.id);
@@ -147,11 +176,12 @@ checksRoutes.openapi(
         hint: "Nothing more is needed. Your verification ID is in GET /v1/me/checks.",
       });
     }
-    const provider = c.env.IDENTITY_PROVIDER === "stripe" ? "stripe" : "mock";
-    if (provider === "mock" && !isLocal(c.env)) {
-      throw new ApiError("not_configured", {
-        detail: "Identity checks aren't set up on this server",
-        hint: "Set IDENTITY_PROVIDER=stripe and the Stripe keys (docs/runbooks/stripe.md).",
+    const vericheck = c.env.VERICHECK_KEY || !isLocal(c.env) ? requireVericheck(c) : null;
+    if (testOutcome && !vericheck?.testMode) {
+      throw new ApiError("validation_failed", {
+        detail: "`testOutcome` works only with a Vericheck test key",
+        hint: "Leave it out, or set a vck_test_ key in VERICHECK_KEY locally.",
+        errors: [{ path: "testOutcome", message: "Only with a test key" }],
       });
     }
     // Each one is a paid check at the provider.
@@ -161,23 +191,147 @@ checksRoutes.openapi(
         hint: "Try again tomorrow, or contact support if something keeps going wrong.",
       });
     }
-    if (c.get("dryRun")) return c.json({ url: back }, 200);
+    if (c.get("dryRun")) return c.json({ url: back, sessionId: null, captureToken: null }, 200);
     const actor = userActor(c, session.user.id);
-    if (provider === "stripe") {
-      const started = await createIdentitySession(c.env, {
-        userId: session.user.id,
-        email: session.user.email,
-        returnUrl: back,
-      });
-      await checks(db).startIdentity(session.user.id, { provider, providerRef: started.id }, actor);
-      return c.json({ url: started.url }, 200);
+    if (vericheck) {
+      let started: Awaited<ReturnType<typeof vericheck.sessions.create>>;
+      try {
+        started = await vericheck.sessions.create({
+          // Our user ID: never an email or a name.
+          reference: session.user.id,
+          kind: "identity",
+          request: IDENTITY_REQUEST,
+          // So a selfie-only re-check works later; forgotten when the account closes.
+          remember: true,
+          redirect_url: back,
+          ...(testOutcome ? { test_outcome: testOutcome } : {}),
+        });
+      } catch (error) {
+        throw vericheckUnavailable(error);
+      }
+      if (!started.capture_url || !started.capture_token) {
+        throw vericheckUnavailable(new Error("Vericheck returned no capture link"));
+      }
+      await checks(db).startIdentity(
+        session.user.id,
+        { provider: "vericheck", providerRef: started.id },
+        actor,
+      );
+      return c.json(
+        { url: started.capture_url, sessionId: started.id, captureToken: started.capture_token },
+        200,
+      );
     }
     const ref = `mock_${randomBase62(12)}`;
-    await checks(db).startIdentity(session.user.id, { provider, providerRef: ref }, actor);
+    await checks(db).startIdentity(session.user.id, { provider: "mock", providerRef: ref }, actor);
     const url = new URL(`${c.env.APP_ORIGIN}/dev/mock-identity`);
     url.searchParams.set("ref", ref);
     if (returnUrl) url.searchParams.set("return", back);
-    return c.json({ url: url.toString() }, 200);
+    return c.json({ url: url.toString(), sessionId: null, captureToken: null }, 200);
+  },
+);
+
+checksRoutes.openapi(
+  createRoute({
+    method: "post",
+    path: "/v1/webhooks/vericheck",
+    summary: "Vericheck webhooks",
+    description:
+      "ID check results from Vericheck, signed with our endpoint's secret (Standard Webhooks: `webhook-id`, `webhook-timestamp`, `webhook-signature`). `session.approved` passes the check (its receipt is checked against Vericheck's keys first, and only the receipt and person ID are kept); `session.rejected` and `session.expired` fail it; `person.forgotten` drops the person ID. A delivery whose `webhook-id` was handled before changes nothing. For Vericheck only.",
+    tags: ["Webhooks"],
+    responses: {
+      204: { description: "Handled (or already handled)" },
+      400: problemResponse("Not signed by Vericheck, or its receipt isn't good"),
+      404: problemResponse("Vericheck webhooks aren't set up here"),
+      502: problemResponse("Vericheck's signing keys couldn't be fetched: it retries later"),
+    },
+  }),
+  async (c) => {
+    const secret = c.env.VERICHECK_WEBHOOK_SECRET;
+    const vericheck = c.get("vericheck")();
+    if (!secret || !vericheck) {
+      throw new ApiError("not_found", {
+        detail: "Vericheck webhooks aren't set up here",
+        hint: "Set VERICHECK_KEY and VERICHECK_WEBHOOK_SECRET (docs/runbooks/vericheck.md).",
+      });
+    }
+    let event: ReturnType<typeof verifyWebhook>;
+    try {
+      // The body exactly as it came: the signature is over its bytes.
+      event = verifyWebhook(await c.req.text(), c.req.raw.headers, secret);
+    } catch {
+      throw new ApiError("validation_failed", {
+        detail: "The request isn't signed by Vericheck",
+        hint: "Check VERICHECK_WEBHOOK_SECRET matches the endpoint's secret in Vericheck's admin.",
+      });
+    }
+    const local = isLocal(c.env);
+    const testEvent = "mode" in event.data && event.data.mode === "test";
+    // A test session proves nothing: deployed, it never passes anyone.
+    if (c.get("dryRun") || (testEvent && !local)) return c.body(null, 204);
+
+    let input: VericheckEvent;
+    if (event.type === "session.approved") {
+      const { data } = event;
+      let claims: Awaited<ReturnType<typeof vericheck.receipts.verifyOffline>>;
+      try {
+        claims = await vericheck.receipts.verifyOffline(data.receipt);
+      } catch (error) {
+        // jose's errors (ERR_JWS_…, ERR_JWT_…) say the receipt is bad; anything else is the keys
+        // not being fetched, which a retry can fix.
+        const code = (error as { code?: unknown }).code;
+        const badReceipt =
+          !(error instanceof VericheckError) &&
+          typeof code === "string" &&
+          code.startsWith("ERR_J");
+        if (!badReceipt) throw vericheckUnavailable(error);
+        throw new ApiError("validation_failed", {
+          detail: "The receipt isn't signed by Vericheck, or wasn't issued to us",
+          hint: "Check VERICHECK_URL and VERICHECK_APP are this app's at Vericheck.",
+        });
+      }
+      if (claims.reference !== data.reference || claims.claims.session !== data.session_id) {
+        throw new ApiError("validation_failed", {
+          detail: "The receipt is for another session",
+          hint: "Vericheck sent a receipt that doesn't match the event: nothing was changed.",
+        });
+      }
+      input = {
+        type: event.type,
+        sessionId: data.session_id,
+        reference: data.reference,
+        receipt: data.receipt,
+        personId: data.person_id,
+        idName: {
+          firstName: claims.claims.name?.given_names ?? null,
+          lastName: claims.claims.name?.family_name ?? null,
+        },
+      };
+    } else if (event.type === "session.rejected" || event.type === "session.expired") {
+      input = {
+        type: event.type,
+        sessionId: event.data.session_id,
+        reference: event.data.reference,
+      };
+    } else if (event.type === "person.forgotten") {
+      input = { type: event.type, personId: event.data.person_id };
+    } else {
+      input = { type: event.type };
+    }
+    const result = await checks(await c.get("db")()).applyVericheckEvent(event.id, input, {
+      type: "system",
+      requestId: c.get("requestId"),
+    });
+    console.log(
+      JSON.stringify({
+        level: "info",
+        event: "vericheck_webhook",
+        type: event.type,
+        delivery: event.id,
+        outcome: result.outcome,
+      }),
+    );
+    return c.body(null, 204);
   },
 );
 

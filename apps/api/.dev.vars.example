@@ -2,7 +2,8 @@
 # .dev.vars is ignored by git, so a real value put there can never be committed.
 # Deployed, each secret is set with `wrangler secret put <NAME> --env production`.
 
-# Turns on what exists only locally (dev login, the staff picker, mock identity check and checkout).
+# Turns on what exists only locally (dev login, the staff picker, mock identity check and checkout,
+# Vericheck test keys).
 ENVIRONMENT=local
 AUTH_SECRET=local-only-secret-not-for-production-1234567890
 # Mailpit's HTTP API: every email, and every SMS code, lands at http://localhost:8036
@@ -32,6 +33,13 @@ TWILIO_LOCAL_ALLOW=
 # Only for texts that aren't codes (notices), and calls without Verify.
 TWILIO_FROM=
 TWILIO_VOICE_FROM=
+
+# Vericheck, the ID check (docs/runbooks/vericheck.md): a vck_test_ key and the webhook secret from
+# Vericheck's admin (http://localhost:5180). Without a key, a mock ID check page stands in.
+# VERICHECK_KEY=
+# VERICHECK_URL=http://localhost:8970
+# VERICHECK_APP=
+# VERICHECK_WEBHOOK_SECRET=
 
 # Billing stays off (mock checkout) until these are a Stripe sandbox's keys and BILLING=on.
 # BILLING=

@@ -6,7 +6,7 @@ import { lt } from "drizzle-orm";
 import { checks } from "./checks";
 import { codeLimits } from "./code-limits";
 import type { Db } from "./index";
-import { idempotencyKeys, salonInvites, sessions, verifications } from "./schema";
+import { idempotencyKeys, salonInvites, sessions, verifications, webhookEvents } from "./schema";
 
 /** How long a check may wait for staff before its evidence is deleted anyway (D-03). */
 export const EVIDENCE_RETENTION_DAYS = 30;
@@ -35,6 +35,16 @@ export function housekeeping(db: Db) {
         }),
       ]);
       return { codes: codes.length, sessions: ended.length, invites: invites.length };
+    },
+
+    /** Handled webhook IDs older than 30 days: no sender retries that long. */
+    async dropOldWebhookEvents(days = 30): Promise<number> {
+      const cutoff = new Date(Date.now() - days * 24 * 60 * 60_000);
+      const rows = await db
+        .delete(webhookEvents)
+        .where(lt(webhookEvents.createdAt, cutoff))
+        .returning({ id: webhookEvents.eventId });
+      return rows.length;
     },
 
     /** Stored answers for idempotent retries last a day. */

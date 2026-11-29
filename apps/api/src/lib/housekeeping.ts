@@ -12,6 +12,7 @@ export async function housekeeping(db: Db, env: Env): Promise<void> {
   await deleteUploads(env, "private", evidenceKeys);
   const idempotencyKeys = await work.dropExpiredIdempotencyKeys();
   const codeRequests = await work.dropOldCodeRequests();
+  const webhookEvents = await work.dropOldWebhookEvents();
   const expired = await work.dropExpired();
   const photosCleaned = await cleanStoredPhotos(env);
   console.log(
@@ -22,6 +23,7 @@ export async function housekeeping(db: Db, env: Env): Promise<void> {
       files_deleted: evidenceKeys.length,
       idempotency_keys_dropped: idempotencyKeys,
       code_requests_dropped: codeRequests,
+      webhook_events_dropped: webhookEvents,
       codes_expired: expired.codes,
       sessions_expired: expired.sessions,
       invites_expired: expired.invites,

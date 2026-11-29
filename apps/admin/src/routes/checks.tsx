@@ -143,7 +143,7 @@ export function ChecksPage() {
     <>
       <PageHeader
         title="Checks"
-        description="Right-to-work and qualification checks waiting for a decision. ID checks are automatic (Stripe Identity)."
+        description="Right-to-work and qualification checks waiting for a decision. ID checks are automatic (Vericheck)."
       >
         <Button
           variant="outline"

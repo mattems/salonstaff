@@ -120,6 +120,13 @@
       "when": 1795832588842,
       "tag": "0016_claim_code_service",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795916080747,
+      "tag": "0017_vericheck_identity",
+      "breakpoints": true
     }
   ]
 }

@@ -1332,15 +1332,24 @@
           "decidedAt"
         ]
       },
-      "RedirectUrl": {
+      "IdentityCheckStarted": {
         "type": "object",
         "properties": {
           "url": {
             "type": "string",
-            "description": "Send the person here."
+            "description": "Send the person here: Vericheck's own capture page (or locally, without a Vericheck key, the mock page). The website uses it."
+          },
+          "sessionId": {
+            "type": ["string", "null"],
+            "example": "ses_01kb2x8h4f7tbn3m9vz5cdr0e",
+            "description": "Vericheck's session. Null for the local mock."
+          },
+          "captureToken": {
+            "type": ["string", "null"],
+            "description": "For the app's `<VericheckCapture token=…>` (@vericheck/react-native): it runs the capture screens with this. Shown only here, once; keep it in memory, never log or store it. Null for the local mock."
           }
         },
-        "required": ["url"]
+        "required": ["url", "sessionId", "captureToken"]
       },
       "JobSearch": {
         "allOf": [
@@ -3874,6 +3883,16 @@
           "payments"
         ]
       },
+      "RedirectUrl": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Send the person here."
+          }
+        },
+        "required": ["url"]
+      },
       "Checkout": {
         "type": "object",
         "properties": {
@@ -4038,7 +4057,7 @@
       },
       "delete": {
         "summary": "Delete your account",
-        "description": "Permanently deletes your account, profile, pictures, applications and checks, and signs you out everywhere. A salon you created is deleted with its jobs; a directory listing you claimed goes back to being unclaimed. Either way its Salon Plan is cancelled. This can't be undone.",
+        "description": "Permanently deletes your account, profile, pictures, applications and checks, and signs you out everywhere. Vericheck forgets your ID check (your face template there is deleted). A salon you created is deleted with its jobs; a directory listing you claimed goes back to being unclaimed. Either way its Salon Plan is cancelled. This can't be undone.",
         "tags": ["Me"],
         "responses": {
           "200": {
@@ -6524,7 +6543,7 @@
     "/v1/me/checks/identity": {
       "post": {
         "summary": "Start an identity check",
-        "description": "Returns a `url` to send the person to: Stripe Identity's pages (a government ID and a live selfie), or locally a mock page. Afterwards they come back to `returnUrl` (default: the website's /account/verify; the mobile app passes `salonstaff://verify-complete`). The result arrives by webhook: re-read GET /v1/me/checks. Needs a profile first, so the name on the ID can be compared with it.",
+        "description": "Starts a Vericheck ID check (a passport or AU/NZ driver licence, and a selfie that must match it). The app runs it with `captureToken` and Vericheck's React Native screens; the website sends the person to `url`, Vericheck's own page, which sends them back to `returnUrl` afterwards (default: the website's /account/verify; the app passes `salonstaff://verify-complete`). The result arrives by webhook: re-read GET /v1/me/checks (`identity` becomes `verified` or `failed`). Needs a profile first, so the name on the ID can be compared with it. Locally without a Vericheck key, `url` is a mock page and the token is null.",
         "tags": ["Verification"],
         "requestBody": {
           "required": true,
@@ -6537,6 +6556,11 @@
                     "type": "string",
                     "maxLength": 500,
                     "example": "salonstaff://verify-complete"
+                  },
+                  "testOutcome": {
+                    "type": "string",
+                    "enum": ["approved", "rejected", "retry"],
+                    "description": "With a Vericheck test key only (locally): how the check ends. `retry` asks for one more attempt, then approves."
                   }
                 }
               }
@@ -6545,11 +6569,11 @@
         },
         "responses": {
           "200": {
-            "description": "Where to send the person",
+            "description": "The check's session",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RedirectUrl"
+                  "$ref": "#/components/schemas/IdentityCheckStarted"
                 }
               }
             }
@@ -6594,8 +6618,70 @@
               }
             }
           },
+          "429": {
+            "description": "Too many ID checks today",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Vericheck didn't answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "503": {
             "description": "Identity checks aren't set up here",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/webhooks/vericheck": {
+      "post": {
+        "summary": "Vericheck webhooks",
+        "description": "ID check results from Vericheck, signed with our endpoint's secret (Standard Webhooks: `webhook-id`, `webhook-timestamp`, `webhook-signature`). `session.approved` passes the check (its receipt is checked against Vericheck's keys first, and only the receipt and person ID are kept); `session.rejected` and `session.expired` fail it; `person.forgotten` drops the person ID. A delivery whose `webhook-id` was handled before changes nothing. For Vericheck only.",
+        "tags": ["Webhooks"],
+        "responses": {
+          "204": {
+            "description": "Handled (or already handled)"
+          },
+          "400": {
+            "description": "Not signed by Vericheck, or its receipt isn't good",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Vericheck webhooks aren't set up here",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Vericheck's signing keys couldn't be fetched: it retries later",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11229,7 +11315,7 @@
     "/v1/webhooks/stripe": {
       "post": {
         "summary": "Stripe webhooks",
-        "description": "Checkout payments, subscription changes and Stripe Identity results, signed with the webhook secret (`Stripe-Signature`). For Stripe only.",
+        "description": "Checkout payments and subscription changes, signed with the webhook secret (`Stripe-Signature`). For Stripe only.",
         "tags": ["Webhooks"],
         "responses": {
           "200": {
@@ -11287,7 +11373,7 @@
     "/v1/dev/identity/{ref}": {
       "post": {
         "summary": "Finish a mock identity check (local only)",
-        "description": "What Stripe Identity's webhook does deployed. `verified` passes the check with the profile's own name, so the name matches.",
+        "description": "What Vericheck's webhook does when there's a Vericheck key. Only without one: a check started with a key is Vericheck's. `verified` passes the check with the profile's own name, so the name matches.",
         "tags": ["Development"],
         "parameters": [
           {

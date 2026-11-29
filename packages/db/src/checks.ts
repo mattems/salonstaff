@@ -1,10 +1,11 @@
 /**
- * Job seekers' verification checks: identity (Stripe Identity, or a mock locally), right to work
+ * Job seekers' verification checks: identity (Vericheck, or a mock locally), right to work
  * and qualifications (reviewed by staff).
  *
  * The data rule (D-03): once a check is decided only its verification ID (`SSV-…`), outcome, date
  * and a minimal result are kept. Certificates and visa details are deleted on decision, or after
- * 30 days if nobody decides.
+ * 30 days if nobody decides. A passed Vericheck check also keeps its signed receipt and the
+ * remembered person's ID (D-25), never the name, birth date or document it read.
  */
 import {
   ApiError,
@@ -16,10 +17,17 @@ import {
   verificationLevel,
   verificationReference,
 } from "@salonstaff/shared";
-import { and, asc, count, desc, eq, gt, inArray, lt, sql } from "drizzle-orm";
-import { type Actor, recordAudit } from "./audit";
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, lt, sql } from "drizzle-orm";
+import { type Actor, type Executor, recordAudit } from "./audit";
 import type { Db } from "./index";
-import { type CheckKind, seekerChecks, seekerEducation, seekerProfiles, users } from "./schema";
+import {
+  type CheckKind,
+  seekerChecks,
+  seekerEducation,
+  seekerProfiles,
+  users,
+  webhookEvents,
+} from "./schema";
 
 export type Check = typeof seekerChecks.$inferSelect;
 
@@ -139,6 +147,94 @@ function minimalResult(check: Check): Record<string, unknown> {
     : {};
 }
 
+/** The name on the ID, compared with the profile and then forgotten. */
+export interface IdName {
+  firstName?: string | null;
+  lastName?: string | null;
+}
+
+export interface IdentityOutcome {
+  status: "verified" | "requires_input" | "failed";
+  idName?: IdName | undefined;
+  /** Vericheck's signed receipt for a pass (D-25). */
+  receipt?: string | undefined;
+  /** Vericheck's remembered person, for a pass. */
+  personId?: string | null | undefined;
+}
+
+/** What a Vericheck webhook says, once its signature (and an approval's receipt) is checked. */
+export type VericheckEvent =
+  | {
+      type: "session.approved";
+      sessionId: string;
+      /** Our user ID, as given when the session was made. */
+      reference: string;
+      receipt: string;
+      personId: string | null;
+      idName: IdName;
+    }
+  | { type: "session.rejected" | "session.expired"; sessionId: string; reference: string }
+  | { type: "person.forgotten"; personId: string }
+  | { type: string };
+
+/** What a webhook delivery did. `duplicate`: its ID was handled before, so nothing changed. */
+export type VericheckEventResult =
+  | { outcome: "duplicate" | "ignored" }
+  | { outcome: "updated"; check: Check | null }
+  | { outcome: "forgotten"; checks: number };
+
+/**
+ * Records the provider's answer. The name on the ID is compared with the profile here and then
+ * forgotten: only whether it matched is kept. A pass gets its verification ID.
+ */
+async function completeIdentityIn(
+  tx: Executor,
+  providerRef: string,
+  outcome: IdentityOutcome,
+  actor: Actor,
+): Promise<Check | null> {
+  const [row] = await tx
+    .select()
+    .from(seekerChecks)
+    .where(and(eq(seekerChecks.providerRef, providerRef), eq(seekerChecks.kind, "identity")))
+    .for("update");
+  // A pass is final: a late "requires input" for the same session changes nothing.
+  if (!row || row.status === "verified") return row ?? null;
+  const verified = outcome.status === "verified";
+  let nameMatched = false;
+  if (verified && outcome.idName) {
+    const [profile] = await tx
+      .select({ firstName: seekerProfiles.firstName, lastName: seekerProfiles.lastName })
+      .from(seekerProfiles)
+      .where(eq(seekerProfiles.userId, row.userId));
+    nameMatched = profile ? nameMatches(profile, outcome.idName) : false;
+  }
+  const decided = outcome.status !== "requires_input";
+  const [updated] = await tx
+    .update(seekerChecks)
+    .set({
+      status: outcome.status,
+      reference: verified ? (row.reference ?? verificationReference()) : row.reference,
+      result: verified ? { nameMatched } : {},
+      receipt: verified ? (outcome.receipt ?? null) : null,
+      personId: verified ? (outcome.personId ?? null) : null,
+      decidedAt: decided ? new Date() : null,
+    })
+    .where(eq(seekerChecks.id, row.id))
+    .returning();
+  await recordAudit(tx, actor, {
+    action: `check.${outcome.status}`,
+    targetType: "check",
+    targetId: row.id,
+    before: { status: row.status },
+    after: {
+      status: outcome.status,
+      ...(verified ? { nameMatched, remembered: Boolean(outcome.personId) } : {}),
+    },
+  });
+  return updated ?? null;
+}
+
 export interface ReviewOutcome {
   check: Check;
   /** Files in the PRIVATE bucket the caller must now delete. */
@@ -199,10 +295,10 @@ export function checks(db: Db) {
       return row?.n ?? 0;
     },
 
-    /** Records a new identity check, started with the provider (`stripe`, or `mock` locally). */
+    /** Records a new identity check, started with the provider (`vericheck`, or `mock` locally). */
     async startIdentity(
       userId: string,
-      input: { provider: "stripe" | "mock"; providerRef: string },
+      input: { provider: "vericheck" | "mock"; providerRef: string },
       actor: Actor,
     ): Promise<Check> {
       return db.transaction(async (tx) => {
@@ -226,55 +322,83 @@ export function checks(db: Db) {
       });
     },
 
-    /**
-     * Records the provider's answer. The name on the ID is compared with the profile here and
-     * then forgotten: only whether it matched is kept. A pass gets its verification ID.
-     */
+    /** Records the provider's answer (the mock's, locally). */
     async completeIdentity(
       providerRef: string,
-      outcome: {
-        status: "verified" | "requires_input" | "failed";
-        idName?: { firstName?: string | null; lastName?: string | null } | undefined;
-      },
+      outcome: IdentityOutcome,
       actor: Actor,
     ): Promise<Check | null> {
-      return db.transaction(async (tx) => {
-        const [row] = await tx
-          .select()
-          .from(seekerChecks)
-          .where(and(eq(seekerChecks.providerRef, providerRef), eq(seekerChecks.kind, "identity")))
-          .for("update");
-        // A pass is final: a late "requires input" for the same session changes nothing.
-        if (!row || row.status === "verified") return row ?? null;
-        const verified = outcome.status === "verified";
-        let nameMatched = false;
-        if (verified && outcome.idName) {
-          const [profile] = await tx
-            .select({ firstName: seekerProfiles.firstName, lastName: seekerProfiles.lastName })
-            .from(seekerProfiles)
-            .where(eq(seekerProfiles.userId, row.userId));
-          nameMatched = profile ? nameMatches(profile, outcome.idName) : false;
+      return db.transaction((tx) => completeIdentityIn(tx, providerRef, outcome, actor));
+    },
+
+    /**
+     * Applies a Vericheck webhook, once: the delivery's ID is recorded in the same transaction,
+     * so a retry of one already handled changes nothing. An event for a session we didn't start,
+     * or for someone else (`reference` isn't the check's person), is ignored.
+     */
+    async applyVericheckEvent(
+      deliveryId: string,
+      event: VericheckEvent,
+      actor: Actor,
+    ): Promise<VericheckEventResult> {
+      return db.transaction(async (tx): Promise<VericheckEventResult> => {
+        const [first] = await tx
+          .insert(webhookEvents)
+          .values({ source: "vericheck", eventId: deliveryId, type: event.type })
+          .onConflictDoNothing()
+          .returning({ eventId: webhookEvents.eventId });
+        if (!first) return { outcome: "duplicate" };
+
+        if (event.type === "person.forgotten" && "personId" in event) {
+          // Their face template is gone at Vericheck: a selfie-only re-check can't be done now.
+          const cleared = await tx
+            .update(seekerChecks)
+            .set({ personId: null })
+            .where(eq(seekerChecks.personId, event.personId))
+            .returning({ id: seekerChecks.id });
+          for (const row of cleared) {
+            await recordAudit(tx, actor, {
+              action: "check.person_forgotten",
+              targetType: "check",
+              targetId: row.id,
+            });
+          }
+          return { outcome: "forgotten", checks: cleared.length };
         }
-        const decided = outcome.status !== "requires_input";
-        const [updated] = await tx
-          .update(seekerChecks)
-          .set({
-            status: outcome.status,
-            reference: verified ? (row.reference ?? verificationReference()) : row.reference,
-            result: verified ? { nameMatched } : {},
-            decidedAt: decided ? new Date() : null,
-          })
-          .where(eq(seekerChecks.id, row.id))
-          .returning();
-        await recordAudit(tx, actor, {
-          action: `check.${outcome.status}`,
-          targetType: "check",
-          targetId: row.id,
-          before: { status: row.status },
-          after: { status: outcome.status, ...(verified ? { nameMatched } : {}) },
-        });
-        return updated ?? null;
+
+        if (!("sessionId" in event)) return { outcome: "ignored" };
+        const [row] = await tx
+          .select({ userId: seekerChecks.userId, provider: seekerChecks.provider })
+          .from(seekerChecks)
+          .where(
+            and(eq(seekerChecks.providerRef, event.sessionId), eq(seekerChecks.kind, "identity")),
+          );
+        if (row?.provider !== "vericheck" || row.userId !== event.reference) {
+          return { outcome: "ignored" };
+        }
+        const outcome: IdentityOutcome =
+          event.type === "session.approved" && "receipt" in event
+            ? {
+                status: "verified",
+                idName: event.idName,
+                receipt: event.receipt,
+                personId: event.personId,
+              }
+            : { status: "failed" };
+        return {
+          outcome: "updated",
+          check: await completeIdentityIn(tx, event.sessionId, outcome, actor),
+        };
       });
+    },
+
+    /** The people Vericheck remembers for this person: forgotten when their account closes. */
+    async rememberedPeople(userId: string): Promise<string[]> {
+      const rows = await db
+        .selectDistinct({ personId: seekerChecks.personId })
+        .from(seekerChecks)
+        .where(and(eq(seekerChecks.userId, userId), isNotNull(seekerChecks.personId)));
+      return rows.flatMap((r) => (r.personId ? [r.personId] : []));
     },
 
     /** Right to work, checked by staff (VEVO for visas). Visa details are kept only until then. */

@@ -94,7 +94,7 @@ admin.openapi(
     path: CHECKS,
     summary: "Checks for staff to decide",
     description:
-      "Right-to-work and qualification checks. `pending` (the default): waiting for a decision, oldest first. `all`: every one, newest first. Identity checks are decided by Stripe Identity and aren't here.",
+      "Right-to-work and qualification checks. `pending` (the default): waiting for a decision, oldest first. `all`: every one, newest first. Identity checks are decided by Vericheck and aren't here.",
     tags: ["Admin"],
     request: {
       query: PaginationQuery.extend({ status: z.enum(["pending", "all"]).default("pending") }),

@@ -9,7 +9,7 @@ interface MockSearch {
   return?: string | undefined;
 }
 
-/** Local only: stands in for Stripe Identity's pages. */
+/** Local only: stands in for Vericheck's page when there's no Vericheck key. */
 export const Route = createFileRoute("/dev/mock-identity")({
   validateSearch: (search: Record<string, unknown>): MockSearch => ({
     ref: typeof search.ref === "string" ? search.ref : undefined,
@@ -43,7 +43,7 @@ function MockIdentity() {
   return (
     <MockPage
       title="Mock identity check"
-      description={`Local stand-in for Stripe Identity (reference ${ref ?? "missing"}). Pass gives the check the profile's own name.`}
+      description={`Local stand-in for the ID check (reference ${ref ?? "missing"}). Pass gives the check the profile's own name.`}
       choices={[
         { label: "Pass", primary: true, run: finish("verified") },
         { label: "Fail", run: finish("failed") },
