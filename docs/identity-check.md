@@ -48,7 +48,7 @@ Errors (problem details with `code` and `hint`):
 | 400 | `validation_failed` | A `returnUrl` elsewhere, or `testOutcome` without a test key |
 | 401 / 403 | | Not signed in, or not a job seeker |
 | 409 | `conflict` | No profile yet (save it first: the name is compared), or already verified |
-| 429 | `rate_limited` | More than 3 started in 24 hours |
+| 429 | `rate_limited` | More than 3 started in 24 hours (deployed only: locally there's no limit) |
 | 502 | `upstream_unavailable` | Vericheck didn't answer: try again |
 | 503 | `not_configured` | No Vericheck here (or a test key deployed) |
 

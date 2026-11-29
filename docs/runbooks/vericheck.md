@@ -24,7 +24,7 @@ in [identity-check.md](../identity-check.md).
    `rejected`, or `retry` (one more attempt, then approved), and no real checks run; or `real`,
    which runs Vericheck's real checks on the photos and takes their result (still a test session,
    so the same key, webhook and forgetting work). The app's development builds ask which before
-   each check.
+   each check. Locally there's no limit on how many checks a day (deployed: 3).
 
 ## The app (native screens)
 The app shows Vericheck's own screens (`@vericheck/react-native`, on expo-camera), so it needs a
