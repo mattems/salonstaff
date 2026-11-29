@@ -22,7 +22,7 @@ Request (JSON, all optional):
 | Field | |
 |---|---|
 | `returnUrl` | Where Vericheck's hosted page sends them afterwards. The app passes `salonstaff://verify-complete`; the website defaults to `/account/verify`. Only the website or the app's scheme. |
-| `testOutcome` | Locally with a test key only: `approved` (default), `rejected` or `retry`. |
+| `testOutcome` | Locally with a test key only: `approved` (default), `rejected`, `retry` (one more attempt, then approved), or `real`: Vericheck's real checks run on the photos and the result is theirs (still a test session). |
 
 `200`:
 

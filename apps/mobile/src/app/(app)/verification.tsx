@@ -141,7 +141,8 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * Development builds only: how the check should end. The API's Vericheck test key passes every
- * photo and lets the app choose (`undefined` is its default, approved). `null`: they cancelled.
+ * photo and lets the app choose (`undefined` is its default, approved), or runs Vericheck's real
+ * checks on the photos (`real`, still a test session). `null`: they cancelled.
  */
 function chooseTestOutcome(): Promise<IdentityTestOutcome | undefined | null> {
   return new Promise((resolve) => {
@@ -152,6 +153,7 @@ function chooseTestOutcome(): Promise<IdentityTestOutcome | undefined | null> {
         { text: 'Approved', onPress: () => resolve(undefined) },
         { text: 'Rejected', onPress: () => resolve('rejected') },
         { text: 'Retry once, then approved', onPress: () => resolve('retry') },
+        { text: 'Real check', onPress: () => resolve('real') },
         { text: 'Cancel', style: 'cancel', onPress: () => resolve(null) },
       ],
       { cancelable: true, onDismiss: () => resolve(null) },

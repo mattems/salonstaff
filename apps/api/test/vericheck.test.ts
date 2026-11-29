@@ -167,6 +167,19 @@ describe("the ID check with Vericheck", () => {
     expect(await verification(sam)).toMatchObject({ identity: "verified", nameMatched: true });
   });
 
+  it('passes test_outcome "real" through, and its approval verifies them', async () => {
+    const { fake, deliver, seeker, start, verification } = await setup();
+    const sam = await seeker();
+    const started = await start(sam, { testOutcome: "real" });
+    expect(started.status).toBe(200);
+    expect(fake.created.at(-1)?.test_outcome).toBe("real");
+    const approved = sent(
+      await fake.finish(started.body.sessionId as string, { name: sam.idName }),
+    );
+    expect((await deliver(approved)).status).toBe(204);
+    expect(await verification(sam)).toMatchObject({ identity: "verified", nameMatched: true });
+  });
+
   it("fails a session that expired unused", async () => {
     const { fake, deliver, seeker, start, verification } = await setup();
     const sam = await seeker();

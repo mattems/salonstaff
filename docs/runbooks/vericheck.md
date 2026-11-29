@@ -21,8 +21,10 @@ in [identity-check.md](../identity-check.md).
    ```
    `bun dev` picks them up when the API restarts. Without `VERICHECK_KEY` the mock page stands in.
 5. With a test key, `POST /v1/me/checks/identity` takes `testOutcome`: `approved` (default),
-   `rejected`, or `retry` (one more attempt, then approved). No real checks run. The app's
-   development builds ask which before each check.
+   `rejected`, or `retry` (one more attempt, then approved), and no real checks run; or `real`,
+   which runs Vericheck's real checks on the photos and takes their result (still a test session,
+   so the same key, webhook and forgetting work). The app's development builds ask which before
+   each check.
 
 ## The app (native screens)
 The app shows Vericheck's own screens (`@vericheck/react-native`, on expo-camera), so it needs a

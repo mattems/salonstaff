@@ -16,7 +16,8 @@ interface FakeSession {
   request: Record<string, unknown>;
   remember: boolean;
   redirect_url: string | undefined;
-  test_outcome: "approved" | "rejected" | "retry";
+  /** `real`: Vericheck runs its real checks on the photos. Here they pass. */
+  test_outcome: "approved" | "rejected" | "retry" | "real";
   attempts: number;
 }
 
