@@ -81,7 +81,7 @@ export interface Env {
    * Never leaves the API. Without it, a mock ID check stands in locally, and deployed none can start.
    */
   VERICHECK_KEY?: string;
-  /** Where Vericheck's API is. Default http://localhost:8970 (its local API). */
+  /** Where Vericheck's API is. Default http://localhost:37402 (its local API). */
   VERICHECK_URL?: string;
   /** Our app at Vericheck (`svc_…`): receipts are checked to have been issued to it. */
   VERICHECK_APP?: string;

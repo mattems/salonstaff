@@ -1,17 +1,20 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
+import { type CaptureResult, VericheckCapture } from '@vericheck/react-native';
 import * as WebBrowser from 'expo-web-browser';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
@@ -30,11 +33,12 @@ import {
   errorMessage,
   type Checks,
   type Education,
+  type IdentityTestOutcome,
   type RightToWorkInput,
   type VerificationStatus,
 } from '@/lib/api';
 import { useAuth, useUser } from '@/lib/auth';
-import { VERIFY_RETURN_URL } from '@/lib/config';
+import { VERIFY_RETURN_URL, vericheckCaptureBase } from '@/lib/config';
 import { VERIFICATION_STATUS_LABELS } from '@/lib/format';
 
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
@@ -104,6 +108,7 @@ export default function VerificationScreen() {
         <IdentityStep
           status={data.verification.identity}
           hasProfile={hasProfile}
+          onUpdated={update}
           onDone={async () => {
             await reload();
             await refreshMe();
@@ -126,24 +131,72 @@ export default function VerificationScreen() {
 
 // ---------- (a) Identity ----------
 
+/** Behind Vericheck's screens, which always use Vericheck's own colours. */
+const CAPTURE_BACKGROUND = '#f6f7f9';
+/** The webhook can take a moment: re-read the checks this often, this many times. */
+const RESULT_POLL_MS = 2000;
+const RESULT_POLLS = 5;
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Development builds only: how the check should end. The API's Vericheck test key passes every
+ * photo and lets the app choose (`undefined` is its default, approved). `null`: they cancelled.
+ */
+function chooseTestOutcome(): Promise<IdentityTestOutcome | undefined | null> {
+  return new Promise((resolve) => {
+    Alert.alert(
+      'Test outcome',
+      'Development build: how should this check end? (Needs the API’s Vericheck test key.)',
+      [
+        { text: 'Approved', onPress: () => resolve(undefined) },
+        { text: 'Rejected', onPress: () => resolve('rejected') },
+        { text: 'Retry once, then approved', onPress: () => resolve('retry') },
+        { text: 'Cancel', style: 'cancel', onPress: () => resolve(null) },
+      ],
+      { cancelable: true, onDismiss: () => resolve(null) },
+    );
+  });
+}
+
 function IdentityStep({
   status,
   hasProfile,
+  onUpdated,
   onDone,
 }: {
   status: VerificationStatus;
   hasProfile: boolean;
+  onUpdated: (checks: Checks) => void;
   onDone: () => Promise<void>;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // This attempt's capture session. The token lives here only: never in route params, storage or
+  // logs. Another try starts a new check.
+  const [capture, setCapture] = useState<{ baseUrl: string; token: string } | null>(null);
+  // They left Vericheck's screens part way: the check stays pending on the server until that
+  // session expires, but they can start again.
+  const [left, setLeft] = useState(false);
 
   async function start() {
     setError(null);
+    let testOutcome: IdentityTestOutcome | undefined;
+    if (__DEV__) {
+      const chosen = await chooseTestOutcome();
+      if (chosen === null) return;
+      testOutcome = chosen;
+    }
     setBusy(true);
     try {
-      const { url } = await api.startIdentity(VERIFY_RETURN_URL);
+      const { url, captureToken } = await api.startIdentity(VERIFY_RETURN_URL, testOutcome);
+      if (captureToken) {
+        setCapture({ baseUrl: vericheckCaptureBase(url), token: captureToken });
+        return;
+      }
+      // No Vericheck here (locally without a key): the mock page, in the browser.
       await WebBrowser.openAuthSessionAsync(url, VERIFY_RETURN_URL);
       // Whatever the browser result, the server is the source of truth.
       await onDone();
@@ -154,10 +207,37 @@ function IdentityStep({
     }
   }
 
+  /**
+   * Vericheck's screens are done. What they say isn't the result (the app isn't trusted with it):
+   * the server's answer is, once the webhook has arrived.
+   */
+  async function finished({ outcome }: CaptureResult) {
+    setCapture(null);
+    if (outcome === 'cancelled') {
+      setLeft(true);
+      return;
+    }
+    setLeft(false);
+    setChecking(true);
+    try {
+      for (let i = 0; i < RESULT_POLLS; i++) {
+        if (i > 0) await wait(RESULT_POLL_MS);
+        const checks = await api.checks();
+        onUpdated(checks);
+        if (checks.verification.identity !== 'pending') break;
+      }
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  const canStart = status !== 'verified' && (status !== 'pending' || left);
   const label =
     status === 'failed'
       ? 'Try again'
-      : status === 'requires_input'
+      : status === 'requires_input' || left
         ? 'Continue verification'
         : 'Verify my identity';
 
@@ -170,16 +250,20 @@ function IdentityStep({
       description={
         status === 'verified'
           ? 'Your ID has been verified. Salons see your “ID verified” badge.'
-          : status === 'pending'
-            ? 'We’re reviewing your ID. This usually takes a few minutes.'
-            : status === 'expired'
-              ? 'Your name changed after your ID was checked, so verify it again with the ID in your new name.'
-              : 'Scan your driver licence or passport and take a quick selfie. Takes about 2 minutes.'
+          : checking
+            ? 'Getting your result…'
+            : left
+              ? 'You left the ID check before it finished. Start again whenever you’re ready.'
+              : status === 'pending'
+                ? 'We’re reviewing your ID. This usually takes a few minutes.'
+                : status === 'expired'
+                  ? 'Your name changed after your ID was checked, so verify it again with the ID in your new name.'
+                  : 'Scan your driver licence or passport and take a quick selfie. Takes about 2 minutes.'
       }>
       <ErrorBanner message={error} />
-      {status === 'pending' ? (
-        <Button title="Check status" variant="outline" onPress={onDone} />
-      ) : status !== 'verified' && !hasProfile ? (
+      {checking ? (
+        <Button title="Getting your result" variant="outline" loading onPress={() => {}} />
+      ) : canStart && !hasProfile ? (
         <>
           <Text variant="small" color="textSecondary">
             Set up your profile first: we check the name on your ID against it.
@@ -190,9 +274,27 @@ function IdentityStep({
             onPress={() => router.push('/edit-profile')}
           />
         </>
-      ) : status !== 'verified' ? (
+      ) : canStart ? (
         <Button title={label} icon="shield" loading={busy} onPress={start} />
+      ) : status === 'pending' ? (
+        <Button title="Check status" variant="outline" onPress={onDone} />
       ) : null}
+
+      <Modal
+        visible={capture !== null}
+        animationType="slide"
+        presentationStyle="fullScreen"
+        onRequestClose={() => finished({ outcome: 'cancelled' })}>
+        {capture ? (
+          <SafeAreaView style={[styles.flex, { backgroundColor: CAPTURE_BACKGROUND }]}>
+            <VericheckCapture
+              baseUrl={capture.baseUrl}
+              token={capture.token}
+              onFinish={finished}
+            />
+          </SafeAreaView>
+        ) : null}
+      </Modal>
     </VerificationStep>
   );
 }

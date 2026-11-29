@@ -58,8 +58,16 @@
         "expo-image-picker",
         {
           "photosPermission": "Salon Staff uses your photos so you can add a profile photo and portfolio of your work.",
-          "cameraPermission": "Salon Staff uses the camera so you can take a profile photo.",
+          "cameraPermission": "Salon Staff uses the camera for profile photos, and to check your identity when you ask it to.",
           "microphonePermission": false
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Salon Staff uses the camera for profile photos, and to check your identity when you ask it to.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
         }
       ]
     ],

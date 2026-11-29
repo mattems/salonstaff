@@ -79,6 +79,13 @@ Sign in with the demo job seeker, or an email code from Mailpit on the Mac (http
 `EXPO_PUBLIC_SITE_URL` is the website, for share links and salon pages: `http://localhost:5300`
 in development (`10.0.2.2` on Android), `https://salonstaff.com.au` in release builds.
 
+`EXPO_PUBLIC_VERICHECK_CAPTURE_URL` is where Vericheck's capture API is, for the ID check's native
+screens (`.env.example`). Unset, the app uses the address of the capture link the API returns, which
+is right on the iOS simulator (`http://localhost:37402` locally) and in release builds. Set it in
+`.env.local` on the Android emulator (`http://10.0.2.2:37402`) and on your phone
+(`http://<this Mac's network address>:37404`: Vericheck's `bun dev` prints it as "App capture (React
+Native SDK, development)"). `bun run phone` / `ios:device` don't set it for you.
+
 `EXPO_PUBLIC_*` values are inlined at bundle time: restart `expo start` (with `-c`) after changing it.
 
 ### How it talks to the API
@@ -95,10 +102,26 @@ in development (`10.0.2.2` on Android), `https://salonstaff.com.au` in release b
 
 `expo-secure-store`, `expo-document-picker`, `expo-file-system` and `expo-web-browser` are in
 Expo Go. A development build (`npm run ios` / `npm run android` here, or `bun run ios:device` at the
-root for your phone) is needed for Google
-sign-in and recommended for the `salonstaff://verify-complete` deep link used by the ID check.
+root for your phone) is needed for Google sign-in and for the ID check: its screens are Vericheck's
+(`@vericheck/react-native`) on **expo-camera**, a native module, so rebuild after pulling it in.
 Push notifications also need one: Expo Go can't receive this app's pushes
 ([docs/runbooks/push-notifications.md](../../docs/runbooks/push-notifications.md)).
+
+### The ID check (Vericheck)
+
+`@vericheck/react-native` is a file dependency on `~/www/vericheck/sdks/react-native`, which ships
+TypeScript source. `metro.config.js` watches that folder and resolves its imports (`react`,
+`react-native`, `expo-camera`…) from this app's `node_modules`, never Vericheck's: two copies of
+React break hooks. The camera message is in `app.json`, the same text for `expo-camera` and
+`expo-image-picker` (iOS has one per app).
+
+Verification → **Verify my identity** starts a check (`POST /v1/me/checks/identity`) and shows
+Vericheck's screens full screen with its `captureToken`, kept only for that attempt. When they're
+done the app re-reads `GET /v1/me/checks` (every 2 seconds, up to 5 times) and shows the server's
+answer, never the screens' own. Locally without a Vericheck key the API returns the mock page, opened
+in the browser as before. Development builds first ask how a test check should end (approved,
+rejected, or one retry), which the API's test key honours. Contract: docs/identity-check.md; setup:
+docs/runbooks/vericheck.md. A real try needs a phone: the simulator has no usable camera.
 
 ## Checks
 

@@ -32,6 +32,10 @@ export type Education = Schemas['Education'];
 export type Experience = Schemas['Experience'];
 export type PortfolioItem = Schemas['PortfolioItem'];
 export type Checks = Schemas['Checks'];
+type StartIdentityBody =
+  paths['/v1/me/checks/identity']['post']['requestBody']['content']['application/json'];
+/** How a check ends with the API's Vericheck test key (locally): `approved`, `rejected`, `retry`. */
+export type IdentityTestOutcome = NonNullable<StartIdentityBody['testOutcome']>;
 export type JobFilters = NonNullable<paths['/v1/jobs']['get']['parameters']['query']>;
 export type ProfileInput = NonNullable<
   paths['/v1/me/profile']['put']['requestBody']
@@ -416,8 +420,13 @@ export const api = {
 
   // Verification checks
   checks: async () => unwrap(await client.GET('/v1/me/checks')),
-  startIdentity: async (returnUrl: string) =>
-    unwrap(await client.POST('/v1/me/checks/identity', { body: { returnUrl } })),
+  /** `testOutcome` only with the API's Vericheck test key (locally). */
+  startIdentity: async (returnUrl: string, testOutcome?: IdentityTestOutcome) =>
+    unwrap(
+      await client.POST('/v1/me/checks/identity', {
+        body: testOutcome ? { returnUrl, testOutcome } : { returnUrl },
+      }),
+    ),
   rightToWork: async (body: RightToWorkInput) =>
     unwrap(await client.POST('/v1/me/checks/right-to-work', { body })),
   /** A certificate for one of your qualifications (an education entry). */
