@@ -256,6 +256,17 @@ describe("the ID check with Vericheck", () => {
     expect((await checkRow(sessionId as string))?.status).toBe("pending");
   });
 
+  it("calls Workers' own fetch properly when given none", async () => {
+    // A closed local port: the call fails, but as a connection error, not "Illegal invocation".
+    const vericheck = vericheckFromEnv({
+      VERICHECK_KEY: TEST_KEY,
+      VERICHECK_URL: "http://127.0.0.1:9",
+    } as Env);
+    const error = await vericheck?.sessions.create({ reference: "x" }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(Error);
+    expect(String(error)).not.toMatch(/Illegal invocation/);
+  });
+
   it("drops the person ID when Vericheck forgets them", async () => {
     const { fake, deliver, seeker, start } = await setup();
     const sam = await seeker();

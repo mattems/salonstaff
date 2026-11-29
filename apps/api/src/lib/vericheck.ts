@@ -29,9 +29,7 @@ export function vericheckFromEnv(env: Env, send?: typeof fetch): Vericheck | nul
     apiKey: env.VERICHECK_KEY,
     ...(env.VERICHECK_URL ? { baseUrl: env.VERICHECK_URL } : {}),
     ...(env.VERICHECK_APP ? { serviceId: env.VERICHECK_APP } : {}),
-    // Workers' fetch throws "Illegal invocation" when called as another object's method, as the
-    // SDK would call a bare `fetch`: wrap it.
-    fetch: send ?? ((input, init) => fetch(input, init)),
+    ...(send ? { fetch: send } : {}),
   });
 }
 
