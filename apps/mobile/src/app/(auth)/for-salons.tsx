@@ -11,8 +11,8 @@ import { useTheme } from '@/hooks/use-theme';
 import { siteUrl } from '@/lib/config';
 
 const POINTS: { icon: IconName; text: string }[] = [
-  { icon: 'web', text: 'Set up your salon, team and billing, and post jobs, on salonstaff.com.au.' },
-  { icon: 'people', text: 'Then use the app to see applicants, message them and move them along.' },
+  { icon: 'web', text: 'Set up your salon and post jobs on salonstaff.com.au.' },
+  { icon: 'people', text: 'Then manage applicants and messages here.' },
 ];
 
 /**
@@ -51,9 +51,10 @@ export default function ForSalonsScreen() {
           onPress={() => void WebBrowser.openBrowserAsync(siteUrl('/employer'))}
         />
         <Button
-          title="I’m on a salon’s team: sign in"
+          title="Already on a salon team? Sign in"
           variant="ghost"
-          onPress={() => router.push('/sign-in')}
+          // Opens with the other ways to sign in already showing.
+          onPress={() => router.push({ pathname: '/sign-in', params: { other: '1' } })}
         />
       </View>
     </SafeAreaView>
@@ -62,7 +63,7 @@ export default function ForSalonsScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { flex: 1, padding: Spacing.five, paddingTop: 120, gap: Spacing.four },
+  content: { flex: 1, padding: Spacing.five, gap: Spacing.four },
   badge: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
   points: { gap: Spacing.four, marginTop: Spacing.two },
   point: { flexDirection: 'row', gap: Spacing.three, alignItems: 'flex-start' },

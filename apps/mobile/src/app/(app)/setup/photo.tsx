@@ -37,20 +37,28 @@ export default function SetupPhotoScreen() {
   return (
     <SetupScreen
       step="photo"
-      title="Add a photo of you"
-      subtitle="Profiles with a clear, friendly photo get more replies from salons."
+      title="Add a photo"
+      subtitle="Salons reply more to profiles with a photo."
       footer={
-        photoUrl ? (
-          <>
-            <Button title="Continue" onPress={() => next('photo')} />
-            <Button title="Choose a different photo" variant="ghost" loading={busy} onPress={choose} />
-          </>
-        ) : (
-          <>
-            <Button title="Choose a photo" icon="camera" loading={busy} onPress={choose} />
-            <Button title="Skip for now" variant="ghost" onPress={() => next('photo')} />
-          </>
-        )
+        <>
+          <ErrorBanner message={error} />
+          {photoUrl ? (
+            <>
+              <Button title="Continue" onPress={() => next('photo')} />
+              <Button
+                title="Choose a different photo"
+                variant="ghost"
+                loading={busy}
+                onPress={choose}
+              />
+            </>
+          ) : (
+            <>
+              <Button title="Choose a photo" icon="camera" loading={busy} onPress={choose} />
+              <Button title="Not now" variant="ghost" onPress={() => next('photo')} />
+            </>
+          )}
+        </>
       }>
       <View style={styles.photo}>
         <ProfilePhoto
@@ -60,7 +68,6 @@ export default function SetupPhotoScreen() {
           size={168}
         />
       </View>
-      <ErrorBanner message={error} />
     </SetupScreen>
   );
 }

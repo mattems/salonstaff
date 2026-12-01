@@ -13,22 +13,20 @@ import type { JobSummary } from '@/lib/api';
 import { mediaUrl } from '@/lib/config';
 import { timeAgo } from '@/lib/format';
 
-export function SalonLogo({ name, uri, size = 44 }: { name: string; uri: string | null; size?: number }) {
+/** The salon's logo; nothing at all when it has none (no letter stand-in). */
+export function SalonLogo({ uri, size = 44 }: { uri: string | null; size?: number }) {
   const theme = useTheme();
-  const style = { width: size, height: size, borderRadius: size / 4 };
-  if (uri) {
-    return <Image source={{ uri: mediaUrl(uri) }} style={[style, { backgroundColor: theme.surfaceMuted }]} contentFit="cover" />;
-  }
+  if (!uri) return null;
   return (
-    <View style={[style, styles.logoFallback, { backgroundColor: theme.brandSoft }]}>
-      <Text variant="subheading" color="brand">
-        {name.trim().charAt(0).toUpperCase() || '•'}
-      </Text>
-    </View>
+    <Image
+      source={{ uri: mediaUrl(uri) }}
+      style={{ width: size, height: size, borderRadius: size / 4, backgroundColor: theme.surfaceMuted }}
+      contentFit="cover"
+    />
   );
 }
 
-export function JobCard({ job, footer }: { job: JobSummary; footer?: React.ReactNode }) {
+export function JobCard({ job }: { job: JobSummary }) {
   const theme = useTheme();
   const router = useRouter();
 
@@ -41,12 +39,12 @@ export function JobCard({ job, footer }: { job: JobSummary; footer?: React.React
         styles.card,
         {
           backgroundColor: theme.surface,
-          borderColor: job.featured ? theme.brand : theme.border,
+          borderColor: theme.border,
           opacity: pressed ? 0.85 : 1,
         },
       ]}>
       <View style={styles.header}>
-        <SalonLogo name={job.salon.name} uri={job.salon.logoUrl} />
+        <SalonLogo uri={job.salon.logoUrl} />
         <View style={styles.headerText}>
           <Text variant="subheading" numberOfLines={2}>
             {job.title}
@@ -67,14 +65,16 @@ export function JobCard({ job, footer }: { job: JobSummary; footer?: React.React
 
       <View style={styles.footerRow}>
         <View style={styles.pills}>
-          {job.featured ? <Pill label="Featured" tone="brand" icon="star" /> : null}
+          {job.closed ? <Pill label="Closed" /> : null}
+          {job.featured ? <Pill label="Featured" tone="brand" /> : null}
           <Pill label={labelFor(EMPLOYMENT_TYPES, job.employmentType)} />
         </View>
-        <Text variant="caption" color="textMuted">
-          {job.closed ? 'Closed' : job.publishedAt ? timeAgo(job.publishedAt) : ''}
-        </Text>
+        {!job.closed && job.publishedAt ? (
+          <Text variant="caption" color="textMuted">
+            {timeAgo(job.publishedAt)}
+          </Text>
+        ) : null}
       </View>
-      {footer}
     </Pressable>
   );
 }
@@ -94,15 +94,14 @@ function Meta({ icon, text }: { icon: 'location' | 'pay'; text: string }) {
 const styles = StyleSheet.create({
   card: {
     borderRadius: Radius.lg,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth * 2,
     padding: Spacing.four,
     gap: Spacing.three,
   },
   header: { flexDirection: 'row', gap: Spacing.three, alignItems: 'flex-start' },
   headerText: { flex: 1, gap: 2 },
-  salonRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  salonRow: { flexDirection: 'row', alignItems: 'center' },
   shrink: { flexShrink: 1 },
-  logoFallback: { alignItems: 'center', justifyContent: 'center' },
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.four, rowGap: Spacing.one },
   meta: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   footerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

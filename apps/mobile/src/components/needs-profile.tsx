@@ -9,10 +9,9 @@ export function NeedsProfile() {
   return (
     <EmptyView
       icon="edit"
-      title="Set up your profile first"
-      body="Your name, where you are and the roles you're after. Then you can add the rest."
-      actionLabel="Set up profile"
-      onAction={() => router.push('/edit-profile')}
+      title="Finish setting up"
+      actionLabel="Continue setup"
+      onAction={() => router.push('/setup/name')}
     />
   );
 }

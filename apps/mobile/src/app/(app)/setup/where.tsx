@@ -52,7 +52,7 @@ export default function SetupWhereScreen() {
           postcode,
           problem:
             err instanceof ApiProblem && err.status === 404
-              ? 'We don’t know that postcode. Check it’s where you live, not a PO box.'
+              ? 'We can’t find that postcode.'
               : errorMessage(err),
         });
       });
@@ -74,10 +74,10 @@ export default function SetupWhereScreen() {
     <SetupScreen
       step="where"
       title="What’s your postcode?"
-      subtitle="We’ll show you jobs nearby. Salons see your suburb, never your address."
+      subtitle="Salons only see your suburb."
       footer={<Button title="Continue" disabled={!ready} onPress={() => next('where')} />}>
       <TextField
-        label="Postcode"
+        accessibilityLabel="Postcode"
         value={draft.postcode}
         onChangeText={setPostcode}
         autoFocus

@@ -1,4 +1,5 @@
 import { PROFILE_LIMITS } from '@salonstaff/shared';
+import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 
@@ -11,7 +12,7 @@ import { Screen } from '@/components/screen';
 import { ErrorBanner, ErrorView, LoadingView } from '@/components/state-views';
 import { Text } from '@/components/text';
 import { TextField } from '@/components/text-field';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useMyProfile } from '@/hooks/use-my-profile';
 import { api, errorMessage, type PortfolioItem, type UploadFile } from '@/lib/api';
 import { pickImage } from '@/lib/pick-image';
@@ -82,21 +83,31 @@ function PortfolioScreen() {
 
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>
-      <Text variant="small" color="textSecondary">
-        Photos of your work, up to {PROFILE_LIMITS.portfolio}. {items.length} so far. Tap one to
-        see it, hold one to remove it.
-      </Text>
       {items.length ? (
-        <PortfolioGrid items={items} onPressItem={setViewing} onLongPressItem={confirmRemove} />
+        <View style={styles.section}>
+          <PortfolioGrid items={items} onPressItem={setViewing} onLongPressItem={confirmRemove} />
+          <Text variant="caption" color="textMuted">
+            {`${items.length} of ${PROFILE_LIMITS.portfolio}. Hold a photo to remove it.`}
+          </Text>
+        </View>
       ) : null}
       {full ? null : (
         <Card>
           <Text variant="subheading">Add a photo</Text>
           {picked ? (
             <View style={styles.form}>
-              <Text variant="small" numberOfLines={1}>
-                {picked.name}
-              </Text>
+              {picked.uri ? (
+                <Image
+                  source={{ uri: picked.uri }}
+                  style={styles.preview}
+                  contentFit="cover"
+                  accessibilityLabel="The photo you picked"
+                />
+              ) : (
+                <Text variant="small" numberOfLines={1}>
+                  {picked.name}
+                </Text>
+              )}
               <TextField
                 label="Caption (optional)"
                 value={caption}
@@ -114,7 +125,7 @@ function PortfolioScreen() {
               />
             </View>
           ) : (
-            <Button title="Choose a photo" icon="photos" variant="secondary" onPress={choose} />
+            <Button title="Choose a photo" icon="camera" onPress={choose} />
           )}
           <ErrorBanner message={problem} />
         </Card>
@@ -126,4 +137,6 @@ function PortfolioScreen() {
 
 const styles = StyleSheet.create({
   form: { gap: Spacing.three },
+  section: { gap: Spacing.two },
+  preview: { width: 120, height: 120, borderRadius: Radius.sm },
 });

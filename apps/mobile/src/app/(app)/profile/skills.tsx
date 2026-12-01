@@ -3,7 +3,6 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Chip } from '@/components/chip';
 import { profileSection } from '@/components/needs-profile';
@@ -12,6 +11,8 @@ import { ErrorBanner, ErrorView, LoadingView } from '@/components/state-views';
 import { Text } from '@/components/text';
 import { TextField } from '@/components/text-field';
 import { Spacing } from '@/constants/theme';
+import { FormToolbar } from '@/components/form-toolbar';
+import { useDiscardPrompt } from '@/hooks/use-discard-prompt';
 import { useMyProfile } from '@/hooks/use-my-profile';
 import { ApiProblem, api, errorMessage, type SeekerProfile } from '@/lib/api';
 import { currentDetails, splitList } from '@/lib/profile-details';
@@ -43,6 +44,10 @@ function SkillsForm({ profile }: { profile: SeekerProfile }) {
 
   const specialties = [...picked, ...splitList(other)];
   const full = specialties.length >= PROFILE_LIMITS.specialties;
+  const changed =
+    specialties.join('\n') !== profile.specialties.join('\n') ||
+    splitList(brands).join('\n') !== profile.brands.join('\n');
+  const leave = useDiscardPrompt(changed);
 
   function toggle(item: string) {
     setPicked((list) => (list.includes(item) ? list.filter((s) => s !== item) : [...list, item]));
@@ -65,6 +70,7 @@ function SkillsForm({ profile }: { profile: SeekerProfile }) {
     setSaving(true);
     try {
       await api.saveDetails({ ...currentDetails(profile), specialties, brands: splitList(brands) });
+      leave();
       router.back();
     } catch (err) {
       if (err instanceof ApiProblem) {
@@ -78,49 +84,57 @@ function SkillsForm({ profile }: { profile: SeekerProfile }) {
 
   return (
     <Screen>
-      <Text variant="small" color="textSecondary">
-        What you’re best at, up to {PROFILE_LIMITS.specialties}, and the brands you’re trained in.
-      </Text>
-      {SPECIALTIES.map((group) => (
-        <Card key={group.group}>
-          <Text variant="subheading">{group.group}</Text>
-          <View style={styles.wrap}>
-            {group.items.map((item) => {
-              const selected = picked.includes(item);
-              return (
-                <Chip
-                  key={item}
-                  label={item}
-                  selected={selected}
-                  disabled={!selected && full}
-                  onPress={() => toggle(item)}
-                />
-              );
-            })}
-          </View>
-        </Card>
-      ))}
-      <TextField
-        label="Other specialties"
-        value={other}
-        onChangeText={setOther}
-        hint="Separate them with commas."
-        error={errors.specialties}
-      />
-      <TextField
-        label="Brands and products you’re trained in"
-        value={brands}
-        onChangeText={setBrands}
-        placeholder="e.g. Olaplex, Redken"
-        hint="Separate them with commas."
-        error={errors.brands}
-      />
+      <FormToolbar ready={changed} busy={saving} onSave={save} />
       <ErrorBanner message={problem} />
-      <Button title="Save skills" onPress={save} loading={saving} />
+      <View style={styles.section}>
+        <Text variant="overline" color="textMuted">
+          {`Specialties (${specialties.length}/${PROFILE_LIMITS.specialties})`}
+        </Text>
+        {SPECIALTIES.map((group) => (
+          <Card key={group.group}>
+            <Text variant="subheading">{group.group}</Text>
+            <View style={styles.wrap}>
+              {group.items.map((item) => {
+                const selected = picked.includes(item);
+                return (
+                  <Chip
+                    key={item}
+                    label={item}
+                    selected={selected}
+                    disabled={!selected && full}
+                    onPress={() => toggle(item)}
+                  />
+                );
+              })}
+            </View>
+          </Card>
+        ))}
+        <TextField
+          label="Other specialties"
+          value={other}
+          onChangeText={setOther}
+          placeholder="e.g. Bridal, Extensions"
+          error={errors.specialties}
+        />
+      </View>
+      <View style={styles.section}>
+        <Text variant="overline" color="textMuted">
+          Brands
+        </Text>
+        <TextField
+          label="Brands and products you’re trained in"
+          value={brands}
+          onChangeText={setBrands}
+          placeholder="e.g. Olaplex, Redken"
+          hint="Separate them with commas."
+          error={errors.brands}
+        />
+      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  section: { gap: Spacing.two },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
 });

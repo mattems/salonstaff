@@ -52,7 +52,7 @@ export function SelectSheet<V extends string>({
             <Icon name="close" size={20} color={theme.textSecondary} />
           </Pressable>
         </View>
-        <ScrollView style={styles.list}>
+        <ScrollView>
           {rows.map((row) => {
             const selected = row.value === value;
             return (
@@ -97,12 +97,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.five,
     paddingVertical: Spacing.three,
   },
-  list: { paddingHorizontal: Spacing.five },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     minHeight: 52,
+    // Padding on each row, so the dividers run the full width.
+    paddingHorizontal: Spacing.five,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
 });

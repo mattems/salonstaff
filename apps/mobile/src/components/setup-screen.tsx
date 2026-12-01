@@ -1,6 +1,14 @@
 import { useRouter } from 'expo-router';
-import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { type ReactNode, useEffect, useState } from 'react';
+import {
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
@@ -31,6 +39,17 @@ export function SetupScreen({
   const insets = useSafeAreaInsets();
   const { steps } = useSetup();
   const index = steps.indexOf(step);
+  const [keyboardUp, setKeyboardUp] = useState(false);
+
+  // With the keyboard up, the home indicator's gap is under it: no need for it twice.
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardWillShow', () => setKeyboardUp(true));
+    const hide = Keyboard.addListener('keyboardWillHide', () => setKeyboardUp(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
 
   return (
     <KeyboardAvoidingView
@@ -49,7 +68,10 @@ export function SetupScreen({
             ]}>
             <Icon name="chevronLeft" size={16} color={theme.text} />
           </Pressable>
-        ) : null}
+        ) : (
+          // The first step has no Back, but keeps its room so the bars don't move.
+          <View style={styles.backSize} />
+        )}
         <View
           style={styles.bars}
           accessible
@@ -76,7 +98,11 @@ export function SetupScreen({
         {children}
       </ScrollView>
 
-      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, Spacing.four) }]}>
+      <View
+        style={[
+          styles.footer,
+          { paddingBottom: keyboardUp ? Spacing.three : Math.max(insets.bottom, Spacing.four) },
+        ]}>
         {footer}
       </View>
     </KeyboardAvoidingView>
@@ -92,6 +118,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.five,
     paddingBottom: Spacing.three,
   },
+  backSize: { width: 36, height: 36 },
   back: {
     width: 36,
     height: 36,

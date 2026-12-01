@@ -11,12 +11,10 @@ import { Text } from '@/components/text';
 import { useMyProfile } from '@/hooks/use-my-profile';
 import { api, errorMessage } from '@/lib/api';
 import { useUser } from '@/lib/auth';
-import { formatAuMobile } from '@/lib/format';
 
 const DESCRIPTIONS: Record<ContactBy, string> = {
   both: 'Salons can send you a message and see your mobile.',
-  email:
-    'Salons send you a message, which we email to you. They don’t see your address until you reply.',
+  email: 'Your email stays hidden until you reply.',
   phone: 'Salons can see your mobile and call or text you.',
 };
 
@@ -68,26 +66,18 @@ function ContactScreen() {
   return (
     <Screen>
       <Text variant="small" color="textSecondary">
-        Only people signed in on a salon’s team can contact you, and only if they can see your
-        profile.
+        Only salons that can see your profile can contact you.
       </Text>
       <RadioList options={options} value={data.settings.contactBy} onChange={choose} />
       <ErrorBanner message={problem} />
-      <Text variant="small" color="textSecondary">
-        Messages go to <Text variant="smallStrong">{user.email ?? 'no email yet'}</Text>; salons who
-        look see{' '}
-        <Text variant="smallStrong">
-          {user.phoneNumber ? formatAuMobile(user.phoneNumber) : 'no mobile yet'}
-        </Text>
-        .
-      </Text>
-      <Button
-        title="Change your email or mobile"
-        variant="outline"
-        size="sm"
-        onPress={() => router.push('/profile/security')}
-      />
-      <Button title="Open your inbox" variant="ghost" size="sm" onPress={() => router.push('/inbox')} />
+      {user.email && user.phoneNumber ? null : (
+        <Button
+          title="Add an email or mobile"
+          variant="outline"
+          size="sm"
+          onPress={() => router.push('/profile/security')}
+        />
+      )}
     </Screen>
   );
 }

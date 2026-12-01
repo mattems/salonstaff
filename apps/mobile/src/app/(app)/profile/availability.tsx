@@ -3,17 +3,19 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Chip } from '@/components/chip';
 import { DateField, dateFromIso, isoFromDate } from '@/components/date-field';
 import { profileSection } from '@/components/needs-profile';
 import { Screen } from '@/components/screen';
+import { SegmentedControl } from '@/components/segmented-control';
 import { ErrorBanner, ErrorView, LoadingView } from '@/components/state-views';
 import { Text } from '@/components/text';
 import { TextField } from '@/components/text-field';
 import { WeekStrip } from '@/components/week-strip';
 import { Spacing } from '@/constants/theme';
+import { FormToolbar } from '@/components/form-toolbar';
+import { useDiscardPrompt } from '@/hooks/use-discard-prompt';
 import { useMyProfile } from '@/hooks/use-my-profile';
 import { ApiProblem, api, errorMessage, type DetailsInput, type SeekerProfile } from '@/lib/api';
 import { currentDetails } from '@/lib/profile-details';
@@ -42,6 +44,9 @@ function AvailabilityForm({ profile }: { profile: SeekerProfile }) {
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [problem, setProblem] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [initial] = useState(() => snapshot(days, types, from, travel, pay, period));
+  const changed = snapshot(days, types, from, travel, pay, period) !== initial;
+  const leave = useDiscardPrompt(changed);
 
   const toggle = <T,>(list: T[], item: T) =>
     list.includes(item) ? list.filter((x) => x !== item) : [...list, item];
@@ -69,6 +74,7 @@ function AvailabilityForm({ profile }: { profile: SeekerProfile }) {
         payMin,
         payPeriod: period,
       });
+      leave();
       router.back();
     } catch (err) {
       if (err instanceof ApiProblem) {
@@ -86,70 +92,88 @@ function AvailabilityForm({ profile }: { profile: SeekerProfile }) {
 
   return (
     <Screen>
-      <Card>
-        <Text variant="subheading">Days you can work</Text>
-        <WeekStrip days={days} onToggle={(day) => setDays((list) => toggle(list, day))} />
-      </Card>
-      <Card>
-        <Text variant="subheading">Work you’re after</Text>
-        <View style={styles.wrap}>
-          {EMPLOYMENT_TYPES.map((t) => (
-            <Chip
-              key={t.value}
-              label={t.label}
-              selected={types.includes(t.value)}
-              onPress={() => setTypes((list) => toggle(list, t.value))}
-            />
-          ))}
-        </View>
-      </Card>
-      <Card>
-        <DateField
-          label="Can start from"
-          value={from}
-          onChange={setFrom}
-          error={errors.availableFrom}
-        />
-        <TextField
-          label="Will travel (km)"
-          value={travel}
-          onChangeText={(v) => setTravel(v.replace(/\D/g, ''))}
-          keyboardType="number-pad"
-          maxLength={3}
-          error={errors.travelKm}
-        />
-      </Card>
-      <Card>
-        <Text variant="subheading">The least you’d take</Text>
-        <TextField
-          label="Amount ($)"
-          value={pay}
-          onChangeText={(v) => setPay(v.replace(/[^\d.]/g, ''))}
-          keyboardType="decimal-pad"
-          placeholder="35"
-          error={errors.payMin}
-        />
-        <View style={styles.wrap}>
-          {PAY_PERIODS.map((p) => (
-            <Chip
-              key={p.value}
-              label={p.label}
-              selected={period === p.value}
-              onPress={() => setPeriod(p.value)}
-            />
-          ))}
-        </View>
-        <Text variant="caption" color="textMuted">
-          Salons never see this. It’s only used to match you with jobs that pay enough. Leave it
-          blank if you’d rather not say.
-        </Text>
-      </Card>
+      <FormToolbar ready={changed} busy={saving} onSave={save} />
       <ErrorBanner message={problem} />
-      <Button title="Save availability and pay" onPress={save} loading={saving} />
+      <View style={styles.section}>
+        <Text variant="overline" color="textMuted">
+          Days you can work
+        </Text>
+        <Card>
+          <WeekStrip days={days} onToggle={(day) => setDays((list) => toggle(list, day))} />
+        </Card>
+      </View>
+      <View style={styles.section}>
+        <Text variant="overline" color="textMuted">
+          Work you’re after
+        </Text>
+        <Card>
+          <View style={styles.wrap}>
+            {EMPLOYMENT_TYPES.map((t) => (
+              <Chip
+                key={t.value}
+                label={t.label}
+                selected={types.includes(t.value)}
+                onPress={() => setTypes((list) => toggle(list, t.value))}
+              />
+            ))}
+          </View>
+        </Card>
+      </View>
+      <View style={styles.section}>
+        <Text variant="overline" color="textMuted">
+          Start and travel
+        </Text>
+        <Card>
+          <DateField
+            label="Can start from"
+            value={from}
+            onChange={setFrom}
+            error={errors.availableFrom}
+          />
+          <TextField
+            label="Will travel (km)"
+            value={travel}
+            onChangeText={(v) => setTravel(v.replace(/\D/g, ''))}
+            keyboardType="number-pad"
+            maxLength={3}
+            error={errors.travelKm}
+          />
+        </Card>
+      </View>
+      <View style={styles.section}>
+        <Text variant="overline" color="textMuted">
+          Minimum pay
+        </Text>
+        <Card>
+          <TextField
+            label="Amount ($)"
+            value={pay}
+            onChangeText={(v) => setPay(v.replace(/[^\d.]/g, ''))}
+            keyboardType="decimal-pad"
+            placeholder="35"
+            error={errors.payMin}
+          />
+          <SegmentedControl
+            segments={PAY_PERIODS}
+            value={period}
+            onChange={setPeriod}
+            accessibilityLabel="Pay period"
+          />
+        </Card>
+        <Text variant="caption" color="textMuted">
+          Optional. Salons never see this; it’s only for matching you to jobs.
+        </Text>
+      </View>
     </Screen>
   );
 }
 
+/** Everything on the form, to tell whether it's changed. */
+function snapshot(...values: unknown[]): string {
+  return JSON.stringify(values.map((v) => (v instanceof Date ? isoFromDate(v) : v)));
+}
+
 const styles = StyleSheet.create({
+  section: { gap: Spacing.two },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
 });

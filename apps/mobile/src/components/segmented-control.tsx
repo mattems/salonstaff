@@ -1,66 +1,34 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { SegmentedControl as NativeSegmentedControl } from '@expo/ui/community/segmented-control';
 
-import { Text } from '@/components/text';
-import { Radius, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { useIsDark } from '@/hooks/use-theme';
 
 type Segment<V extends string> = { value: V; label: string };
 
+/** One of a few choices, side by side: the phone's own segmented control. */
 export function SegmentedControl<V extends string>({
   segments,
   value,
   onChange,
+  accessibilityLabel,
 }: {
   segments: readonly Segment<V>[];
   value: V;
   onChange: (value: V) => void;
+  /** What the choice is, for VoiceOver. */
+  accessibilityLabel?: string;
 }) {
-  const theme = useTheme();
+  const dark = useIsDark();
   return (
-    <View
-      accessibilityRole="tablist"
-      style={[styles.track, { backgroundColor: theme.surfaceMuted, borderColor: theme.border }]}>
-      {segments.map((s) => {
-        const selected = s.value === value;
-        return (
-          <Pressable
-            key={s.value}
-            accessibilityRole="tab"
-            accessibilityState={{ selected }}
-            onPress={() => onChange(s.value)}
-            style={[
-              styles.segment,
-              selected && [styles.selected, { backgroundColor: theme.surface, shadowColor: theme.text }],
-            ]}>
-            <Text variant="smallStrong" color={selected ? 'text' : 'textMuted'}>
-              {s.label}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
+    <NativeSegmentedControl
+      values={segments.map((s) => s.label)}
+      selectedIndex={Math.max(0, segments.findIndex((s) => s.value === value))}
+      onChange={(event) => {
+        const segment = segments[event.nativeEvent.selectedSegmentIndex];
+        if (segment) onChange(segment.value);
+      }}
+      // Follows the app's own light or dark choice, which can differ from the phone's.
+      appearance={dark ? 'dark' : 'light'}
+      accessibilityLabel={accessibilityLabel}
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  track: {
-    flexDirection: 'row',
-    padding: 3,
-    borderRadius: Radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  segment: {
-    flex: 1,
-    minHeight: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: Radius.pill,
-    paddingHorizontal: Spacing.three,
-  },
-  selected: {
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 1,
-  },
-});

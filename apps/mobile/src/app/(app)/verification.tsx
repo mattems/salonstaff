@@ -3,7 +3,8 @@ import { File } from 'expo-file-system';
 import { type CaptureResult, VericheckCapture } from '@vericheck/react-native';
 import * as WebBrowser from 'expo-web-browser';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { educationSchema } from '@salonstaff/shared';
+import { Fragment, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -17,12 +18,12 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
-import { Chip } from '@/components/chip';
 import { Icon } from '@/components/icon';
+import { SegmentedControl } from '@/components/segmented-control';
 import { ErrorBanner, ErrorView, LoadingView } from '@/components/state-views';
+import { RowDivider } from '@/components/swipe-row';
 import { Text } from '@/components/text';
 import { TextField } from '@/components/text-field';
-import { VerificationBadge } from '@/components/verification-badge';
 import { StatusPill, VerificationStep } from '@/components/verification-step';
 import { Radius, Spacing } from '@/constants/theme';
 import { useRequest } from '@/hooks/use-request';
@@ -35,11 +36,11 @@ import {
   type Education,
   type IdentityTestOutcome,
   type RightToWorkInput,
+  type SeekerProfile,
   type VerificationStatus,
 } from '@/lib/api';
 import { useAuth, useUser } from '@/lib/auth';
 import { VERIFY_RETURN_URL, vericheckCaptureBase } from '@/lib/config';
-import { VERIFICATION_STATUS_LABELS } from '@/lib/format';
 
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 const UPLOAD_TYPES = ['application/pdf', 'image/jpeg', 'image/png'];
@@ -91,19 +92,10 @@ export default function VerificationScreen() {
         }>
         <View style={[styles.why, { backgroundColor: theme.brandSoft }]}>
           <Icon name="shield" size={22} color={theme.brand} />
-          <View style={styles.flex}>
-            <Text variant="subheading" color="brand">
-              Salons only see real, verified people
-            </Text>
-            <Text variant="small" color="textSecondary">
-              Verifying keeps bots and fake profiles off Salon Staff, so salons trust every
-              application they get — including yours. Your documents are checked securely and never
-              shown to salons.
-            </Text>
-          </View>
+          <Text variant="small" color="textSecondary" style={styles.flex}>
+            Salons trust verified people. Your documents are never shown to salons.
+          </Text>
         </View>
-
-        <VerificationBadge level={data.verification.level} />
 
         <IdentityStep
           status={data.verification.identity}
@@ -114,7 +106,11 @@ export default function VerificationScreen() {
             await refreshMe();
           }}
         />
-        <RightToWorkStep status={data.verification.rightToWork} onUpdated={update} />
+        <RightToWorkStep
+          status={data.verification.rightToWork}
+          declared={user.profile?.rightToWork}
+          onUpdated={update}
+        />
         <QualificationStep
           status={data.verification.qualification}
           hasProfile={hasProfile}
@@ -245,22 +241,21 @@ function IdentityStep({
 
   return (
     <VerificationStep
-      step={1}
       icon="identity"
       title="Identity"
       status={status}
       description={
         status === 'verified'
-          ? 'Your ID has been verified. Salons see your “ID verified” badge.'
+          ? undefined
           : checking
             ? 'Getting your result…'
             : left
-              ? 'You left the ID check before it finished. Start again whenever you’re ready.'
+              ? 'You left before it finished.'
               : status === 'pending'
-                ? 'We’re reviewing your ID. This usually takes a few minutes.'
+                ? 'Usually takes a few minutes.'
                 : status === 'expired'
-                  ? 'Your name changed after your ID was checked, so verify it again with the ID in your new name.'
-                  : 'Scan your driver licence or passport and take a quick selfie. Takes about 2 minutes.'
+                  ? 'Your name changed. Verify again with ID in your new name.'
+                  : 'Driver licence or passport, plus a selfie. About 2 minutes.'
       }>
       <ErrorBanner message={error} />
       {checking ? (
@@ -270,11 +265,7 @@ function IdentityStep({
           <Text variant="small" color="textSecondary">
             Set up your profile first: we check the name on your ID against it.
           </Text>
-          <Button
-            title="Set up profile"
-            variant="secondary"
-            onPress={() => router.push('/edit-profile')}
-          />
+          <Button title="Set up profile" onPress={() => router.push('/edit-profile')} />
         </>
       ) : canStart ? (
         <Button title={label} icon="shield" loading={busy} onPress={start} />
@@ -303,20 +294,31 @@ function IdentityStep({
 
 // ---------- (b) Right to work ----------
 
-const BASIS_OPTIONS: { value: RightToWorkInput['basis']; label: string }[] = [
+type Basis = RightToWorkInput['basis'];
+
+const BASIS_OPTIONS: { value: Basis; label: string }[] = [
   { value: 'citizen', label: 'Citizen' },
-  { value: 'permanent_resident', label: 'Permanent resident' },
-  { value: 'visa', label: 'Visa holder' },
+  { value: 'permanent_resident', label: 'Resident' },
+  { value: 'visa', label: 'Visa' },
 ];
+
+/** What they told us on their profile, as the basis to check. */
+function basisOf(declared: SeekerProfile['rightToWork'] | undefined): Basis {
+  if (declared === 'permanent_resident') return 'permanent_resident';
+  if (declared === 'visa_full' || declared === 'visa_limited') return 'visa';
+  return 'citizen';
+}
 
 function RightToWorkStep({
   status,
+  declared,
   onUpdated,
 }: {
   status: VerificationStatus;
+  declared: SeekerProfile['rightToWork'] | undefined;
   onUpdated: (checks: Checks) => void;
 }) {
-  const [basis, setBasis] = useState<RightToWorkInput['basis'] | undefined>();
+  const [basis, setBasis] = useState<Basis>(() => basisOf(declared));
   const [visaGrantNumber, setVisaGrantNumber] = useState('');
   const [passportCountry, setPassportCountry] = useState('');
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
@@ -326,13 +328,12 @@ function RightToWorkStep({
   async function submit() {
     setError(null);
     const next: Record<string, string> = {};
-    if (!basis) next.basis = 'Choose one';
     if (basis === 'visa') {
       if (!visaGrantNumber.trim()) next.visaGrantNumber = 'Enter your visa grant number';
       if (!passportCountry.trim()) next.passportCountry = 'Enter your passport country';
     }
     setErrors(next);
-    if (Object.keys(next).length || !basis) return;
+    if (Object.keys(next).length) return;
 
     const input: RightToWorkInput =
       basis === 'visa'
@@ -354,32 +355,27 @@ function RightToWorkStep({
 
   return (
     <VerificationStep
-      step={2}
       icon="rightToWork"
       title="Right to work"
       status={status}
       description={
         status === 'verified'
-          ? 'Your work rights are confirmed — you’re work-ready.'
+          ? undefined
           : status === 'pending'
-            ? 'We’re confirming your work rights. We’ll update your badge when it’s done.'
-            : 'Confirm you can legally work in Australia. Visa holders are checked against VEVO.'
+            ? 'Being checked. Your badge updates when it’s done.'
+            : 'Visa holders are checked against VEVO.'
       }>
       {canSubmit(status) ? (
         <View style={styles.form}>
-          <View style={styles.wrap}>
-            {BASIS_OPTIONS.map((o) => (
-              <Chip
-                key={o.value}
-                label={o.label}
-                selected={basis === o.value}
-                onPress={() => {
-                  setBasis(o.value);
-                  setErrors({});
-                }}
-              />
-            ))}
-          </View>
+          <SegmentedControl
+            segments={BASIS_OPTIONS}
+            value={basis}
+            onChange={(next) => {
+              setBasis(next);
+              setErrors({});
+            }}
+            accessibilityLabel="Your work rights"
+          />
           {errors.basis ? (
             <Text variant="caption" color="danger">
               {errors.basis}
@@ -406,7 +402,7 @@ function RightToWorkStep({
             </>
           ) : null}
           <ErrorBanner message={error} />
-          <Button title="Submit" onPress={submit} loading={busy} variant="secondary" />
+          <Button title="Check my work rights" onPress={submit} loading={busy} />
         </View>
       ) : null}
     </VerificationStep>
@@ -452,33 +448,37 @@ function QualificationStep({
 
   return (
     <VerificationStep
-      step={3}
       icon="qualification"
       title="Qualifications"
       status={status}
       description={
         status === 'verified'
-          ? 'A qualification is verified. Some salons require this to apply.'
+          ? undefined
           : status === 'pending'
-            ? 'We’re reviewing your certificate.'
-            : 'Send the certificate for a qualification (PDF, JPG or PNG, up to 8MB). Some jobs require a verified qualification.'
+            ? 'In review.'
+            : 'Some jobs need a verified qualification.'
       }>
       {!hasProfile ? (
         <>
           <Text variant="small" color="textSecondary">
             Set up your profile first, then add your qualifications.
           </Text>
-          <Button
-            title="Set up profile"
-            variant="secondary"
-            onPress={() => router.push('/edit-profile')}
-          />
+          <Button title="Set up profile" onPress={() => router.push('/edit-profile')} />
         </>
       ) : (
         <View style={styles.form}>
-          {education.map((entry) => (
-            <QualificationRow key={entry.id} entry={entry} onUpdated={onUpdated} />
-          ))}
+          {education.length ? (
+            // Rows the full width of the card, through its padding.
+            <View style={styles.rows}>
+              {education.map((entry) => (
+                <Fragment key={entry.id}>
+                  <RowDivider />
+                  <QualificationRow entry={entry} onUpdated={onUpdated} />
+                </Fragment>
+              ))}
+              <RowDivider />
+            </View>
+          ) : null}
           {adding || education.length === 0 ? (
             <AddQualification
               existing={education}
@@ -504,10 +504,13 @@ function QualificationStep({
 
 /** One qualification on the profile, with its check and a way to send its certificate. */
 function QualificationRow({ entry, onUpdated }: { entry: Education; onUpdated: () => Promise<void> }) {
-  const theme = useTheme();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const check = entry.verification;
+  // Where and when, or that there's nothing sent yet (the pill says the rest).
+  const meta =
+    [entry.institution, entry.year].filter(Boolean).join(' · ') ||
+    (check ? null : 'No certificate sent');
 
   async function send() {
     setError(null);
@@ -521,7 +524,6 @@ function QualificationRow({ entry, onUpdated }: { entry: Education; onUpdated: (
     try {
       await api.uploadQualification({ blob: new File(picked.uri), name: picked.name }, entry.id);
       await onUpdated();
-      Alert.alert('Sent', 'Thanks! We’ll review your certificate shortly.');
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -530,14 +532,15 @@ function QualificationRow({ entry, onUpdated }: { entry: Education; onUpdated: (
   }
 
   return (
-    <View style={[styles.entry, { borderColor: theme.border }]}>
+    <View style={styles.entry}>
       <View style={styles.entryRow}>
         <View style={styles.flex}>
           <Text variant="smallStrong">{entry.qualification}</Text>
-          <Text variant="caption" color="textMuted">
-            {[entry.institution, entry.year].filter(Boolean).join(' · ') ||
-              (check ? VERIFICATION_STATUS_LABELS[check.status] : 'No certificate sent')}
-          </Text>
+          {meta ? (
+            <Text variant="caption" color="textMuted">
+              {meta}
+            </Text>
+          ) : null}
         </View>
         {check ? <StatusPill status={check.status} /> : null}
       </View>
@@ -574,8 +577,9 @@ function AddQualification({
   const theme = useTheme();
   const [title, setTitle] = useState('');
   const [institution, setInstitution] = useState('');
+  const [year, setYear] = useState('');
   const [file, setFile] = useState<PickedFile | null>(null);
-  const [errors, setErrors] = useState<{ title?: string; file?: string }>({});
+  const [errors, setErrors] = useState<{ title?: string; year?: string; file?: string }>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -590,27 +594,33 @@ function AddQualification({
   async function save() {
     setError(null);
     const next: typeof errors = {};
+    const parsed = educationSchema.safeParse({ qualification: title, institution, year });
     if (!title.trim()) next.title = 'Add its name, e.g. Cert III in Hairdressing';
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) {
+        if (issue.path[0] === 'year') next.year ??= issue.message;
+      }
+    }
     if (!file) next.file = 'Choose a PDF, JPG or PNG';
     setErrors(next);
-    if (next.title || next.file || !file) return;
+    if (next.title || next.year || next.file || !file || !parsed.success) return;
 
     setBusy(true);
     try {
       const before = new Set(existing.map((e) => e.id));
-      const profile = await api.addEducation({
-        qualification: title.trim(),
-        institution: institution.trim() || undefined,
-      });
+      const profile = await api.addEducation(parsed.data);
       const added = profile.education.find((e) => !before.has(e.id));
       if (added) {
         await api.uploadQualification({ blob: new File(file.uri), name: file.name }, added.id);
       }
       await onUpdated();
-      Alert.alert('Sent', 'Thanks! We’ll review your qualification shortly.');
     } catch (err) {
       if (err instanceof ApiProblem && err.errors.length) {
-        setErrors({ title: err.field('qualification'), file: err.field('file') });
+        setErrors({
+          title: err.field('qualification'),
+          year: err.field('year'),
+          file: err.field('file'),
+        });
       }
       setError(errorMessage(err));
     } finally {
@@ -621,7 +631,7 @@ function AddQualification({
   return (
     <View style={styles.form}>
       <TextField
-        label="Qualification"
+        label="Qualification or course"
         value={title}
         onChangeText={(t) => {
           setTitle(t);
@@ -631,13 +641,30 @@ function AddQualification({
         maxLength={120}
         error={errors.title}
       />
-      <TextField
-        label="Where you studied (optional)"
-        value={institution}
-        onChangeText={setInstitution}
-        placeholder="e.g. TAFE NSW"
-        maxLength={120}
-      />
+      <View style={styles.row}>
+        <View style={styles.grow2}>
+          <TextField
+            label="Where (optional)"
+            value={institution}
+            onChangeText={setInstitution}
+            placeholder="TAFE NSW"
+            maxLength={120}
+          />
+        </View>
+        <View style={styles.flex}>
+          <TextField
+            label="Year"
+            value={year}
+            onChangeText={(v) => {
+              setYear(v.replace(/\D/g, ''));
+              setErrors((e) => ({ ...e, year: undefined }));
+            }}
+            keyboardType="number-pad"
+            maxLength={4}
+            error={errors.year}
+          />
+        </View>
+      </View>
       <View
         style={[
           styles.file,
@@ -656,7 +683,7 @@ function AddQualification({
         <Button title={file ? 'Change' : 'Choose'} size="sm" variant="outline" onPress={pick} />
       </View>
       <ErrorBanner message={error} />
-      <Button title="Add and send" onPress={save} loading={busy} variant="secondary" />
+      <Button title="Add and send" onPress={save} loading={busy} />
       {onCancel ? <Button title="Cancel" variant="ghost" size="sm" onPress={onCancel} /> : null}
     </View>
   );
@@ -671,10 +698,12 @@ const styles = StyleSheet.create({
     padding: Spacing.four,
     borderRadius: Radius.lg,
   },
+  grow2: { flex: 2 },
+  row: { flexDirection: 'row', gap: Spacing.three },
   form: { gap: Spacing.three },
-  entry: { gap: Spacing.two, padding: Spacing.three, borderRadius: Radius.md, borderWidth: 1 },
+  rows: { marginHorizontal: -Spacing.four },
+  entry: { gap: Spacing.two, paddingHorizontal: Spacing.four, paddingVertical: Spacing.three },
   entryRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   file: {
     flexDirection: 'row',
     alignItems: 'center',

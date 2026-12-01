@@ -1,4 +1,4 @@
-import { EMPLOYMENT_TYPES, JOB_ROLES, labelFor } from '@salonstaff/shared';
+import { EMPLOYMENT_TYPES, labelFor } from '@salonstaff/shared';
 import { Stack, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
@@ -7,8 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Icon, type IconName } from '@/components/icon';
-import { SalonLogo } from '@/components/job-card';
-import { Pill } from '@/components/pill';
+import { JobCard, SalonLogo } from '@/components/job-card';
 import { ErrorView, LoadingView } from '@/components/state-views';
 import { Text } from '@/components/text';
 import { VerifiedTick } from '@/components/verified-tick';
@@ -89,16 +88,23 @@ function JobDetailView({ ad, onSavedChange }: { ad: JobAd; onSavedChange: (saved
 
   return (
     <View style={styles.flex}>
-      <Stack.Screen options={{ title: job.salon.name }} />
+      <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Button
+          icon={viewer.saved ? 'bookmark.fill' : 'bookmark'}
+          accessibilityLabel={viewer.saved ? 'Unsave' : 'Save'}
+          disabled={saving}
+          onPress={toggleSave}
+        />
+      </Stack.Toolbar>
       <ScrollView contentContainerStyle={styles.content} contentInsetAdjustmentBehavior="automatic">
         <View style={styles.salon}>
-          <SalonLogo name={job.salon.name} uri={job.salon.logoUrl} size={52} />
+          <SalonLogo uri={job.salon.logoUrl} size={52} />
           <View style={styles.flex}>
             <View style={styles.salonName}>
               <Text variant="bodyStrong" style={styles.shrink} numberOfLines={1}>
                 {job.salon.name}
               </Text>
-              {job.salon.verified ? <VerifiedTick size={16} /> : null}
+              {job.salon.verified ? <VerifiedTick /> : null}
             </View>
             <Text variant="small" color="textSecondary">
               {job.salon.suburb}, {job.salon.state}
@@ -108,21 +114,20 @@ function JobDetailView({ ad, onSavedChange }: { ad: JobAd; onSavedChange: (saved
 
         <Text variant="title">{job.title}</Text>
 
-        <View style={styles.pills}>
-          {job.featured ? <Pill label="Featured" tone="brand" icon="star" /> : null}
-          <Pill label={labelFor(EMPLOYMENT_TYPES, job.employmentType)} />
-          <Pill label={labelFor(JOB_ROLES, job.role)} />
-        </View>
-
         <Card style={styles.facts}>
           {pay ? <Fact icon="pay" label="Pay" value={pay} /> : null}
           <Fact icon="location" label="Location" value={`${job.suburb}, ${job.state}`} />
+          <Fact
+            icon="jobs"
+            label="Job type"
+            value={labelFor(EMPLOYMENT_TYPES, job.employmentType)}
+          />
           <Fact
             icon="time"
             label="Posted"
             value={
               ad.closed
-                ? 'This job has closed'
+                ? 'Closed'
                 : [
                     job.publishedAt ? timeAgo(job.publishedAt) : null,
                     job.expiresAt ? `closes ${formatDate(job.expiresAt)}` : null,
@@ -132,7 +137,7 @@ function JobDetailView({ ad, onSavedChange }: { ad: JobAd; onSavedChange: (saved
             }
           />
           {job.requireQualification ? (
-            <Fact icon="qualification" label="Qualification" value="Verified qualification required" />
+            <Fact icon="qualification" label="Qualification" value="Required" />
           ) : null}
         </Card>
 
@@ -146,31 +151,13 @@ function JobDetailView({ ad, onSavedChange }: { ad: JobAd; onSavedChange: (saved
           </Section>
         ) : null}
 
-        <Section title="About the salon">
-          <Card>
-            <View style={styles.salon}>
-              <SalonLogo name={job.salon.name} uri={job.salon.logoUrl} size={40} />
-              <View style={styles.flex}>
-                <Text variant="bodyStrong">{job.salon.name}</Text>
-                <Text variant="small" color="textSecondary">
-                  {job.salon.suburb}, {job.salon.state}
-                </Text>
-              </View>
-            </View>
-            {job.salon.verified ? (
-              <View style={styles.inline}>
-                <VerifiedTick />
-                <Text variant="small" color="textSecondary" style={styles.flex}>
-                  Verified business — ABN checked against the Australian Business Register.
-                </Text>
-              </View>
-            ) : (
-              <Text variant="small" color="textMuted">
-                This salon hasn’t completed business verification yet.
-              </Text>
-            )}
-          </Card>
-        </Section>
+        {ad.closed && ad.similar.length ? (
+          <Section title="Similar jobs">
+            {ad.similar.map((similar) => (
+              <JobCard key={similar.id} job={similar} />
+            ))}
+          </Section>
+        ) : null}
       </ScrollView>
 
       <View
@@ -190,36 +177,23 @@ function JobDetailView({ ad, onSavedChange }: { ad: JobAd; onSavedChange: (saved
             </Text>
           </View>
         ) : null}
-        <View style={styles.barRow}>
+        {viewer.applied ? (
+          <Button title="Applied" icon="done" variant="secondary" disabled />
+        ) : viewer.canApply ? (
           <Button
-            title={viewer.saved ? 'Saved' : 'Save'}
-            icon={viewer.saved ? 'savedFill' : 'saved'}
-            variant="outline"
-            onPress={toggleSave}
-            disabled={saving}
-            accessibilityLabel={viewer.saved ? 'Remove from saved jobs' : 'Save job'}
+            title="Apply now"
+            onPress={() =>
+              router.push({
+                pathname: '/apply/[id]',
+                params: { id: job.id, title: job.title, salon: job.salon.name },
+              })
+            }
           />
-          {viewer.applied ? (
-            <Button title="Applied" icon="done" variant="secondary" disabled style={styles.flex} />
-          ) : viewer.canApply ? (
-            <Button
-              title="Apply now"
-              style={styles.flex}
-              onPress={() =>
-                router.push({ pathname: '/apply/[id]', params: { id: job.id, title: job.title } })
-              }
-            />
-          ) : cta ? (
-            <Button
-              title={cta.label}
-              icon={cta.icon}
-              style={styles.flex}
-              onPress={() => router.push(cta.href)}
-            />
-          ) : (
-            <Button title="Apply now" style={styles.flex} disabled />
-          )}
-        </View>
+        ) : cta ? (
+          <Button title={cta.label} icon={cta.icon} onPress={() => router.push(cta.href)} />
+        ) : (
+          <Button title={viewer.blocker === 'closed' ? 'Closed' : 'Apply now'} disabled />
+        )}
       </View>
     </View>
   );
@@ -254,18 +228,15 @@ const styles = StyleSheet.create({
   shrink: { flexShrink: 1 },
   content: { padding: Spacing.four, gap: Spacing.four, paddingBottom: Spacing.seven },
   salon: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  salonName: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  salonName: { flexDirection: 'row', alignItems: 'center' },
   facts: { gap: Spacing.four },
   fact: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   section: { gap: Spacing.two, marginTop: Spacing.two },
-  inline: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
   bar: {
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.three,
     gap: Spacing.three,
   },
-  barRow: { flexDirection: 'row', gap: Spacing.three },
   blocker: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
 });

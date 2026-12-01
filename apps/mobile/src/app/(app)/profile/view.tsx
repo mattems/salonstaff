@@ -1,0 +1,32 @@
+import { Stack } from 'expo-router';
+
+import { ProfileView } from '@/components/profile-view';
+import { Screen } from '@/components/screen';
+import { ErrorView, LoadingView } from '@/components/state-views';
+import { useMyProfile } from '@/hooks/use-my-profile';
+import { shareProfile, shareUrlOf } from '@/lib/share-profile';
+
+/** Your whole profile, as salons see it; shared from here when it's public. */
+export default function ViewProfileScreen() {
+  const { data, error, loading, refreshing, reload, refresh } = useMyProfile();
+
+  if (loading && !data) return <LoadingView />;
+  if (error && !data) return <ErrorView message={error} onRetry={reload} />;
+  if (!data) return null;
+  const shareUrl = shareUrlOf(data);
+
+  return (
+    <Screen refreshing={refreshing} onRefresh={refresh}>
+      {shareUrl ? (
+        <Stack.Toolbar placement="right">
+          <Stack.Toolbar.Button
+            icon="square.and.arrow.up"
+            accessibilityLabel="Share your profile"
+            onPress={() => shareProfile(data, shareUrl)}
+          />
+        </Stack.Toolbar>
+      ) : null}
+      <ProfileView full={data} />
+    </Screen>
+  );
+}

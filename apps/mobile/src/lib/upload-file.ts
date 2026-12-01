@@ -13,7 +13,7 @@ export type LocalAsset = {
  * React Native's `{ uri, name, type }` parts, so natively we use expo-file-system's `File`
  * (a Blob whose MIME type comes from the file extension).
  */
-export function toUploadBlob(asset: LocalAsset): { blob: Blob; name: string } {
+export function toUploadBlob(asset: LocalAsset): { blob: Blob; name: string; uri: string } {
   const file = new File(asset.uri);
-  return { blob: file, name: asset.name || file.name || 'upload' };
+  return { blob: file, name: asset.name || file.name || 'upload', uri: asset.uri };
 }

@@ -1,5 +1,5 @@
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { Text } from '@/components/text';
 import { Radius, Spacing } from '@/constants/theme';
@@ -83,17 +83,23 @@ export function monthFromDate(date: Date): string {
   return isoFromDate(date).slice(0, 7);
 }
 
+/**
+ * The bordered row a date sits in: a label on the left, a control on the right. Shared so other
+ * controls (a switch, say) line up with it. Add the theme's surface and border colours.
+ */
+export const FIELD_ROW: ViewStyle = {
+  flexDirection: 'row',
+  alignItems: 'center',
+  gap: Spacing.three,
+  minHeight: 52,
+  paddingLeft: Spacing.four,
+  paddingRight: Spacing.two,
+  borderWidth: 1,
+  borderRadius: Radius.md,
+};
+
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   wrap: { gap: Spacing.one + 2 },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.three,
-    minHeight: 52,
-    paddingLeft: Spacing.four,
-    paddingRight: Spacing.two,
-    borderWidth: 1,
-    borderRadius: Radius.md,
-  },
+  row: FIELD_ROW,
 });

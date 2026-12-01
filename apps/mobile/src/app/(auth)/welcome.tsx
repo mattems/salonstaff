@@ -29,15 +29,15 @@ const POSTER = require('@/assets/video/welcome-poster.jpg');
 const SLIDES = [
   {
     title: 'Your next salon job, close to home',
-    body: 'Hair, barbering, beauty and nails. Jobs from salons near you.',
+    body: 'Hair, barbering, beauty and nails.',
   },
   {
     title: 'Apply in a tap',
-    body: 'Send your profile in seconds, then chat with the salon right here.',
+    body: 'Then chat with the salon in the app.',
   },
   {
     title: 'Get seen by salons',
-    body: 'Your photos, skills and work rights, ready for when a salon is hiring.',
+    body: 'Your photos and skills in one profile.',
   },
 ];
 
@@ -143,7 +143,10 @@ export default function WelcomeScreen() {
       <View
         style={[styles.footer, { paddingBottom: insets.bottom + Spacing.four }]}
         pointerEvents="box-none">
-        <View style={styles.dots} accessibilityLabel={`Page ${page + 1} of ${SLIDES.length}`}>
+        <View
+          style={styles.dots}
+          accessible
+          accessibilityLabel={`Page ${page + 1} of ${SLIDES.length}`}>
           {SLIDES.map((s, i) => (
             <View
               key={s.title}

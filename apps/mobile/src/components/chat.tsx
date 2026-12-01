@@ -60,7 +60,7 @@ export function Chat({
   placeholder: string;
   emptyText: string;
   send: (body: string) => Promise<Message>;
-  /** Above the messages, e.g. the job. */
+  /** Above the messages, e.g. the job; it scrolls away with them. */
   header?: ReactNode;
 }) {
   const theme = useTheme();
@@ -118,7 +118,6 @@ export function Chat({
       style={[styles.flex, { backgroundColor: theme.background }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}>
-      {header}
       {messages.length ? (
         <View style={styles.flex}>
           {/* Inverted, so the newest message stays at the bottom, above the keyboard too. */}
@@ -141,8 +140,11 @@ export function Chat({
                 me={me}
                 message={item}
                 before={newestFirst.slice(index + 1).find((m) => m.kind === 'text')}
+                previous={newestFirst[index + 1]}
               />
             )}
+            // Inverted, so the footer sits above the oldest message.
+            ListFooterComponent={header ? <>{header}</> : undefined}
           />
           {readTo !== null && (
             <Pressable
@@ -165,10 +167,13 @@ export function Chat({
           )}
         </View>
       ) : (
-        <View style={[styles.flex, styles.emptyWrap]}>
-          <Text variant="small" color="textSecondary" style={styles.empty}>
-            {emptyText}
-          </Text>
+        <View style={styles.flex}>
+          {header ? <View style={styles.emptyHeader}>{header}</View> : null}
+          <View style={[styles.flex, styles.emptyWrap]}>
+            <Text variant="small" color="textSecondary" style={styles.empty}>
+              {emptyText}
+            </Text>
+          </View>
         </View>
       )}
       {typing && (
@@ -236,10 +241,13 @@ function Item({
   me,
   message,
   before,
+  previous,
 }: {
   me: 'seeker' | 'salon';
   message: Message;
   before: Message | undefined;
+  /** The item just before it in time, whatever its kind. */
+  previous: Message | undefined;
 }) {
   const about = message.about?.jobTitle;
   const turned = about && about !== before?.about?.jobTitle;
@@ -258,27 +266,49 @@ function Item({
           · {timeAgo(message.createdAt)}
         </Text>
       ) : (
-        <Bubble me={me} message={message} />
+        <Bubble me={me} message={message} showSender={startsGroup(message, previous)} />
       )}
     </View>
   );
 }
 
-function Bubble({ me, message }: { me: 'seeker' | 'salon'; message: Message }) {
+/** Who wrote it and when shows over the first of a run: a new sender, or a gap of 5 minutes. */
+function startsGroup(message: Message, previous: Message | undefined) {
+  if (!previous || previous.kind !== 'text') return true;
+  if (previous.from !== message.from || previous.senderName !== message.senderName) return true;
+  return (
+    new Date(message.createdAt).getTime() - new Date(previous.createdAt).getTime() >= GROUP_GAP_MS
+  );
+}
+
+function Bubble({
+  me,
+  message,
+  showSender,
+}: {
+  me: 'seeker' | 'salon';
+  message: Message;
+  showSender: boolean;
+}) {
   const theme = useTheme();
   const mine = message.from === me;
   return (
     <View style={[styles.bubbleRow, mine ? styles.right : styles.left]}>
-      <Text variant="caption" color="textMuted" style={mine ? styles.rightText : undefined}>
-        {mine && me === 'seeker'
-          ? 'You'
-          : (message.senderName ?? (me === 'seeker' ? 'The salon' : 'Them'))}{' '}
-        · {timeAgo(message.createdAt)}
-      </Text>
+      {showSender ? (
+        <Text variant="caption" color="textMuted" style={mine ? styles.rightText : undefined}>
+          {mine && me === 'seeker'
+            ? 'You'
+            : (message.senderName ?? (me === 'seeker' ? 'The salon' : 'Them'))}{' '}
+          · {timeAgo(message.createdAt)}
+        </Text>
+      ) : null}
       <View
         style={[
           styles.bubble,
-          { backgroundColor: mine ? theme.brand : theme.surface, borderColor: theme.border },
+          {
+            backgroundColor: mine ? theme.brand : theme.surface,
+            borderColor: mine ? theme.brand : theme.border,
+          },
         ]}>
         <Text style={{ color: mine ? theme.onBrand : theme.text }} selectable>
           {message.body}
@@ -294,6 +324,8 @@ function newMessagesLabel(count: number) {
 
 /** How close to the bottom still counts as reading the newest message. */
 const AT_BOTTOM_WITHIN = 40;
+/** Messages closer together than this share one sender line. */
+const GROUP_GAP_MS = 5 * 60 * 1000;
 const COMPOSER_HEIGHT = 44;
 const LINE_HEIGHT = 20;
 
@@ -324,6 +356,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     elevation: 3,
   },
+  emptyHeader: { paddingHorizontal: Spacing.four, paddingTop: Spacing.four },
   emptyWrap: { justifyContent: 'center', padding: Spacing.five },
   empty: { textAlign: 'center' },
   bubbleRow: { maxWidth: '85%', gap: Spacing.half },

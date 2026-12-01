@@ -1,13 +1,6 @@
-import {
-  BRAND,
-  JOB_ROLES,
-  labelFor,
-  PROFILE_VISIBILITY,
-  type ProfileVisibility,
-} from '@salonstaff/shared';
-import * as WebBrowser from 'expo-web-browser';
-import { useState } from 'react';
-import { Alert, Share, StyleSheet, View } from 'react-native';
+import { PROFILE_VISIBILITY, type ProfileVisibility } from '@salonstaff/shared';
+import { Fragment, useState } from 'react';
+import { Alert, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
@@ -16,12 +9,14 @@ import { RadioList } from '@/components/radio-list';
 import { Screen } from '@/components/screen';
 import { SearchField } from '@/components/search-field';
 import { ErrorBanner, ErrorView, LoadingView } from '@/components/state-views';
+import { RowDivider, SwipeRow } from '@/components/swipe-row';
 import { Text } from '@/components/text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useRequest } from '@/hooks/use-request';
 import { useTheme } from '@/hooks/use-theme';
 import { api, errorMessage, type HiddenSalon, type MyProfile, type Schemas } from '@/lib/api';
 import { siteUrl } from '@/lib/config';
+import { shareProfile } from '@/lib/share-profile';
 
 export default profileSection(SharingScreen);
 
@@ -78,11 +73,13 @@ function Visibility({
 
   return (
     <View style={styles.section}>
-      <Text variant="subheading">Who can see your profile</Text>
-      <Text variant="small" color="textSecondary">
-        Salons you apply to always see your profile, whatever you choose here.
+      <Text variant="overline" color="textMuted">
+        Who can see it
       </Text>
       <RadioList options={PROFILE_VISIBILITY} value={value} onChange={choose} />
+      <Text variant="caption" color="textMuted">
+        Salons you apply to always see it.
+      </Text>
       <ErrorBanner message={problem} />
     </View>
   );
@@ -101,17 +98,15 @@ function ShareLink({
 }) {
   const theme = useTheme();
   const [renewing, setRenewing] = useState(false);
-  const p = full.profile;
   const url = siteUrl(sharePath);
   const shown = url.replace(/^https?:\/\//, '');
-  const role = p.roles[0] ? labelFor(JOB_ROLES, p.roles[0]).toLowerCase() : null;
-  const caption = `I'm looking for my next role${role ? ` as a ${role}` : ''} around ${p.suburb}. See my work and endorsements on ${BRAND.name}: ${shown}`;
 
   function renew() {
     Alert.alert('Make a new link?', 'The old link stops working straight away.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'New link',
+        style: 'destructive',
         onPress: async () => {
           setRenewing(true);
           try {
@@ -127,39 +122,36 @@ function ShareLink({
   }
 
   return (
-    <Card>
-      <Text variant="subheading">Your share link</Text>
-      <Text variant="small" color="textSecondary">
-        Anyone with this link sees your profile with your first name and last initial. Never your
-        contact details, work rights or pay. Search engines don’t list it.
+    <View style={styles.section}>
+      <Text variant="overline" color="textMuted">
+        Share link
       </Text>
-      <View style={[styles.link, { backgroundColor: theme.surfaceMuted }]}>
-        <Text variant="small" selectable numberOfLines={1}>
-          {shown}
+      <Card>
+        <Text variant="small" color="textSecondary">
+          Shows your first name and last initial, never your contact details, work rights or pay.
         </Text>
-      </View>
-      <Button
-        title="Share"
-        onPress={() => Share.share({ message: caption, url, title: `${BRAND.name} profile` })}
-      />
-      <Button title="Open it" variant="outline" onPress={() => WebBrowser.openBrowserAsync(url)} />
-      <Text variant="caption" color="textMuted">
-        For Instagram and TikTok, put the link in your bio: they don’t allow links in posts.
-      </Text>
-      <Button title="Make a new link" variant="ghost" size="sm" loading={renewing} onPress={renew} />
-    </Card>
+        <View style={[styles.link, { backgroundColor: theme.surfaceMuted }]}>
+          <Text variant="small" selectable numberOfLines={1}>
+            {shown}
+          </Text>
+        </View>
+        <Button title="Share" onPress={() => shareProfile(full, url)} />
+        <Button title="Make a new link" variant="ghost" size="sm" loading={renewing} onPress={renew} />
+      </Card>
+    </View>
   );
 }
 
 // ---------- Salons they hide from ----------
 
 function HiddenSalons({ salons, onChange }: { salons: HiddenSalon[]; onChange: () => Promise<void> }) {
-  const theme = useTheme();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Schemas['DirectorySalon'][] | null>(null);
   const [pending, setPending] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const hiddenIds = new Set(salons.map((s) => s.id));
+  // Search results they haven't hidden from yet.
+  const found = results?.filter((salon) => !hiddenIds.has(salon.id)) ?? null;
 
   async function search() {
     const q = query.trim();
@@ -191,76 +183,77 @@ function HiddenSalons({ salons, onChange }: { salons: HiddenSalon[]; onChange: (
   }
 
   return (
-    <Card>
-      <Text variant="subheading">Hide from salons</Text>
-      <Text variant="small" color="textSecondary">
-        Your current salon, say. A salon you hide from can’t see or contact you, unless you apply to
-        one of its jobs.
+    <View style={styles.section}>
+      <Text variant="overline" color="textMuted">
+        Hidden from
       </Text>
-      {salons.map((salon) => (
-        <SalonRow
-          key={salon.id}
-          name={salon.name}
-          place={`${salon.suburb}, ${salon.state}`}
-          action="Show again"
-          disabled={pending !== null}
-          onPress={() => setHidden(salon.id, false)}
-          borderColor={theme.border}
-        />
-      ))}
+      {salons.length ? (
+        <Card style={styles.list}>
+          {salons.map((salon, i) => (
+            <Fragment key={salon.id}>
+              {i > 0 ? <RowDivider /> : null}
+              <SwipeRow
+                label={`${salon.name}, ${salon.suburb}`}
+                actions={[
+                  {
+                    label: 'Unhide',
+                    onPress: () => {
+                      if (pending === null) void setHidden(salon.id, false);
+                    },
+                  },
+                ]}>
+                <SalonText name={salon.name} place={`${salon.suburb}, ${salon.state}`} />
+              </SwipeRow>
+            </Fragment>
+          ))}
+        </Card>
+      ) : null}
+      <Text variant="caption" color="textMuted">
+        They can’t see or contact you unless you apply to them.
+        {salons.length ? ' Swipe left to unhide.' : ''}
+      </Text>
       <SearchField
         value={query}
         onChangeText={setQuery}
         placeholder="Find a salon by name"
         onSubmitEditing={search}
       />
-      {results?.length === 0 ? (
+      {found?.length === 0 ? (
         <Text variant="small" color="textMuted">
           No salons found.
         </Text>
       ) : null}
-      {results
-        ?.filter((salon) => !hiddenIds.has(salon.id))
-        .map((salon) => (
-          <SalonRow
-            key={salon.id}
-            name={salon.name}
-            place={`${salon.suburb}, ${salon.state}`}
-            action="Hide"
-            disabled={pending !== null}
-            onPress={() => setHidden(salon.id, true)}
-            borderColor={theme.border}
-          />
-        ))}
+      {found?.length ? (
+        <Card style={styles.list}>
+          {found.map((salon, i) => (
+            <Fragment key={salon.id}>
+              {i > 0 ? <RowDivider /> : null}
+              <View style={styles.salon}>
+                <SalonText name={salon.name} place={`${salon.suburb}, ${salon.state}`} />
+                <Button
+                  title="Hide"
+                  size="sm"
+                  variant="outline"
+                  disabled={pending !== null}
+                  onPress={() => setHidden(salon.id, true)}
+                />
+              </View>
+            </Fragment>
+          ))}
+        </Card>
+      ) : null}
       <ErrorBanner message={problem} />
-    </Card>
+    </View>
   );
 }
 
-function SalonRow({
-  name,
-  place,
-  action,
-  disabled,
-  onPress,
-  borderColor,
-}: {
-  name: string;
-  place: string;
-  action: string;
-  disabled: boolean;
-  onPress: () => void;
-  borderColor: string;
-}) {
+function SalonText({ name, place }: { name: string; place: string }) {
   return (
-    <View style={[styles.salon, { borderColor }]}>
-      <View style={styles.flex}>
-        <Text variant="bodyStrong">{name}</Text>
-        <Text variant="small" color="textSecondary">
-          {place}
-        </Text>
-      </View>
-      <Button title={action} size="sm" variant="outline" disabled={disabled} onPress={onPress} />
+    <View style={styles.flex}>
+      <Text variant="bodyStrong">{name}</Text>
+      <Text variant="small" color="textSecondary">
+        {place}
+      </Text>
     </View>
   );
 }
@@ -269,11 +262,13 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   section: { gap: Spacing.two },
   link: { padding: Spacing.three, borderRadius: Radius.md },
+  // Rows run edge to edge; each row has its own padding.
+  list: { padding: 0, gap: 0, overflow: 'hidden' },
   salon: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.three,
-    paddingTop: Spacing.three,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: Spacing.four,
+    paddingVertical: Spacing.three,
   },
 });

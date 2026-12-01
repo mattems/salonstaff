@@ -1,7 +1,12 @@
 import { useRouter } from 'expo-router';
-import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { Fragment } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Card } from '@/components/card';
+import { Icon } from '@/components/icon';
+import { Screen } from '@/components/screen';
 import { EmptyView, ErrorView, LoadingView } from '@/components/state-views';
+import { RowDivider } from '@/components/swipe-row';
 import { Text } from '@/components/text';
 import { Spacing } from '@/constants/theme';
 import { useRequest } from '@/hooks/use-request';
@@ -11,7 +16,6 @@ import { timeAgo } from '@/lib/format';
 
 /** Your conversations with salons (D-19): about your applications, or from them finding you. */
 export default function InboxScreen() {
-  const theme = useTheme();
   const router = useRouter();
   const { data, error, loading, refreshing, reload, refresh } = useRequest(api.conversations, {
     refetchOnFocus: true,
@@ -19,30 +23,34 @@ export default function InboxScreen() {
 
   if (loading && !data) return <LoadingView />;
   if (error && !data) return <ErrorView message={error} onRetry={reload} />;
+  const items = data?.items ?? [];
+
+  if (!items.length) {
+    return (
+      <EmptyView
+        icon="inbox"
+        title="No messages yet"
+        body="Salons’ messages show here."
+        actionLabel="Find jobs"
+        onAction={() => router.navigate('/')}
+      />
+    );
+  }
 
   return (
-    <FlatList
-      data={data?.items ?? []}
-      keyExtractor={(item) => item.id}
-      contentContainerStyle={styles.list}
-      contentInsetAdjustmentBehavior="automatic"
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.brand} colors={[theme.brand]} />
-      }
-      ItemSeparatorComponent={() => <View style={[styles.separator, { backgroundColor: theme.border }]} />}
-      renderItem={({ item }) => (
-        <Row item={item} onPress={() => router.push({ pathname: '/inbox/[id]', params: { id: item.id } })} />
-      )}
-      ListEmptyComponent={
-        <EmptyView
-          icon="inbox"
-          title="Nothing yet"
-          body="When a salon messages you or looks at your number, it shows here."
-          actionLabel="Check who can see your profile"
-          onAction={() => router.push('/profile/sharing')}
-        />
-      }
-    />
+    <Screen refreshing={refreshing} onRefresh={refresh}>
+      <Card style={styles.list}>
+        {items.map((item, i) => (
+          <Fragment key={item.id}>
+            {i > 0 ? <RowDivider /> : null}
+            <Row
+              item={item}
+              onPress={() => router.push({ pathname: '/inbox/[id]', params: { id: item.id } })}
+            />
+          </Fragment>
+        ))}
+      </Card>
+    </Screen>
   );
 }
 
@@ -69,23 +77,30 @@ function Row({ item, onPress }: { item: MyConversation; onPress: () => void }) {
           <Text variant={unread ? 'bodyStrong' : 'body'} numberOfLines={1} style={styles.flex}>
             {item.salon.name}
           </Text>
-          <Text variant="caption" color="textMuted">
+          <Text variant="caption" color={unread ? 'brand' : 'textMuted'}>
             {timeAgo(item.lastMessageAt)}
           </Text>
         </View>
-        <Text variant="small" color="textSecondary" numberOfLines={1}>
+        <Text variant="small" color={unread ? 'text' : 'textSecondary'} numberOfLines={1}>
           {preview(item)}
         </Text>
       </View>
+      <Icon name="chevronRight" size={14} color={theme.textMuted} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  list: { padding: Spacing.four, paddingBottom: Spacing.seven, flexGrow: 1 },
-  separator: { height: StyleSheet.hairlineWidth, marginLeft: Spacing.five },
-  row: { flexDirection: 'row', gap: Spacing.three, paddingVertical: Spacing.three },
-  dot: { width: 8, height: 8, borderRadius: 4, marginTop: 7 },
+  // Rows run edge to edge; each row has its own padding.
+  list: { padding: 0, gap: 0, overflow: 'hidden' },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+    paddingHorizontal: Spacing.four,
+    paddingVertical: Spacing.three,
+  },
+  dot: { width: 8, height: 8, borderRadius: 4, alignSelf: 'flex-start', marginTop: 7 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
 });

@@ -79,16 +79,17 @@ export default function VerifyCodeScreen() {
   }
 
   return (
-    <SafeAreaView style={[styles.flex, { backgroundColor: theme.background }]}>
+    <SafeAreaView style={[styles.flex, { backgroundColor: theme.background }]} edges={['bottom']}>
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.header}>
-            <Text variant="title">{phone ? 'Check your messages' : 'Check your email'}</Text>
+            <Text variant="title" accessibilityRole="header">
+              Enter the code
+            </Text>
             <Text color="textSecondary">
-              We sent a 6-digit code {phone ? 'by SMS ' : ''}to{' '}
-              <Text variant="bodyStrong">{destination}</Text>. It expires in 10 minutes.
+              Sent to <Text variant="bodyStrong">{destination}</Text>.
             </Text>
           </View>
 
@@ -99,13 +100,10 @@ export default function VerifyCodeScreen() {
             autoFocus
             keyboardType="number-pad"
             textContentType="oneTimeCode"
-            autoComplete="one-time-code"
+            autoComplete={Platform.select({ ios: 'one-time-code', default: 'sms-otp' })}
             maxLength={6}
-            placeholder="••••••"
-            placeholderTextColor={theme.textMuted}
             selectionColor={theme.brand}
             accessibilityLabel="6-digit code"
-            editable={!submitting}
             style={[
               styles.codeInput,
               {
@@ -127,11 +125,12 @@ export default function VerifyCodeScreen() {
           <Button
             title={cooldown > 0 ? `Resend code in ${cooldown}s` : 'Resend code'}
             variant="ghost"
+            size="sm"
             disabled={cooldown > 0}
             onPress={resend}
           />
           <Button
-            title={phone ? 'Wrong number? Change it' : 'Wrong email? Change it'}
+            title={phone ? 'Change number' : 'Change email'}
             variant="ghost"
             size="sm"
             onPress={() => router.back()}
@@ -144,8 +143,7 @@ export default function VerifyCodeScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  // Room at the top for the Back button.
-  content: { flexGrow: 1, padding: Spacing.five, paddingTop: Spacing.five + 56, gap: Spacing.four },
+  content: { flexGrow: 1, padding: Spacing.five, gap: Spacing.four },
   header: { gap: Spacing.two, marginBottom: Spacing.three },
   codeInput: {
     height: 64,
@@ -154,6 +152,8 @@ const styles = StyleSheet.create({
     fontSize: 30,
     fontWeight: '600',
     letterSpacing: 12,
+    // The spacing comes after each digit, so the same on the left keeps the code centred.
+    paddingLeft: 12,
     textAlign: 'center',
     fontVariant: ['tabular-nums'],
   },

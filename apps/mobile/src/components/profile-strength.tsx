@@ -36,27 +36,25 @@ function updatedLabel(iso: string): string {
 }
 
 /**
- * The top of their profile (D-24): how complete it is, the most valuable thing to add next, the
- * rest of what's missing, and when it was last updated. Complete, it's one line.
+ * The top of their profile (D-24): how complete it is, the most valuable thing to add next, and
+ * when it was last updated. The rest of what's missing is marked on the menu rows. Complete, it's
+ * one line.
  */
 export function ProfileStrengthCard({ full }: { full: MyProfile }) {
   const theme = useTheme();
   const router = useRouter();
   const { score, todo } = strengthOfMyProfile(full);
-  const [next, ...rest] = todo;
-  const updated = `Last updated ${updatedLabel(full.profile.updatedAt)}`;
+  const [next] = todo;
 
   if (!next) {
+    // Nothing to do: one quiet line.
     return (
-      <Card style={styles.complete}>
-        <Icon name="done" size={22} color={theme.success} />
-        <View style={styles.flex}>
-          <Text variant="bodyStrong">Your profile is complete</Text>
-          <Text variant="small" color="textMuted">
-            {updated}
-          </Text>
-        </View>
-      </Card>
+      <View style={styles.complete}>
+        <Icon name="done" size={14} color={theme.success} />
+        <Text variant="caption" color="textMuted" style={styles.flex}>
+          Profile complete · updated {updatedLabel(full.profile.updatedAt)}
+        </Text>
+      </View>
     );
   }
 
@@ -69,8 +67,8 @@ export function ProfileStrengthCard({ full }: { full: MyProfile }) {
         </Text>
       </View>
       <StrengthBar score={score} />
-      <Text variant="small" color="textSecondary">
-        Salons look at complete profiles first. {updated}.
+      <Text variant="caption" color="textMuted">
+        Updated {updatedLabel(full.profile.updatedAt)}
       </Text>
       <Button
         title={next.action}
@@ -78,24 +76,6 @@ export function ProfileStrengthCard({ full }: { full: MyProfile }) {
         onPress={() => router.push(next.href)}
         style={styles.next}
       />
-      {rest.length ? (
-        <View style={[styles.list, { borderTopColor: theme.border }]}>
-          {rest.map((t) => (
-            <Pressable
-              key={t.part}
-              onPress={() => router.push(t.href)}
-              accessibilityRole="button"
-              style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}>
-              <Icon name={t.icon} size={18} color={theme.textSecondary} />
-              <Text style={styles.flex}>{t.action}</Text>
-              <Text variant="smallStrong" color="textMuted">
-                +{t.points}%
-              </Text>
-              <Icon name="chevronRight" size={12} color={theme.textMuted} />
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
     </Card>
   );
 }
@@ -135,8 +115,8 @@ export function StaleProfileCard({
         {full.profile.openToWork ? 'Still looking?' : 'Is your profile up to date?'}
       </Text>
       <Text variant="small" color="textSecondary">
-        You last updated your profile on {formatDate(full.profile.updatedAt)}. Check your roles,
-        where you are and your photos are still right, so salons see the real you.
+        Last updated {formatDate(full.profile.updatedAt)}. Are your roles, location and photos still
+        right?
       </Text>
       <ErrorBanner message={error} />
       <View style={styles.buttons}>
@@ -164,10 +144,7 @@ export function ProfileNudge({ where }: { where: 'jobs' | 'apply' }) {
   const { score, todo } = strengthOfMyProfile(data);
   if (score >= STRONG_PROFILE) return null;
 
-  const missing = todo
-    .slice(0, 3)
-    .map((t) => t.action.toLowerCase())
-    .join(', ');
+  const next = todo[0];
   return (
     <Pressable
       onPress={() => router.push('/profile')}
@@ -178,14 +155,10 @@ export function ProfileNudge({ where }: { where: 'jobs' | 'apply' }) {
       ]}>
       <View style={styles.flex}>
         <Text variant="smallStrong" color="brand">
-          {where === 'apply'
-            ? `The salon will see a profile that’s ${score}% complete`
-            : `Your profile is ${score}% complete`}
+          {`Your profile is ${score}% complete`}
         </Text>
         <Text variant="small" color="textSecondary">
-          {where === 'apply'
-            ? `You can still apply. To stand out: ${missing}.`
-            : 'Finish it to stand out to salons.'}
+          {where === 'apply' && next ? `${next.action} to stand out.` : 'Finish it to stand out.'}
         </Text>
       </View>
       <Icon name="chevronRight" size={14} color={theme.brand} />
@@ -196,18 +169,11 @@ export function ProfileNudge({ where }: { where: 'jobs' | 'apply' }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   card: { gap: Spacing.three },
-  complete: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  complete: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   heading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   track: { height: 8, borderRadius: Radius.pill, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: Radius.pill },
   next: { marginTop: Spacing.one },
-  list: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: Spacing.two },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingVertical: Spacing.three,
-  },
   buttons: { flexDirection: 'row', gap: Spacing.two },
   nudge: {
     flexDirection: 'row',

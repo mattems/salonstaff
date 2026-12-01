@@ -30,7 +30,7 @@ export default function SetupWorkScreen() {
     <SetupScreen
       step="work"
       title="What do you do?"
-      subtitle={`Choose the roles you’re after, up to ${MAX_ROLES}. Salons find you by these.`}
+      subtitle={`Choose up to ${MAX_ROLES}.`}
       footer={
         <Button
           title="Continue"
@@ -68,7 +68,6 @@ export default function SetupWorkScreen() {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
   group: { gap: Spacing.two },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   yearsBox: { marginTop: Spacing.two },

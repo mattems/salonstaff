@@ -261,6 +261,23 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   bumps for the Actions and the app's npm packages; its alerts and security updates were already off),
   and GitHub's secret scanning and push protection are off in the repo's settings (2026-11-28). Secrets
   are checked only by gitleaks in `bun run ci`, so run it before pushing; dependencies are updated by hand.
+- App tabs (2026-12-01): Saved is no longer a tab; a bookmark button on Jobs opens it. The Profile
+  tab shows the person's photo (drawn round with `react-native-view-shot`, a native module: rebuild)
+  and a dot while the profile page still lists something to do. The Profile tab's details card is
+  now a "View profile" button: the whole profile as salons see it (one `ProfileView`, also the salon
+  side's candidate screen), with Share when it's public. Experience, qualifications and
+  endorsements are edited as full-width rows with swipe actions (Delete; Show/Hide, Cancel). Not yet
+  tried on a phone.
+- Job seeker app review (2026-12-01): shorter wording everywhere; full-width list rows; one status
+  colour per application status (`lib/status.ts`); no letter avatar for salons without a logo. Native
+  controls: header search on Jobs, header buttons (Saved, Save/Unsave a job, Save on Basics, Skills
+  and Availability with a discard prompt, Share, Cancel on Apply), a header menu in a conversation,
+  segmented controls (`@expo/ui`) for appearance, pay period and work-rights basis, camera or library
+  when picking a photo. A closed job shows similar jobs. Not yet tried on a phone.
+- App forms (2026-12-01), one pattern (`FormToolbar`): editing saves with a header Save that stays
+  greyed out until something changes (Basics, Skills, Availability); adding opens a sheet with Cancel
+  and Add/Send (a role, a qualification, asking for an endorsement), replacing the inline forms;
+  pick-one and switch screens (contact, settings, visibility) still save on tap, as iOS Settings does.
 - Dependencies updated 2026-12-01 (Expo SDK 58.1 in the app). The API's tests now use
   `@cloudflare/vitest-plugin`, the renamed `@cloudflare/vitest-pool-workers`. Vitest stays on 4.1:
   with vitest 5.1 the plugin's test Workers die after a few files (9 of 29 crash, each passing alone),

@@ -92,7 +92,7 @@ export function JobRow({
         </View>
         <Text variant="small" color="textSecondary" numberOfLines={1}>
           {showSalon ? `${job.salon.name} · ` : ''}
-          {job.suburb} {job.state}
+          {job.suburb}, {job.state}
         </Text>
         <Text variant="caption" color="textMuted">
           {job.applicants} {job.applicants === 1 ? 'applicant' : 'applicants'}

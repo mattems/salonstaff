@@ -9,7 +9,6 @@ import { pushAvailable, pushesAllowed } from '@/lib/push-notifications';
 /** The tabs, by path: switching to one re-checks the Inbox count. */
 const TABS = new Set([
   '/',
-  '/saved',
   '/applications',
   '/inbox',
   '/profile',

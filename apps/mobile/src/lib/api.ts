@@ -27,6 +27,8 @@ export type JobDetail = Schemas['JobDetail'];
 export type JobViewer = Schemas['JobViewer'];
 export type JobAd = Schemas['JobAd'];
 export type MyApplication = Schemas['MyApplication'];
+/** A job seeker's whole profile: yours (MyProfile), or a candidate's. */
+export type FullProfile = Schemas['FullProfile'];
 export type MyProfile = Schemas['MyProfile'];
 export type Education = Schemas['Education'];
 export type Experience = Schemas['Experience'];
@@ -72,8 +74,8 @@ export type SalonApplicantsQuery = NonNullable<
   paths['/v1/employer/applicants']['get']['parameters']['query']
 >;
 export type SignInMethods = Schemas['SignInMethods'];
-/** A picked file, ready for a multipart upload. */
-export type UploadFile = { blob: Blob; name: string };
+/** A picked file, ready for a multipart upload. `uri` is the file on the phone, to show it. */
+export type UploadFile = { blob: Blob; name: string; uri?: string };
 
 // ---------- Errors ----------
 

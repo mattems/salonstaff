@@ -46,7 +46,7 @@ export default function SignInScreen() {
   const dark = useIsDark();
   const router = useRouter();
   const { sendCode, signInWithOAuth, devLogin } = useAuth();
-  const { intent } = useLocalSearchParams<{ intent?: 'signup' | 'signin' }>();
+  const { intent, other } = useLocalSearchParams<{ intent?: 'signup' | 'signin'; other?: '1' }>();
   const signingUp = intent === 'signup';
 
   const [digits, setDigits] = useState('');
@@ -58,7 +58,7 @@ export default function SignInScreen() {
   const [busyProvider, setBusyProvider] = useState<OAuthProvider | 'dev' | 'dev-salon' | null>(
     null,
   );
-  const [otherWays, setOtherWays] = useState(false);
+  const [otherWays, setOtherWays] = useState(other === '1');
   const [appleNative, setAppleNative] = useState(false);
 
   useEffect(() => {
@@ -80,7 +80,7 @@ export default function SignInScreen() {
     const parsed = requestCodeSchema.safeParse({ phone: `+61${digits}`, role: 'seeker' });
     const phone = parsed.success ? parsed.data.phone : undefined;
     if (!phone) {
-      setPhoneError('Enter your Australian mobile number, like 412 345 678');
+      setPhoneError('Enter a mobile number, like 412 345 678');
       return;
     }
     setPhoneError(null);
@@ -150,7 +150,7 @@ export default function SignInScreen() {
   }
 
   return (
-    <SafeAreaView style={[styles.flex, { backgroundColor: theme.background }]}>
+    <SafeAreaView style={[styles.flex, { backgroundColor: theme.background }]} edges={['bottom']}>
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -159,11 +159,7 @@ export default function SignInScreen() {
             <Text variant="title" accessibilityRole="header">
               {signingUp ? 'What’s your mobile number?' : 'Welcome back'}
             </Text>
-            <Text color="textSecondary">
-              {signingUp
-                ? 'We’ll text you a code to set up your account. No password needed.'
-                : 'Sign in with your mobile number. We’ll text you a code.'}
-            </Text>
+            <Text color="textSecondary">We’ll text you a code.</Text>
           </View>
 
           <PhoneField
@@ -173,10 +169,7 @@ export default function SignInScreen() {
               if (phoneError) setPhoneError(null);
             }}
             autoFocus
-            returnKeyType="go"
-            onSubmitEditing={textCode}
             error={phoneError}
-            hint="Australian mobiles only. Standard SMS rates may apply."
           />
           <ErrorBanner message={error} />
           <Button title="Text me a code" onPress={textCode} loading={sending === 'phone'} />
@@ -190,7 +183,7 @@ export default function SignInScreen() {
                 </Text>
               </Text>
               <Text variant="caption" color="textMuted" style={styles.center}>
-                How we look after your details:{' '}
+                By continuing you agree to our{' '}
                 <Text
                   variant="caption"
                   color="brand"
@@ -239,7 +232,6 @@ export default function SignInScreen() {
                   ) : null}
                   {showGoogle ? (
                     <SocialButton
-                      provider="google"
                       label="Sign in with Google"
                       onPress={() => void withProvider('google')}
                       loading={busyProvider === 'google'}
@@ -310,8 +302,7 @@ export default function SignInScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  // Room at the top for the Back button (it's reached from the welcome screen).
-  content: { flexGrow: 1, padding: Spacing.five, paddingTop: Spacing.five + 56, gap: Spacing.four },
+  content: { flexGrow: 1, padding: Spacing.five, gap: Spacing.four },
   intro: { gap: Spacing.two, marginBottom: Spacing.two },
   footer: { gap: Spacing.four, marginTop: Spacing.three },
   center: { textAlign: 'center' },

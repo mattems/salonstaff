@@ -96,20 +96,31 @@ export default function AppLayout() {
         name="setup"
         options={{ headerShown: false, presentation: 'fullScreenModal', gestureEnabled: false }}
       />
-      <Stack.Screen name="edit-profile" options={{ title: 'Edit profile' }} />
-      <Stack.Screen name="verification" options={{ title: 'Verification centre' }} />
+      <Stack.Screen name="edit-profile" options={{ title: 'Basics' }} />
+      <Stack.Screen name="verification" options={{ title: 'Verification' }} />
+      <Stack.Screen name="profile/view" options={{ title: 'Your profile' }} />
       <Stack.Screen name="profile/photo" options={{ title: 'Photo' }} />
       <Stack.Screen name="profile/skills" options={{ title: 'Skills' }} />
       <Stack.Screen name="profile/availability" options={{ title: 'Availability and pay' }} />
       <Stack.Screen name="profile/portfolio" options={{ title: 'Portfolio' }} />
-      <Stack.Screen name="profile/experience" options={{ title: 'Experience' }} />
+      <Stack.Screen name="profile/experience" options={{ title: 'Experience and qualifications' }} />
       <Stack.Screen name="profile/endorsements" options={{ title: 'Endorsements' }} />
+      <Stack.Screen name="profile/add-role" options={{ presentation: 'modal', title: 'New role' }} />
+      <Stack.Screen
+        name="profile/add-qualification"
+        options={{ presentation: 'modal', title: 'New qualification' }}
+      />
+      <Stack.Screen
+        name="profile/ask-endorsement"
+        options={{ presentation: 'modal', title: 'Ask for an endorsement' }}
+      />
       <Stack.Screen name="profile/sharing" options={{ title: 'Visibility and sharing' }} />
       <Stack.Screen name="profile/contact" options={{ title: 'How salons contact you' }} />
       <Stack.Screen name="profile/security" options={{ title: 'Sign-in and security' }} />
       <Stack.Screen name="inbox/[id]" options={{ title: '' }} />
-      <Stack.Screen name="applications/[id]" options={{ title: '' }} />
+      <Stack.Screen name="applications/[id]" options={{ title: 'Application' }} />
       <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+      <Stack.Screen name="saved" options={{ title: 'Saved jobs' }} />
       <Stack.Screen name="hire/job/[salonId]/[id]" options={{ title: '' }} />
       <Stack.Screen name="hire/application/[salonId]/[id]" options={{ title: '' }} />
       <Stack.Screen name="hire/candidate/[salonId]/[userId]" options={{ title: '' }} />

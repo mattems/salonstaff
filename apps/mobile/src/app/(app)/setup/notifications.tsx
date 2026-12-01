@@ -12,7 +12,7 @@ import { useSetup } from '@/lib/setup';
 
 const POINTS: { icon: IconName; text: string }[] = [
   { icon: 'chat', text: 'A salon messages you about a job' },
-  { icon: 'applications', text: 'An application moves along: shortlisted, interview, hired' },
+  { icon: 'applications', text: 'Your application moves along' },
   { icon: 'eye', text: 'A salon looks at your number' },
 ];
 
@@ -46,7 +46,7 @@ export default function SetupNotificationsScreen() {
     <SetupScreen
       step="notifications"
       title="Know when salons reply"
-      subtitle="Salons often hire within days. We’ll let you know straight away when:"
+      subtitle="We’ll tell you when:"
       footer={
         <>
           <Button title="Turn on notifications" icon="bell" loading={asking} onPress={turnOn} />
@@ -63,9 +63,6 @@ export default function SetupNotificationsScreen() {
           </View>
         ))}
       </View>
-      <Text variant="small" color="textMuted">
-        Choose what you hear about any time in Settings.
-      </Text>
     </SetupScreen>
   );
 }
