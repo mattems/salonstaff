@@ -1,6 +1,14 @@
-import { BRAND, ENDORSEMENT_RELATIONSHIPS, endorsementSchema } from "@salonstaff/shared";
+import { BRAND, ENDORSEMENT_RELATIONSHIPS, endorsementSchema, PRICING } from "@salonstaff/shared";
 import { Avatar, AvatarFallback, AvatarImage } from "@salonstaff/ui/components/avatar";
-import { createFileRoute } from "@tanstack/react-router";
+import { Button } from "@salonstaff/ui/components/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@salonstaff/ui/components/card";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import {
   CheckboxField,
@@ -32,6 +40,7 @@ export const Route = createFileRoute("/endorse/$token")({
 function Endorse() {
   const { ask } = Route.useLoaderData();
   const { token } = Route.useParams();
+  const { me } = Route.useRouteContext();
   const action = useAction();
   const [done, setDone] = useState(false);
   const e = action.errors;
@@ -47,6 +56,7 @@ function Endorse() {
               : "Ask the person to send you a new one."
           }
         />
+        {!me && <ForSalons />}
       </Page>
     );
   }
@@ -137,6 +147,33 @@ function Endorse() {
           never do.
         </p>
       </form>
+      {!me && <ForSalons />}
     </Page>
+  );
+}
+
+/** Referees are often salon owners: point those who aren't signed in at listing their salon. */
+function ForSalons() {
+  return (
+    <Card className="mt-10">
+      <CardHeader>
+        <CardTitle>Run a salon?</CardTitle>
+        <CardDescription>
+          Add your salon to {BRAND.name} and post jobs free for your first {PRICING.freePeriodDays}{" "}
+          days. Hair and beauty people across Australia apply with one profile, endorsements
+          included.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-wrap gap-2">
+        <Button asChild>
+          <Link to="/sign-in" search={{ as: "employer", next: "/employer" }}>
+            Add your salon and post a job
+          </Link>
+        </Button>
+        <Button asChild variant="outline">
+          <Link to="/for-salons">How it works</Link>
+        </Button>
+      </CardContent>
+    </Card>
   );
 }
