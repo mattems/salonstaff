@@ -13,8 +13,8 @@
     "./build-info": "./build-info.ts"
   },
   "devDependencies": {
-    "vite": "^8.3.8",
-    "@types/node": "^26.6.6",
+    "vite": "^8.4.0",
+    "@types/node": "^26.6.11",
     "vitest": "^4.1.12"
   },
   "type": "module",

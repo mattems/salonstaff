@@ -7,7 +7,7 @@
     "dev": "bun scripts/dev.ts"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@salonstaff/config": "workspace:*"
   }
 }
