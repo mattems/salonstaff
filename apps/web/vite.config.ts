@@ -5,7 +5,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
-import { MEDIA_ORIGIN } from "./src/lib/site";
+import { MEDIA_ORIGIN } from "./src/lib/site.ts";
 
 /**
  * Headers for the built files Cloudflare serves without running the Worker (scripts, styles,
@@ -24,7 +24,8 @@ export default defineConfig(({ mode }) => ({
   define: buildInfo(mode),
   plugins: [
     tailwindcss(),
-    cloudflare({ viteEnvironment: { name: "ssr" } }),
+    // The API's `wrangler dev` has the default debugger port (9229); this Worker takes the next.
+    cloudflare({ viteEnvironment: { name: "ssr" }, inspectorPort: 9230 }),
     tanstackStart(),
     react(),
     assetHeaders(mode),

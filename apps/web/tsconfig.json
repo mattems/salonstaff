@@ -3,6 +3,8 @@
   "compilerOptions": {
     // shadcn/ui components are written without this stricter setting.
     "exactOptionalPropertyTypes": false,
+    // vite.config.ts imports with the extension, as Vite's native config loader wants.
+    "allowImportingTsExtensions": true,
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "jsx": "react-jsx",
     "types": ["vite/client", "node"],
