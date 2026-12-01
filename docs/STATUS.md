@@ -261,6 +261,10 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   bumps for the Actions and the app's npm packages; its alerts and security updates were already off),
   and GitHub's secret scanning and push protection are off in the repo's settings (2026-11-28). Secrets
   are checked only by gitleaks in `bun run ci`, so run it before pushing; dependencies are updated by hand.
+- Dependencies updated 2026-12-01 (Expo SDK 58.1 in the app). The API's tests now use
+  `@cloudflare/vitest-plugin`, the renamed `@cloudflare/vitest-pool-workers`. Vitest stays on 4.1:
+  with vitest 5.1 the plugin's test Workers die after a few files (9 of 29 crash, each passing alone),
+  so try 5 again with the plugin's next release.
 - ID checks with Vericheck (D-25; migration 0017), replacing Stripe Identity. `POST /v1/me/checks/identity`
   starts a Vericheck session (`reference` our user ID; asks for name, age over 18 and the document's
   type, country and expiry; remembered) and returns `url` for the website plus `sessionId` and

@@ -1,4 +1,4 @@
-import { cloudflareTest } from "@cloudflare/vitest-pool-workers";
+import { cloudflareTest } from "@cloudflare/vitest-plugin";
 import { pgTestAliases } from "@salonstaff/db/vitest-aliases";
 import { defineConfig } from "vitest/config";
 import { TEST_DATABASE_URL } from "./test/database-url.ts";
