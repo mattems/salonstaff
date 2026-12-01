@@ -19,23 +19,18 @@ export default function WhoScreen() {
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: theme.background }]} edges={['bottom']}>
       <View style={styles.content}>
-        <View style={styles.intro}>
-          <Text variant="title" accessibilityRole="header">
-            What brings you to Salon Staff?
-          </Text>
-          <Text color="textSecondary">Choose one to get set up. You can do both later.</Text>
-        </View>
+        <Text variant="title" accessibilityRole="header" style={styles.intro}>
+          What brings you to Salon Staff?
+        </Text>
 
         <Choice
           icon="scissors"
           title="I’m looking for work"
-          body="Hairdressers, barbers, beauty therapists, nail techs and apprentices."
           onPress={() => router.push({ pathname: '/sign-in', params: { intent: 'signup' } })}
         />
         <Choice
           icon="store"
           title="I’m hiring for a salon"
-          body="Post jobs, find staff and message applicants."
           onPress={() => router.push('/for-salons')}
         />
       </View>
@@ -43,24 +38,13 @@ export default function WhoScreen() {
   );
 }
 
-function Choice({
-  icon,
-  title,
-  body,
-  onPress,
-}: {
-  icon: IconName;
-  title: string;
-  body: string;
-  onPress: () => void;
-}) {
+function Choice({ icon, title, onPress }: { icon: IconName; title: string; onPress: () => void }) {
   const theme = useTheme();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={title}
-      accessibilityHint={body}
       style={({ pressed }) => [
         styles.choice,
         { backgroundColor: theme.surface, borderColor: theme.border, opacity: pressed ? 0.75 : 1 },
@@ -68,12 +52,9 @@ function Choice({
       <View style={[styles.badge, { backgroundColor: theme.brandSoft }]}>
         <Icon name={icon} size={24} color={theme.brand} />
       </View>
-      <View style={styles.flex}>
-        <Text variant="subheading">{title}</Text>
-        <Text variant="small" color="textSecondary">
-          {body}
-        </Text>
-      </View>
+      <Text variant="subheading" style={styles.flex}>
+        {title}
+      </Text>
       <Icon name="chevronRight" size={16} color={theme.textMuted} />
     </Pressable>
   );
@@ -81,8 +62,8 @@ function Choice({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { flex: 1, padding: Spacing.five, paddingTop: 120, gap: Spacing.four },
-  intro: { gap: Spacing.two, marginBottom: Spacing.three },
+  content: { flex: 1, padding: Spacing.five, gap: Spacing.four },
+  intro: { marginBottom: Spacing.three },
   choice: {
     flexDirection: 'row',
     alignItems: 'center',

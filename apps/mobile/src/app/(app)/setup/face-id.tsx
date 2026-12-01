@@ -4,8 +4,6 @@ import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
 import { SetupScreen } from '@/components/setup-screen';
-import { Text } from '@/components/text';
-import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useBiometricLock } from '@/lib/biometric-lock';
 import { useSetup } from '@/lib/setup';
@@ -35,27 +33,21 @@ export default function SetupFaceIdScreen() {
     <SetupScreen
       step="face-id"
       title={`Use ${label} to open Salon Staff?`}
-      subtitle={`You’ll stay signed in, and the app asks for ${label} each time you open it, so your messages stay private.`}
+      subtitle="Keeps your messages private."
       footer={
         <>
           <Button title={`Use ${label}`} loading={asking} onPress={turnOn} />
           <Button title="Not now" variant="ghost" disabled={asking} onPress={() => next('face-id')} />
         </>
       }>
-      <View style={styles.icon}>
-        <View style={[styles.badge, { backgroundColor: theme.brandSoft }]}>
-          <Icon name="lock" size={40} color={theme.brand} />
-        </View>
+      <View style={[styles.badge, { backgroundColor: theme.brandSoft }]}>
+        <Icon name="lock" size={18} color={theme.brand} />
       </View>
-      <Text variant="small" color="textMuted" style={styles.center}>
-        You can turn it off in Settings.
-      </Text>
     </SetupScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  icon: { alignItems: 'center', paddingVertical: Spacing.five },
-  badge: { width: 104, height: 104, borderRadius: 52, alignItems: 'center', justifyContent: 'center' },
-  center: { textAlign: 'center' },
+  // The same as the badges on the notifications step.
+  badge: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
 });

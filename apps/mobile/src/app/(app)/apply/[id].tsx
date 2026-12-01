@@ -1,7 +1,7 @@
 import { applySchema } from '@salonstaff/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
@@ -21,7 +21,11 @@ export default function ApplyScreen() {
   const theme = useTheme();
   const router = useRouter();
   const user = useUser();
-  const { id, title } = useLocalSearchParams<{ id: string; title?: string }>();
+  const { id, title, salon } = useLocalSearchParams<{
+    id: string;
+    title?: string;
+    salon?: string;
+  }>();
   const [coverNote, setCoverNote] = useState('');
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -60,7 +64,7 @@ export default function ApplyScreen() {
           Application sent
         </Text>
         <Text color="textSecondary" style={styles.center}>
-          The salon will see your verified profile. Track progress in the Applications tab.
+          Track it in Applications.
         </Text>
         <Button title="Done" onPress={() => router.back()} style={styles.stretch} />
       </View>
@@ -68,56 +72,55 @@ export default function ApplyScreen() {
   }
 
   return (
-    <KeyboardAvoidingView
+    <ScrollView
       style={styles.flex}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 64 : 0}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <View style={styles.header}>
-          <Text variant="overline" color="brand">
-            Applying for
-          </Text>
-          <Text variant="heading">{title ?? 'This job'}</Text>
-        </View>
-
-        <View style={styles.sharing}>
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets>
+      <Stack.Toolbar placement="left">
+        <Stack.Toolbar.Button onPress={() => router.back()} disabled={submitting}>
+          Cancel
+        </Stack.Toolbar.Button>
+      </Stack.Toolbar>
+      <View style={styles.header}>
+        <Text variant="heading">{title ?? 'This job'}</Text>
+        {salon ? (
           <Text variant="small" color="textSecondary">
-            The salon will see your profile and verification level:
+            {salon}
           </Text>
-          <VerificationBadge level={user.verification.level} compact />
-        </View>
-        <ProfileNudge where="apply" />
+        ) : null}
+      </View>
 
-        <TextField
-          label="Cover note (optional)"
-          value={coverNote}
-          onChangeText={setCoverNote}
-          placeholder="Say hello, share your specialties, availability or a link to your work."
-          multiline
-          maxLength={MAX_NOTE}
-          error={fieldError}
-          hint={`${coverNote.length}/${MAX_NOTE}`}
-        />
+      <VerificationBadge level={user.verification.level} compact />
+      <ProfileNudge where="apply" />
 
-        <ErrorBanner message={error} />
+      <TextField
+        label="Cover note (optional)"
+        value={coverNote}
+        onChangeText={setCoverNote}
+        placeholder="Say hello and when you can start."
+        multiline
+        maxLength={MAX_NOTE}
+        error={fieldError}
+        hint={`${coverNote.length}/${MAX_NOTE}`}
+      />
 
-        <Button title="Send application" onPress={submit} loading={submitting} />
-        <Button title="Cancel" variant="ghost" onPress={() => router.back()} disabled={submitting} />
-      </ScrollView>
-    </KeyboardAvoidingView>
+      <ErrorBanner message={error} />
+
+      <Button title="Send application" onPress={submit} loading={submitting} />
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { padding: Spacing.five, gap: Spacing.four },
-  header: { gap: Spacing.one },
-  sharing: { gap: Spacing.two },
+  content: { padding: Spacing.four, gap: Spacing.four },
+  header: { gap: Spacing.half },
   done: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: Spacing.six,
+    padding: Spacing.four,
     gap: Spacing.three,
   },
   doneIcon: {

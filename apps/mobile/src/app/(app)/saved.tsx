@@ -11,7 +11,9 @@ import { api } from '@/lib/api';
 export default function SavedScreen() {
   const theme = useTheme();
   const router = useRouter();
-  const { data, error, loading, refreshing, reload, refresh } = useRequest(api.mySaved, { refetchOnFocus: true });
+  const { data, error, loading, refreshing, reload, refresh } = useRequest(api.mySaved, {
+    refetchOnFocus: true,
+  });
 
   if (loading && !data) return <LoadingView />;
   if (error && !data) return <ErrorView message={error} onRetry={reload} />;
@@ -35,9 +37,9 @@ export default function SavedScreen() {
         <EmptyView
           icon="saved"
           title="No saved jobs yet"
-          body="Tap Save on any job to keep it here for later."
-          actionLabel="Browse jobs"
-          onAction={() => router.navigate('/')}
+          body="Tap the bookmark on a job to keep it here."
+          actionLabel="Find jobs"
+          onAction={() => (router.canGoBack() ? router.back() : router.navigate('/'))}
         />
       }
     />

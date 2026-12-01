@@ -45,6 +45,13 @@ with push notifications and Sign in with Apple. It's signed with Studio 372 Pty 
 phone (Settings → Privacy & Security) and pick it from the list. Run it again whenever you want to
 use the app: later builds only redo what changed.
 
+After updating Expo or adding a native package (or when `pod install` fails), regenerate the iOS
+project first; `ios/` isn't in git, it's made from `app.json` and the installed packages:
+
+```bash
+bun run ios:prebuild
+```
+
 If it fails with `Provisioning Profile "iOS Team Provisioning Profile: *" does not support the Push
 Notifications capability` (the first time, or with a new phone): the team's App ID and profile for
 `au.com.salonstaff.app` aren't set up yet, and `expo run:ios` doesn't let Xcode make them when the

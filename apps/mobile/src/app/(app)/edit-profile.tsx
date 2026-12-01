@@ -11,26 +11,20 @@ import {
 } from '@salonstaff/shared';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import {
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  View,
-} from 'react-native';
+import { Alert, Platform, StyleSheet, Switch, View } from 'react-native';
 
-import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Chip } from '@/components/chip';
 import { Icon } from '@/components/icon';
+import { RadioList } from '@/components/radio-list';
+import { Screen } from '@/components/screen';
 import { ErrorBanner } from '@/components/state-views';
 import { Text } from '@/components/text';
 import { TextField } from '@/components/text-field';
 import { YearsStepper } from '@/components/years-stepper';
 import { Spacing } from '@/constants/theme';
+import { FormToolbar } from '@/components/form-toolbar';
+import { useDiscardPrompt } from '@/hooks/use-discard-prompt';
 import { useTheme } from '@/hooks/use-theme';
 import { ApiProblem, api, errorMessage, type SeekerProfile } from '@/lib/api';
 import { useAuth, useUser } from '@/lib/auth';
@@ -87,10 +81,13 @@ export default function EditProfileScreen() {
   const user = useUser();
   const { refresh } = useAuth();
 
-  const [form, setForm] = useState<Form>(() => initialForm(user.profile));
+  const [initial] = useState<Form>(() => initialForm(user.profile));
+  const [form, setForm] = useState<Form>(initial);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const changed = JSON.stringify(form) !== JSON.stringify(initial);
+  const leave = useDiscardPrompt(changed);
 
   function set<K extends keyof Form>(key: K, value: Form[K]) {
     setForm((f) => ({ ...f, [key]: value }));
@@ -121,7 +118,7 @@ export default function EditProfileScreen() {
         next[key] = (generic && FALLBACK_MESSAGES[key]) || issue.message;
       }
       setErrors(next);
-      setFormError('Please fix the highlighted fields.');
+      setFormError('Check the highlighted fields.');
       return;
     }
 
@@ -133,7 +130,7 @@ export default function EditProfileScreen() {
     if (expiresId) {
       Alert.alert(
         'Verify your ID again?',
-        `Your ID was checked against the name ${before.firstName} ${before.lastName}. With a new name you’ll need to verify your ID again, and salons won’t see you as verified until you do.`,
+        `Your ID matches ${before.firstName} ${before.lastName}. Salons won’t see you as verified until you verify again.`,
         [
           { text: 'Keep my name', style: 'cancel' },
           { text: 'Change it', style: 'destructive', onPress: () => void persist(parsed.data, true) },
@@ -149,6 +146,7 @@ export default function EditProfileScreen() {
     try {
       await api.saveProfile(input);
       await refresh();
+      leave();
       if (expiresId) router.replace('/verification');
       else router.back();
     } catch (err) {
@@ -167,199 +165,158 @@ export default function EditProfileScreen() {
   }
 
   return (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}>
-      <ScrollView
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        contentInsetAdjustmentBehavior="automatic">
+    <Screen>
+      <FormToolbar ready={changed} busy={saving} onSave={save} />
+      <ErrorBanner message={formError} />
 
-        <Section title="About you">
-          <View style={styles.row}>
-            <View style={styles.flex}>
-              <TextField
-                label="First name"
-                value={form.firstName}
-                onChangeText={(v) => set('firstName', v)}
-                autoComplete="given-name"
-                textContentType="givenName"
-                error={errors.firstName}
-              />
-            </View>
-            <View style={styles.flex}>
-              <TextField
-                label="Last name"
-                value={form.lastName}
-                onChangeText={(v) => set('lastName', v)}
-                autoComplete="family-name"
-                textContentType="familyName"
-                error={errors.lastName}
-              />
-            </View>
-          </View>
-          {user.verification.identity === 'verified' ? (
-            <Text variant="caption" color="textMuted">
-              Your ID is verified with this name. Changing it means verifying your ID again.
-            </Text>
-          ) : null}
-          <TextField
-            label="Headline"
-            value={form.headline}
-            onChangeText={(v) => set('headline', v)}
-            placeholder="e.g. Senior colourist, balayage specialist"
-            maxLength={120}
-            error={errors.headline}
-          />
-          <TextField
-            label="About"
-            value={form.about}
-            onChangeText={(v) => set('about', v)}
-            placeholder="Your experience, specialties and what you’re looking for."
-            multiline
-            maxLength={2000}
-            error={errors.about}
-          />
-        </Section>
-
-        <Section title="Location">
-          <View style={styles.row}>
-            <View style={styles.grow2}>
-              <TextField
-                label="Suburb"
-                value={form.suburb}
-                onChangeText={(v) => set('suburb', v)}
-                autoComplete="postal-address-locality"
-                error={errors.suburb}
-              />
-            </View>
-            <View style={styles.flex}>
-              <TextField
-                label="Postcode"
-                value={form.postcode}
-                onChangeText={(v) => set('postcode', v.replace(/\D/g, ''))}
-                keyboardType="number-pad"
-                maxLength={4}
-                autoComplete="postal-code"
-                error={errors.postcode}
-              />
-            </View>
-          </View>
-          <FieldLabel label="State" error={errors.state} />
-          <View style={styles.wrap}>
-            {AU_STATES.map((s) => (
-              <Chip
-                key={s.value}
-                label={s.value}
-                selected={form.state === s.value}
-                onPress={() => set('state', s.value)}
-              />
-            ))}
-          </View>
-        </Section>
-
-        <Section title="Work">
-          <FieldLabel
-            label={`Roles you’re after (${form.roles.length}/${MAX_ROLES})`}
-            error={errors.roles}
-          />
-          <View style={styles.wrap}>
-            {JOB_ROLES.map((r) => {
-              const selected = form.roles.includes(r.value);
-              return (
-                <Chip
-                  key={r.value}
-                  label={r.label}
-                  selected={selected}
-                  disabled={!selected && form.roles.length >= MAX_ROLES}
-                  onPress={() => toggleRole(r.value)}
-                />
-              );
-            })}
-          </View>
-          <YearsStepper
-            years={Number(form.yearsExperience) || 0}
-            onChange={(years) => set('yearsExperience', String(years))}
-          />
-          <TextField
-            label="Instagram"
-            value={form.instagram}
-            onChangeText={(v) => set('instagram', v)}
-            placeholder="@yourhandle"
-            autoCapitalize="none"
-            autoCorrect={false}
-            maxLength={60}
-            hint="Optional. A great way to show your work."
-            error={errors.instagram}
-          />
-          <TextField
-            label="TikTok"
-            value={form.tiktok}
-            onChangeText={(v) => set('tiktok', v)}
-            placeholder="@yourhandle"
-            autoCapitalize="none"
-            autoCorrect={false}
-            maxLength={60}
-            hint="Optional."
-            error={errors.tiktok}
-          />
-        </Section>
-
-        <Section title="Right to work in Australia">
-          {errors.rightToWork ? (
-            <Text variant="caption" color="danger">
-              {errors.rightToWork}
-            </Text>
-          ) : null}
-          <Card style={styles.radioCard}>
-            {RIGHT_TO_WORK.map((opt, i) => {
-              const selected = form.rightToWork === opt.value;
-              return (
-                <Pressable
-                  key={opt.value}
-                  onPress={() => set('rightToWork', opt.value)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected }}
-                  style={[
-                    styles.radioRow,
-                    i > 0 && { borderTopColor: theme.border, borderTopWidth: StyleSheet.hairlineWidth },
-                  ]}>
-                  <View
-                    style={[
-                      styles.radio,
-                      { borderColor: selected ? theme.brand : theme.border },
-                    ]}>
-                    {selected ? <View style={[styles.radioDot, { backgroundColor: theme.brand }]} /> : null}
-                  </View>
-                  <Text variant="body" style={styles.flex}>
-                    {opt.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </Card>
-        </Section>
-
-        <Card style={styles.switchRow}>
+      <Section title="About you">
+        <View style={styles.row}>
           <View style={styles.flex}>
-            <Text variant="bodyStrong">Open to work</Text>
-            <Text variant="small" color="textSecondary">
-              Let salons know you’re available for new roles.
-            </Text>
+            <TextField
+              label="First name"
+              value={form.firstName}
+              onChangeText={(v) => set('firstName', v)}
+              autoComplete="given-name"
+              textContentType="givenName"
+              error={errors.firstName}
+            />
           </View>
-          <Switch
-            value={form.openToWork}
-            onValueChange={(v) => set('openToWork', v)}
-            trackColor={{ true: theme.brand, false: theme.border }}
-            thumbColor={Platform.OS === 'android' ? theme.surface : undefined}
-          />
-        </Card>
+          <View style={styles.flex}>
+            <TextField
+              label="Last name"
+              value={form.lastName}
+              onChangeText={(v) => set('lastName', v)}
+              autoComplete="family-name"
+              textContentType="familyName"
+              error={errors.lastName}
+            />
+          </View>
+        </View>
+        <TextField
+          label="Headline"
+          value={form.headline}
+          onChangeText={(v) => set('headline', v)}
+          placeholder="e.g. Senior colourist, balayage specialist"
+          maxLength={120}
+          error={errors.headline}
+        />
+        <TextField
+          label="About"
+          value={form.about}
+          onChangeText={(v) => set('about', v)}
+          placeholder="Your experience, specialties and what you’re looking for."
+          multiline
+          maxLength={2000}
+          error={errors.about}
+        />
+        <TextField
+          label="Instagram (optional)"
+          value={form.instagram}
+          onChangeText={(v) => set('instagram', v)}
+          placeholder="@yourhandle"
+          autoCapitalize="none"
+          autoCorrect={false}
+          maxLength={60}
+          error={errors.instagram}
+        />
+        <TextField
+          label="TikTok (optional)"
+          value={form.tiktok}
+          onChangeText={(v) => set('tiktok', v)}
+          placeholder="@yourhandle"
+          autoCapitalize="none"
+          autoCorrect={false}
+          maxLength={60}
+          error={errors.tiktok}
+        />
+      </Section>
 
-        <ErrorBanner message={formError} />
-        <Button title="Save profile" onPress={save} loading={saving} />
-      </ScrollView>
-    </KeyboardAvoidingView>
+      <Section title="Location">
+        <View style={styles.row}>
+          <View style={styles.grow2}>
+            <TextField
+              label="Suburb"
+              value={form.suburb}
+              onChangeText={(v) => set('suburb', v)}
+              autoComplete="postal-address-locality"
+              error={errors.suburb}
+            />
+          </View>
+          <View style={styles.flex}>
+            <TextField
+              label="Postcode"
+              value={form.postcode}
+              onChangeText={(v) => set('postcode', v.replace(/\D/g, ''))}
+              keyboardType="number-pad"
+              maxLength={4}
+              autoComplete="postal-code"
+              error={errors.postcode}
+            />
+          </View>
+        </View>
+        <FieldLabel label="State" error={errors.state} />
+        <View style={styles.wrap}>
+          {AU_STATES.map((s) => (
+            <Chip
+              key={s.value}
+              label={s.value}
+              selected={form.state === s.value}
+              onPress={() => set('state', s.value)}
+            />
+          ))}
+        </View>
+      </Section>
+
+      <Section title="Work">
+        <FieldLabel
+          label={`Roles you’re after (${form.roles.length}/${MAX_ROLES})`}
+          error={errors.roles}
+        />
+        <View style={styles.wrap}>
+          {JOB_ROLES.map((r) => {
+            const selected = form.roles.includes(r.value);
+            return (
+              <Chip
+                key={r.value}
+                label={r.label}
+                selected={selected}
+                disabled={!selected && form.roles.length >= MAX_ROLES}
+                onPress={() => toggleRole(r.value)}
+              />
+            );
+          })}
+        </View>
+        <YearsStepper
+          years={Number(form.yearsExperience) || 0}
+          onChange={(years) => set('yearsExperience', String(years))}
+        />
+      </Section>
+
+      <Section title="Right to work in Australia">
+        {errors.rightToWork ? (
+          <Text variant="caption" color="danger">
+            {errors.rightToWork}
+          </Text>
+        ) : null}
+        <RadioList
+          options={RIGHT_TO_WORK}
+          value={form.rightToWork}
+          onChange={(v) => set('rightToWork', v)}
+        />
+      </Section>
+
+      <Card style={styles.switchRow}>
+        <View style={styles.flex}>
+          <Text variant="bodyStrong">Open to work</Text>
+        </View>
+        <Switch
+          value={form.openToWork}
+          onValueChange={(v) => set('openToWork', v)}
+          trackColor={{ true: theme.brand, false: theme.border }}
+          thumbColor={Platform.OS === 'android' ? theme.surface : undefined}
+        />
+      </Card>
+    </Screen>
   );
 }
 
@@ -396,22 +353,10 @@ function FieldLabel({ label, error }: { label: string; error?: string }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   grow2: { flex: 2 },
-  content: { padding: Spacing.four, gap: Spacing.five, paddingBottom: Spacing.seven },
   section: { gap: Spacing.three },
   row: { flexDirection: 'row', gap: Spacing.three },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   fieldLabel: { gap: 2 },
   inlineError: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  radioCard: { paddingVertical: 0, gap: 0 },
-  radioRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, minHeight: 52 },
-  radio: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radioDot: { width: 10, height: 10, borderRadius: 5 },
   switchRow: { flexDirection: 'row', alignItems: 'center' },
 });

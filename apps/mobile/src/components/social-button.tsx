@@ -1,30 +1,22 @@
-import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-type Provider = 'google' | 'apple';
-
-/** Provider-branded button used for Google, and for Apple where the native button isn't available. */
+/** The Sign in with Google button. Apple has its own native button. */
 export function SocialButton({
-  provider,
   label,
   onPress,
   loading,
   disabled,
 }: {
-  provider: Provider;
   label: string;
   onPress: () => void;
   loading?: boolean;
   disabled?: boolean;
 }) {
   const theme = useTheme();
-  const isApple = provider === 'apple';
-  // Apple's guidelines: black (or white in dark mode) with the Apple mark.
-  const bg = isApple ? theme.text : theme.surface;
-  const fg = isApple ? theme.background : theme.text;
 
   return (
     <Pressable
@@ -35,26 +27,17 @@ export function SocialButton({
       style={({ pressed }) => [
         styles.button,
         {
-          backgroundColor: bg,
-          borderColor: isApple ? bg : theme.border,
+          backgroundColor: theme.surface,
+          borderColor: theme.border,
           opacity: disabled ? 0.5 : pressed ? 0.8 : 1,
         },
       ]}>
       {loading ? (
-        <ActivityIndicator color={fg} />
+        <ActivityIndicator color={theme.text} />
       ) : (
         <View style={styles.row}>
-          {isApple ? (
-            // The Apple mark (U+F8FF) only exists in Apple system fonts.
-            Platform.OS === 'ios' ? (
-              <Text style={[styles.appleMark, { color: fg }]}>{'\uF8FF'}</Text>
-            ) : null
-          ) : (
-            <GoogleMark />
-          )}
-          <Text variant="bodyStrong" style={{ color: fg }}>
-            {label}
-          </Text>
+          <GoogleMark />
+          <Text variant="bodyStrong">{label}</Text>
         </View>
       )}
     </Pressable>
@@ -80,7 +63,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.five,
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  appleMark: { fontSize: 20, lineHeight: 22, marginTop: -2 },
   gWrap: {
     width: 22,
     height: 22,

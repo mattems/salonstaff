@@ -62,8 +62,7 @@ function PhotoScreen() {
       <Card style={styles.card}>
         <ProfilePhoto photoUrl={p.photoUrl} firstName={p.firstName} lastName={p.lastName} size={144} />
         <Text variant="small" color="textSecondary" style={styles.center}>
-          A clear, friendly photo of you. It’s also the picture when you share your profile. JPG,
-          PNG, WebP or HEIC, up to 8MB.
+          A clear, friendly photo of you.
         </Text>
         <ErrorBanner message={problem} />
         <View style={styles.buttons}>

@@ -1,4 +1,5 @@
 import * as ImagePicker from 'expo-image-picker';
+import { ActionSheetIOS, Alert, Platform } from 'react-native';
 
 import type { UploadFile } from '@/lib/api';
 import { toUploadBlob } from '@/lib/upload-file';
@@ -12,14 +13,61 @@ export class ImageTooBigError extends Error {
   }
 }
 
-/** A photo from the library, ready to upload, or null if they cancelled. */
+type Source = 'camera' | 'library';
+
+/** Take a photo or choose one: null if they cancelled. */
+function askSource(): Promise<Source | null> {
+  return new Promise((resolve) => {
+    // The web has no camera choice here: its file picker offers one where it can.
+    if (Platform.OS === 'web') {
+      resolve('library');
+      return;
+    }
+    if (Platform.OS === 'ios') {
+      ActionSheetIOS.showActionSheetWithOptions(
+        { options: ['Take photo', 'Choose from library', 'Cancel'], cancelButtonIndex: 2 },
+        (i) => resolve(i === 0 ? 'camera' : i === 1 ? 'library' : null),
+      );
+      return;
+    }
+    Alert.alert(
+      'Add a photo',
+      undefined,
+      [
+        { text: 'Take photo', onPress: () => resolve('camera') },
+        { text: 'Choose from library', onPress: () => resolve('library') },
+        { text: 'Cancel', style: 'cancel', onPress: () => resolve(null) },
+      ],
+      { cancelable: true, onDismiss: () => resolve(null) },
+    );
+  });
+}
+
+/**
+ * A photo from the camera or the library (they choose), ready to upload, or null if they
+ * cancelled.
+ */
 export async function pickImage(options: { square?: boolean } = {}): Promise<UploadFile | null> {
-  const result = await ImagePicker.launchImageLibraryAsync({
+  const source = await askSource();
+  if (!source) return null;
+
+  const pickerOptions: ImagePicker.ImagePickerOptions = {
     mediaTypes: ['images'],
     allowsEditing: !!options.square,
     aspect: options.square ? [1, 1] : undefined,
     quality: 0.85,
-  });
+  };
+  let result: ImagePicker.ImagePickerResult;
+  if (source === 'camera') {
+    const { granted } = await ImagePicker.requestCameraPermissionsAsync();
+    if (!granted) {
+      throw new Error('Salon Staff can’t use the camera. Allow it in Settings, or choose a photo.');
+    }
+    result = await ImagePicker.launchCameraAsync(pickerOptions);
+  } else {
+    result = await ImagePicker.launchImageLibraryAsync(pickerOptions);
+  }
+
   if (result.canceled) return null;
   const asset = result.assets[0];
   if (!asset) return null;

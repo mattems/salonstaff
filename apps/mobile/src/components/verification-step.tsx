@@ -24,17 +24,16 @@ export function StatusPill({ status }: { status: VerificationStatus }) {
 }
 
 export function VerificationStep({
-  step,
   icon,
   title,
   description,
   status,
   children,
 }: {
-  step: number;
   icon: IconName;
   title: string;
-  description: string;
+  /** What's happening or what's needed; none once it's verified. */
+  description?: string;
   status: VerificationStatus;
   children?: React.ReactNode;
 }) {
@@ -54,17 +53,16 @@ export function VerificationStep({
             <Icon name={icon} size={18} color={theme.brand} />
           )}
         </View>
-        <View style={styles.headerText}>
-          <Text variant="caption" color="textMuted">
-            Step {step}
-          </Text>
-          <Text variant="subheading">{title}</Text>
-        </View>
-        <StatusPill status={status} />
+        <Text variant="subheading" style={styles.headerText}>
+          {title}
+        </Text>
+        {status === 'not_started' ? null : <StatusPill status={status} />}
       </View>
-      <Text variant="small" color="textSecondary">
-        {description}
-      </Text>
+      {description ? (
+        <Text variant="small" color="textSecondary">
+          {description}
+        </Text>
+      ) : null}
       {children}
     </Card>
   );

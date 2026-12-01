@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { Text } from '@/components/text';
@@ -8,8 +8,19 @@ import { VERIFICATION_LEVELS } from '@/lib/format';
 
 type Level = 0 | 1 | 2;
 
-/** Big, prominent badge for the seeker's verification level. */
-export function VerificationBadge({ level: raw, compact = false }: { level: number; compact?: boolean }) {
+/**
+ * Big, prominent badge for the seeker's verification level. With `onPress`, it's a button (to
+ * finish verifying) with a chevron.
+ */
+export function VerificationBadge({
+  level: raw,
+  compact = false,
+  onPress,
+}: {
+  level: number;
+  compact?: boolean;
+  onPress?: () => void;
+}) {
   const theme = useTheme();
   const level = Math.min(2, Math.max(0, Math.trunc(raw))) as Level;
   const info = VERIFICATION_LEVELS[level];
@@ -32,7 +43,14 @@ export function VerificationBadge({ level: raw, compact = false }: { level: numb
   }
 
   return (
-    <View style={[styles.badge, { backgroundColor: palette.bg }]}>
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
+      style={({ pressed }) => [
+        styles.badge,
+        { backgroundColor: palette.bg, opacity: pressed ? 0.8 : 1 },
+      ]}>
       <View style={[styles.iconWrap, { backgroundColor: palette.fg }]}>
         <Icon name={level === 0 ? 'shield' : 'verified'} size={22} color={palette.bg} />
       </View>
@@ -40,16 +58,14 @@ export function VerificationBadge({ level: raw, compact = false }: { level: numb
         <Text variant="heading" style={{ color: palette.fg }}>
           {info.label}
         </Text>
-        <Text variant="small" color="textSecondary">
-          {info.description}
-        </Text>
         {/* The two checks behind the level, rather than a "level n of 2" to decode. */}
         <View style={styles.checks}>
           <CheckMark done={level >= 1} label="Your ID" color={palette.fg} />
           <CheckMark done={level >= 2} label="Right to work" color={palette.fg} />
         </View>
       </View>
-    </View>
+      {onPress ? <Icon name="chevronRight" size={14} color={theme.textMuted} /> : null}
+    </Pressable>
   );
 }
 

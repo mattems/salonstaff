@@ -2,6 +2,7 @@ import { DarkTheme, DefaultTheme, SplashScreen, Stack, ThemeProvider, type Theme
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
@@ -39,16 +40,19 @@ export default function RootLayout() {
   const scheme = useColorScheme();
   const dark = scheme === 'dark';
   return (
-    <ThemeProvider value={navigationTheme(dark)}>
-      <AuthProvider>
-        <BiometricLockProvider>
-          <ModeProvider>
-            <StatusBar style={dark ? 'light' : 'dark'} />
-            <RootNavigator />
-          </ModeProvider>
-        </BiometricLockProvider>
-      </AuthProvider>
-    </ThemeProvider>
+    // Gestures (swipe actions on list rows) need one root view around the whole app.
+    <GestureHandlerRootView style={styles.root}>
+      <ThemeProvider value={navigationTheme(dark)}>
+        <AuthProvider>
+          <BiometricLockProvider>
+            <ModeProvider>
+              <StatusBar style={dark ? 'light' : 'dark'} />
+              <RootNavigator />
+            </ModeProvider>
+          </BiometricLockProvider>
+        </AuthProvider>
+      </ThemeProvider>
+    </GestureHandlerRootView>
   );
 }
 
@@ -97,6 +101,7 @@ function UnreachableScreen() {
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
   unreachable: {
     flex: 1,
     alignItems: 'center',

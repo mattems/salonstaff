@@ -139,7 +139,7 @@ export function page(groups: Group[]): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Springboard</title>
+<title>Salon Staff</title>
 <style>
   :root { color-scheme: light dark; --line: color-mix(in srgb, currentColor 15%, transparent);
     --faint: color-mix(in srgb, currentColor 6%, transparent); }
@@ -212,7 +212,7 @@ export function page(groups: Group[]): string {
   }
 </style>
 <aside>
-  <div class="brand">Springboard</div>
+  <div class="brand">Salon Staff</div>
   <div class="health" id="health">Checking…</div>
   <input type="search" id="search" placeholder="Search" aria-label="Search" autocomplete="off">
   <nav id="nav">${navItems}</nav>
@@ -240,7 +240,7 @@ export function page(groups: Group[]): string {
     for (const a of document.querySelectorAll("#nav a")) {
       if (a.dataset.page === name) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     }
-    document.title = name === "overview" ? "Springboard" : a11yTitle(name) + " · Springboard";
+    document.title = name === "overview" ? "Salon Staff" : a11yTitle(name) + " · Salon Staff";
   }
   const a11yTitle = (name) => document.querySelector('#nav a[data-page="' + name + '"]')?.textContent ?? name;
 

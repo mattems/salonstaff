@@ -25,7 +25,7 @@ salon side's own sign-up comes later.
   Google stay, under "Other ways to sign in", for accounts that already use them.
   - One screen for both, with +61 already there: "What's your mobile number?" when signing up,
     "Welcome back" when signing in, each with a link to the other. The code screen is the same as
-    before, plus "Wrong number? Change it".
+    before, plus "Change number".
   - Only the app's screens steer new people to the mobile: the API still makes an account for a new
     email, Apple or Google sign-in, as before. Enforcing it there is part of building D-08.
 - **Setting up after the code** (new accounts only), one question per screen with progress bars:

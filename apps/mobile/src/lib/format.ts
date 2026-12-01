@@ -1,5 +1,8 @@
 import type { VerificationStatus } from '@salonstaff/shared';
 
+/** timeAgo inside a sentence: "Applied just now", "Applied 3d ago". */
+export const timeAgoInline = (iso: string) => timeAgo(iso).replace('Just now', 'just now');
+
 export function timeAgo(iso: string, now = Date.now()): string {
   const then = new Date(iso).getTime();
   if (Number.isNaN(then)) return '';
@@ -24,18 +27,9 @@ export function formatDate(iso: string): string {
 
 /** Where someone is on the two checks that make them work-ready: their ID, then their right to work. */
 export const VERIFICATION_LEVELS = {
-  0: {
-    label: 'Not verified yet',
-    description: 'Two quick checks make you work-ready: your ID, then your right to work.',
-  },
-  1: {
-    label: 'ID verified',
-    description: 'One more: have your right to work checked to be work-ready.',
-  },
-  2: {
-    label: 'Work-ready',
-    description: 'Your ID and right to work are both checked. Salons see this when you apply.',
-  },
+  0: { label: 'Not verified yet' },
+  1: { label: 'ID verified' },
+  2: { label: 'Work-ready' },
 } as const;
 
 export const VERIFICATION_STATUS_LABELS: Record<VerificationStatus, string> = {
@@ -90,27 +84,4 @@ export function formatPeriod(start: string, end: string | null): string {
   const range = `${formatMonth(start)} – ${end ? formatMonth(end) : 'Present'}`;
   const duration = formatDuration(start, end);
   return duration ? `${range} · ${duration}` : range;
-}
-
-/** `2026-12-01` → `1 Dec 2026` */
-export function formatIsoDate(iso: string | null | undefined): string {
-  const m = iso?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!m) return '';
-  return `${Number(m[3])} ${MONTHS[Number(m[2]) - 1] ?? ''} ${m[1]}`;
-}
-
-/** `DD/MM/YYYY` (or `D/M/YYYY`) → `YYYY-MM-DD`, or null if invalid. */
-export function parseAuDate(input: string): string | null {
-  const m = input.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  if (!m) return null;
-  const [d, mo, y] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  const date = new Date(Date.UTC(y, mo - 1, d));
-  if (date.getUTCFullYear() !== y || date.getUTCMonth() !== mo - 1 || date.getUTCDate() !== d) return null;
-  return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-}
-
-/** `YYYY-MM-DD` → `DD/MM/YYYY` */
-export function toAuDate(iso: string | null | undefined): string {
-  const m = iso?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
 }

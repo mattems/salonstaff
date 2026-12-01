@@ -9,10 +9,11 @@ export default function AuthLayout() {
   return (
     <Stack
       screenOptions={{
-        headerShadowVisible: false,
         headerTitle: '',
-        headerTransparent: true,
         headerTintColor: theme.brand,
+        // An explicit background keeps the header opaque on iOS 26 (no content under it).
+        headerStyle: { backgroundColor: theme.background },
+        headerShadowVisible: false,
         contentStyle: { backgroundColor: theme.background },
       }}>
       <Stack.Screen name="welcome" options={{ headerShown: false }} />

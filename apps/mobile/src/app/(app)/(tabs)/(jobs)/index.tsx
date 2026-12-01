@@ -7,13 +7,21 @@ import {
   type EmploymentType,
   type JobRole,
 } from '@salonstaff/shared';
+import { Stack, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  ActivityIndicator,
+  FlatList,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 
+import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
 import { JobCard } from '@/components/job-card';
 import { ProfileNudge } from '@/components/profile-strength';
-import { SearchField } from '@/components/search-field';
 import { SelectSheet } from '@/components/select-sheet';
 import { EmptyView, ErrorBanner, ErrorView, LoadingView } from '@/components/state-views';
 import { Text } from '@/components/text';
@@ -31,6 +39,7 @@ const STATE_OPTIONS = AU_STATES.map((s) => ({ value: s.value, label: `${s.value}
 
 export default function JobsScreen() {
   const theme = useTheme();
+  const router = useRouter();
   const [query, setQuery] = useState('');
   const q = useDebounced(query.trim(), 350);
   const [role, setRole] = useState<JobRole | undefined>();
@@ -117,8 +126,19 @@ export default function JobsScreen() {
 
   return (
     <View style={styles.flex}>
+      <Stack.SearchBar
+        placeholder="Jobs, salons or suburbs"
+        onChangeText={(e) => setQuery(e.nativeEvent.text)}
+        hideWhenScrolling={false}
+      />
+      <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Button
+          icon="bookmark"
+          accessibilityLabel="Saved jobs"
+          onPress={() => router.push('/saved')}
+        />
+      </Stack.Toolbar>
       <View style={[styles.top, { borderBottomColor: theme.border }]}>
-        <SearchField value={query} onChangeText={setQuery} placeholder="Search jobs, salons, suburbs" />
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -156,6 +176,7 @@ export default function JobsScreen() {
           keyExtractor={(job) => job.id}
           renderItem={({ item }) => <JobCard job={item} />}
           contentContainerStyle={styles.list}
+          contentInsetAdjustmentBehavior="automatic"
           ItemSeparatorComponent={Separator}
           keyboardDismissMode="on-drag"
           onEndReached={loadMore}
@@ -184,11 +205,7 @@ export default function JobsScreen() {
             <EmptyView
               icon="search"
               title="No jobs found"
-              body={
-                q || activeCount
-                  ? 'Try a different search or fewer filters.'
-                  : 'New roles are posted every day — check back soon.'
-              }
+              body={activeCount ? 'Try fewer filters.' : q ? 'Try another search.' : 'Check back soon.'}
               actionLabel={activeCount ? 'Clear filters' : undefined}
               onAction={activeCount ? clearFilters : undefined}
             />
@@ -199,13 +216,7 @@ export default function JobsScreen() {
             ) : error ? (
               <View style={styles.footer}>
                 <ErrorBanner message={error} />
-                <Text
-                  variant="smallStrong"
-                  color="brand"
-                  style={styles.retry}
-                  onPress={retryMore}>
-                  Try again
-                </Text>
+                <Button title="Try again" variant="ghost" size="sm" onPress={retryMore} />
               </View>
             ) : undefined
           }
@@ -254,12 +265,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.two,
     paddingBottom: Spacing.three,
-    gap: Spacing.three,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   chips: { gap: Spacing.two },
   list: { padding: Spacing.four, paddingBottom: Spacing.seven, flexGrow: 1 },
   count: { marginBottom: Spacing.three },
   footer: { paddingVertical: Spacing.five, gap: Spacing.two },
-  retry: { textAlign: 'center' },
 });

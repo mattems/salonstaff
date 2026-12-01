@@ -1,30 +1,26 @@
-import {
-  CONTACT_LIMITS,
-  ENDORSEMENT_RELATIONSHIPS,
-  endorsementRequestSchema,
-  labelFor,
-  PROFILE_LIMITS,
-} from '@salonstaff/shared';
-import { useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { ENDORSEMENT_RELATIONSHIPS, labelFor, PROFILE_LIMITS } from '@salonstaff/shared';
+import { useRouter } from 'expo-router';
+import { Fragment, useState } from 'react';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
+import { Icon } from '@/components/icon';
 import { profileSection } from '@/components/needs-profile';
 import { Pill, type Tone } from '@/components/pill';
 import { Screen } from '@/components/screen';
-import { ErrorBanner, ErrorView, LoadingView } from '@/components/state-views';
+import { RowDivider, SwipeRow } from '@/components/swipe-row';
+import { ErrorView, LoadingView } from '@/components/state-views';
 import { Text } from '@/components/text';
-import { TextField } from '@/components/text-field';
 import { Spacing } from '@/constants/theme';
 import { useRequest } from '@/hooks/use-request';
 import { useTheme } from '@/hooks/use-theme';
-import { ApiProblem, api, errorMessage, type MyEndorsement } from '@/lib/api';
+import { api, errorMessage, type MyEndorsement } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 
 const STATUS: Record<MyEndorsement['status'], { label: string; tone: Tone }> = {
   requested: { label: 'Waiting for them', tone: 'neutral' },
-  received: { label: 'New: show it?', tone: 'brand' },
+  received: { label: 'New', tone: 'brand' },
   shown: { label: 'On your profile', tone: 'success' },
   hidden: { label: 'Hidden', tone: 'neutral' },
 };
@@ -32,6 +28,7 @@ const STATUS: Record<MyEndorsement['status'], { label: string; tone: Tone }> = {
 export default profileSection(EndorsementsScreen);
 
 function EndorsementsScreen() {
+  const router = useRouter();
   const { data, error, loading, refreshing, reload, refresh } = useRequest(api.endorsements, {
     refetchOnFocus: true,
   });
@@ -40,109 +37,79 @@ function EndorsementsScreen() {
   if (!data) return null;
   const written = data.items.filter((e) => e.status !== 'requested');
   const waiting = data.items.filter((e) => e.status === 'requested');
+  const none = data.items.length === 0;
 
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>
-      <Ask onSent={reload} />
-      <Card>
-        <Text variant="subheading">Your endorsements</Text>
-        <Text variant="small" color="textSecondary">
-          Choose which to show on your profile, up to {PROFILE_LIMITS.endorsements}. You can’t change
-          what someone wrote.
-        </Text>
-        {written.length ? (
-          written.map((item) => <Written key={item.id} item={item} onChange={reload} />)
-        ) : (
-          <Text variant="small" color="textMuted">
-            None written yet.
+      {written.length ? (
+        <View style={styles.section}>
+          <Text variant="overline" color="textMuted">
+            Your endorsements
           </Text>
-        )}
-      </Card>
-      {waiting.length ? (
-        <Card>
-          <Text variant="subheading">Waiting for an answer</Text>
-          {waiting.map((item) => (
-            <Waiting key={item.id} item={item} onChange={reload} />
-          ))}
-        </Card>
+          <Card style={styles.list}>
+            {written.map((item, i) => (
+              <Fragment key={item.id}>
+                {i > 0 ? <RowDivider /> : null}
+                <Written item={item} onChange={reload} />
+              </Fragment>
+            ))}
+          </Card>
+          <Text variant="caption" color="textMuted">
+            Up to {PROFILE_LIMITS.endorsements} show on your profile. Swipe left to show, hide or
+            delete.
+          </Text>
+        </View>
       ) : null}
+
+      {waiting.length ? (
+        <View style={styles.section}>
+          <Text variant="overline" color="textMuted">
+            Waiting for an answer
+          </Text>
+          <Card style={styles.list}>
+            {waiting.map((item, i) => (
+              <Fragment key={item.id}>
+                {i > 0 ? <RowDivider /> : null}
+                <Waiting item={item} onChange={reload} />
+              </Fragment>
+            ))}
+          </Card>
+          <Text variant="caption" color="textMuted">
+            Swipe left to cancel.
+          </Text>
+        </View>
+      ) : null}
+
+      <View style={styles.section}>
+        <Card style={styles.list}>
+          <AddRow
+            label="Ask for an endorsement"
+            onPress={() => router.push('/profile/ask-endorsement')}
+          />
+        </Card>
+        {none ? (
+          <Text variant="caption" color="textMuted">
+            Someone you’ve worked with writes a few words for your profile.
+          </Text>
+        ) : null}
+      </View>
     </Screen>
   );
 }
 
-function Ask({ onSent }: { onSent: () => Promise<void> }) {
-  const [form, setForm] = useState({ refereeName: '', refereeEmail: '', note: '' });
-  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
-  const [problem, setProblem] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [sending, setSending] = useState(false);
-  const set = (key: keyof typeof form) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
-
-  async function send() {
-    setProblem(null);
-    setNotice(null);
-    const parsed = endorsementRequestSchema.safeParse(form);
-    if (!parsed.success) {
-      const next: Record<string, string> = {};
-      for (const issue of parsed.error.issues) next[String(issue.path[0])] ??= issue.message;
-      setErrors(next);
-      return;
-    }
-    setErrors({});
-    setSending(true);
-    try {
-      await api.askForEndorsement(parsed.data);
-      setForm({ refereeName: '', refereeEmail: '', note: '' });
-      setNotice(`Sent to ${parsed.data.refereeEmail}`);
-      await onSent();
-    } catch (err) {
-      if (err instanceof ApiProblem && err.errors.length) {
-        setErrors(Object.fromEntries(err.errors.map((e) => [e.path, e.message])));
-      }
-      setProblem(errorMessage(err));
-    } finally {
-      setSending(false);
-    }
-  }
-
+/** A row that opens the ask form. */
+function AddRow({ label, onPress }: { label: string; onPress: () => void }) {
+  const theme = useTheme();
   return (
-    <Card>
-      <Text variant="subheading">Ask for an endorsement</Text>
-      <Text variant="small" color="textSecondary">
-        Someone you’ve worked with: a salon owner, manager, colleague or educator. We email them a
-        link to write a few words about you. It works once.
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.addRow, { opacity: pressed ? 0.6 : 1 }]}>
+      <Icon name="add" size={18} color={theme.brand} />
+      <Text variant="bodyStrong" color="brand">
+        {label}
       </Text>
-      <TextField label="Their name" value={form.refereeName} onChangeText={set('refereeName')} error={errors.refereeName} />
-      <TextField
-        label="Their email"
-        value={form.refereeEmail}
-        onChangeText={set('refereeEmail')}
-        autoCapitalize="none"
-        autoCorrect={false}
-        keyboardType="email-address"
-        error={errors.refereeEmail}
-      />
-      <TextField
-        label="A note to them (optional)"
-        value={form.note}
-        onChangeText={set('note')}
-        multiline
-        maxLength={300}
-        placeholder="Would you mind writing a few words about our time at…"
-        error={errors.note}
-      />
-      <ErrorBanner message={problem} />
-      {notice ? (
-        <Text variant="small" color="success">
-          {notice}
-        </Text>
-      ) : null}
-      <Button title="Send request" onPress={send} loading={sending} variant="secondary" />
-      <Text variant="caption" color="textMuted">
-        Endorsements from someone on a salon’s team here are marked as such. Ask at their own
-        address, not yours. Up to {CONTACT_LIMITS.endorsementRequestsPerDay} a day.
-      </Text>
-    </Card>
+    </Pressable>
   );
 }
 
@@ -176,93 +143,91 @@ function Written({ item, onChange }: { item: MyEndorsement; onChange: () => Prom
   ]
     .filter(Boolean)
     .join(' · ');
+  const shown = item.status === 'shown';
+
+  function confirmDelete() {
+    Alert.alert('Delete this endorsement?', 'You can’t get it back.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: () => run(() => api.removeEndorsement(item.id)),
+      },
+    ]);
+  }
 
   return (
-    <View style={[styles.item, { borderColor: theme.border }]}>
-      <View style={styles.pills}>
-        <Text variant="bodyStrong">{item.refereeName}</Text>
-        <Pill label={status.label} tone={status.tone} />
-        {item.onSalonStaff ? <Pill label="On Salon Staff" tone="info" /> : null}
-      </View>
-      {meta ? (
-        <Text variant="small" color="textSecondary">
-          {meta}
-        </Text>
-      ) : null}
-      <View style={[styles.quote, { borderLeftColor: theme.brand }]}>
-        <Text variant="small">{item.body}</Text>
-      </View>
-      {item.contactOk ? (
-        <Text variant="caption" color="textMuted">
-          Happy for salons you apply to to contact them.
-        </Text>
-      ) : null}
-      <View style={styles.buttons}>
-        {item.status === 'shown' ? (
-          <Button
-            title="Hide"
-            size="sm"
-            variant="outline"
-            disabled={pending}
-            onPress={() => run(() => api.showEndorsement(item.id, false))}
-          />
-        ) : (
+    <SwipeRow
+      label={`Endorsement from ${item.refereeName}, ${status.label}`}
+      actions={[
+        {
+          label: shown ? 'Hide' : 'Show',
+          onPress: () => run(() => api.showEndorsement(item.id, !shown)),
+        },
+        { label: 'Delete', tone: 'danger', onPress: confirmDelete },
+      ]}>
+      <View style={styles.item}>
+        <View style={styles.pills}>
+          <Text variant="bodyStrong">{item.refereeName}</Text>
+          <Pill label={status.label} tone={status.tone} />
+          {item.onSalonStaff ? <Pill label="On Salon Staff" tone="info" /> : null}
+        </View>
+        {meta ? (
+          <Text variant="small" color="textSecondary">
+            {meta}
+          </Text>
+        ) : null}
+        <View style={[styles.quote, { borderLeftColor: theme.brand }]}>
+          <Text variant="small">{item.body}</Text>
+        </View>
+        {item.contactOk ? (
+          <Text variant="caption" color="textMuted">
+            Happy to be contacted by salons.
+          </Text>
+        ) : null}
+        {item.status === 'received' ? (
           <Button
             title="Show on my profile"
             size="sm"
             disabled={pending}
             onPress={() => run(() => api.showEndorsement(item.id, true))}
+            style={styles.start}
           />
-        )}
-        <Button
-          title="Delete"
-          size="sm"
-          variant="ghost"
-          disabled={pending}
-          onPress={() =>
-            Alert.alert('Delete this endorsement?', 'You can’t get it back.', [
-              { text: 'Cancel', style: 'cancel' },
-              {
-                text: 'Delete',
-                style: 'destructive',
-                onPress: () => run(() => api.removeEndorsement(item.id)),
-              },
-            ])
-          }
-        />
+        ) : null}
       </View>
-    </View>
+    </SwipeRow>
   );
 }
 
 function Waiting({ item, onChange }: { item: MyEndorsement; onChange: () => Promise<void> }) {
-  const theme = useTheme();
-  const { pending, run } = useItemAction(onChange);
+  const { run } = useItemAction(onChange);
   return (
-    <View style={[styles.item, styles.waiting, { borderColor: theme.border }]}>
-      <View style={styles.flex}>
-        <Text variant="bodyStrong">{item.refereeName}</Text>
-        <Text variant="small" color="textSecondary">
-          {item.refereeEmail} · asked {formatDate(item.createdAt)}
-          {item.linkExpiresAt ? `, link works until ${formatDate(item.linkExpiresAt)}` : ''}
-        </Text>
-      </View>
-      <Button
-        title="Cancel"
-        size="sm"
-        variant="outline"
-        disabled={pending}
-        onPress={() => run(() => api.removeEndorsement(item.id))}
-      />
-    </View>
+    <SwipeRow
+      label={`Request to ${item.refereeName}`}
+      actions={[
+        { label: 'Cancel', tone: 'danger', onPress: () => run(() => api.removeEndorsement(item.id)) },
+      ]}>
+      <Text variant="bodyStrong">{item.refereeName}</Text>
+      <Text variant="small" color="textSecondary">
+        {`${item.refereeEmail} · asked ${formatDate(item.createdAt)}`}
+      </Text>
+    </SwipeRow>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  item: { gap: Spacing.two, paddingTop: Spacing.three, borderTopWidth: StyleSheet.hairlineWidth },
-  waiting: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  section: { gap: Spacing.two },
+  // Rows run edge to edge; each row has its own padding.
+  list: { padding: 0, gap: 0, overflow: 'hidden' },
+  item: { gap: Spacing.two },
   pills: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two },
   quote: { borderLeftWidth: 2, paddingLeft: Spacing.three },
-  buttons: { flexDirection: 'row', gap: Spacing.two },
+  start: { alignSelf: 'flex-start' },
+  addRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    paddingHorizontal: Spacing.four,
+    paddingVertical: Spacing.three,
+  },
 });

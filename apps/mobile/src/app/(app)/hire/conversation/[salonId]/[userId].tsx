@@ -136,8 +136,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   about: {
     gap: Spacing.two,
-    marginHorizontal: Spacing.four,
-    marginTop: Spacing.two,
     padding: Spacing.three,
     borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,

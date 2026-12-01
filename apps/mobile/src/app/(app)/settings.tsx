@@ -5,14 +5,24 @@ import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Linking, Platform, Share, StyleSheet, Switch, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  Linking,
+  Platform,
+  Share,
+  StyleSheet,
+  Switch,
+  View,
+} from 'react-native';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Icon } from '@/components/icon';
-import { RadioList } from '@/components/radio-list';
 import { Screen } from '@/components/screen';
-import { ErrorView, LoadingView } from '@/components/state-views';
+import { SegmentedControl } from '@/components/segmented-control';
+import { ErrorBanner } from '@/components/state-views';
+import { RowDivider } from '@/components/swipe-row';
 import { Text } from '@/components/text';
 import { Spacing } from '@/constants/theme';
 import { useRequest } from '@/hooks/use-request';
@@ -99,10 +109,10 @@ function PushWarning({ permission, check }: ReturnType<typeof usePushPermission>
       </View>
       <Text variant="small" color="textSecondary">
         {permission === 'denied'
-          ? 'Salon Staff can’t send you pushes: they’re turned off for it in your iPhone’s Settings.'
+          ? 'They’re turned off in iPhone Settings.'
           : mode === 'salon'
             ? 'Turn them on to hear the moment someone applies or writes back to your salon.'
-            : 'Turn them on to hear the moment a salon writes to you or moves your application along.'}
+            : 'Hear the moment a salon writes to you.'}
       </Text>
       {permission === 'denied' ? (
         <Button title="Open iPhone Settings" size="sm" onPress={() => Linking.openSettings()} />
@@ -142,45 +152,57 @@ function NotificationsCard({ permission }: { permission: Permission }) {
   }
 
   return (
-    <Card>
-      <Text variant="subheading">Notifications</Text>
+    <>
       {permission === 'unavailable' ? (
-        <Text variant="small" color="textSecondary">
+        <Text variant="caption" color="textMuted">
           Pushes need the installed app: Expo Go can’t receive them. Emails still come.
         </Text>
       ) : null}
 
-      {loading && !data ? (
-        <LoadingView />
-      ) : error && !data ? (
-        <ErrorView message={error} onRetry={reload} />
-      ) : data ? (
+      {data ? (
         topics.map((topic) => (
-          <View key={topic.value} style={[styles.topic, { borderColor: theme.border }]}>
-            <Text variant="bodyStrong">{topic.label}</Text>
-            <Text variant="small" color="textSecondary">
-              {topic.description}
+          <View key={topic.value} style={styles.section}>
+            <Text variant="overline" color="textMuted">
+              {topic.label}
             </Text>
-            <Toggle
-              label="Push"
-              value={data[topic.value].push}
-              disabled={saving}
-              onChange={(on) => change(topic.value, 'push', on)}
-            />
-            <Toggle
-              label="Email"
-              value={hasEmail && data[topic.value].email}
-              disabled={saving || !hasEmail}
-              onChange={(on) => change(topic.value, 'email', on)}
-            />
+            <Card style={styles.list}>
+              <Toggle
+                label="Push"
+                value={data[topic.value].push}
+                disabled={saving}
+                onChange={(on) => change(topic.value, 'push', on)}
+              />
+              <RowDivider />
+              <Toggle
+                label="Email"
+                value={hasEmail && data[topic.value].email}
+                disabled={saving || !hasEmail}
+                onChange={(on) => change(topic.value, 'email', on)}
+              />
+            </Card>
           </View>
         ))
-      ) : null}
+      ) : (
+        <View style={styles.section}>
+          <Text variant="overline" color="textMuted">
+            Notifications
+          </Text>
+          <Card>
+            {error && !loading ? (
+              <>
+                <ErrorBanner message={error} />
+                <Button title="Try again" size="sm" variant="outline" onPress={reload} />
+              </>
+            ) : (
+              <ActivityIndicator color={theme.brand} />
+            )}
+          </Card>
+        </View>
+      )}
       {data && !hasEmail ? (
         <View style={styles.notice}>
           <Text variant="small" color="textSecondary">
-            There’s no email on your account, so these come by push only. Add one to get them by
-            email too.
+            No email on your account yet.
           </Text>
           <Button
             title="Add an email"
@@ -195,7 +217,7 @@ function NotificationsCard({ permission }: { permission: Permission }) {
           ? 'Notices about a salon itself (its team, a claim), sign-in codes and security emails always come. New applicants come only for jobs that tell you about applications, as chosen on the website.'
           : 'Sign-in codes and security emails always come.'}
       </Text>
-    </Card>
+    </>
   );
 }
 
@@ -241,14 +263,17 @@ function LockCard() {
     }
   }
   return (
-    <Card>
-      <Text variant="subheading">{kind}</Text>
-      <Toggle label={`Ask for ${kind} to open the app`} value={enabled} disabled={busy} onChange={change} />
-      <Text variant="caption" color="textMuted">
-        You stay signed in on this phone, and the app asks for {kind} (or your passcode) when you open it,
-        and when you come back after five minutes away.
+    <View style={styles.section}>
+      <Text variant="overline" color="textMuted">
+        {kind}
       </Text>
-    </Card>
+      <Card style={styles.list}>
+        <Toggle label={`Require ${kind}`} value={enabled} disabled={busy} onChange={change} />
+      </Card>
+      <Text variant="caption" color="textMuted">
+        When you open the app, and after 5 minutes away.
+      </Text>
+    </View>
   );
 }
 
@@ -262,14 +287,17 @@ function AppearanceCard() {
   if (!choice) return null;
   return (
     <View style={styles.section}>
-      <Text variant="subheading">Appearance</Text>
-      <RadioList
-        options={APPEARANCE_CHOICES}
+      <Text variant="overline" color="textMuted">
+        Appearance
+      </Text>
+      <SegmentedControl
+        segments={APPEARANCE_CHOICES}
         value={choice}
         onChange={(next) => {
           setChoice(next);
           void setAppearance(next);
         }}
+        accessibilityLabel="Appearance"
       />
     </View>
   );
@@ -282,10 +310,14 @@ const build = Application.nativeBuildVersion;
 
 function AboutCard() {
   return (
-    <Card>
-      <Text variant="subheading">About</Text>
-      <Detail label="Version" value={build ? `${version} (${build})` : version} />
-    </Card>
+    <View style={styles.section}>
+      <Text variant="overline" color="textMuted">
+        About
+      </Text>
+      <Card>
+        <Detail label="Version" value={build ? `${version} (${build})` : version} />
+      </Card>
+    </View>
   );
 }
 
@@ -351,12 +383,14 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   section: { gap: Spacing.two },
   notice: { gap: Spacing.two },
-  topic: {
-    gap: Spacing.one,
-    paddingTop: Spacing.three,
-    borderTopWidth: StyleSheet.hairlineWidth,
+  // Rows run edge to edge; each row has its own padding.
+  list: { padding: 0, gap: 0, overflow: 'hidden' },
+  toggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: Spacing.four,
+    paddingVertical: Spacing.three,
   },
-  toggle: { flexDirection: 'row', alignItems: 'center', paddingVertical: Spacing.one },
   detail: { flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.three },
   value: { flexShrink: 1, textAlign: 'right' },
 });

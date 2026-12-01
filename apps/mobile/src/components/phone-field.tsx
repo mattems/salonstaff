@@ -59,7 +59,7 @@ export function PhoneField({ digits, onChangeDigits, error, hint, ref, ...rest }
         />
       </View>
       {error ? (
-        <Text variant="small" color="danger">
+        <Text variant="caption" color="danger">
           {error}
         </Text>
       ) : hint ? (

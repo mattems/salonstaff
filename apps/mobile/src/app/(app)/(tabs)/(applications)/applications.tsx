@@ -1,96 +1,162 @@
-import { APPLICATION_STATUSES, labelFor, type ApplicationStatus } from '@salonstaff/shared';
+import { APPLICATION_STATUSES, labelFor } from '@salonstaff/shared';
 import { useRouter } from 'expo-router';
-import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { Fragment, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { Button } from '@/components/button';
-import { JobCard } from '@/components/job-card';
-import { Pill, type Tone } from '@/components/pill';
+import { Card } from '@/components/card';
+import { Chip } from '@/components/chip';
+import { Icon } from '@/components/icon';
+import { Pill } from '@/components/pill';
+import { Screen } from '@/components/screen';
 import { EmptyView, ErrorView, LoadingView } from '@/components/state-views';
+import { RowDivider } from '@/components/swipe-row';
 import { Text } from '@/components/text';
+import { VerifiedTick } from '@/components/verified-tick';
 import { Spacing } from '@/constants/theme';
 import { useRequest } from '@/hooks/use-request';
 import { useTheme } from '@/hooks/use-theme';
-import { api } from '@/lib/api';
-import { formatDate } from '@/lib/format';
+import { api, type MyApplication } from '@/lib/api';
+import { timeAgoInline } from '@/lib/format';
+import { STATUS_TONES } from '@/lib/status';
 
-const STATUS_TONES: Record<ApplicationStatus, Tone> = {
-  submitted: 'neutral',
-  viewed: 'info',
-  shortlisted: 'brand',
-  interview: 'warning',
-  hired: 'success',
-  declined: 'neutral',
-};
+/** Ways to narrow the list. Each shows only when some application fits it. */
+const FILTERS: { key: string; label: string; fits: (a: MyApplication) => boolean }[] = [
+  { key: 'all', label: 'All', fits: () => true },
+  {
+    key: 'active',
+    label: 'Active',
+    fits: (a) => a.status !== 'hired' && a.status !== 'declined',
+  },
+  { key: 'messages', label: 'New messages', fits: (a) => a.unreadMessages > 0 },
+  { key: 'interview', label: 'Interview', fits: (a) => a.status === 'interview' },
+  { key: 'hired', label: 'Hired', fits: (a) => a.status === 'hired' },
+  { key: 'declined', label: 'Not progressing', fits: (a) => a.status === 'declined' },
+];
 
+/** Your applications: the job, where each is up to, and any new messages. */
 export default function ApplicationsScreen() {
-  const theme = useTheme();
   const router = useRouter();
-  const { data, error, loading, refreshing, reload, refresh } = useRequest(api.myApplications, { refetchOnFocus: true });
+  const [filter, setFilter] = useState('all');
+  const { data, error, loading, refreshing, reload, refresh } = useRequest(api.myApplications, {
+    refetchOnFocus: true,
+  });
 
   if (loading && !data) return <LoadingView />;
   if (error && !data) return <ErrorView message={error} onRetry={reload} />;
+  const all = data?.items ?? [];
+  const filters = FILTERS.map((f) => ({ ...f, count: all.filter(f.fits).length })).filter(
+    (f) => f.key === 'all' || f.key === filter || f.count > 0,
+  );
+  const chosen = FILTERS.find((f) => f.key === filter) ?? FILTERS[0]!;
+  const items = all.filter(chosen.fits);
+
+  if (!all.length) {
+    return (
+      <EmptyView
+        icon="applications"
+        title="No applications yet"
+        body="Jobs you apply for show here."
+        actionLabel="Find jobs"
+        onAction={() => router.navigate('/')}
+      />
+    );
+  }
 
   return (
-    <FlatList
-      data={data?.items ?? []}
-      keyExtractor={(app) => app.id}
-      renderItem={({ item }) => (
-        <JobCard
-          job={item.job}
-          footer={
-            <View style={[styles.statusRow, { borderTopColor: theme.border }]}>
-              <Pill
-                label={labelFor(APPLICATION_STATUSES, item.status)}
-                tone={STATUS_TONES[item.status] ?? 'neutral'}
-              />
-              <Text variant="caption" color="textMuted" style={styles.flex}>
-                Applied {formatDate(item.createdAt)}
-              </Text>
-              <Button
-                title={item.unreadMessages > 0 ? `Messages (${item.unreadMessages})` : 'Messages'}
-                size="sm"
-                variant={item.unreadMessages > 0 ? 'primary' : 'ghost'}
-                onPress={() => router.push({ pathname: '/applications/[id]', params: { id: item.id } })}
-              />
-            </View>
-          }
-        />
+    <Screen refreshing={refreshing} onRefresh={refresh}>
+      {filters.length > 2 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filters}
+          style={styles.filterBar}>
+          {filters.map((f) => (
+            <Chip
+              key={f.key}
+              label={f.key === 'all' ? f.label : `${f.label} ${f.count}`}
+              selected={filter === f.key}
+              onPress={() => setFilter(f.key)}
+            />
+          ))}
+        </ScrollView>
+      ) : null}
+      {items.length ? (
+        <Card style={styles.list}>
+          {items.map((item, i) => (
+            <Fragment key={item.id}>
+              {i > 0 ? <RowDivider /> : null}
+              <ApplicationRow item={item} />
+            </Fragment>
+          ))}
+        </Card>
+      ) : (
+        <Text variant="small" color="textMuted" style={styles.none}>
+          None right now.
+        </Text>
       )}
-      contentContainerStyle={styles.list}
-      ItemSeparatorComponent={Separator}
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={refresh}
-          tintColor={theme.brand}
-          colors={[theme.brand]}
-        />
-      }
-      ListEmptyComponent={
-        <EmptyView
-          icon="applications"
-          title="No applications yet"
-          body="When you apply for a job, you can track its progress here."
-          actionLabel="Find a job"
-          onAction={() => router.navigate('/')}
-        />
-      }
-    />
+    </Screen>
   );
 }
 
-function Separator() {
-  return <View style={{ height: Spacing.three }} />;
+function ApplicationRow({ item }: { item: MyApplication }) {
+  const theme = useTheme();
+  const router = useRouter();
+  const { job } = item;
+  const status = labelFor(APPLICATION_STATUSES, item.status);
+  const unread = item.unreadMessages;
+  const unreadLabel = unread ? `, ${unread} new ${unread === 1 ? 'message' : 'messages'}` : '';
+
+  return (
+    <Pressable
+      onPress={() => router.push({ pathname: '/applications/[id]', params: { id: item.id } })}
+      accessibilityRole="button"
+      accessibilityLabel={`${job.title} at ${job.salon.name}, ${status}${unreadLabel}`}
+      style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}>
+      <View style={styles.text}>
+        <Text variant="bodyStrong" numberOfLines={1}>
+          {job.title}
+        </Text>
+        <View style={styles.salon}>
+          <Text variant="small" color="textSecondary" numberOfLines={1} style={styles.shrink}>
+            {job.salon.name}
+          </Text>
+          {job.salon.verified ? <VerifiedTick /> : null}
+        </View>
+        <Text variant="caption" color="textMuted">
+          {`Applied ${timeAgoInline(item.createdAt)}`}
+          {job.closed ? ' · Job closed' : ''}
+        </Text>
+      </View>
+      <View style={styles.side}>
+        <Pill label={status} tone={STATUS_TONES[item.status] ?? 'neutral'} />
+        {unread > 0 ? (
+          <Text variant="caption" color="brand" style={styles.unread}>
+            {unread} new
+          </Text>
+        ) : null}
+      </View>
+      <Icon name="chevronRight" size={14} color={theme.textMuted} />
+    </Pressable>
+  );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  list: { padding: Spacing.four, paddingBottom: Spacing.seven, flexGrow: 1 },
-  statusRow: {
+  // The chips scroll to the screen's edges.
+  filterBar: { marginHorizontal: -Spacing.four },
+  filters: { gap: Spacing.two, paddingHorizontal: Spacing.four },
+  none: { textAlign: 'center', paddingVertical: Spacing.five },
+  // Rows run edge to edge; each row has its own padding.
+  list: { padding: 0, gap: 0, overflow: 'hidden' },
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.two,
-    paddingTop: Spacing.three,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: Spacing.three,
+    paddingHorizontal: Spacing.four,
+    paddingVertical: Spacing.three,
   },
+  text: { flex: 1, gap: 2 },
+  salon: { flexDirection: 'row', alignItems: 'center' },
+  shrink: { flexShrink: 1 },
+  side: { alignItems: 'flex-end', gap: Spacing.one },
+  unread: { fontWeight: '700' },
 });

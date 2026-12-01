@@ -17,7 +17,6 @@ export default function SetupNameScreen() {
     <SetupScreen
       step="name"
       title="What’s your name?"
-      subtitle="Salons see it on your profile and when you apply."
       footer={<Button title="Continue" disabled={!ready} onPress={() => next('name')} />}>
       <View style={styles.fields}>
         <TextField

@@ -136,5 +136,6 @@ const styles = StyleSheet.create({
   headerText: { gap: 2 },
   menu: { paddingVertical: Spacing.one, gap: 0 },
   group: { gap: Spacing.two },
-  divider: { height: StyleSheet.hairlineWidth, marginLeft: 34 },
+  // The full width of the card, through its padding.
+  divider: { height: StyleSheet.hairlineWidth, marginHorizontal: -Spacing.four },
 });

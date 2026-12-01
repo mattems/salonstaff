@@ -15,7 +15,7 @@ bun run setup   # first time: install, .env, .dev.vars, Docker (Postgres, Mailpi
 bun dev         # start everything
 ```
 
-`bun dev` opens the **springboard** at http://localhost:4100: every service, whether it's running,
+`bun dev` runs the **springboard** at http://localhost:4100 (it doesn't open a tab: bookmark it): every service, whether it's running,
 common commands and the local accounts.
 
 | Address | What |

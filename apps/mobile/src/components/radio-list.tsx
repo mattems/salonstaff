@@ -1,6 +1,9 @@
+import { Fragment } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Card } from '@/components/card';
+import { Icon } from '@/components/icon';
+import { RowDivider } from '@/components/swipe-row';
 import { Text } from '@/components/text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -12,45 +15,45 @@ export type RadioOption<T extends string> = {
   disabled?: boolean;
 };
 
-/** One choice from a short list, each with a line of explanation. */
+/** One choice from a short list, each with a line of explanation. A tick marks the chosen one. */
 export function RadioList<T extends string>({
   options,
   value,
   onChange,
 }: {
   options: readonly RadioOption<T>[];
-  value: T;
+  /** Nothing chosen yet when undefined. */
+  value: T | undefined;
   onChange: (value: T) => void;
 }) {
   const theme = useTheme();
   return (
-    <Card style={styles.card}>
+    <Card style={styles.card} accessibilityRole="radiogroup">
       {options.map((option, i) => {
         const selected = option.value === value;
         return (
-          <Pressable
-            key={option.value}
-            onPress={() => onChange(option.value)}
-            disabled={option.disabled}
-            accessibilityRole="radio"
-            accessibilityState={{ selected, disabled: option.disabled }}
-            style={[
-              styles.row,
-              { opacity: option.disabled ? 0.5 : 1 },
-              i > 0 && { borderTopColor: theme.border, borderTopWidth: StyleSheet.hairlineWidth },
-            ]}>
-            <View style={[styles.radio, { borderColor: selected ? theme.brand : theme.border }]}>
-              {selected ? <View style={[styles.dot, { backgroundColor: theme.brand }]} /> : null}
-            </View>
-            <View style={styles.text}>
-              <Text variant="bodyStrong">{option.label}</Text>
-              {option.description ? (
-                <Text variant="small" color="textSecondary">
-                  {option.description}
-                </Text>
-              ) : null}
-            </View>
-          </Pressable>
+          <Fragment key={option.value}>
+            {i > 0 ? <RowDivider /> : null}
+            <Pressable
+              onPress={() => onChange(option.value)}
+              disabled={option.disabled}
+              accessibilityRole="radio"
+              accessibilityState={{ selected, disabled: option.disabled }}
+              style={({ pressed }) => [
+                styles.row,
+                { opacity: option.disabled ? 0.5 : pressed ? 0.6 : 1 },
+              ]}>
+              <View style={styles.text}>
+                <Text variant="bodyStrong">{option.label}</Text>
+                {option.description ? (
+                  <Text variant="small" color="textSecondary">
+                    {option.description}
+                  </Text>
+                ) : null}
+              </View>
+              {selected ? <Icon name="check" size={18} color={theme.brand} /> : null}
+            </Pressable>
+          </Fragment>
         );
       })}
     </Card>
@@ -58,17 +61,13 @@ export function RadioList<T extends string>({
 }
 
 const styles = StyleSheet.create({
-  card: { paddingVertical: 0, gap: 0 },
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three, paddingVertical: Spacing.three },
-  radio: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 2,
+  card: { padding: 0, gap: 0, overflow: 'hidden' },
+  row: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 1,
+    gap: Spacing.three,
+    paddingHorizontal: Spacing.four,
+    paddingVertical: Spacing.three,
   },
-  dot: { width: 10, height: 10, borderRadius: 5 },
   text: { flex: 1, gap: 2 },
 });

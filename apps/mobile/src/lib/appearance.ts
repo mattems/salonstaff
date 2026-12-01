@@ -5,10 +5,10 @@ import { tokenStore } from '@/lib/token-store';
 /** Light, dark, or whatever the phone is set to. Kept on this phone only. */
 export type AppearanceChoice = 'system' | 'light' | 'dark';
 
-export const APPEARANCE_CHOICES: { value: AppearanceChoice; label: string; description: string }[] = [
-  { value: 'system', label: 'Match the phone', description: 'Light or dark, as your phone is set.' },
-  { value: 'light', label: 'Light', description: 'Always light.' },
-  { value: 'dark', label: 'Dark', description: 'Always dark.' },
+export const APPEARANCE_CHOICES: { value: AppearanceChoice; label: string }[] = [
+  { value: 'system', label: 'System' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
 ];
 
 const KEY = 'salonstaff.appearance';
