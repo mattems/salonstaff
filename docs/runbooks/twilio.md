@@ -27,6 +27,12 @@ code, sends it (in its own words: "Your Salon Staff verification code is: 123456
    no other number ever gets a real text or call**: the imported directory is real salons. Sign-in
    with any other number is refused while Verify is set; claims on other listings fall back to our
    own codes in Mailpit (http://localhost:8036).
+
+   To try claims on real listings (or sign-ups with made-up numbers) on your phone, set
+   `TWILIO_LOCAL_REDIRECT=+614xxxxxxxx` as well: **every** real text, call and Verify code then
+   goes to that one number instead, whoever it was for. Texts start with "[Local test, for +61…]"
+   and calls say who they were for. Calls to a landline still only happen 8am to 8pm in the
+   salon's time.
 2. Restart `bun dev` so the API reads them.
 3. **Sign-in:** the website's sign-in → Mobile → your number. The code comes by SMS from Twilio.
 4. **Claim by SMS:** in the admin portal, open an unclaimed listing (Salons) and set its phone to your
@@ -38,7 +44,7 @@ code, sends it (in its own words: "Your Salon Staff verification code is: 123456
 ## Deployed
 
 Secrets on the API Worker (`wrangler secret put …`): `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`,
-`TWILIO_VERIFY_SERVICE_SID`. `TWILIO_LOCAL_ALLOW` is ignored outside local. `TWILIO_FROM` (a number or
+`TWILIO_VERIFY_SERVICE_SID`. `TWILIO_LOCAL_ALLOW` and `TWILIO_LOCAL_REDIRECT` are ignored outside local. `TWILIO_FROM` (a number or
 an alphanumeric sender ID) is only for texts that aren't codes: notices to accounts with no email, and
 the note to an old number after a mobile change.
 

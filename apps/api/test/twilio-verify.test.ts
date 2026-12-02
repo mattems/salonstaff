@@ -6,7 +6,8 @@ import { salonsFor } from "@salonstaff/db";
 import { ApiError, encodeId } from "@salonstaff/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "../src/env";
-import { mayReach } from "../src/lib/verify";
+import { smsSenderFromEnv } from "../src/lib/sms";
+import { deliverTo, mayReach, phoneVerifyFromEnv } from "../src/lib/verify";
 import { randomAbn, testSuburb, uid } from "./fixtures";
 import { codeFor, createTestApp, fakeVerify, withDb } from "./helpers";
 
@@ -57,6 +58,64 @@ describe("which numbers a real text or call may go to", () => {
     expect(mayReach(env("local"), "+61412345678")).toBe(false);
     expect(mayReach(env("local", "+61 412 345 678, +61730001111"), "+61412345678")).toBe(true);
     expect(mayReach(env("local", "+61730001111"), "+61412345678")).toBe(false);
+  });
+});
+
+describe("sending everything to your own number locally (TWILIO_LOCAL_REDIRECT)", () => {
+  const MINE = "+61400000999";
+  const SALON = "+61730001111";
+  const env = (ENVIRONMENT: "local" | undefined) =>
+    ({
+      ENVIRONMENT,
+      TWILIO_LOCAL_REDIRECT: "+61 400 000 999",
+      TWILIO_ACCOUNT_SID: "AC_test",
+      TWILIO_AUTH_TOKEN: "token",
+      TWILIO_FROM: "+61400000001",
+      TWILIO_VERIFY_SERVICE_SID: "VA_test",
+    }) as Env;
+
+  /** Twilio's API, recording each form posted to it. */
+  function fakeTwilio() {
+    const posts: { url: string; fields: Record<string, string> }[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const request = input instanceof Request ? input : new Request(input, init);
+      const fields = Object.fromEntries(new URLSearchParams(await request.text()));
+      posts.push({ url: request.url, fields });
+      return new Response(JSON.stringify({ status: "approved" }), { status: 200 });
+    });
+    return posts;
+  }
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it("locally, any number may be reached, and everything goes to yours", () => {
+    expect(mayReach(env("local"), SALON)).toBe(true);
+    expect(deliverTo(env("local"), SALON)).toBe(MINE);
+  });
+
+  it("is ignored deployed", () => {
+    expect(deliverTo(env(undefined), SALON)).toBe(SALON);
+  });
+
+  it("texts and calls go to your number, saying who they were for", async () => {
+    const posts = fakeTwilio();
+    const sms = smsSenderFromEnv(env("local"), () => ({ send: async () => {} }));
+    await sms.send({ to: SALON, body: "Your code is 123456" });
+    await sms.call({ to: SALON, say: "Your code is 1 2 3 4 5 6" });
+    expect(posts.map((p) => p.fields.To)).toEqual([MINE, MINE]);
+    expect(posts[0]?.fields.Body).toBe(`[Local test, for ${SALON}] Your code is 123456`);
+    expect(posts[1]?.fields.Twiml).toContain("A local test call, for");
+  });
+
+  it("Verify sends and checks the code at your number", async () => {
+    const posts = fakeTwilio();
+    const verify = phoneVerifyFromEnv(env("local"));
+    await verify?.start(SALON, "call");
+    expect(await verify?.check(SALON, "123456")).toBe(true);
+    expect(posts.map((p) => [p.url.split("/").pop(), p.fields.To])).toEqual([
+      ["Verifications", MINE],
+      ["VerificationCheck", MINE],
+    ]);
   });
 });
 

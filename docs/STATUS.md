@@ -327,6 +327,10 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   applicant contacts are told. Applying again while the job is open brings the same application back as new (dated then, counted in the day's applications, and the salon is told as for any application). Salons can't set `withdrawn`.
   Not yet tried in a browser or the app (API tests cover it).
 - The privacy page says what "Write with AI" sends to Anthropic (D-26).
+- Locally, `TWILIO_LOCAL_REDIRECT` (one number, yours) sends every real text, call and Twilio Verify
+  code to that number instead of the one asked for, so claims on real listings and sign-ups with
+  made-up numbers can be tried on a phone. Texts start "[Local test, for +61…]" and calls say who
+  they were for. Ignored deployed. Not yet tried against Twilio (tests fake it).
 
 ### Known issues
 - Security audit (2026-11-27): 34 findings in docs/security-audit.md. Most are fixed (its "Where it stands" lists them; migrations 0012 and 0013); what's left needs Matt's decision, a setting in Stripe, Twilio or R2, or is listed there as not done.

@@ -17,7 +17,7 @@
 Without `TWILIO_VERIFY_SERVICE_SID` everything works as before: our own codes, sent through
 `SmsSender`.
 
-**Locally,** real texts and calls only ever go to the numbers in `TWILIO_LOCAL_ALLOW` (Matt's own).
+**Locally,** real texts and calls only ever go to the numbers in `TWILIO_LOCAL_ALLOW` (Matt's own), or, with `TWILIO_LOCAL_REDIRECT` set, all to that one number (his) whoever they were for.
 The directory holds real salons' numbers, and nothing should reach them from a laptop. Sign-in with
 another number is refused while Verify is set; a claim on another listing falls back to our own code
 in Mailpit. This applies to plain texts and calls through `TWILIO_FROM` too.

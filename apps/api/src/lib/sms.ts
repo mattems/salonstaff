@@ -1,7 +1,7 @@
 import { type EmailSender, smsAsEmail } from "@salonstaff/email";
 import type { Env } from "../env";
 import { ConfigurationError } from "./auth-config";
-import { mayReach } from "./verify";
+import { deliverTo, mayReach } from "./verify";
 
 export interface SmsSender {
   send(message: { to: string; body: string }): Promise<void>;
@@ -49,7 +49,10 @@ export function smsSenderFromEnv(env: Env, email: () => EmailSender): SmsSender 
   return {
     async send({ to, body }) {
       if (twilio && env.TWILIO_FROM && mayReach(env, to)) {
-        await twilioPost("Messages.json", { To: to, From: env.TWILIO_FROM, Body: body }, "SMS");
+        const real = deliverTo(env, to);
+        // Redirected locally: say who it was for.
+        const text = real === to ? body : `[Local test, for ${to}] ${body}`;
+        await twilioPost("Messages.json", { To: real, From: env.TWILIO_FROM, Body: text }, "SMS");
       } else if (local) {
         await email().send(smsAsEmail({ phoneNumber: to, body }));
       } else {
@@ -60,7 +63,14 @@ export function smsSenderFromEnv(env: Env, email: () => EmailSender): SmsSender 
     },
     async call({ to, say }) {
       if (twilio && voiceFrom && mayReach(env, to)) {
-        await twilioPost("Calls.json", { To: to, From: voiceFrom, Twiml: callTwiml(say) }, "call");
+        const real = deliverTo(env, to);
+        const words =
+          real === to ? say : `A local test call, for ${to.split("").join(" ")}. ${say}`;
+        await twilioPost(
+          "Calls.json",
+          { To: real, From: voiceFrom, Twiml: callTwiml(words) },
+          "call",
+        );
       } else if (local) {
         // Locally the call is an email to Mailpit, like a text.
         await email().send({

@@ -30,6 +30,10 @@ TWILIO_VERIFY_SERVICE_SID=
 # Locally, the ONLY numbers a real text or call may go to (yours, E.164, comma-separated).
 # Every other number still goes to Mailpit: the directory holds real salons' numbers.
 TWILIO_LOCAL_ALLOW=
+# Or send EVERY real text, call and code to this one number (yours), whoever it was for: for
+# trying claims on real listings, or sign-ups with made-up numbers. Texts and calls say who they
+# were for. Leave empty to use TWILIO_LOCAL_ALLOW (and Mailpit for everyone else).
+TWILIO_LOCAL_REDIRECT=
 # Only for texts that aren't codes (notices), and calls without Verify.
 TWILIO_FROM=
 TWILIO_VOICE_FROM=

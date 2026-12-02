@@ -62,6 +62,12 @@ export interface Env {
    * number goes to Mailpit, so the directory's real salons are never contacted from a laptop.
    */
   TWILIO_LOCAL_ALLOW?: string;
+  /**
+   * Local only: one number (E.164, yours) that every real text, call and Verify code goes to
+   * instead of the one asked for, so claims on real listings and sign-ups with made-up numbers
+   * can be tried on your phone. Texts and calls say who they were for. Ignored deployed.
+   */
+  TWILIO_LOCAL_REDIRECT?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
   APPLE_CLIENT_ID?: string;
