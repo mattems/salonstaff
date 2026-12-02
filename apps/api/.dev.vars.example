@@ -45,3 +45,7 @@ TWILIO_VOICE_FROM=
 # BILLING=
 # STRIPE_SECRET_KEY=
 # STRIPE_WEBHOOK_SECRET=
+
+# Anthropic, for "Write with AI" on a job seeker's headline and about (D-26). Without it a
+# template written from the profile stands in locally.
+# ANTHROPIC_API_KEY=

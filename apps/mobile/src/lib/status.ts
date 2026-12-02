@@ -10,4 +10,5 @@ export const STATUS_TONES: Record<ApplicationStatus, Tone> = {
   interview: 'warning',
   hired: 'success',
   declined: 'neutral',
+  withdrawn: 'neutral',
 };

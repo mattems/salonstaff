@@ -682,7 +682,15 @@
           },
           "status": {
             "type": "string",
-            "enum": ["submitted", "viewed", "shortlisted", "interview", "hired", "declined"]
+            "enum": [
+              "submitted",
+              "viewed",
+              "shortlisted",
+              "interview",
+              "hired",
+              "declined",
+              "withdrawn"
+            ]
           },
           "coverNote": {
             "type": ["string", "null"]
@@ -1024,6 +1032,24 @@
           }
         },
         "required": ["shown"]
+      },
+      "AboutDraft": {
+        "type": "object",
+        "properties": {
+          "headline": {
+            "type": "string",
+            "example": "Senior colourist specialising in balayage and blondes"
+          },
+          "about": {
+            "type": "string",
+            "description": "A few short paragraphs, in their voice."
+          },
+          "remainingToday": {
+            "type": "integer",
+            "description": "How many more drafts they can have in the next 24 hours."
+          }
+        },
+        "required": ["headline", "about", "remainingToday"]
       },
       "EmailCodeSent": {
         "type": "object",
@@ -1711,7 +1737,15 @@
           },
           "status": {
             "type": "string",
-            "enum": ["submitted", "viewed", "shortlisted", "interview", "hired", "declined"]
+            "enum": [
+              "submitted",
+              "viewed",
+              "shortlisted",
+              "interview",
+              "hired",
+              "declined",
+              "withdrawn"
+            ]
           },
           "createdAt": {
             "type": "string"
@@ -2209,7 +2243,15 @@
           },
           "status": {
             "type": "string",
-            "enum": ["submitted", "viewed", "shortlisted", "interview", "hired", "declined"]
+            "enum": [
+              "submitted",
+              "viewed",
+              "shortlisted",
+              "interview",
+              "hired",
+              "declined",
+              "withdrawn"
+            ]
           },
           "isNew": {
             "type": "boolean",
@@ -2525,7 +2567,8 @@
                         "shortlisted",
                         "interview",
                         "hired",
-                        "declined"
+                        "declined",
+                        "withdrawn"
                       ]
                     },
                     "createdAt": {
@@ -2815,7 +2858,15 @@
           },
           "status": {
             "type": "string",
-            "enum": ["submitted", "viewed", "shortlisted", "interview", "hired", "declined"]
+            "enum": [
+              "submitted",
+              "viewed",
+              "shortlisted",
+              "interview",
+              "hired",
+              "declined",
+              "withdrawn"
+            ]
           },
           "createdAt": {
             "type": "string",

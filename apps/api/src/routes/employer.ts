@@ -41,7 +41,6 @@ import { problemResponse } from "../lib/openapi";
 import { createRouter } from "../lib/router";
 import {
   ApplicantSchema,
-  ApplicationStatusSchema,
   CandidateSchema,
   errors,
   FileField,
@@ -50,6 +49,7 @@ import {
   jsonBody,
   MySalonSchema,
   pathParam,
+  SalonApplicationStatusSchema,
   SalonJobSchema,
   SalonParams,
 } from "../lib/schemas";
@@ -735,7 +735,7 @@ employerRoutes.openapi(
     responses: {
       200: json(
         z
-          .object({ id: z.string(), status: ApplicationStatusSchema })
+          .object({ id: z.string(), status: SalonApplicationStatusSchema })
           .openapi("ApplicationStatusChanged"),
         "The new status",
       ),
@@ -769,7 +769,7 @@ employerRoutes.openapi(
         url: appUrl(c, "/applications"),
       });
     }
-    return c.json({ id: param, status: result.application.status }, 200);
+    return c.json({ id: param, status }, 200);
   },
 );
 

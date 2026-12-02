@@ -88,11 +88,32 @@ export const APPLICATION_STATUSES = [
   { value: "interview", label: "Interview" },
   { value: "hired", label: "Hired" },
   { value: "declined", label: "Not progressing" },
+  /** The applicant took it back (D-27). Only they see it: salons no longer see the application. */
+  { value: "withdrawn", label: "Withdrawn" },
 ] as const;
 export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number]["value"];
 export const APPLICATION_STATUS_VALUES = APPLICATION_STATUSES.map((s) => s.value) as [
   ApplicationStatus,
   ...ApplicationStatus[],
+];
+
+/** The statuses a salon's team sees and sets: all but `withdrawn` (D-27). */
+export const SALON_APPLICATION_STATUSES = APPLICATION_STATUSES.filter(
+  (s): s is Exclude<(typeof APPLICATION_STATUSES)[number], { value: "withdrawn" }> =>
+    s.value !== "withdrawn",
+);
+export type SalonApplicationStatus = Exclude<ApplicationStatus, "withdrawn">;
+export const SALON_APPLICATION_STATUS_VALUES = SALON_APPLICATION_STATUSES.map((s) => s.value) as [
+  SalonApplicationStatus,
+  ...SalonApplicationStatus[],
+];
+
+/** Where an applicant can still withdraw from: not once it's decided (D-27). */
+export const WITHDRAWABLE_STATUSES: readonly ApplicationStatus[] = [
+  "submitted",
+  "viewed",
+  "shortlisted",
+  "interview",
 ];
 
 export const VERIFICATION_STATUSES = [
@@ -506,4 +527,6 @@ export const CONTACT_LIMITS = {
   /** Endorsement requests a job seeker can send. */
   endorsementRequestsPerDay: 5,
   endorsementLinkDays: 30,
+  /** Headlines and abouts a job seeker can have written with AI a day: each one costs (D-26). */
+  aboutDraftsPerDay: 10,
 } as const;

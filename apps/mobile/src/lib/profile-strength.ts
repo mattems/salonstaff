@@ -1,4 +1,4 @@
-import { type ProfilePart, profileStrength } from '@salonstaff/shared';
+import { aboutDraftReadiness, type ProfilePart, profileStrength } from '@salonstaff/shared';
 import type { Href } from 'expo-router';
 
 import type { IconName } from '@/components/icon';
@@ -33,6 +33,17 @@ export function strengthOfMyProfile(full: MyProfile): { score: number; todo: Pro
     identityVerified: full.verification.identity === 'verified',
   });
   return { score, todo: missing.map((m) => ({ part: m.part, points: m.points, ...TODO[m.part] })) };
+}
+
+/** Whether AI may write their headline and about yet (D-26), and what's still to add. */
+export function aboutDraftOfMyProfile(full: MyProfile) {
+  return aboutDraftReadiness({
+    ...full.profile,
+    portfolio: full.portfolio.length,
+    experience: full.experience.length,
+    endorsements: full.endorsements.length,
+    identityVerified: full.verification.identity === 'verified',
+  });
 }
 
 /** Below this, the app keeps suggesting they finish their profile (Jobs, applying). */

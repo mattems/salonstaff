@@ -682,7 +682,15 @@
           },
           "status": {
             "type": "string",
-            "enum": ["submitted", "viewed", "shortlisted", "interview", "hired", "declined"]
+            "enum": [
+              "submitted",
+              "viewed",
+              "shortlisted",
+              "interview",
+              "hired",
+              "declined",
+              "withdrawn"
+            ]
           },
           "coverNote": {
             "type": ["string", "null"]
@@ -1024,6 +1032,24 @@
           }
         },
         "required": ["shown"]
+      },
+      "AboutDraft": {
+        "type": "object",
+        "properties": {
+          "headline": {
+            "type": "string",
+            "example": "Senior colourist specialising in balayage and blondes"
+          },
+          "about": {
+            "type": "string",
+            "description": "A few short paragraphs, in their voice."
+          },
+          "remainingToday": {
+            "type": "integer",
+            "description": "How many more drafts they can have in the next 24 hours."
+          }
+        },
+        "required": ["headline", "about", "remainingToday"]
       },
       "EmailCodeSent": {
         "type": "object",
@@ -1711,7 +1737,15 @@
           },
           "status": {
             "type": "string",
-            "enum": ["submitted", "viewed", "shortlisted", "interview", "hired", "declined"]
+            "enum": [
+              "submitted",
+              "viewed",
+              "shortlisted",
+              "interview",
+              "hired",
+              "declined",
+              "withdrawn"
+            ]
           },
           "createdAt": {
             "type": "string"
@@ -2209,7 +2243,15 @@
           },
           "status": {
             "type": "string",
-            "enum": ["submitted", "viewed", "shortlisted", "interview", "hired", "declined"]
+            "enum": [
+              "submitted",
+              "viewed",
+              "shortlisted",
+              "interview",
+              "hired",
+              "declined",
+              "withdrawn"
+            ]
           },
           "isNew": {
             "type": "boolean",
@@ -2525,7 +2567,8 @@
                         "shortlisted",
                         "interview",
                         "hired",
-                        "declined"
+                        "declined",
+                        "withdrawn"
                       ]
                     },
                     "createdAt": {
@@ -2815,7 +2858,15 @@
           },
           "status": {
             "type": "string",
-            "enum": ["submitted", "viewed", "shortlisted", "interview", "hired", "declined"]
+            "enum": [
+              "submitted",
+              "viewed",
+              "shortlisted",
+              "interview",
+              "hired",
+              "declined",
+              "withdrawn"
+            ]
           },
           "createdAt": {
             "type": "string",
@@ -5759,6 +5810,95 @@
           },
           "404": {
             "description": "Not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/profile/about-draft": {
+      "post": {
+        "summary": "Write your headline and about with AI",
+        "description": "Claude writes a headline and about from the rest of your profile, for you to edit and save with PUT /v1/me/profile. Nothing is saved here. Needs a complete profile: everything you fill in yourself (photo, 3 portfolio photos, specialties, experience, availability and pay; an ID check and endorsements aren't needed). 10 drafts a day. Only your work goes to Anthropic: never your last name, contact details, pay or work rights (D-26).",
+        "tags": ["Me"],
+        "responses": {
+          "200": {
+            "description": "A draft to edit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AboutDraft"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed for this account",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No profile yet",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The profile isn't complete yet",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Today's drafts are used up",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The writer didn't answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Not set up on this server",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9478,6 +9618,76 @@
           },
           "404": {
             "description": "Not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/applications/{id}/withdraw": {
+      "post": {
+        "summary": "Withdraw an application",
+        "description": "Takes your application back (D-27): its status becomes `withdrawn`, the salon no longer sees it (or your profile, unless it's open to them anyway) and the people who hear about the job's applicants are told. Only while it's undecided: not once you're hired or the salon isn't progressing it. You can apply for the same job again while it's open (POST /v1/jobs/{id}/apply): the same application comes back as new. Your conversation with the salon stays. Withdrawing twice is fine.",
+        "tags": ["Your applications"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "app_01k6q2x8h4f7tbn3m9vz5cdr0e"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Your application, withdrawn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyApplicationDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed for this account",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already decided (hired or not progressing)",
             "content": {
               "application/problem+json": {
                 "schema": {

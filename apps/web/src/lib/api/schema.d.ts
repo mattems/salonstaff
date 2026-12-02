@@ -1894,6 +1894,108 @@ export interface paths {
     };
     trace?: never;
   };
+  "/v1/me/profile/about-draft": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Write your headline and about with AI
+     * @description Claude writes a headline and about from the rest of your profile, for you to edit and save with PUT /v1/me/profile. Nothing is saved here. Needs a complete profile: everything you fill in yourself (photo, 3 portfolio photos, specialties, experience, availability and pay; an ID check and endorsements aren't needed). 10 drafts a day. Only your work goes to Anthropic: never your last name, contact details, pay or work rights (D-26).
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description A draft to edit */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["AboutDraft"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Not allowed for this account */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description No profile yet */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description The profile isn't complete yet */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Today's drafts are used up */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description The writer didn't answer */
+        502: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Not set up on this server */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/me/email": {
     parameters: {
       query?: never;
@@ -5490,6 +5592,83 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/me/applications/{id}/withdraw": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Withdraw an application
+     * @description Takes your application back (D-27): its status becomes `withdrawn`, the salon no longer sees it (or your profile, unless it's open to them anyway) and the people who hear about the job's applicants are told. Only while it's undecided: not once you're hired or the salon isn't progressing it. You can apply for the same job again while it's open (POST /v1/jobs/{id}/apply): the same application comes back as new. Your conversation with the salon stays. Withdrawing twice is fine.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Your application, withdrawn */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["MyApplicationDetail"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Not allowed for this account */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Not found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Already decided (hired or not progressing) */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/employer/jobs": {
     parameters: {
       query?: never;
@@ -7720,7 +7899,14 @@ export interface components {
       /** @example app_01k6q2x8h4f7tbn3m9vz5cdr0e */
       id: string;
       /** @enum {string} */
-      status: "submitted" | "viewed" | "shortlisted" | "interview" | "hired" | "declined";
+      status:
+        | "submitted"
+        | "viewed"
+        | "shortlisted"
+        | "interview"
+        | "hired"
+        | "declined"
+        | "withdrawn";
       coverNote: string | null;
       /**
        * Format: date-time
@@ -7880,6 +8066,14 @@ export interface components {
     };
     EndorsementShown: {
       shown: boolean;
+    };
+    AboutDraft: {
+      /** @example Senior colourist specialising in balayage and blondes */
+      headline: string;
+      /** @description A few short paragraphs, in their voice. */
+      about: string;
+      /** @description How many more drafts they can have in the next 24 hours. */
+      remainingToday: number;
     };
     EmailCodeSent: {
       /** @example olive@example.com */
@@ -8187,7 +8381,14 @@ export interface components {
       /** @example app_01k6q2x8h4f7tbn3m9vz5cdr0e */
       id: string;
       /** @enum {string} */
-      status: "submitted" | "viewed" | "shortlisted" | "interview" | "hired" | "declined";
+      status:
+        | "submitted"
+        | "viewed"
+        | "shortlisted"
+        | "interview"
+        | "hired"
+        | "declined"
+        | "withdrawn";
       createdAt: string;
       job: components["schemas"]["JobSummary"];
     };
@@ -8396,7 +8597,14 @@ export interface components {
       /** @example app_01k6q2x8h4f7tbn3m9vz5cdr0e */
       id: string;
       /** @enum {string} */
-      status: "submitted" | "viewed" | "shortlisted" | "interview" | "hired" | "declined";
+      status:
+        | "submitted"
+        | "viewed"
+        | "shortlisted"
+        | "interview"
+        | "hired"
+        | "declined"
+        | "withdrawn";
       /** @description Not seen before this request. */
       isNew: boolean;
       coverNote: string | null;
@@ -8525,7 +8733,14 @@ export interface components {
         jobId: string;
         jobTitle: string;
         /** @enum {string} */
-        status: "submitted" | "viewed" | "shortlisted" | "interview" | "hired" | "declined";
+        status:
+          | "submitted"
+          | "viewed"
+          | "shortlisted"
+          | "interview"
+          | "hired"
+          | "declined"
+          | "withdrawn";
         /**
          * Format: date-time
          * @example 2026-11-25T03:00:00.000Z
@@ -8643,7 +8858,14 @@ export interface components {
       jobId: string;
       jobTitle: string;
       /** @enum {string} */
-      status: "submitted" | "viewed" | "shortlisted" | "interview" | "hired" | "declined";
+      status:
+        | "submitted"
+        | "viewed"
+        | "shortlisted"
+        | "interview"
+        | "hired"
+        | "declined"
+        | "withdrawn";
       /**
        * Format: date-time
        * @example 2026-11-25T03:00:00.000Z

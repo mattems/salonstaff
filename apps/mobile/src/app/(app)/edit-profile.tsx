@@ -13,6 +13,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Platform, StyleSheet, Switch, View } from 'react-native';
 
+import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Chip } from '@/components/chip';
 import { Icon } from '@/components/icon';
@@ -25,9 +26,11 @@ import { YearsStepper } from '@/components/years-stepper';
 import { Spacing } from '@/constants/theme';
 import { FormToolbar } from '@/components/form-toolbar';
 import { useDiscardPrompt } from '@/hooks/use-discard-prompt';
+import { useMyProfile } from '@/hooks/use-my-profile';
 import { useTheme } from '@/hooks/use-theme';
 import { ApiProblem, api, errorMessage, type SeekerProfile } from '@/lib/api';
 import { useAuth, useUser } from '@/lib/auth';
+import { aboutDraftOfMyProfile } from '@/lib/profile-strength';
 
 const MAX_ROLES = 6;
 
@@ -86,6 +89,12 @@ export default function EditProfileScreen() {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // The whole profile, for whether AI can write the headline and about from it (D-26).
+  const full = useMyProfile().data;
+  const draftable = full ? aboutDraftOfMyProfile(full) : null;
+  const [writing, setWriting] = useState(false);
+  const [draftError, setDraftError] = useState<string | null>(null);
+  const [draftsLeft, setDraftsLeft] = useState<number | null>(null);
   const changed = JSON.stringify(form) !== JSON.stringify(initial);
   const leave = useDiscardPrompt(changed);
 
@@ -98,6 +107,38 @@ export default function EditProfileScreen() {
     const has = form.roles.includes(role);
     if (!has && form.roles.length >= MAX_ROLES) return;
     set('roles', has ? form.roles.filter((r) => r !== role) : [...form.roles, role]);
+  }
+
+  function writeWithAi() {
+    if (!form.headline.trim() && !form.about.trim()) {
+      void writeDraft();
+      return;
+    }
+    Alert.alert(
+      'Replace your headline and about?',
+      'You can change what’s written before you save.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Replace', onPress: () => void writeDraft() },
+      ],
+    );
+  }
+
+  async function writeDraft() {
+    setWriting(true);
+    setDraftError(null);
+    try {
+      const draft = await api.writeAboutDraft();
+      set('headline', draft.headline);
+      set('about', draft.about);
+      setDraftsLeft(draft.remainingToday);
+    } catch (err) {
+      setDraftError(
+        err instanceof ApiProblem && err.hint ? `${errorMessage(err)}. ${err.hint}` : errorMessage(err),
+      );
+    } finally {
+      setWriting(false);
+    }
   }
 
   async function save() {
@@ -209,6 +250,30 @@ export default function EditProfileScreen() {
           maxLength={2000}
           error={errors.about}
         />
+        {draftable?.ready ? (
+          <View style={styles.draft}>
+            <Button
+              title="Write with AI"
+              icon="sparkles"
+              variant="secondary"
+              size="sm"
+              loading={writing}
+              onPress={writeWithAi}
+              style={styles.draftButton}
+            />
+            <Text variant="caption" color={draftError ? 'danger' : 'textMuted'}>
+              {draftError ??
+                `Written from your profile. Change anything before you save.${
+                  draftsLeft !== null ? ` ${draftsLeft} more today.` : ''
+                }`}
+            </Text>
+          </View>
+        ) : draftable ? (
+          <Text variant="caption" color="textMuted">
+            Finish your profile and AI can write these for you. Still to add:{' '}
+            {draftable.missing.map((m) => m.label.toLowerCase()).join(', ')}.
+          </Text>
+        ) : null}
         <TextField
           label="Instagram (optional)"
           value={form.instagram}
@@ -359,4 +424,6 @@ const styles = StyleSheet.create({
   fieldLabel: { gap: 2 },
   inlineError: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   switchRow: { flexDirection: 'row', alignItems: 'center' },
+  draft: { gap: Spacing.two },
+  draftButton: { alignSelf: 'flex-start' },
 });

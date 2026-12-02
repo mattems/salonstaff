@@ -39,7 +39,13 @@ function Applications() {
                   <AppLink href={application.job.path} className="hover:underline">
                     {application.job.title}
                   </AppLink>
-                  <Badge variant={application.status === "declined" ? "outline" : "secondary"}>
+                  <Badge
+                    variant={
+                      application.status === "declined" || application.status === "withdrawn"
+                        ? "outline"
+                        : "secondary"
+                    }
+                  >
                     {applicationStatusLabel(application.status)}
                   </Badge>
                   {application.job.closed && <Badge variant="outline">Job closed</Badge>}

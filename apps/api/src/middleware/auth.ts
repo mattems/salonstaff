@@ -1,6 +1,7 @@
 import { getSession } from "@salonstaff/auth";
 import type { MiddlewareHandler } from "hono";
 import type { AppEnv } from "../env";
+import { aboutWriterFromEnv } from "../lib/about-writer";
 import { authFor, emailSenderFromEnv } from "../lib/auth-config";
 import { smsSenderFromEnv } from "../lib/sms";
 import { vericheckFromEnv } from "../lib/vericheck";
@@ -13,6 +14,8 @@ export interface AuthOptions {
   phoneVerify?: PhoneVerify;
   /** Where Vericheck's API calls go instead of the network. Used by tests. */
   vericheckFetch?: typeof fetch;
+  /** Where Anthropic API calls go instead of the network. Used by tests. */
+  anthropicFetch?: typeof fetch;
 }
 
 /** Makes the email and SMS senders, Better Auth and the current session available, lazily. */
@@ -26,6 +29,7 @@ export function authContext(options: AuthOptions = {}): MiddlewareHandler<AppEnv
     c.set("sms", () => smsSenderFromEnv(c.env, c.get("email")));
     c.set("phoneVerify", () => options.phoneVerify ?? phoneVerifyFromEnv(c.env));
     c.set("vericheck", () => vericheckFromEnv(c.env, options.vericheckFetch));
+    c.set("aboutWriter", () => aboutWriterFromEnv(c.env, options.anthropicFetch));
     let auth: ReturnType<typeof authFor> | undefined;
     c.set("auth", () => {
       auth ??= authFor(c);

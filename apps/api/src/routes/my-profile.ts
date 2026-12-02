@@ -2,6 +2,7 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { seeker } from "@salonstaff/db";
 import {
   ApiError,
+  aboutDraftReadiness,
   BRAND,
   CONTACT_LIMITS,
   encodeId,
@@ -408,5 +409,85 @@ myProfileRoutes.openapi(
       });
     }
     return c.json({ deleted: true as const }, 200);
+  },
+);
+
+// ---------- A headline and about written with AI (D-26) ----------
+
+const AboutDraftSchema = z
+  .object({
+    headline: z
+      .string()
+      .openapi({ example: "Senior colourist specialising in balayage and blondes" }),
+    about: z.string().openapi({ description: "A few short paragraphs, in their voice." }),
+    remainingToday: z
+      .number()
+      .int()
+      .openapi({ description: "How many more drafts they can have in the next 24 hours." }),
+  })
+  .openapi("AboutDraft");
+
+myProfileRoutes.openapi(
+  createRoute({
+    method: "post",
+    path: "/v1/me/profile/about-draft",
+    summary: "Write your headline and about with AI",
+    description: `Claude writes a headline and about from the rest of your profile, for you to edit and save with PUT /v1/me/profile. Nothing is saved here. Needs a complete profile: everything you fill in yourself (photo, 3 portfolio photos, specialties, experience, availability and pay; an ID check and endorsements aren't needed). ${CONTACT_LIMITS.aboutDraftsPerDay} drafts a day. Only your work goes to Anthropic: never your last name, contact details, pay or work rights (D-26).`,
+    tags: TAGS,
+    responses: {
+      200: json(AboutDraftSchema, "A draft to edit"),
+      401: errors[401],
+      403: errors[403],
+      404: problemResponse("No profile yet"),
+      409: problemResponse("The profile isn't complete yet"),
+      429: problemResponse("Today's drafts are used up"),
+      502: problemResponse("The writer didn't answer"),
+      503: problemResponse("Not set up on this server"),
+    },
+  }),
+  async (c) => {
+    const session = await requireSeeker(c);
+    const me = seeker(await c.get("db")(), session.user.id);
+    const full = await me.fullProfile();
+    if (!full) throw noProfile();
+    const { ready, missing } = aboutDraftReadiness({
+      ...full.profile,
+      photoUrl: full.profile.photoKey,
+      portfolio: full.portfolio.length,
+      experience: full.experience.length,
+      endorsements: full.endorsements.length,
+      identityVerified: full.checks.identity === "verified",
+    });
+    if (!ready) {
+      throw new ApiError("conflict", {
+        detail: "Finish your profile first, and AI can write these from it",
+        hint: `Still to add: ${missing.map((m) => m.label.toLowerCase()).join(", ")}. Or write your headline and about yourself.`,
+      });
+    }
+    const used = await me.aboutDraftsToday();
+    if (used >= CONTACT_LIMITS.aboutDraftsPerDay) {
+      throw new ApiError("rate_limited", {
+        detail: `AI can write your headline and about ${CONTACT_LIMITS.aboutDraftsPerDay} times a day`,
+        hint: "Try again tomorrow, or edit the last draft yourself.",
+      });
+    }
+    const writer = c.get("aboutWriter")();
+    if (!writer) {
+      throw new ApiError("not_configured", {
+        detail: "Writing with AI isn't set up on this server",
+        hint: "Write your headline and about yourself. (Set ANTHROPIC_API_KEY to turn it on.)",
+      });
+    }
+    // A dry run checks it could be written, without writing (or counting) one.
+    if (c.get("dryRun")) {
+      return c.json(
+        { headline: "", about: "", remainingToday: CONTACT_LIMITS.aboutDraftsPerDay - used },
+        200,
+      );
+    }
+    const draft = await writer.write(full);
+    await me.recordAboutDraft(userActor(c, session.user.id), writer.model);
+    c.header("Cache-Control", "private, no-store");
+    return c.json({ ...draft, remainingToday: CONTACT_LIMITS.aboutDraftsPerDay - used - 1 }, 200);
   },
 );
