@@ -1,11 +1,18 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { type ConversationMessage, salonConversations, seekerConversations } from "@salonstaff/db";
+import {
+  type ConversationMessage,
+  salonConversations,
+  salonScope,
+  seeker,
+  seekerConversations,
+} from "@salonstaff/db";
 import {
   APPLICANT_SORT_VALUES,
-  APPLICATION_STATUS_VALUES,
   ApiError,
   conversationMessageSchema,
   encodeId,
+  publicName,
+  SALON_APPLICATION_STATUS_VALUES,
 } from "@salonstaff/shared";
 import type { Context } from "hono";
 import type { AppEnv } from "../env";
@@ -79,7 +86,7 @@ const flag = z
 
 export const ApplicantsQuery = z.object({
   jobId: z.string().optional().openapi({ description: "Only this job's applicants." }),
-  status: z.enum(APPLICATION_STATUS_VALUES).optional(),
+  status: z.enum(SALON_APPLICATION_STATUS_VALUES).optional(),
   unread: flag.openapi({ description: "`true`: only those with replies your team hasn't read." }),
   verified: z.string().optional().openapi({
     description:
@@ -504,6 +511,92 @@ conversationRoutes.openapi(
     const found = await seekerConversations(await c.get("db")(), session.user.id).application(
       applicationId,
     );
+    return c.json(
+      {
+        ...myApplicationJson(c.env, found),
+        conversationId: found.conversationId
+          ? encodeId("conversation", found.conversationId)
+          : null,
+      },
+      200,
+    );
+  },
+);
+
+conversationRoutes.openapi(
+  createRoute({
+    method: "post",
+    path: "/v1/me/applications/{id}/withdraw",
+    summary: "Withdraw an application",
+    description:
+      "Takes your application back (D-27): its status becomes `withdrawn`, the salon no longer sees it (or your profile, unless it's open to them anyway) and the people who hear about the job's applicants are told. Only while it's undecided: not once you're hired or the salon isn't progressing it. You can apply for the same job again while it's open (POST /v1/jobs/{id}/apply): the same application comes back as new. Your conversation with the salon stays. Withdrawing twice is fine.",
+    tags: ["Your applications"],
+    request: { params: MyApplicationParams },
+    responses: {
+      200: json(MyApplicationDetailSchema, "Your application, withdrawn"),
+      401: errors[401],
+      403: errors[403],
+      404: errors[404],
+      409: problemResponse("Already decided (hired or not progressing)"),
+    },
+  }),
+  async (c) => {
+    const session = await requireSeeker(c);
+    const applicationId = idFrom(
+      "application",
+      c.req.valid("param").id,
+      "application",
+      applicationHint,
+    );
+    const db = await c.get("db")();
+    const mine = seekerConversations(db, session.user.id);
+    const current = await mine.application(applicationId);
+    if (c.get("dryRun")) {
+      if (current.application.status !== "withdrawn") {
+        // The same checks, without changing anything: a decided one is refused.
+        if (["hired", "declined"].includes(current.application.status)) {
+          throw new ApiError("conflict", {
+            detail: "The salon has already decided on this application",
+            hint: "Message the salon from your inbox instead.",
+          });
+        }
+      }
+      return c.json(
+        {
+          ...myApplicationJson(c.env, {
+            ...current,
+            application: { ...current.application, status: "withdrawn" as const },
+          }),
+          conversationId: current.conversationId
+            ? encodeId("conversation", current.conversationId)
+            : null,
+        },
+        200,
+      );
+    }
+    const wasWithdrawn = current.application.status === "withdrawn";
+    const { job } = await seeker(db, session.user.id).withdraw(
+      applicationId,
+      userActor(c, session.user.id),
+    );
+    if (!wasWithdrawn) {
+      const profile = await seeker(db, session.user.id).profile();
+      const who = profile ? publicName(profile.firstName, profile.lastName) : "An applicant";
+      for (const contact of await salonScope(db, job.salonId).applicationContacts(job)) {
+        notify(c, contact, {
+          topic: "applicants",
+          subject: `${who} withdrew their application for ${job.title}`,
+          title: `Application withdrawn: ${job.title}`,
+          body: `${who} withdrew their application for "${job.title}". It's no longer in your applicants.`,
+          action: "See the job",
+          url: appUrl(
+            c,
+            `/employer/${encodeId("salon", job.salonId)}/jobs/${encodeId("job", job.id)}`,
+          ),
+        });
+      }
+    }
+    const found = await mine.application(applicationId);
     return c.json(
       {
         ...myApplicationJson(c.env, found),

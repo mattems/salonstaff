@@ -1,3 +1,4 @@
+import type { SalonApplicationStatus } from '@salonstaff/shared';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -9,10 +10,10 @@ import { Text } from '@/components/text';
 import { Spacing } from '@/constants/theme';
 import { useRequest } from '@/hooks/use-request';
 import { useTheme } from '@/hooks/use-theme';
-import { type ApplicationStatus, api } from '@/lib/api';
+import { api } from '@/lib/api';
 import { useMode } from '@/lib/mode';
 
-const STATUSES: { value: ApplicationStatus | undefined; label: string }[] = [
+const STATUSES: { value: SalonApplicationStatus | undefined; label: string }[] = [
   { value: undefined, label: 'All' },
   { value: 'submitted', label: 'New' },
   { value: 'viewed', label: 'Viewed' },
@@ -31,7 +32,7 @@ export default function ApplicantsScreen() {
   const router = useRouter();
   const { salons } = useMode();
   const [salonId, setSalonId] = useState<string>();
-  const [status, setStatus] = useState<ApplicationStatus>();
+  const [status, setStatus] = useState<SalonApplicationStatus>();
   const { data, error, loading, refreshing, reload, refresh } = useRequest(
     () => api.salon.applicants({ salonId, status, sort: 'newest' }),
     { key: `${salonId}/${status}`, refetchOnFocus: true },
@@ -40,7 +41,7 @@ export default function ApplicantsScreen() {
   if (loading && !data) return <LoadingView />;
   if (error && !data) return <ErrorView message={error} onRetry={reload} />;
 
-  const count = (value: ApplicationStatus | undefined) =>
+  const count = (value: SalonApplicationStatus | undefined) =>
     value ? (data?.counts[value] ?? 0) : (data?.total ?? 0);
 
   return (

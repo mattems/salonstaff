@@ -6,6 +6,7 @@ import {
   seekerProfileSchema,
 } from "@salonstaff/shared";
 import { createFileRoute } from "@tanstack/react-router";
+import { AboutDraft } from "@/components/about-draft";
 import { SectionCard, useMyProfile, useRefresh } from "@/components/account-profile";
 import { AppLink } from "@/components/app-link";
 import {
@@ -121,6 +122,7 @@ function Basics() {
             maxLength={2000}
             error={e.about}
           />
+          {full && <AboutDraft full={full} />}
           <div className="grid gap-4 sm:grid-cols-3">
             <TextField
               label="Suburb"

@@ -25,6 +25,8 @@ export const APPLICATION_TONES: Record<ApplicationStatus, Tone> = {
   interview: 'warning',
   hired: 'success',
   declined: 'neutral',
+  // Salons aren't sent withdrawn applications (D-27); here for completeness.
+  withdrawn: 'neutral',
 };
 
 /** "New" for a submitted application, as the website says. */

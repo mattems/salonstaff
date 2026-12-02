@@ -3,7 +3,7 @@
  * writes `./api/schema.d.ts`). The app signs in with Better Auth (`/v1/auth/*`, not in the
  * description) and sends the session token as `Authorization: Bearer`.
  */
-import type { LiveSocket } from '@salonstaff/shared';
+import type { LiveSocket, SalonApplicationStatus } from '@salonstaff/shared';
 import createClient from 'openapi-fetch';
 
 import { API_URL } from '@/lib/config';
@@ -299,6 +299,9 @@ export const api = {
     ),
   application: async (id: string) =>
     unwrap(await client.GET('/v1/me/applications/{id}', { params: path(id) })),
+  /** Takes an application back (D-27): the salon no longer sees it. */
+  withdrawApplication: async (id: string) =>
+    unwrap(await client.POST('/v1/me/applications/{id}/withdraw', { params: path(id) })),
   mySaved: async () => unwrap(await client.GET('/v1/me/saved')),
 
   /** The suburbs in a postcode, each with its state (D-24). A 404 for a postcode with none. */
@@ -311,6 +314,8 @@ export const api = {
   /** Skills, availability and pay are saved together: send the others' current values. */
   /** "Yes, it's still current" (D-24): moves the profile's `updatedAt` to now without changing it. */
   confirmProfileCurrent: async () => unwrap(await client.POST('/v1/me/profile/current')),
+  /** A headline and about written with AI from the rest of the profile (D-26). Nothing is saved. */
+  writeAboutDraft: async () => unwrap(await client.POST('/v1/me/profile/about-draft')),
   saveDetails: async (body: DetailsInput) =>
     unwrap(await client.PUT('/v1/me/profile/details', { body })),
   uploadPhoto: (file: UploadFile) => {
@@ -473,7 +478,7 @@ export const api = {
           params: { path: { salonId, id } },
         }),
       ),
-    setStatus: async (salonId: string, id: string, status: ApplicationStatus) =>
+    setStatus: async (salonId: string, id: string, status: SalonApplicationStatus) =>
       unwrap(
         await client.PATCH('/v1/employer/salons/{salonId}/applications/{id}', {
           params: { path: { salonId, id } },

@@ -14,6 +14,7 @@ import {
   PROFILE_VISIBILITY_VALUES,
   RIGHT_TO_WORK_BASIS_VALUES,
   RIGHT_TO_WORK_VALUES,
+  SALON_APPLICATION_STATUS_VALUES,
   VERIFICATION_STATUSES,
 } from "@salonstaff/shared";
 import { orNull, problemResponse } from "./openapi";
@@ -92,6 +93,8 @@ export const JobRoleSchema = z.enum(JOB_ROLE_VALUES).openapi({ example: "colouri
 export const EmploymentTypeSchema = z.enum(EMPLOYMENT_TYPE_VALUES);
 export const PayPeriodSchema = z.enum(PAY_PERIOD_VALUES);
 export const ApplicationStatusSchema = z.enum(APPLICATION_STATUS_VALUES);
+/** What a salon sees and sets: all but `withdrawn` (D-27). */
+export const SalonApplicationStatusSchema = z.enum(SALON_APPLICATION_STATUS_VALUES);
 export const CheckStatusSchema = z.enum(VERIFICATION_STATUSES);
 export const RightToWorkBasisSchema = z.enum(RIGHT_TO_WORK_BASIS_VALUES);
 export const Timestamp = z
@@ -634,7 +637,7 @@ export const SalonApplicantsSchema = z
   .object({
     items: z.array(SalonApplicantSchema),
     counts: z
-      .record(ApplicationStatusSchema, z.number().int())
+      .record(SalonApplicationStatusSchema, z.number().int())
       .openapi({ description: "How many of each status match the other filters." }),
     total: z.number().int().openapi({ description: "How many match, whatever their status." }),
     truncated: z

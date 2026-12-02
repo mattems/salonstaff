@@ -15,8 +15,9 @@ import {
   type ProfileSettingsInput,
   type SeekerProfileInput,
   shareCode,
+  WITHDRAWABLE_STATUSES,
 } from "@salonstaff/shared";
-import { and, asc, count, desc, eq, gt, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, ne, sql } from "drizzle-orm";
 import { type Actor, type Executor, recordAudit } from "./audit";
 import { type CheckSummary, type EducationCheck, educationChecks, summarise } from "./checks";
 import { seekerConversations, seekerUnreadSql } from "./conversations";
@@ -24,6 +25,7 @@ import type { Db } from "./index";
 import { type MySalon, salonsFor } from "./salon";
 import {
   applications,
+  auditLog,
   jobs,
   portfolioItems,
   type profileContacts,
@@ -333,6 +335,34 @@ export function seeker(db: Db, userId: string) {
           targetId: userId,
         });
         return row as SeekerProfile;
+      });
+    },
+
+    /** How many headlines and abouts AI wrote for them in the last 24 hours (D-26). */
+    async aboutDraftsToday(): Promise<number> {
+      const [row] = await db
+        .select({ n: count() })
+        .from(auditLog)
+        .where(
+          and(
+            eq(auditLog.actorId, userId),
+            eq(auditLog.action, "profile.about_drafted"),
+            gt(auditLog.occurredAt, new Date(Date.now() - 24 * 60 * 60_000)),
+          ),
+        );
+      return row?.n ?? 0;
+    },
+
+    /**
+     * Records that AI wrote them a headline and about (D-26): it counts towards the day's limit.
+     * Nothing on the profile changes until they save it; what was written isn't kept.
+     */
+    async recordAboutDraft(actor: Actor, model: string): Promise<void> {
+      await recordAudit(db, actor, {
+        action: "profile.about_drafted",
+        targetType: "user",
+        targetId: userId,
+        after: { model },
       });
     },
 
@@ -801,7 +831,14 @@ export function seeker(db: Db, userId: string) {
         db
           .select({ id: applications.id })
           .from(applications)
-          .where(and(eq(applications.jobId, jobId), eq(applications.seekerId, userId))),
+          .where(
+            and(
+              eq(applications.jobId, jobId),
+              eq(applications.seekerId, userId),
+              // A withdrawn application can be sent again (D-27).
+              ne(applications.status, "withdrawn"),
+            ),
+          ),
         db
           .select({ id: savedJobs.jobId })
           .from(savedJobs)
@@ -844,10 +881,33 @@ export function seeker(db: Db, userId: string) {
 
     /**
      * Records an application. Eligibility is the caller's job (`eligibilityOf`); this only refuses
-     * a second application to the same job, even when two arrive at once.
+     * a second application to the same job, even when two arrive at once. One they withdrew is
+     * sent again instead (D-27): new again, with the new cover note, dated now (so it counts
+     * towards the day's applications and shows as new to the salon).
      */
     async apply(jobId: string, input: ApplyInput, actor: Actor): Promise<Application> {
       return db.transaction(async (tx) => {
+        const [again] = await tx
+          .update(applications)
+          .set({ status: "submitted", coverNote: input.coverNote ?? null, createdAt: new Date() })
+          .where(
+            and(
+              eq(applications.jobId, jobId),
+              eq(applications.seekerId, userId),
+              eq(applications.status, "withdrawn"),
+            ),
+          )
+          .returning();
+        if (again) {
+          await recordAudit(tx, actor, {
+            action: "application.resubmitted",
+            targetType: "application",
+            targetId: again.id,
+            before: { status: "withdrawn" },
+            after: { status: "submitted", jobId },
+          });
+          return again;
+        }
         const [row] = await tx
           .insert(applications)
           .values({ jobId, seekerId: userId, coverNote: input.coverNote ?? null })
@@ -866,6 +926,55 @@ export function seeker(db: Db, userId: string) {
           after: { jobId },
         });
         return row;
+      });
+    },
+
+    /**
+     * Takes back one of their applications (D-27): its status becomes `withdrawn`, and the salon
+     * no longer sees it or the access applying gave them. Only while it's undecided
+     * (`WITHDRAWABLE_STATUSES`). Returns it with its job, for telling the salon.
+     */
+    async withdraw(
+      applicationId: string,
+      actor: Actor,
+    ): Promise<{ application: Application; job: typeof jobs.$inferSelect }> {
+      return db.transaction(async (tx) => {
+        const [row] = await tx
+          .select({ application: applications, job: jobs })
+          .from(applications)
+          .innerJoin(jobs, eq(jobs.id, applications.jobId))
+          .where(and(eq(applications.id, applicationId), eq(applications.seekerId, userId)))
+          .for("update", { of: applications });
+        if (!row) {
+          throw new ApiError("not_found", {
+            detail: "You have no application with that ID",
+            hint: "List your applications with GET /v1/me/applications and use an `id` from there.",
+          });
+        }
+        const { status } = row.application;
+        if (status === "withdrawn") return row;
+        if (!WITHDRAWABLE_STATUSES.includes(status)) {
+          throw new ApiError("conflict", {
+            detail:
+              status === "hired"
+                ? "You were hired for this job, so it can't be withdrawn"
+                : "The salon has already decided on this application",
+            hint: "Message the salon from your inbox instead.",
+          });
+        }
+        const [updated] = await tx
+          .update(applications)
+          .set({ status: "withdrawn" })
+          .where(eq(applications.id, applicationId))
+          .returning();
+        await recordAudit(tx, actor, {
+          action: "application.withdrawn",
+          targetType: "application",
+          targetId: applicationId,
+          before: { status },
+          after: { status: "withdrawn" },
+        });
+        return { application: updated as Application, job: row.job };
       });
     },
 

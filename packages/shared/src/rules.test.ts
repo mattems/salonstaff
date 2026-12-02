@@ -3,6 +3,7 @@ import { CONTACT_LIMITS } from "./constants";
 import { SHARE_CODE_RE, shareCode } from "./crypto";
 import {
   abnNameMatches,
+  aboutDraftReadiness,
   boundingBox,
   claimMethods,
   claimRejectionMessage,
@@ -495,6 +496,46 @@ describe("profileStrength", () => {
     const result = profileStrength({ ...full, ...change });
     expect(result.score).toBe(score);
     expect(result.missing.map((m) => m.part)).toEqual(missingPart ? [missingPart] : []);
+  });
+});
+
+describe("aboutDraftReadiness", () => {
+  // Everything the person fills in themselves, and no headline, about, ID check or endorsement.
+  const complete = {
+    photoUrl: "https://media/x.jpg",
+    headline: null,
+    about: null,
+    specialties: ["Balayage"],
+    availableDays: [],
+    employmentTypes: ["casual"],
+    payMin: 35,
+    portfolio: 3,
+    experience: 1,
+    endorsements: 0,
+    identityVerified: false,
+  };
+
+  it("is ready once a profile is complete, without the parts others give", () => {
+    expect(aboutDraftReadiness(complete)).toEqual({ ready: true, missing: [] });
+  });
+
+  it("is still ready with a headline and about already written (to rewrite them)", () => {
+    const written = { ...complete, headline: "Colourist", about: "Blondes", endorsements: 2 };
+    expect(aboutDraftReadiness({ ...written, identityVerified: true }).ready).toBe(true);
+  });
+
+  it.each([
+    ["no photo", { photoUrl: null }, ["photo"]],
+    ["two portfolio photos", { portfolio: 2 }, ["portfolio"]],
+    ["no specialties", { specialties: [] }, ["skills"]],
+    ["no experience", { experience: 0 }, ["experience"]],
+    ["no availability", { employmentTypes: [] }, ["availability"]],
+    ["no pay", { payMin: null }, ["pay"]],
+    ["no portfolio or photo", { portfolio: 0, photoUrl: null }, ["portfolio", "photo"]],
+  ] as const)("isn't ready with %s, and says what's missing", (_, change, parts) => {
+    const result = aboutDraftReadiness({ ...complete, ...change });
+    expect(result.ready).toBe(false);
+    expect(result.missing.map((m) => m.part)).toEqual(parts);
   });
 });
 
