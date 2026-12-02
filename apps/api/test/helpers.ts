@@ -28,6 +28,7 @@ export const NO_OUTSIDE_SERVICES = {
   TWILIO_VOICE_FROM: undefined,
   TWILIO_VERIFY_SERVICE_SID: undefined,
   TWILIO_LOCAL_ALLOW: undefined,
+  TWILIO_LOCAL_REDIRECT: undefined,
   RESEND_API_KEY: undefined,
   APNS_KEY_ID: undefined,
   APNS_PRIVATE_KEY: undefined,

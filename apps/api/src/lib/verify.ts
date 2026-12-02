@@ -5,7 +5,8 @@
  * our own codes and send them through `SmsSender` (Mailpit locally).
  *
  * Locally, real texts and calls go only to the numbers in `TWILIO_LOCAL_ALLOW`: the imported
- * directory holds real salons' numbers, and they must never be texted or rung from a laptop.
+ * directory holds real salons' numbers, and they must never be texted or rung from a laptop. Or,
+ * with `TWILIO_LOCAL_REDIRECT`, every one of them goes to that number (yours) instead.
  */
 import { ApiError } from "@salonstaff/shared";
 import type { Env } from "../env";
@@ -35,11 +36,28 @@ const numbersIn = (list: string | undefined) =>
   );
 
 /**
+ * Locally, the one number every real text, call and code goes to instead of the one asked for
+ * (`TWILIO_LOCAL_REDIRECT`, yours), or null. Never deployed.
+ */
+export function localRedirect(env: Env): string | null {
+  if (env.ENVIRONMENT !== "local") return null;
+  const [number] = numbersIn(env.TWILIO_LOCAL_REDIRECT);
+  return number ?? null;
+}
+
+/** Where a text, call or code for `to` really goes: `to`, or locally the redirect. */
+export function deliverTo(env: Env, to: string): string {
+  return localRedirect(env) ?? to;
+}
+
+/**
  * Whether a real text or call may go to `to`. Deployed, any number; locally, only the ones in
- * `TWILIO_LOCAL_ALLOW` (yours), so nothing reaches a real salon by accident.
+ * `TWILIO_LOCAL_ALLOW` (yours), so nothing reaches a real salon by accident, or any number when
+ * `TWILIO_LOCAL_REDIRECT` sends them all to yours.
  */
 export function mayReach(env: Env, to: string): boolean {
   if (env.ENVIRONMENT !== "local") return true;
+  if (localRedirect(env)) return true;
   return numbersIn(env.TWILIO_LOCAL_ALLOW).has(to.replace(/[^\d+]/g, ""));
 }
 
@@ -59,12 +77,13 @@ export function phoneVerifyFromEnv(env: Env): PhoneVerify | null {
 
   return {
     async start(to, channel) {
-      const res = await post("Verifications", { To: to, Channel: channel });
+      // Locally the redirect gets it; checking uses the same number, so the code still matches.
+      const res = await post("Verifications", { To: deliverTo(env, to), Channel: channel });
       if (res.ok) return;
       throw verifyProblem(res.status, await res.json().catch(() => ({})), channel);
     },
     async check(to, code) {
-      const res = await post("VerificationCheck", { To: to, Code: code });
+      const res = await post("VerificationCheck", { To: deliverTo(env, to), Code: code });
       // Nothing to check: it expired, was used, or had too many wrong tries.
       if (res.status === 404) {
         throw new ApiError("link_expired", {
@@ -116,7 +135,7 @@ function verifyProblem(status: number, body: unknown, channel: VerifyChannel): A
 export function localNumberRefused(to: string): ApiError {
   return new ApiError("validation_failed", {
     detail: `Locally, codes only go to the numbers in TWILIO_LOCAL_ALLOW, not ${to}`,
-    hint: "Add your own number to TWILIO_LOCAL_ALLOW in apps/api/.dev.vars, or remove TWILIO_VERIFY_SERVICE_SID to use Mailpit.",
+    hint: "Add your own number to TWILIO_LOCAL_ALLOW in apps/api/.dev.vars, set TWILIO_LOCAL_REDIRECT to send everything to yours, or remove TWILIO_VERIFY_SERVICE_SID to use Mailpit.",
     errors: [{ path: "phoneNumber", message: "Not in TWILIO_LOCAL_ALLOW" }],
   });
 }

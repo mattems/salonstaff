@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-11-29_
+_Last updated: 2026-12-02_
 
 ## Where things stand
 
@@ -314,6 +314,10 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   `apps/admin/src/components/person-review.tsx`, shared by both panels. Both tables and decided
   panels checked in the browser (2026-11-29); nothing was waiting locally, so the Approve and
   Reject forms haven't been clicked through there (the API tests cover the decisions).
+- Locally, `TWILIO_LOCAL_REDIRECT` (one number, yours) sends every real text, call and Twilio Verify
+  code to that number instead of the one asked for, so claims on real listings and sign-ups with
+  made-up numbers can be tried on a phone. Texts start "[Local test, for +61…]" and calls say who
+  they were for. Ignored deployed. Not yet tried against Twilio (tests fake it).
 
 ### Known issues
 - Security audit (2026-11-27): 34 findings in docs/security-audit.md. Most are fixed (its "Where it stands" lists them; migrations 0012 and 0013); what's left needs Matt's decision, a setting in Stripe, Twilio or R2, or is listed there as not done.
