@@ -39,7 +39,16 @@ const month = (ym: string) => {
   return `${new Date(Date.UTC(y, m - 1, 1)).toLocaleString("en-AU", { month: "short", timeZone: "UTC" })} ${y}`;
 };
 
-/** The profile as plain facts for the model. Only what a salon would read on their profile. */
+/**
+ * Angle brackets in what people typed become look-alikes (‹ ›), so no field (theirs, or a
+ * referee's endorsement) can close the `<profile>` block and write outside it.
+ */
+const inert = (text: string) => text.replace(/</g, "‹").replace(/>/g, "›");
+
+/**
+ * The profile as plain facts for the model. Only what a salon would read on their profile, with
+ * no angle brackets, so it can't end the `<profile>` tags it's sent in.
+ */
 export function profileFacts(full: FullProfile): string {
   const p = full.profile;
   const lines: string[] = [
@@ -86,7 +95,8 @@ export function profileFacts(full: FullProfile): string {
   }
   if (p.headline?.trim()) lines.push("", `Their headline now: ${p.headline}`);
   if (p.about?.trim()) lines.push("", `Their about now: ${p.about}`);
-  return lines.join("\n");
+  // Our own labels have no angle brackets: everything that does came from someone's typing.
+  return inert(lines.join("\n"));
 }
 
 const SYSTEM = `You write the headline and "about you" section of a job seeker's profile on Salon Staff, an Australian jobs site for hair and beauty. Salon owners and managers read them when deciding whom to interview.
