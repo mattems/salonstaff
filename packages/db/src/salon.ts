@@ -18,6 +18,7 @@ import {
   LIMITS,
   PRICING,
   type SalonAccess,
+  type SalonApplicationStatus,
   type SalonInput,
   type SalonUpdate,
   salonAccessTo,
@@ -127,7 +128,13 @@ export async function salonAccessOf(
     .select({ id: applications.id })
     .from(applications)
     .innerJoin(jobs, eq(jobs.id, applications.jobId))
-    .where(and(eq(applications.seekerId, userId), eq(jobs.salonId, salonId)))
+    .where(
+      and(
+        eq(applications.seekerId, userId),
+        eq(jobs.salonId, salonId),
+        ne(applications.status, "withdrawn"),
+      ),
+    )
     .limit(1);
   const access = salonAccessTo({
     visibility: person.visibility,
@@ -766,7 +773,13 @@ export function salonScope(db: Db, salonId: string) {
         .from(applications)
         .innerJoin(users, eq(users.id, applications.seekerId))
         .leftJoin(seekerProfiles, eq(seekerProfiles.userId, applications.seekerId))
-        .where(and(eq(applications.jobId, jobId), isNull(users.suspendedAt)))
+        .where(
+          and(
+            eq(applications.jobId, jobId),
+            isNull(users.suspendedAt),
+            ne(applications.status, "withdrawn"),
+          ),
+        )
         .orderBy(desc(applications.createdAt));
       const fresh = rows.filter((r) => r.application.status === "submitted");
       if (options.markViewed && fresh.length > 0) {
@@ -831,6 +844,7 @@ export function salonScope(db: Db, salonId: string) {
             eq(applications.id, applicationId),
             eq(jobs.salonId, salonId),
             isNull(users.suspendedAt),
+            ne(applications.status, "withdrawn"),
           ),
         );
       if (!row) throw notFoundApplication();
@@ -840,7 +854,7 @@ export function salonScope(db: Db, salonId: string) {
     /** Moves an application along. Returns what the caller needs to tell the person. */
     async setApplicationStatus(
       applicationId: string,
-      status: ApplicationStatus,
+      status: SalonApplicationStatus,
       actor: Actor,
     ): Promise<{
       application: Application;
@@ -864,6 +878,7 @@ export function salonScope(db: Db, salonId: string) {
               eq(applications.id, applicationId),
               eq(jobs.salonId, salonId),
               isNull(users.suspendedAt),
+              ne(applications.status, "withdrawn"),
             ),
           )
           .for("update", { of: applications });
@@ -910,7 +925,13 @@ export function salonScope(db: Db, salonId: string) {
           .select({ application: applications, jobTitle: jobs.title })
           .from(applications)
           .innerJoin(jobs, eq(jobs.id, applications.jobId))
-          .where(and(eq(applications.seekerId, userId), eq(jobs.salonId, salonId)))
+          .where(
+            and(
+              eq(applications.seekerId, userId),
+              eq(jobs.salonId, salonId),
+              ne(applications.status, "withdrawn"),
+            ),
+          )
           .orderBy(desc(applications.createdAt)),
       ]);
       if (!profile) return null;
@@ -1136,7 +1157,7 @@ export async function jobsWithCounts(db: Executor, where: SQL): Promise<SalonJob
     .select({
       job: jobs,
       // Written out in full: Drizzle leaves the table off a column in a one-table query.
-      applicants: sql<number>`(select count(*)::int from applications a join users u on u.id = a.seeker_id where a.job_id = "jobs"."id" and u.suspended_at is null)`,
+      applicants: sql<number>`(select count(*)::int from applications a join users u on u.id = a.seeker_id where a.job_id = "jobs"."id" and a.status <> 'withdrawn' and u.suspended_at is null)`,
       newApplicants: sql<number>`(select count(*)::int from applications a join users u on u.id = a.seeker_id where a.job_id = "jobs"."id" and a.status = 'submitted' and u.suspended_at is null)`,
     })
     .from(jobs)

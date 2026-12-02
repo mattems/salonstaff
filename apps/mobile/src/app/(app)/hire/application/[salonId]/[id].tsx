@@ -1,4 +1,9 @@
-import { APPLICATION_STATUSES, RIGHT_TO_WORK, labelFor } from '@salonstaff/shared';
+import {
+  RIGHT_TO_WORK,
+  SALON_APPLICATION_STATUSES,
+  type SalonApplicationStatus,
+  labelFor,
+} from '@salonstaff/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Linking, StyleSheet, View } from 'react-native';
@@ -18,7 +23,7 @@ import { type ApplicationStatus, api, errorMessage } from '@/lib/api';
 import { formatAuMobile, formatDate } from '@/lib/format';
 import { useMode } from '@/lib/mode';
 
-const STATUS_OPTIONS = APPLICATION_STATUSES.map((s) => ({
+const STATUS_OPTIONS = SALON_APPLICATION_STATUSES.map((s) => ({
   value: s.value,
   label: s.value === 'submitted' ? 'New' : s.label,
 }));
@@ -54,7 +59,7 @@ export default function SalonApplicationScreen() {
   const name = person ? `${person.firstName} ${person.lastName}` : 'Deleted account';
   const v = application.verification;
 
-  async function changeStatus(next: ApplicationStatus | undefined) {
+  async function changeStatus(next: SalonApplicationStatus | undefined) {
     setChoosing(false);
     if (!next || next === application.status) return;
     const before = application.status;
@@ -204,7 +209,7 @@ export default function SalonApplicationScreen() {
         visible={choosing}
         title="Status"
         options={STATUS_OPTIONS}
-        value={application.status}
+        value={application.status as SalonApplicationStatus}
         onSelect={(value) => void changeStatus(value)}
         onClose={() => setChoosing(false)}
       />

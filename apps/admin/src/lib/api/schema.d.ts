@@ -3365,7 +3365,14 @@ export interface components {
       /** @example app_01k6q2x8h4f7tbn3m9vz5cdr0e */
       id: string;
       /** @enum {string} */
-      status: "submitted" | "viewed" | "shortlisted" | "interview" | "hired" | "declined";
+      status:
+        | "submitted"
+        | "viewed"
+        | "shortlisted"
+        | "interview"
+        | "hired"
+        | "declined"
+        | "withdrawn";
       coverNote: string | null;
       /**
        * Format: date-time
@@ -3525,6 +3532,14 @@ export interface components {
     };
     EndorsementShown: {
       shown: boolean;
+    };
+    AboutDraft: {
+      /** @example Senior colourist specialising in balayage and blondes */
+      headline: string;
+      /** @description A few short paragraphs, in their voice. */
+      about: string;
+      /** @description How many more drafts they can have in the next 24 hours. */
+      remainingToday: number;
     };
     EmailCodeSent: {
       /** @example olive@example.com */
@@ -3832,7 +3847,14 @@ export interface components {
       /** @example app_01k6q2x8h4f7tbn3m9vz5cdr0e */
       id: string;
       /** @enum {string} */
-      status: "submitted" | "viewed" | "shortlisted" | "interview" | "hired" | "declined";
+      status:
+        | "submitted"
+        | "viewed"
+        | "shortlisted"
+        | "interview"
+        | "hired"
+        | "declined"
+        | "withdrawn";
       createdAt: string;
       job: components["schemas"]["JobSummary"];
     };
@@ -4041,7 +4063,14 @@ export interface components {
       /** @example app_01k6q2x8h4f7tbn3m9vz5cdr0e */
       id: string;
       /** @enum {string} */
-      status: "submitted" | "viewed" | "shortlisted" | "interview" | "hired" | "declined";
+      status:
+        | "submitted"
+        | "viewed"
+        | "shortlisted"
+        | "interview"
+        | "hired"
+        | "declined"
+        | "withdrawn";
       /** @description Not seen before this request. */
       isNew: boolean;
       coverNote: string | null;
@@ -4170,7 +4199,14 @@ export interface components {
         jobId: string;
         jobTitle: string;
         /** @enum {string} */
-        status: "submitted" | "viewed" | "shortlisted" | "interview" | "hired" | "declined";
+        status:
+          | "submitted"
+          | "viewed"
+          | "shortlisted"
+          | "interview"
+          | "hired"
+          | "declined"
+          | "withdrawn";
         /**
          * Format: date-time
          * @example 2026-11-25T03:00:00.000Z
@@ -4288,7 +4324,14 @@ export interface components {
       jobId: string;
       jobTitle: string;
       /** @enum {string} */
-      status: "submitted" | "viewed" | "shortlisted" | "interview" | "hired" | "declined";
+      status:
+        | "submitted"
+        | "viewed"
+        | "shortlisted"
+        | "interview"
+        | "hired"
+        | "declined"
+        | "withdrawn";
       /**
        * Format: date-time
        * @example 2026-11-25T03:00:00.000Z

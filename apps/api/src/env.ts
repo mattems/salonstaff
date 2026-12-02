@@ -3,6 +3,7 @@ import type { Db } from "@salonstaff/db";
 import type { EmailSender } from "@salonstaff/email";
 import type { TimingVariables } from "hono/timing";
 import type { JWTVerifyGetKey } from "jose";
+import type { AboutWriter } from "./lib/about-writer";
 import type { SmsSender } from "./lib/sms";
 import type { Vericheck } from "./lib/vericheck";
 import type { PhoneVerify } from "./lib/verify";
@@ -93,6 +94,11 @@ export interface Env {
   VERICHECK_APP?: string;
   /** The `whsec_…` secret of our webhook endpoint at Vericheck. */
   VERICHECK_WEBHOOK_SECRET?: string;
+  /**
+   * Anthropic's API, for writing a job seeker's headline and about with Claude (D-26). Without
+   * it a template stands in locally, and deployed the button says it isn't set up.
+   */
+  ANTHROPIC_API_KEY?: string;
 }
 
 export interface Variables extends TimingVariables {
@@ -110,6 +116,8 @@ export interface Variables extends TimingVariables {
   phoneVerify: () => PhoneVerify | null;
   /** Vericheck, when VERICHECK_KEY is set (D-25). */
   vericheck: () => Vericheck | null;
+  /** Writes headlines and abouts (D-26): Claude, or locally a template. */
+  aboutWriter: () => AboutWriter | null;
   auth: () => Promise<Auth>;
   /** The signed-in person (cookie or bearer token), or null. Looked up once, on first use. */
   session: () => Promise<CurrentSession | null>;

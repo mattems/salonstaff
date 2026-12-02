@@ -36,6 +36,7 @@ export const NO_OUTSIDE_SERVICES = {
   VERICHECK_URL: undefined,
   VERICHECK_APP: undefined,
   VERICHECK_WEBHOOK_SECRET: undefined,
+  ANTHROPIC_API_KEY: undefined,
 };
 
 /** A limiter that always allows, so a busy test file can't trip the real limits. */
@@ -51,6 +52,8 @@ export function createTestApp(
     phoneVerify?: PhoneVerify;
     /** Answers the Vericheck SDK's calls instead of the network (`fakeVericheck`). */
     vericheckFetch?: typeof fetch;
+    /** Answers the Anthropic SDK's calls instead of the network. */
+    anthropicFetch?: typeof fetch;
   } = {},
 ) {
   const sent: EmailMessage[] = [];
@@ -58,6 +61,7 @@ export function createTestApp(
     ...(options.accessKeys ? { accessKeys: options.accessKeys } : {}),
     ...(options.phoneVerify ? { phoneVerify: options.phoneVerify } : {}),
     ...(options.vericheckFetch ? { vericheckFetch: options.vericheckFetch } : {}),
+    ...(options.anthropicFetch ? { anthropicFetch: options.anthropicFetch } : {}),
     emailSender: {
       send: async (message) => {
         if (options.emailFails) throw new Error("The email provider is down");

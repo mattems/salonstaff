@@ -39,6 +39,14 @@ function Privacy() {
           <strong>Your profile</strong> is shared with salons you apply to. You can delete your
           account and all associated data at any time from your profile page or the app.
         </p>
+        <p>
+          <strong>Writing with AI.</strong> If you choose “Write with AI” for your headline and
+          about, we send the work details on your profile to Anthropic, whose Claude model writes a
+          draft for you to edit. That’s your first name, roles, suburb and state, skills,
+          availability, experience, qualifications and the endorsements you show. Never your last
+          name, contact details, pay or work rights. We don’t keep the draft unless you save it, and
+          Anthropic doesn’t use it to train its models. Nothing is sent unless you press the button.
+        </p>
       </div>
     </Page>
   );

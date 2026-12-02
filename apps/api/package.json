@@ -9,6 +9,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
     "@hono/zod-openapi": "^1.6.3",
     "@salonstaff/auth": "workspace:*",
     "@salonstaff/db": "workspace:*",

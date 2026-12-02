@@ -301,6 +301,27 @@ export function profileStrength(p: ProfileStrengthInput): {
   return { score, missing: PROFILE_PARTS.filter((x) => !done[x.part]).map((x) => ({ ...x })) };
 }
 
+/**
+ * Parts a profile needn't have for AI to write its headline and about (D-26): the headline and
+ * about themselves, and the parts that wait on someone else (the ID check, a referee).
+ */
+const NOT_NEEDED_FOR_ABOUT_DRAFT: readonly ProfilePart[] = ["about", "identity", "endorsement"];
+
+/**
+ * Whether AI may write a job seeker's headline and about (D-26): only once their profile is
+ * complete, everything they fill in themselves, so it has their work to write from. `missing` is
+ * what's left, most valuable first. Writing them by hand is always open.
+ */
+export function aboutDraftReadiness(p: ProfileStrengthInput): {
+  ready: boolean;
+  missing: { part: ProfilePart; label: string; points: number }[];
+} {
+  const missing = profileStrength(p).missing.filter(
+    (m) => !NOT_NEEDED_FOR_ABOUT_DRAFT.includes(m.part),
+  );
+  return { ready: missing.length === 0, missing };
+}
+
 /** Days without a change before the app asks whether a profile is still current. */
 export const PROFILE_STALE_DAYS = 90;
 

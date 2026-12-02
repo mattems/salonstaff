@@ -2,7 +2,12 @@
  * Applicants (D-17): filters, status counts and the list. Used by the Applicants page (every job
  * at every salon you're on, D-20) and each job's page.
  */
-import { APPLICANT_SORTS, APPLICATION_STATUSES, type ApplicantSort } from "@salonstaff/shared";
+import {
+  APPLICANT_SORTS,
+  type ApplicantSort,
+  SALON_APPLICATION_STATUSES,
+  type SalonApplicationStatus,
+} from "@salonstaff/shared";
 import { Badge } from "@salonstaff/ui/components/badge";
 import { Button } from "@salonstaff/ui/components/button";
 import {
@@ -23,7 +28,8 @@ import { SalonFilter } from "@/components/salon-jobs";
 import { api, errorMessage, type Schemas, unwrap } from "@/lib/api";
 import { formatDate, rightToWorkLabel } from "@/lib/format";
 
-type Status = Schemas["Applicant"]["status"];
+/** What a salon sees and sets: never `withdrawn` (D-27). */
+type Status = SalonApplicationStatus;
 type Check = "identity" | "right_to_work" | "qualification";
 
 /** The filters, as they sit in the page's address. */
@@ -40,7 +46,7 @@ export interface ApplicantSearch {
   sort?: ApplicantSort | undefined;
 }
 
-const STATUS_VALUES = new Set<string>(APPLICATION_STATUSES.map((s) => s.value));
+const STATUS_VALUES = new Set<string>(SALON_APPLICATION_STATUSES.map((s) => s.value));
 const SORT_VALUES = new Set<string>(APPLICANT_SORTS.map((s) => s.value));
 const CHECKS: { value: Check; label: string }[] = [
   { value: "identity", label: "ID verified" },
@@ -141,7 +147,7 @@ export function ApplicantsBrowser({
 
   const statuses: { value: Status | undefined; label: string; count: number }[] = [
     { value: undefined, label: "All", count: data.total },
-    ...APPLICATION_STATUSES.map((s) => ({
+    ...SALON_APPLICATION_STATUSES.map((s) => ({
       value: s.value,
       label: s.value === "submitted" ? "New" : s.label,
       count: data.counts[s.value] ?? 0,
@@ -313,10 +319,11 @@ export function StatusSelect({
 }: {
   salonId: string;
   applicationId: string;
-  status: Status;
+  /** As the API sends it; salons are never sent withdrawn applications (D-27). */
+  status: Schemas["Applicant"]["status"];
 }) {
   const router = useRouter();
-  const [status, setStatus] = useState(initial);
+  const [status, setStatus] = useState(initial as Status);
   const [pending, setPending] = useState(false);
   async function change(next: Status) {
     const before = status;
@@ -347,7 +354,7 @@ export function StatusSelect({
         disabled={pending}
         onChange={(event) => change(event.target.value as Status)}
       >
-        {APPLICATION_STATUSES.map((option) => (
+        {SALON_APPLICATION_STATUSES.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}
           </option>

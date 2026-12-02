@@ -4,15 +4,16 @@
  * `salonConversations` is scoped to one salon; `seekerConversations` to one job seeker.
  */
 import {
-  APPLICATION_STATUS_VALUES,
   ApiError,
   type ApplicantSort,
   type ApplicationStatus,
   contactLimitReached,
   type MessageBlocker,
   messageBlockerOf,
+  SALON_APPLICATION_STATUS_VALUES,
+  type SalonApplicationStatus,
 } from "@salonstaff/shared";
-import { and, asc, desc, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, type SQL, sql } from "drizzle-orm";
 import { type Actor, type Executor, recordAudit } from "./audit";
 import { type CheckSummary, summariesFor } from "./checks";
 import {
@@ -69,10 +70,15 @@ export interface ConversationApplication {
   createdAt: Date;
 }
 
+/**
+ * The applications between a salon and a job seeker, newest first. The salon's side never sees
+ * ones the applicant withdrew (D-27); the applicant does.
+ */
 async function applicationsBetween(
   tx: Executor,
   salonId: string,
   seekerId: string,
+  side: "salon" | "seeker",
 ): Promise<ConversationApplication[]> {
   return tx
     .select({
@@ -84,7 +90,13 @@ async function applicationsBetween(
     })
     .from(applications)
     .innerJoin(jobs, eq(jobs.id, applications.jobId))
-    .where(and(eq(applications.seekerId, seekerId), eq(jobs.salonId, salonId)))
+    .where(
+      and(
+        eq(applications.seekerId, seekerId),
+        eq(jobs.salonId, salonId),
+        side === "salon" ? ne(applications.status, "withdrawn") : undefined,
+      ),
+    )
     .orderBy(desc(applications.createdAt));
 }
 
@@ -94,9 +106,10 @@ async function aboutApplication(
   salonId: string,
   seekerId: string,
   applicationId: string | null | undefined,
+  side: "salon" | "seeker",
 ): Promise<string | null> {
   if (!applicationId) return null;
-  const mine = await applicationsBetween(tx, salonId, seekerId);
+  const mine = await applicationsBetween(tx, salonId, seekerId, side);
   if (!mine.some((a) => a.id === applicationId)) {
     throw new ApiError("validation_failed", {
       detail: "That application isn't between you",
@@ -152,7 +165,7 @@ export interface ApplicantFilters {
   /** Only this salon's applicants (one the person is on the team of, for `employerDesk`). */
   salonId?: string | undefined;
   jobId?: string | undefined;
-  status?: ApplicationStatus | undefined;
+  status?: SalonApplicationStatus | undefined;
   /** Only applicants with messages the team hasn't read. */
   unread?: boolean | undefined;
   /** Checks that must all have passed. */
@@ -199,6 +212,8 @@ function applicantQueries(db: Db, salonIds: string[]) {
     const where: SQL[] = [
       salonIds.length ? inArray(jobs.salonId, salonIds) : sql`false`,
       isNull(users.suspendedAt),
+      // Withdrawn applications are the applicant's alone (D-27).
+      ne(applications.status, "withdrawn"),
     ];
     if (filters.jobId) where.push(eq(applications.jobId, filters.jobId));
     if (filters.unread) where.push(sql`${unreadForApplication("seeker")} > 0`);
@@ -329,7 +344,7 @@ function applicantQueries(db: Db, salonIds: string[]) {
     actor: Actor,
   ): Promise<{
     items: SalonApplicant[];
-    counts: Record<ApplicationStatus, number>;
+    counts: Record<SalonApplicationStatus, number>;
     total: number;
   }> {
     const where = base(filters);
@@ -347,11 +362,11 @@ function applicantQueries(db: Db, salonIds: string[]) {
         .orderBy(...ORDER[filters.sort])
         .limit(filters.limit),
     ]);
-    const counts = Object.fromEntries(APPLICATION_STATUS_VALUES.map((s) => [s, 0])) as Record<
-      ApplicationStatus,
+    const counts = Object.fromEntries(SALON_APPLICATION_STATUS_VALUES.map((s) => [s, 0])) as Record<
+      SalonApplicationStatus,
       number
     >;
-    for (const row of countRows) counts[row.status] = row.n;
+    for (const row of countRows) counts[row.status as SalonApplicationStatus] = row.n;
     const viewed = await markViewed(rows, actor);
     return {
       items: await toApplicants(rows, viewed),
@@ -491,7 +506,7 @@ export function salonConversations(db: Db, salonId: string) {
       const [salon, found, applied] = await Promise.all([
         salonRow(),
         findConversation(db, salonId, seekerId),
-        applicationsBetween(db, salonId, seekerId),
+        applicationsBetween(db, salonId, seekerId, "salon"),
       ]);
       if (found) {
         await db
@@ -552,7 +567,13 @@ export function salonConversations(db: Db, salonId: string) {
           takesMessages: person.access.message,
         });
         if (blocker) throw BLOCKED[blocker]();
-        const applicationId = await aboutApplication(tx, salonId, seekerId, input.applicationId);
+        const applicationId = await aboutApplication(
+          tx,
+          salonId,
+          seekerId,
+          input.applicationId,
+          "salon",
+        );
         const existing = await findConversation(tx, salonId, seekerId);
         const replied = existing
           ? Boolean(
@@ -771,7 +792,7 @@ export function seekerConversations(db: Db, userId: string) {
       await markRead(conversationId);
       const [messages, applied, blocker] = await Promise.all([
         messagesOf(db, conversationId),
-        applicationsBetween(db, row.salon.id, userId),
+        applicationsBetween(db, row.salon.id, userId, "seeker"),
         blockerFor(db, row.salon, conversationId),
       ]);
       return { ...row, unread: 0, applications: applied, messages, blocker };
@@ -825,7 +846,13 @@ export function seekerConversations(db: Db, userId: string) {
           .for("update");
         const blocker = await blockerFor(tx, row.salon, conversationId);
         if (blocker) throw BLOCKED[blocker]();
-        let applicationId = await aboutApplication(tx, row.salon.id, userId, input.applicationId);
+        let applicationId = await aboutApplication(
+          tx,
+          row.salon.id,
+          userId,
+          input.applicationId,
+          "seeker",
+        );
         if (!applicationId) {
           const [latest] = await tx
             .select({ applicationId: conversationMessages.applicationId })

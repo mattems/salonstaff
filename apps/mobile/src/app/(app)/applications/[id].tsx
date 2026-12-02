@@ -1,6 +1,7 @@
-import { APPLICATION_STATUSES, labelFor } from '@salonstaff/shared';
+import { APPLICATION_STATUSES, WITHDRAWABLE_STATUSES, labelFor } from '@salonstaff/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
@@ -12,7 +13,7 @@ import { Text } from '@/components/text';
 import { Spacing } from '@/constants/theme';
 import { useRequest } from '@/hooks/use-request';
 import { useTheme } from '@/hooks/use-theme';
-import { api } from '@/lib/api';
+import { api, errorMessage } from '@/lib/api';
 import { timeAgoInline } from '@/lib/format';
 import { STATUS_TONES } from '@/lib/status';
 
@@ -25,12 +26,37 @@ export default function ApplicationScreen() {
     () => api.application(id),
     { key: id, refetchOnFocus: true },
   );
+  const [withdrawing, setWithdrawing] = useState(false);
 
   if (loading && !data) return <LoadingView />;
   if (error && !data) return <ErrorView message={error} onRetry={reload} />;
   if (!data) return null;
 
   const { job, conversationId, unreadMessages } = data;
+
+  function confirmWithdraw() {
+    Alert.alert(
+      'Withdraw your application?',
+      `${job.salon.name} will no longer see it. You can apply again while the job is open.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Withdraw', style: 'destructive', onPress: () => void withdraw() },
+      ],
+    );
+  }
+
+  async function withdraw() {
+    setWithdrawing(true);
+    try {
+      await api.withdrawApplication(id);
+      await refresh();
+    } catch (err) {
+      Alert.alert('Couldn’t withdraw it', errorMessage(err));
+    } finally {
+      setWithdrawing(false);
+    }
+  }
+
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>
       <Card>
@@ -60,6 +86,11 @@ export default function ApplicationScreen() {
             </Text>
           </View>
         ) : null}
+        {data.status === 'withdrawn' ? (
+          <Text variant="caption" color="textMuted">
+            You withdrew this application. {job.salon.name} no longer sees it.
+          </Text>
+        ) : null}
       </Card>
       {conversationId ? (
         <Button
@@ -72,6 +103,14 @@ export default function ApplicationScreen() {
           No messages yet.
         </Text>
       )}
+      {WITHDRAWABLE_STATUSES.includes(data.status) ? (
+        <Button
+          title="Withdraw application"
+          variant="danger"
+          loading={withdrawing}
+          onPress={confirmWithdraw}
+        />
+      ) : null}
     </Screen>
   );
 }

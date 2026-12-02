@@ -1,6 +1,5 @@
 import { z } from "zod";
 import {
-  APPLICATION_STATUS_VALUES,
   AU_STATE_VALUES,
   CONTACT_BY_VALUES,
   EMPLOYMENT_TYPE_VALUES,
@@ -11,6 +10,7 @@ import {
   PROFILE_VISIBILITY_VALUES,
   RIGHT_TO_WORK_BASIS_VALUES,
   RIGHT_TO_WORK_VALUES,
+  SALON_APPLICATION_STATUS_VALUES,
   WEEKDAY_VALUES,
 } from "./constants";
 
@@ -377,5 +377,5 @@ export const jobInputSchema = z
 export type JobInput = z.infer<typeof jobInputSchema>;
 
 export const applicationStatusSchema = z.object({
-  status: z.enum(APPLICATION_STATUS_VALUES),
+  status: z.enum(SALON_APPLICATION_STATUS_VALUES),
 });

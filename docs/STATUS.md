@@ -314,6 +314,19 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   `apps/admin/src/components/person-review.tsx`, shared by both panels. Both tables and decided
   panels checked in the browser (2026-11-29); nothing was waiting locally, so the Approve and
   Reject forms haven't been clicked through there (the API tests cover the decisions).
+- Headline and about written with AI (D-26): "Write with AI" under the About field on the website's
+  Basics form and the app's Edit profile, once a profile is complete (everything a job seeker fills
+  in themselves; `aboutDraftReadiness`). It fills both fields to edit and save; before then it
+  says what's still to add. `POST /v1/me/profile/about-draft` calls Claude Opus 5.5 with only the
+  work facts (never last name, contact details, pay or work rights), saves nothing, and allows 10
+  a day (audit entries `profile.about_drafted`). Needs `ANTHROPIC_API_KEY` (Matt); locally without
+  it a template stands in. Not yet tried against Anthropic or in the app.
+- Withdrawing an application (D-27): the applicant can withdraw an undecided application from its page
+  on the website or in the app (`POST /v1/me/applications/{id}/withdraw`). It becomes `withdrawn`
+  in their list; salons stop seeing it anywhere and lose the access applying gave, and the job's
+  applicant contacts are told. Applying again while the job is open brings the same application back as new (dated then, counted in the day's applications, and the salon is told as for any application). Salons can't set `withdrawn`.
+  Not yet tried in a browser or the app (API tests cover it).
+- The privacy page says what "Write with AI" sends to Anthropic (D-26).
 - Locally, `TWILIO_LOCAL_REDIRECT` (one number, yours) sends every real text, call and Twilio Verify
   code to that number instead of the one asked for, so claims on real listings and sign-ups with
   made-up numbers can be tried on a phone. Texts start "[Local test, for +61…]" and calls say who
