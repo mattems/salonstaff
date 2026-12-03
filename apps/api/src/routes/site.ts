@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { publicSite } from "@salonstaff/db";
+import { publicSite, siteSettings } from "@salonstaff/db";
 import {
   type AuState,
   type JobRole,
@@ -9,7 +9,7 @@ import {
   salonsLandingPath,
 } from "@salonstaff/shared";
 import { createRouter } from "../lib/router";
-import { json } from "../lib/schemas";
+import { FeaturesSchema, json } from "../lib/schemas";
 
 /** What the website needs to describe itself to search engines. */
 export const siteRoutes = createRouter();
@@ -78,4 +78,17 @@ siteRoutes.openapi(
     c.header("Cache-Control", "public, max-age=300");
     return c.json({ entries: entries.list() }, 200);
   },
+);
+
+siteRoutes.openapi(
+  createRoute({
+    method: "get",
+    path: "/v1/site/features",
+    summary: "What the site offers",
+    description:
+      "The site-wide switches staff set (D-29), for pages anyone may see, such as the privacy policy. Signed in, the same is `features` on GET /v1/me.",
+    tags: ["Site"],
+    responses: { 200: json(FeaturesSchema, "The switches") },
+  }),
+  async (c) => c.json(await siteSettings(await c.get("db")()).get(), 200),
 );

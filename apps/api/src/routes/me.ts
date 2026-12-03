@@ -64,7 +64,7 @@ const TAGS = ["Me"];
 
 /** The `Me` answer for an account. */
 export function meJson(c: Context<AppEnv>, account: Account) {
-  const { user, profile, checks, salons, unreadMessages } = account;
+  const { user, profile, checks, salons, unreadMessages, features } = account;
   return {
     id: encodeId("user", user.id),
     name: user.name,
@@ -82,6 +82,7 @@ export function meJson(c: Context<AppEnv>, account: Account) {
       role,
     })),
     unreadMessages,
+    features,
   };
 }
 

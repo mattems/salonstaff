@@ -98,15 +98,18 @@ export default function VerificationScreen() {
           </Text>
         </View>
 
-        <IdentityStep
-          status={data.verification.identity}
-          hasProfile={hasProfile}
-          onUpdated={update}
-          onDone={async () => {
-            await reload();
-            await refreshMe();
-          }}
-        />
+        {/* Offered only while staff have it on (D-29), or for someone who already has one. */}
+        {(user.features.idCheck || data.verification.identity !== 'not_started') && (
+          <IdentityStep
+            status={data.verification.identity}
+            hasProfile={hasProfile}
+            onUpdated={update}
+            onDone={async () => {
+              await reload();
+              await refreshMe();
+            }}
+          />
+        )}
         <RightToWorkStep
           status={data.verification.rightToWork}
           declared={user.profile?.rightToWork}

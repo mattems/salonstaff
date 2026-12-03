@@ -1,0 +1,58 @@
+/**
+ * Site-wide switches (D-29), such as whether the optional ID check (Vericheck) is offered. Owners
+ * change them in the admin portal's Settings; every change is audited.
+ */
+import { createRoute, z } from "@hono/zod-openapi";
+import type { SiteSettings } from "@salonstaff/shared";
+import { requireStaff } from "../lib/staff-context";
+import { admin, body, errors, ok } from "./admin";
+
+const SETTINGS = "/admin/v1/settings";
+
+const Settings = z
+  .object({
+    id_check: z.boolean().openapi({
+      description:
+        "The optional ID check through Vericheck (D-25). Off: the website and app don't offer it, and the privacy policy leaves Vericheck out.",
+    }),
+  })
+  .openapi("AdminSettings");
+
+const settingsJson = (s: { idCheck: boolean }) => ({ id_check: s.idCheck });
+
+admin.openapi(
+  createRoute({
+    method: "get",
+    path: SETTINGS,
+    summary: "Site settings",
+    description: "The site-wide switches, with their defaults where nobody has set them.",
+    tags: ["Admin"],
+    responses: { 200: ok(Settings, "The settings"), ...errors },
+  }),
+  async (c) => {
+    const { data } = await requireStaff(c, "settings:manage");
+    return c.json(settingsJson(await data.settings.get()), 200);
+  },
+);
+
+admin.openapi(
+  createRoute({
+    method: "patch",
+    path: SETTINGS,
+    summary: "Change site settings",
+    description:
+      "Changes the settings given and leaves the rest. Audited as `settings.changed`, with before and after. Takes effect straight away on the website, and in the app the next time it loads the account.",
+    tags: ["Admin"],
+    request: { body: body(Settings.partial()) },
+    responses: { 200: ok(Settings, "The settings, after"), ...errors },
+  }),
+  async (c) => {
+    const { data, staff, actor } = await requireStaff(c, "settings:manage");
+    const { id_check } = c.req.valid("json");
+    const changes: Partial<SiteSettings> = id_check === undefined ? {} : { idCheck: id_check };
+    if (c.get("dryRun")) {
+      return c.json(settingsJson({ ...(await data.settings.get()), ...changes }), 200);
+    }
+    return c.json(settingsJson(await data.settings.set(changes, staff.id, actor)), 200);
+  },
+);

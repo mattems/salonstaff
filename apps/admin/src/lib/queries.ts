@@ -20,6 +20,7 @@ export type Payment = Schemas["AdminPayment"];
 export type Check = Schemas["AdminCheck"];
 export type Claim = Schemas["AdminClaim"];
 export type Report = Schemas["AdminReport"];
+export type Settings = Schemas["AdminSettings"];
 export type ImportReport = Schemas["AdminImportReport"];
 export type ListingInput = Schemas["AdminListingInput"];
 export type ActorType = AuditEvent["actor_type"];
@@ -209,6 +210,12 @@ export const auditQuery = (filters: AuditFilters, cursor: string | undefined, ta
         }),
       ),
   });
+
+/** The site-wide switches (D-29). */
+export const settingsQuery = queryOptions({
+  queryKey: ["settings"],
+  queryFn: async (): Promise<Settings> => unwrap(await api.GET("/admin/v1/settings")),
+});
 
 export const staffQuery = queryOptions({
   queryKey: ["staff"],

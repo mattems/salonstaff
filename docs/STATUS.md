@@ -395,6 +395,17 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   - Linked from the site's footer and sign-in, the app's sign-up line and Settings → About.
   - When the product starts collecting, sharing or keeping something new, change `/privacy` (and
     the store privacy label and data safety form) in the same change.
+- Site settings and the ID check switch (D-29; migration 0019): the ID check is **off at launch**.
+  The admin portal's Settings page (owners, `settings:manage`) turns "ID checks (Vericheck)" on or
+  off, audited. `GET /v1/me` carries `features.idCheck`, `GET /v1/site/features` the same for public
+  pages. While it's off: no ID check on Verification (website and app) unless the person already has
+  one, nor on the profile's list of checks or the applicants' filter; profile strength leaves it out
+  and scales to 100; the privacy policy and terms leave out Vericheck, the face template and the "ID
+  verified" badge; deployed, starting one answers 503. Before turning it on: Vericheck's live key,
+  the consent line on the ID check screens, and the store privacy forms (D-29).
+  - **Tried locally:** the admin Settings page, switching it on and off, and the privacy policy and
+    terms following it. **Not tried:** the app's Verification screen, and the website's Verification
+    page signed in (API tests cover the switch).
 - Launch decisions built (2026-12-03, docs/launch-checklist.md §1):
   - **Applying needs a verified mobile, not the ID check** (D-08): `eligibilityOf`'s `verify` blocker
     is now `mobile` (the account has an Australian or NZ mobile). The apply form's tick box, "I live

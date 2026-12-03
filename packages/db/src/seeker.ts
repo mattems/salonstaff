@@ -14,6 +14,7 @@ import {
   type ProfileDetailsInput,
   type ProfileSettingsInput,
   type SeekerProfileInput,
+  type SiteSettings,
   shareCode,
   WITHDRAWABLE_STATUSES,
 } from "@salonstaff/shared";
@@ -39,6 +40,7 @@ import {
   seekerProfiles,
   users,
 } from "./schema";
+import { readSiteSettings } from "./site-settings";
 import { releaseSalonsOf } from "./team";
 import { type JobWithSalon, publicJob } from "./visibility";
 
@@ -167,6 +169,8 @@ export interface Account {
   /** Salons' messages and number views they haven't seen in their inbox (D-13). */
   /** Salon messages they haven't read (D-19). */
   unreadMessages: number;
+  /** The site-wide switches (D-29), so the website and app know what to offer. */
+  features: SiteSettings;
 }
 
 export interface MyApplication extends JobWithSalon {
@@ -199,11 +203,12 @@ export function seeker(db: Db, userId: string) {
     async account(): Promise<Account | null> {
       const [user] = await db.select().from(users).where(eq(users.id, userId));
       if (!user) return null;
-      const [profile, checkRows, mySalons, unreadMessages] = await Promise.all([
+      const [profile, checkRows, mySalons, unreadMessages, features] = await Promise.all([
         profileRow(),
         db.select().from(seekerChecks).where(eq(seekerChecks.userId, userId)),
         salonsFor(db).ofUser(userId),
         seekerConversations(db, userId).unreadCount(),
+        readSiteSettings(db),
       ]);
       return {
         user,
@@ -212,6 +217,7 @@ export function seeker(db: Db, userId: string) {
         salons: mySalons,
         // The inbox: their conversations with salons (D-19).
         unreadMessages,
+        features,
       };
     },
 

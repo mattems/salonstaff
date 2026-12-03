@@ -52,7 +52,7 @@ bun run deploy  # production (docs/runbooks/first-deploy.md)
 ## Rules that apply everywhere
 
 - **Data access goes through scopes in `packages/db`** (`publicSite`, `seeker`, `signIns`, `salonScope`,
-  `claims`, `checks`, `myPushDevice`/`pushDevicesOf`, `notificationSettings`, `salonConversations`/`seekerConversations`, `employerDesk` (lists across all your salons, D-20), `backOffice` behind the staff gate, `housekeeping` in the cron). The API never
+  `claims`, `checks`, `myPushDevice`/`pushDevicesOf`, `notificationSettings`, `salonConversations`/`seekerConversations`, `employerDesk` (lists across all your salons, D-20), `siteSettings` (site-wide switches, D-29), `backOffice` behind the staff gate, `housekeeping` in the cron). The API never
   imports tables; a test enforces it.
 - **Rules that decide things are pure functions with table tests** in `packages/shared`
   (`entitlementOf`, `eligibilityOf`, `verificationLevel`, `jobPath`/`parseJobsPath`…). Change a rule there only.

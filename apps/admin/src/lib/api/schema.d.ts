@@ -3230,6 +3230,93 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/admin/v1/settings": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Site settings
+     * @description The site-wide switches, with their defaults where nobody has set them.
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description The settings */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["AdminSettings"];
+          };
+        };
+        /** @description Not through Cloudflare Access, not staff, the staff role does not allow this, or it needs confirming with a passkey (`confirmation_required`) */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Change site settings
+     * @description Changes the settings given and leaves the rest. Audited as `settings.changed`, with before and after. Takes effect straight away on the website, and in the app the next time it loads the account.
+     */
+    patch: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            /** @description The optional ID check through Vericheck (D-25). Off: the website and app don't offer it, and the privacy policy leaves Vericheck out. */
+            id_check?: boolean;
+          };
+        };
+      };
+      responses: {
+        /** @description The settings, after */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["AdminSettings"];
+          };
+        };
+        /** @description Not through Cloudflare Access, not staff, the staff role does not allow this, or it needs confirming with a passkey (`confirmation_required`) */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3264,6 +3351,7 @@ export interface components {
       salons: components["schemas"]["OwnSalonSummary"][];
       /** @description What you haven't seen in your inbox: salons' messages on your applications (GET /v1/me/conversations), and their messages and number views (GET /v1/me/profile/contacts). */
       unreadMessages: number;
+      features: components["schemas"]["Features"];
     };
     SeekerProfile: {
       firstName: string;
@@ -3383,6 +3471,10 @@ export interface components {
        * @enum {string}
        */
       role: "owner" | "manager";
+    };
+    Features: {
+      /** @description Whether the optional ID check (Vericheck, D-25) is offered. When false, don't show it or ask for it, and leave it out of profile strength (`idCheckOffered`). */
+      idCheck: boolean;
     };
     Problem: {
       type: string;
@@ -5398,6 +5490,10 @@ export interface components {
       staff_note: string | null;
       reported_at: string;
       decided_at: string | null;
+    };
+    AdminSettings: {
+      /** @description The optional ID check through Vericheck (D-25). Off: the website and app don't offer it, and the privacy policy leaves Vericheck out. */
+      id_check: boolean;
     };
   };
   responses: never;

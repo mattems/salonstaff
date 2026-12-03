@@ -48,6 +48,7 @@ import {
   LayoutDashboard,
   type LucideIcon,
   ScrollText,
+  Settings2,
   UserCog,
   Users,
 } from "lucide-react";
@@ -82,7 +83,8 @@ interface NavItem {
     | "/payments"
     | "/directory"
     | "/audit-log"
-    | "/staff";
+    | "/staff"
+    | "/settings";
   /** Opens the screen filtered, e.g. salons whose ABN waits for a check. */
   abnPending?: boolean;
   /** Hidden from staff without it. */
@@ -141,6 +143,7 @@ const NAV: { label: string; items: NavItem[] }[] = [
     items: [
       { to: "/audit-log", label: "Audit log", icon: ScrollText },
       { to: "/staff", label: "Staff", icon: UserCog, needs: "staff:manage" },
+      { to: "/settings", label: "Settings", icon: Settings2, needs: "settings:manage" },
     ],
   },
 ];
@@ -157,6 +160,7 @@ const TITLES: Record<string, string> = {
   "audit-log": "Audit log",
   staff: "Staff",
   passkeys: "Passkeys",
+  settings: "Settings",
 };
 
 /** Locally: forget or set who you are, then ask the API again. */

@@ -506,6 +506,8 @@ myProfileRoutes.openapi(
       experience: full.experience.length,
       endorsements: full.endorsements.length,
       identityVerified: full.checks.identity === "verified",
+      // Readiness never waits on the ID check, so whether it's offered changes nothing here.
+      idCheckOffered: false,
     });
     if (!ready) {
       throw new ApiError("conflict", {

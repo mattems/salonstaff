@@ -280,6 +280,16 @@ export const OwnSalonSummarySchema = z
   })
   .openapi("OwnSalonSummary");
 
+/** The site-wide switches (D-29) the website and app follow. */
+export const FeaturesSchema = z
+  .object({
+    idCheck: z.boolean().openapi({
+      description:
+        "Whether the optional ID check (Vericheck, D-25) is offered. When false, don't show it or ask for it, and leave it out of profile strength (`idCheckOffered`).",
+    }),
+  })
+  .openapi("Features");
+
 export const MeSchema = z
   .object({
     id: z.string().openapi({ example: "usr_01k6q2x8h4f7tbn3m9vz5cdr0e" }),
@@ -300,6 +310,7 @@ export const MeSchema = z
       description:
         "What you haven't seen in your inbox: salons' messages on your applications (GET /v1/me/conversations), and their messages and number views (GET /v1/me/profile/contacts).",
     }),
+    features: FeaturesSchema,
   })
   .openapi("Me");
 

@@ -35,9 +35,10 @@ STATUS.md.
       sign-up line and Settings → About. The terms say 16 and over, no tolerance for objectionable
       content, Report and Block, and that reports are looked at within 24 hours (1.2). The privacy
       policy covers what 5.1.1 and Play's data safety form ask: what's collected and why, who sees it,
-      each service it goes to (and that most are in the US), the Vericheck face template, cookies and
-      analytics, how long things are kept, and deleting the account in the app, on the website or by
-      email (`/privacy#delete-account` is the deletion URL for Play). **Matt** handles reports.
+      each service it goes to (and that most are in the US), the Vericheck face template (only while
+      the ID check is on, D-29), cookies and analytics, how long things are kept, and deleting the
+      account in the app, on the website or by email (`/privacy#delete-account` is the deletion URL
+      for Play). **Matt** handles reports.
       Staff who can review reports are **emailed** when one comes in (built 2026-12-03).
       **M:** the URLs in both store listings (privacy policy URL, and Play's account deletion URL);
       the App Store privacy label and Play's data safety form to match `/privacy` (§4, §4b); the
@@ -56,7 +57,8 @@ Follow docs/runbooks/first-deploy.md, then each service's runbook.
       bucket (security audit S-15).
 - [ ] Cloudflare Access on the admin portal (cloudflare-access.md).
 - [ ] Secrets: `AUTH_SECRET`, Resend (domain verified: SPF, DKIM), Twilio Verify (twilio.md), APNs key
-      (push-notifications.md), Apple sign-in (set-up-sign-in.md), Vericheck production keys (vericheck.md),
+      (push-notifications.md), Apple sign-in (set-up-sign-in.md), Vericheck production keys (vericheck.md;
+      later: the ID check is off at launch, D-29),
       `ANTHROPIC_API_KEY`, `ABR_GUID`. Google sign-in and Stripe can wait.
 - [ ] Twilio geo permissions (Australia, and New Zealand for SMS) and a spend cap (S-04).
 - [ ] `bun run deploy`; first staff member; directory import.
@@ -69,7 +71,8 @@ Follow docs/runbooks/first-deploy.md, then each service's runbook.
 - [ ] Listing: name, subtitle, keywords (hairdresser jobs, beauty therapist jobs, salon jobs, barber jobs…),
       description, iPhone screenshots, support URL, privacy policy URL, age rating.
 - [ ] Privacy "nutrition label": contact details (name, email, phone), photos, rough location (postcode),
-      identity (ID check through Vericheck), user content (messages), all linked to the account, no tracking.
+      user content (messages), all linked to the account, no tracking. No identity data while the ID
+      check is off (D-29); add it before turning the check on.
 - [ ] Review notes: the review account (§2), what the app does, that salons use the website.
 - [ ] External TestFlight with a few real job seekers before submitting for release.
 
@@ -93,7 +96,8 @@ All listed as "not yet tried" in STATUS.md:
 - [ ] Sign in with Apple.
 - [ ] Push notifications from APNs (a message from a salon, tapped open), and on Android from Firebase.
 - [ ] On Android: setup, the ID check's camera screens, photo upload, Google sign-in, the back button.
-- [ ] The ID check in Vericheck's native screens, approved and declined.
+- [ ] The ID check in Vericheck's native screens, approved and declined: once it's turned on (D-29).
+- [ ] With the ID check off (the default): it isn't on Verification in the app or on the website.
 - [ ] Photo and portfolio upload (including HEIC from the camera roll).
 - [ ] "Write with AI" against Anthropic.
 - [ ] A live conversation with a salon on the website.

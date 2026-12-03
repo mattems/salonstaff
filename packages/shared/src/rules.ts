@@ -285,6 +285,11 @@ export interface ProfileStrengthInput {
   experience: number;
   endorsements: number;
   identityVerified: boolean;
+  /**
+   * Whether the ID check is offered (`SiteSettings.idCheck`, D-29). When it isn't, the identity
+   * part is left out and the other parts are scaled up to make 100.
+   */
+  idCheckOffered: boolean;
 }
 
 /**
@@ -307,8 +312,14 @@ export function profileStrength(p: ProfileStrengthInput): {
     pay: p.payMin !== null,
     endorsement: p.endorsements > 0,
   };
-  const score = PROFILE_PARTS.reduce((sum, x) => sum + (done[x.part] ? x.points : 0), 0);
-  return { score, missing: PROFILE_PARTS.filter((x) => !done[x.part]).map((x) => ({ ...x })) };
+  const parts = PROFILE_PARTS.filter((x) => p.idCheckOffered || x.part !== "identity");
+  const total = parts.reduce((sum, x) => sum + x.points, 0);
+  const scaled = (points: number) => Math.round((points * 100) / total);
+  const score = scaled(parts.reduce((sum, x) => sum + (done[x.part] ? x.points : 0), 0));
+  return {
+    score,
+    missing: parts.filter((x) => !done[x.part]).map((x) => ({ ...x, points: scaled(x.points) })),
+  };
 }
 
 /**

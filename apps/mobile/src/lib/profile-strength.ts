@@ -22,15 +22,19 @@ export type ProfileTodo = { part: ProfilePart; points: number } & (typeof TODO)[
 
 /**
  * How complete their profile is (the shared rule the website uses too, D-24), and what to do next,
- * most valuable first.
+ * most valuable first. `idCheckOffered` is `features.idCheck` from `/v1/me` (D-29).
  */
-export function strengthOfMyProfile(full: MyProfile): { score: number; todo: ProfileTodo[] } {
+export function strengthOfMyProfile(
+  full: MyProfile,
+  idCheckOffered: boolean,
+): { score: number; todo: ProfileTodo[] } {
   const { score, missing } = profileStrength({
     ...full.profile,
     portfolio: full.portfolio.length,
     experience: full.experience.length,
     endorsements: full.endorsements.length,
     identityVerified: full.verification.identity === 'verified',
+    idCheckOffered,
   });
   return { score, todo: missing.map((m) => ({ part: m.part, points: m.points, ...TODO[m.part] })) };
 }
@@ -43,6 +47,8 @@ export function aboutDraftOfMyProfile(full: MyProfile) {
     experience: full.experience.length,
     endorsements: full.endorsements.length,
     identityVerified: full.verification.identity === 'verified',
+    // Readiness never waits on the ID check, so whether it's offered changes nothing here.
+    idCheckOffered: false,
   });
 }
 

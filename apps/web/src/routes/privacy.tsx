@@ -1,10 +1,13 @@
-import { BRAND } from "@salonstaff/shared";
+import { BRAND, SITE_SETTING_DEFAULTS } from "@salonstaff/shared";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { Page, PageHeader } from "@/components/page";
+import { api } from "@/lib/api";
 import { seo } from "@/lib/seo";
 
 export const Route = createFileRoute("/privacy")({
+  // Whether the ID check is offered (D-29): while it's off, Vericheck isn't part of the policy.
+  loader: async () => (await api.GET("/v1/site/features")).data ?? SITE_SETTING_DEFAULTS,
   head: () =>
     seo({
       title: "Privacy policy",
@@ -24,11 +27,37 @@ function Section({ id, title, children }: { id?: string; title: string; children
   );
 }
 
+/** The ID check's part of the policy (D-25), shown only while it's offered (D-29). */
+function IdCheck() {
+  return (
+    <>
+      <p>
+        <strong>ID check (optional).</strong> It's done by Vericheck, our identity provider: you
+        photograph your ID and take a selfie, in the app or on the website. Vericheck checks the
+        document and that the selfie matches it, then deletes the photos once the check ends. We
+        receive only the result: a verification ID (SSV-…), the date, whether the name on your ID
+        matches your profile, whether you're 18 or over, and the document's type, issuing country
+        and expiry, signed by Vericheck so the pass can be proved. Never your document number or
+        date of birth, and never the images.
+      </p>
+      <p>
+        So that a later check can be a selfie only, and to spot one face on two accounts, Vericheck
+        keeps a face template: numbers describing your face, not a picture. That's biometric
+        information, which the law treats as sensitive; you agree to it when you start the check.
+        Vericheck uses it only for {BRAND.name}, deletes it when you delete your account (or when
+        our staff reset your checks), and in any case after 2 years.
+      </p>
+    </>
+  );
+}
+
 // Plain English, finished without a lawyer's review (Matt, 2026-12-03). It must say what the code
 // does: when the product starts collecting, sharing or keeping something new, change this page (and
 // the App Store privacy label and Google Play's data safety form) in the same change, and the date.
-// `#delete-account` is the address given to Google Play for deleting an account.
+// `#delete-account` is the address given to Google Play for deleting an account. The ID check's
+// parts show only while staff have it on in the admin portal's Settings (D-29).
 function Privacy() {
+  const { idCheck } = Route.useLoaderData();
   const support = (
     <a href={`mailto:${BRAND.supportEmail}`} className="underline">
       {BRAND.supportEmail}
@@ -56,8 +85,8 @@ function Privacy() {
               We don't sell your information, show ads, or track you across other apps or websites.
             </li>
             <li>
-              We never keep images of your ID. Certificates and visa details are deleted once
-              they've been checked.
+              {idCheck && "We never keep images of your ID. "}Certificates and visa details are
+              deleted once they've been checked.
             </li>
             <li>You choose who sees your profile, and you can delete your account at any time.</li>
           </ul>
@@ -119,23 +148,15 @@ function Privacy() {
           </p>
         </Section>
 
-        <Section id="checks" title="Identity, work rights and qualification checks">
-          <p>
-            <strong>ID check (optional).</strong> It's done by Vericheck, our identity provider: you
-            photograph your ID and take a selfie, in the app or on the website. Vericheck checks the
-            document and that the selfie matches it, then deletes the photos once the check ends. We
-            receive only the result: a verification ID (SSV-…), the date, whether the name on your
-            ID matches your profile, whether you're 18 or over, and the document's type, issuing
-            country and expiry, signed by Vericheck so the pass can be proved. Never your document
-            number or date of birth, and never the images.
-          </p>
-          <p>
-            So that a later check can be a selfie only, and to spot one face on two accounts,
-            Vericheck keeps a face template: numbers describing your face, not a picture. That's
-            biometric information, which the law treats as sensitive; you agree to it when you start
-            the check. Vericheck uses it only for {BRAND.name}, deletes it when you delete your
-            account (or when our staff reset your checks), and in any case after 2 years.
-          </p>
+        <Section
+          id="checks"
+          title={
+            idCheck
+              ? "Identity, work rights and qualification checks"
+              : "Work rights and qualification checks"
+          }
+        >
+          {idCheck && <IdCheck />}
           <p>
             <strong>Work rights.</strong> You tell us whether you're a citizen, a permanent resident
             or on a visa. Visa holders give their visa grant number and passport country, which our
@@ -219,9 +240,11 @@ function Privacy() {
             <li>
               <strong>PlanetScale</strong> runs our database, in Sydney.
             </li>
-            <li>
-              <strong>Vericheck</strong> does ID checks (above).
-            </li>
+            {idCheck && (
+              <li>
+                <strong>Vericheck</strong> does ID checks (above).
+              </li>
+            )}
             <li>
               <strong>Twilio</strong> sends sign-in codes and texts to your mobile.
             </li>
@@ -288,10 +311,10 @@ function Privacy() {
           </ul>
           <p>
             Deleting your account deletes, straight away, your profile, photos, endorsements,
-            applications, conversations, reports and checks, and signs you out everywhere; Vericheck
-            deletes your face template. A salon you created is deleted with its jobs, and a
-            directory listing you claimed goes back to being unclaimed. Messages you sent for a
-            salon stay in that salon's conversations.
+            applications, conversations, reports and checks, and signs you out everywhere
+            {idCheck ? "; Vericheck deletes your face template" : ""}. A salon you created is
+            deleted with its jobs, and a directory listing you claimed goes back to being unclaimed.
+            Messages you sent for a salon stay in that salon's conversations.
           </p>
           <p>
             We keep the record of changes to accounts (what changed, when, and from which IP

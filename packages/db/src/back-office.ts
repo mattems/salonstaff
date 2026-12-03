@@ -10,6 +10,7 @@ import {
   nextFreeSlug,
   PRICING,
   type ReportOutcome,
+  type SiteSettings,
   slugify,
   type VerificationStatus,
   webAddress,
@@ -49,10 +50,12 @@ import {
   seekerChecks,
   seekerProfiles,
   sessions,
+  siteSettings,
   type UserRole,
   userFlags,
   users,
 } from "./schema";
+import { readSiteSettings } from "./site-settings";
 import { staffOffice } from "./staff-office";
 import { releaseSalonsOf, salonTeam, unclaimSalon } from "./team";
 import { claimed, unclaimed } from "./visibility";
@@ -328,6 +331,36 @@ export function backOffice(db: Db) {
   return {
     ...staffOffice(db),
     queues,
+
+    // Site-wide switches (D-29).
+    settings: {
+      get: () => readSiteSettings(db),
+
+      /** Changes the settings given, audited (`settings.changed`). Returns them all, after. */
+      async set(changes: Partial<SiteSettings>, staffId: string, actor: Actor) {
+        return db.transaction(async (tx) => {
+          const before = await readSiteSettings(tx);
+          for (const [key, value] of Object.entries(changes)) {
+            if (value === undefined) continue;
+            await tx
+              .insert(siteSettings)
+              .values({ key, value, updatedBy: staffId })
+              .onConflictDoUpdate({
+                target: siteSettings.key,
+                set: { value, updatedBy: staffId, updatedAt: new Date() },
+              });
+          }
+          const after = await readSiteSettings(tx);
+          await recordAudit(tx, actor, {
+            action: "settings.changed",
+            targetType: "settings",
+            before,
+            after,
+          });
+          return after;
+        });
+      },
+    },
 
     /** The numbers on the overview, and the newest accounts. */
     async overview() {

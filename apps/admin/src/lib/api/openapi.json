@@ -80,6 +80,9 @@
           "unreadMessages": {
             "type": "integer",
             "description": "What you haven't seen in your inbox: salons' messages on your applications (GET /v1/me/conversations), and their messages and number views (GET /v1/me/profile/contacts)."
+          },
+          "features": {
+            "$ref": "#/components/schemas/Features"
           }
         },
         "required": [
@@ -92,7 +95,8 @@
           "profile",
           "verification",
           "salons",
-          "unreadMessages"
+          "unreadMessages",
+          "features"
         ]
       },
       "SeekerProfile": {
@@ -346,6 +350,16 @@
           }
         },
         "required": ["id", "name", "path", "status", "role"]
+      },
+      "Features": {
+        "type": "object",
+        "properties": {
+          "idCheck": {
+            "type": "boolean",
+            "description": "Whether the optional ID check (Vericheck, D-25) is offered. When false, don't show it or ask for it, and leave it out of profile strength (`idCheckOffered`)."
+          }
+        },
+        "required": ["idCheck"]
       },
       "Problem": {
         "type": "object",
@@ -5550,6 +5564,16 @@
           "reported_at",
           "decided_at"
         ]
+      },
+      "AdminSettings": {
+        "type": "object",
+        "properties": {
+          "id_check": {
+            "type": "boolean",
+            "description": "The optional ID check through Vericheck (D-25). Off: the website and app don't offer it, and the privacy policy leaves Vericheck out."
+          }
+        },
+        "required": ["id_check"]
       }
     },
     "parameters": {}
@@ -9139,6 +9163,78 @@
           },
           "409": {
             "description": "It has already been decided",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/v1/settings": {
+      "get": {
+        "summary": "Site settings",
+        "description": "The site-wide switches, with their defaults where nobody has set them.",
+        "tags": ["Admin"],
+        "responses": {
+          "200": {
+            "description": "The settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSettings"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not through Cloudflare Access, not staff, the staff role does not allow this, or it needs confirming with a passkey (`confirmation_required`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Change site settings",
+        "description": "Changes the settings given and leaves the rest. Audited as `settings.changed`, with before and after. Takes effect straight away on the website, and in the app the next time it loads the account.",
+        "tags": ["Admin"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id_check": {
+                    "type": "boolean",
+                    "description": "The optional ID check through Vericheck (D-25). Off: the website and app don't offer it, and the privacy policy leaves Vericheck out."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The settings, after",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSettings"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not through Cloudflare Access, not staff, the staff role does not allow this, or it needs confirming with a passkey (`confirmation_required`)",
             "content": {
               "application/problem+json": {
                 "schema": {

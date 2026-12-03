@@ -72,6 +72,7 @@ export * from "./push";
 export * from "./salon";
 export * from "./seeker";
 export * from "./sign-ins";
+export * from "./site-settings";
 export * from "./staff-office";
 export * from "./team";
 export type { Job, JobWithSalon, PageOf, Salon } from "./visibility";

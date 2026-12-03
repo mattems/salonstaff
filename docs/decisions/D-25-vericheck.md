@@ -1,6 +1,7 @@
 # D-25 Vericheck for ID checks
 
-**Status:** Accepted (2026-11-29). Replaces Stripe Identity in D-03.
+**Status:** Accepted (2026-11-29). Replaces Stripe Identity in D-03. **Off at launch** (D-29,
+2026-12-03): a switch in the admin portal's Settings turns it on once Vericheck is ready.
 
 **Decision.**
 - **Who and when:** job seekers, at the existing ID check: the Verification screen (website and

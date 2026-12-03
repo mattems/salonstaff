@@ -1,10 +1,13 @@
-import { BRAND } from "@salonstaff/shared";
+import { BRAND, SITE_SETTING_DEFAULTS } from "@salonstaff/shared";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { Page, PageHeader } from "@/components/page";
+import { api } from "@/lib/api";
 import { seo } from "@/lib/seo";
 
 export const Route = createFileRoute("/terms")({
+  // Whether the ID check is offered (D-29): its badge is mentioned only while it is.
+  loader: async () => (await api.GET("/v1/site/features")).data ?? SITE_SETTING_DEFAULTS,
   head: () =>
     seo({
       title: "Terms of use",
@@ -27,6 +30,7 @@ function Section({ id, title, children }: { id?: string; title: string; children
 // Plain English, finished without a lawyer's review (Matt, 2026-12-03). Keep it true to what the
 // product does, and consistent with the privacy policy (privacy.tsx); change the date when it changes.
 function Terms() {
+  const { idCheck } = Route.useLoaderData();
   const support = (
     <a href={`mailto:${BRAND.supportEmail}`} className="underline">
       {BRAND.supportEmail}
@@ -171,12 +175,17 @@ function Terms() {
 
         <Section title="Checks and badges">
           <p>
-            A badge or tick on a profile says that a check was passed: <strong>ID verified</strong>{" "}
-            (the person's identity, checked by our identity provider),{" "}
+            A badge or tick on a profile says that a check was passed:{" "}
+            {idCheck && (
+              <>
+                <strong>ID verified</strong> (the person's identity, checked by our identity
+                provider; the ID check is optional),{" "}
+              </>
+            )}
             <strong>Work rights checked</strong> (their right to work in Australia), or a{" "}
             <strong>verified</strong> qualification (we saw the certificate). Each was true when the
             check was done. A badge isn't a promise about the person, and it doesn't replace the
-            checks an employer must make. The ID check is optional.
+            checks an employer must make.
           </p>
           <p>
             <strong>Verified business</strong> on a salon means its ABN was checked against the

@@ -22,6 +22,8 @@ export const STAFF_PERMISSIONS = [
   "directory:import",
   "audit:read",
   "staff:manage",
+  // Site-wide switches, such as the ID check (D-29). Owners only.
+  "settings:manage",
 ] as const;
 
 export type StaffPermission = (typeof STAFF_PERMISSIONS)[number];

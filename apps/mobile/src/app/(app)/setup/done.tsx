@@ -9,6 +9,7 @@ import { Text } from '@/components/text';
 import { Spacing } from '@/constants/theme';
 import { useMyProfile } from '@/hooks/use-my-profile';
 import { useTheme } from '@/hooks/use-theme';
+import { useAuth } from '@/lib/auth';
 import { strengthOfMyProfile } from '@/lib/profile-strength';
 
 /**
@@ -21,7 +22,8 @@ export default function SetupDoneScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { data } = useMyProfile();
-  const strength = data ? strengthOfMyProfile(data) : null;
+  const { user } = useAuth();
+  const strength = data ? strengthOfMyProfile(data, !!user?.features.idCheck) : null;
 
   function finish(href?: Href) {
     router.dismissTo('/profile');

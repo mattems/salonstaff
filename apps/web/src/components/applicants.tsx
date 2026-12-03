@@ -26,6 +26,7 @@ import { selectClass } from "@/components/form";
 import { EmptyState } from "@/components/page";
 import { SalonFilter } from "@/components/salon-jobs";
 import { api, errorMessage, type Schemas, unwrap } from "@/lib/api";
+import { useFeatures } from "@/lib/features";
 import { formatDate, rightToWorkLabel } from "@/lib/format";
 
 /** What a salon sees and sets: never `withdrawn` (D-27). */
@@ -120,6 +121,7 @@ export function ApplicantsBrowser({
   salons?: { id: string; name: string }[];
   emptyMessage: string;
 }) {
+  const features = useFeatures();
   const several = (salons?.length ?? 0) > 1;
   const jobChoices = jobs?.filter((job) => !search.salon || job.salonId === search.salon);
   const set = (patch: Partial<ApplicantSearch>) => onSearch({ ...search, ...patch });
@@ -246,7 +248,7 @@ export function ApplicantsBrowser({
             checked={!!search.openToWork}
             onChange={(on) => set({ openToWork: on || undefined })}
           />
-          {CHECKS.map((check) => (
+          {CHECKS.filter((check) => check.value !== "identity" || features.idCheck).map((check) => (
             <Check
               key={check.value}
               label={check.label}

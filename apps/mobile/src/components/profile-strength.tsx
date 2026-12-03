@@ -11,6 +11,7 @@ import { Text } from '@/components/text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { api, errorMessage, type MyProfile } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { formatDate, timeAgo } from '@/lib/format';
 import { useMyProfile } from '@/hooks/use-my-profile';
 import { STRONG_PROFILE, strengthOfMyProfile } from '@/lib/profile-strength';
@@ -43,7 +44,8 @@ function updatedLabel(iso: string): string {
 export function ProfileStrengthCard({ full }: { full: MyProfile }) {
   const theme = useTheme();
   const router = useRouter();
-  const { score, todo } = strengthOfMyProfile(full);
+  const { user } = useAuth();
+  const { score, todo } = strengthOfMyProfile(full, !!user?.features.idCheck);
   const [next] = todo;
 
   if (!next) {
@@ -140,8 +142,9 @@ export function ProfileNudge({ where }: { where: 'jobs' | 'apply' }) {
   const theme = useTheme();
   const router = useRouter();
   const { data } = useMyProfile();
+  const { user } = useAuth();
   if (!data) return null;
-  const { score, todo } = strengthOfMyProfile(data);
+  const { score, todo } = strengthOfMyProfile(data, !!user?.features.idCheck);
   if (score >= STRONG_PROFILE) return null;
 
   const next = todo[0];
