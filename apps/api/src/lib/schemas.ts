@@ -359,7 +359,7 @@ export const ApplyBlockerSchema = z.enum([
   "employer",
   "applied",
   "profile",
-  "verify",
+  "mobile",
   "qualification",
   "closed",
 ]);

@@ -17,7 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
-import { PhoneField } from '@/components/phone-field';
+import { type MobileCountry, mobileE164, PhoneField } from '@/components/phone-field';
 import { SocialButton } from '@/components/social-button';
 import { ErrorBanner } from '@/components/state-views';
 import { Text } from '@/components/text';
@@ -36,9 +36,10 @@ import {
 } from '@/lib/social-auth';
 
 /**
- * Signing up and signing in (D-24), both by a code texted to an Australian mobile: the number is
- * the whole screen. "I'm looking for work" opens it to sign up; "Sign in" opens it to sign in, where
- * email, Apple and Google are under "Other ways to sign in" for accounts that already use them.
+ * Signing up and signing in (D-24), both by a code texted to a mobile (Australian, or NZ from the
+ * flag): the number is the whole screen. "I'm looking for work" opens it to sign up; "Sign in" opens
+ * it to sign in, where email, Apple and Google are under "Other ways to sign in" for accounts that
+ * already use them.
  * The code screen is the same for both: an existing number signs in, a new one gets an account.
  */
 export default function SignInScreen() {
@@ -50,6 +51,7 @@ export default function SignInScreen() {
   const signingUp = intent === 'signup';
 
   const [digits, setDigits] = useState('');
+  const [country, setCountry] = useState<MobileCountry>('au');
   const [email, setEmail] = useState('');
   const [phoneError, setPhoneError] = useState<string | null>(null);
   const [emailError, setEmailError] = useState<string | null>(null);
@@ -77,10 +79,17 @@ export default function SignInScreen() {
 
   async function textCode() {
     setError(null);
-    const parsed = requestCodeSchema.safeParse({ phone: `+61${digits}`, role: 'seeker' });
+    const parsed = requestCodeSchema.safeParse({
+      phone: mobileE164(digits, country),
+      role: 'seeker',
+    });
     const phone = parsed.success ? parsed.data.phone : undefined;
     if (!phone) {
-      setPhoneError('Enter a mobile number, like 412 345 678');
+      setPhoneError(
+        country === 'au'
+          ? 'Enter a mobile number, like 412 345 678'
+          : 'Enter a NZ mobile number, like 21 123 4567',
+      );
       return;
     }
     setPhoneError(null);
@@ -168,6 +177,8 @@ export default function SignInScreen() {
               setDigits(d);
               if (phoneError) setPhoneError(null);
             }}
+            country={country}
+            onChangeCountry={setCountry}
             autoFocus
             error={phoneError}
           />

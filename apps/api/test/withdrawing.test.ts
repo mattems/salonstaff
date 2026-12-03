@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { postJob, readySeeker, salonOwner } from "./fixtures";
+import { APPLY, postJob, readySeeker, salonOwner } from "./fixtures";
 import { createTestApp } from "./helpers";
 
 type App = ReturnType<typeof createTestApp>;
@@ -20,7 +20,7 @@ async function applied(app: App, overrides: { visibility?: "hidden" | "salons" }
     });
     expect(set.status).toBe(200);
   }
-  const sent = await seeker.api<{ id: string }>("POST", `/v1/jobs/${job.id}/apply`, {});
+  const sent = await seeker.api<{ id: string }>("POST", `/v1/jobs/${job.id}/apply`, APPLY);
   expect(sent.status).toBe(201);
   const me = await seeker.api<{ id: string }>("GET", "/v1/me");
   return { owner, salon, job, seeker, applicationId: sent.body.id, seekerId: me.body.id };
@@ -99,14 +99,14 @@ describe("withdrawing an application (D-27)", () => {
     const again = await seeker.api<{ id: string; status: string }>(
       "POST",
       `/v1/jobs/${job.id}/apply`,
-      { coverNote: "Changed my mind!" },
+      { ...APPLY, coverNote: "Changed my mind!" },
     );
     expect(again.status).toBe(201);
     expect(again.body).toMatchObject({ id: applicationId, status: "submitted" });
     expect(
       app.sent
         .slice(before)
-        .some((m) => m.to === owner.email && m.subject.includes("New verified applicant")),
+        .some((m) => m.to === owner.email && m.subject.includes("New applicant")),
     ).toBe(true);
 
     const forJob = await owner.api<{ items: { id: string; status: string; coverNote: string }[] }>(
@@ -117,7 +117,7 @@ describe("withdrawing an application (D-27)", () => {
       expect.objectContaining({ id: applicationId, coverNote: "Changed my mind!" }),
     ]);
     // Once is enough: a second application while this one stands is refused.
-    expect((await seeker.api("POST", `/v1/jobs/${job.id}/apply`, {})).status).toBe(409);
+    expect((await seeker.api("POST", `/v1/jobs/${job.id}/apply`, APPLY)).status).toBe(409);
     const mine = await seeker.api<{ items: unknown[] }>("GET", "/v1/me/applications");
     expect(mine.body.items).toHaveLength(1);
   });

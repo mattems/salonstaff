@@ -14,6 +14,8 @@ import {
   type ReportReason,
   SALON_APPLICATION_STATUS_VALUES,
   type SalonApplicationStatus,
+  STAFF_ROLES,
+  staffCan,
 } from "@salonstaff/shared";
 import { and, asc, desc, eq, inArray, isNull, ne, type SQL, sql } from "drizzle-orm";
 import { type Actor, type Executor, recordAudit } from "./audit";
@@ -55,6 +57,7 @@ import {
   seekerChecks,
   seekerHiddenSalons,
   seekerProfiles,
+  staff,
   users,
 } from "./schema";
 import type { Application, SeekerProfile } from "./seeker";
@@ -943,9 +946,9 @@ export function seekerConversations(db: Db, userId: string) {
       conversationId: string,
       input: { reason: ReportReason; note: string; block: boolean },
       actor: Actor,
-    ): Promise<{ id: string; blocked: boolean }> {
+    ): Promise<{ id: string; blocked: boolean; salonName: string; reviewers: string[] }> {
       const row = await own(conversationId);
-      return db.transaction(async (tx) => {
+      const saved = await db.transaction(async (tx) => {
         // One person's reports happen one at a time, so two at once can't both pass the limit.
         await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for("update");
         const [today] = await tx
@@ -992,8 +995,22 @@ export function seekerConversations(db: Db, userId: string) {
         if (input.block) await blockSalon(tx, userId, row.salon.id, true, actor);
         return { id: report.id, blocked: input.block || row.blocked };
       });
+      return { ...saved, salonName: row.salon.name, reviewers: await reportReviewers(db) };
     },
   };
+}
+
+/**
+ * Who is told about a new report so it's looked at within 24 hours (D-28): the email addresses of
+ * active staff whose role can review reports.
+ */
+async function reportReviewers(db: Db): Promise<string[]> {
+  const roles = STAFF_ROLES.filter((role) => staffCan(role, "reports:review"));
+  const rows = await db
+    .select({ email: staff.email })
+    .from(staff)
+    .where(and(isNull(staff.removedAt), inArray(staff.role, roles)));
+  return rows.map((r) => r.email);
 }
 
 /** How many of a conversation's last messages a report keeps (D-28). */

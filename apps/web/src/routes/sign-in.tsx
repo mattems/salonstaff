@@ -3,7 +3,7 @@
  * locally a dev login for the demo accounts. `?as=employer` is the salon side; `?next=` where
  * to go afterwards.
  */
-import { BRAND, normaliseAuMobile } from "@salonstaff/shared";
+import { BRAND, MOBILE_HINT, normaliseMobile } from "@salonstaff/shared";
 import { Button } from "@salonstaff/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@salonstaff/ui/components/card";
 import { Separator } from "@salonstaff/ui/components/separator";
@@ -168,8 +168,8 @@ const emailSchema = z.object({ email: z.email("Enter a valid email").trim().toLo
 const mobileSchema = z.object({
   phone: z
     .string()
-    .transform((value) => normaliseAuMobile(value) ?? "")
-    .pipe(z.string().min(1, "Enter an Australian mobile number (04xx xxx xxx)")),
+    .transform((value) => normaliseMobile(value) ?? "")
+    .pipe(z.string().min(1, MOBILE_HINT)),
 });
 const codeSchema = z.object({
   code: z
@@ -220,12 +220,13 @@ function CodeSignIn({ channel }: { channel: "email" | "mobile" }) {
           />
         ) : (
           <TextField
-            label="Australian mobile"
+            label="Mobile"
             name="to"
             type="tel"
             autoComplete="tel"
             placeholder="04xx xxx xxx"
             required
+            hint="Australian, or a New Zealand one starting +64."
             error={send.errors.phone}
           />
         )}

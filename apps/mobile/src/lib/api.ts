@@ -3,7 +3,7 @@
  * writes `./api/schema.d.ts`). The app signs in with Better Auth (`/v1/auth/*`, not in the
  * description) and sends the session token as `Authorization: Bearer`.
  */
-import type { LiveSocket, SalonApplicationStatus } from '@salonstaff/shared';
+import type { ApplyInput, LiveSocket, SalonApplicationStatus } from '@salonstaff/shared';
 import createClient from 'openapi-fetch';
 
 import { API_URL } from '@/lib/config';
@@ -434,10 +434,8 @@ export const api = {
       code: 'not_found',
     });
   },
-  apply: async (jobId: string, coverNote?: string) =>
-    unwrap(
-      await client.POST('/v1/jobs/{id}/apply', { params: path(jobId), body: { coverNote } }),
-    ),
+  apply: async (jobId: string, body: ApplyInput) =>
+    unwrap(await client.POST('/v1/jobs/{id}/apply', { params: path(jobId), body })),
   saveJob: async (jobId: string) =>
     unwrap(await client.POST('/v1/jobs/{id}/save', { params: path(jobId) })),
   unsaveJob: async (jobId: string) =>

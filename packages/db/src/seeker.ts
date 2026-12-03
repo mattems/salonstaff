@@ -913,7 +913,7 @@ export function seeker(db: Db, userId: string) {
             targetType: "application",
             targetId: again.id,
             before: { status: "withdrawn" },
-            after: { status: "submitted", jobId },
+            after: { status: "submitted", jobId, confirmsWorkRights: input.confirmsWorkRights },
           });
           return again;
         }
@@ -932,7 +932,8 @@ export function seeker(db: Db, userId: string) {
           action: "application.submitted",
           targetType: "application",
           targetId: row.id,
-          after: { jobId },
+          // Their tick box (D-08): they live in Australia and have the right to work here.
+          after: { jobId, confirmsWorkRights: input.confirmsWorkRights },
         });
         return row;
       });

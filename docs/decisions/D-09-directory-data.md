@@ -23,4 +23,5 @@ yet, unclaimed listings never show as verified, and a claim checks the ABN again
 Maps and Seek). Overture is free, permissive and has emails for about half the salons, which lets most
 claims use the email link. OpenStreetMap was left out: it adds little and its ODbL licence is share-alike.
 
-**Owed:** the directory pages must credit the sources (see `tools/directory/README.md`).
+**Credits:** the website's footer credits the three sources with their licences (2026-12-03,
+`DataCredits` in `site-chrome.tsx`), on every page, as the suburb data is also used by search.

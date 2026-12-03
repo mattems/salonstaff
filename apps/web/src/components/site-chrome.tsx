@@ -3,6 +3,7 @@ import { BRAND } from "@salonstaff/shared";
 import { Button } from "@salonstaff/ui/components/button";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { Bell } from "lucide-react";
+import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { authCall, errorMessage } from "@/lib/api";
 import { forgetMe, type Me } from "@/lib/session";
@@ -134,7 +135,35 @@ export function SiteFooter() {
             Contact
           </a>
         </nav>
+        <DataCredits />
       </div>
     </footer>
+  );
+}
+
+/** One external link in the credits. */
+function Credit({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a href={href} className="underline hover:text-foreground" rel="noopener">
+      {children}
+    </a>
+  );
+}
+
+/**
+ * The open data the directory and suburb search are built from (D-09), credited as their licences
+ * ask. Keep it in step with tools/directory/README.md.
+ */
+function DataCredits() {
+  return (
+    <p className="basis-full text-xs">
+      Business listings and suburbs include data from the{" "}
+      <Credit href="https://overturemaps.org">Overture Maps Foundation</Credit> (
+      <Credit href="https://cdla.dev/permissive-2-0/">CDLA Permissive 2.0</Credit>), the{" "}
+      <Credit href="https://www.abs.gov.au">Australian Bureau of Statistics</Credit> (
+      <Credit href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</Credit>) and the{" "}
+      <Credit href="https://abr.business.gov.au">Australian Business Register</Credit> (
+      <Credit href="https://creativecommons.org/licenses/by/3.0/au/">CC BY 3.0 AU</Credit>).
+    </p>
   );
 }

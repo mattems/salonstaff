@@ -376,12 +376,14 @@ export const PROFILE_VISIBILITY = [
   {
     value: "public",
     label: "Public",
-    description: "Salons can find you, and anyone with your share link can see your profile.",
+    // Salons can't search profiles yet (launch, 2026-12-03): say "will", not "can".
+    description:
+      "Anyone with your share link can see your profile, and salons will be able to find you.",
   },
   {
     value: "salons",
     label: "Salons only",
-    description: "Salons on Salon Staff can find you. Your share link is off.",
+    description: "Salons on Salon Staff will be able to find you. Your share link is off.",
   },
   {
     value: "hidden",

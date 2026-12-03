@@ -12,7 +12,7 @@
  * address may sign in with a fixed code. Only when both are set as secrets.
  */
 import { type Db, schema } from "@salonstaff/db";
-import { BRAND, LIMITS, uuidv7 } from "@salonstaff/shared";
+import { BRAND, isAccountMobile, LIMITS, uuidv7 } from "@salonstaff/shared";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
@@ -133,8 +133,8 @@ export function createAuth(config: AuthConfig) {
         otpLength: 6,
         expiresIn: codeTtl,
         allowedAttempts: LIMITS.otpMaxAttempts,
-        // Mobiles only (04…): a code is never texted to a landline.
-        phoneNumberValidator: (value) => /^\+614\d{8}$/.test(value),
+        // Australian or NZ mobiles only: a code is never texted to a landline.
+        phoneNumberValidator: (value) => isAccountMobile(value),
         sendOTP: async ({ phoneNumber: number, code }) => {
           try {
             await config.sendSmsCode({ phoneNumber: number, code });

@@ -225,7 +225,7 @@ function MobileCard({ phoneNumber }: { phoneNumber: string | null }) {
               placeholder="04xx xxx xxx"
               required
               error={send.errors.phoneNumber}
-              hint="We'll text a code to it to make sure it's yours."
+              hint="Australian, or a New Zealand one starting +64. We'll text a code to it to make sure it's yours."
             />
             <FormMessage message={send.message} />
             <SubmitButton pending={send.pending}>Send a code</SubmitButton>

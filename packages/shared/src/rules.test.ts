@@ -83,7 +83,7 @@ describe("eligibilityOf", () => {
     signedIn: true,
     role: "seeker" as const,
     hasProfile: true,
-    identity: "verified" as const,
+    hasMobile: true,
     qualification: "not_started" as const,
     alreadyApplied: false,
     requireQualification: false,
@@ -93,13 +93,13 @@ describe("eligibilityOf", () => {
     [{ ...ready, role: "employer" as const }, "employer"],
     [{ ...ready, alreadyApplied: true }, "applied"],
     [{ ...ready, hasProfile: false }, "profile"],
-    [{ ...ready, identity: "pending" as const }, "verify"],
+    [{ ...ready, hasMobile: false }, "mobile"],
     [{ ...ready, requireQualification: true }, "qualification"],
   ])("blocks with %s", (input, blocker) =>
     expect(eligibilityOf(input)).toMatchObject({ canApply: false, blocker }),
   );
 
-  it("lets a verified, profiled seeker apply", () => {
+  it("lets a seeker with a profile and a mobile apply, with no ID check", () => {
     expect(eligibilityOf(ready)).toEqual({ canApply: true });
     expect(
       eligibilityOf({ ...ready, requireQualification: true, qualification: "verified" }),

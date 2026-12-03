@@ -9,16 +9,18 @@ STATUS.md.
 
 ## 1. Decisions first (they change what gets built)
 
-- [ ] **M** Applying needs a passed ID check (`eligibilityOf`, blocker `verify`), but D-08 says the ID check
-      isn't needed to apply at launch. Keep it (fewer, better applicants; costs a Vericheck check each) or
-      drop it for launch (more applications). Profiles don't need it either way.
-- [ ] **M** What a job seeker gets on day one when there are few jobs. Today: a profile, a share link and
-      the directory. "Salons can find you" isn't true yet: salons can't search or browse profiles
-      (STATUS "Not done yet"). Either build a basic salon search before launch or word the app as "be ready
-      when salons near you start hiring".
-- [ ] **M** Android at launch too? Roughly half of Australian phones are Android. The build is ready
-      (`npm run play`, play-store.md) and pushes go through Firebase (D-15); what's left is Matt's Play
-      and Firebase accounts (§4b) and a test pass on a real Android phone (§5).
+- [x] **M** ID check to apply: **dropped for launch** (2026-12-03), as D-08 says. Instead applying needs
+      a verified **Australian or NZ** mobile on the account and a tick box, "I live in Australia and have
+      the right to work here". The ID check stays optional and earns the badge. **Built** (2026-12-03).
+- [x] **M** Day one: **reword, don't build search yet** (2026-12-03). Salons can't search or browse
+      profiles, so the app says "be ready when salons near you start hiring", not "salons can find you".
+      Salon search comes next, before the salon push. **Built** (2026-12-03): the app's welcome, the
+      setup's last screen and the visibility choices.
+- [x] **M** Android: **launches with iOS** (2026-12-03). The build is ready (`npm run play`,
+      play-store.md); what's left is Matt's Play and Firebase accounts (§4b) and a test pass on a real
+      Android phone (§5).
+- [x] **M** Minimum age: **16** (2026-12-03), as the draft terms say. Store age ratings and Play's target
+      audience follow it.
 - [x] **M** Short links: not for launch (2026-12-03). Most links are shared from the app and the
       website, so their length doesn't matter. See §7 if that changes.
 
@@ -28,14 +30,21 @@ STATUS.md.
       secrets; see testflight.md. **M:** set them before submitting, give them in the review notes.
 - [x] **Report and block in conversations** (D-28, App Review 1.2): in the app and on the website,
       with a Reports queue for staff. **M:** try it in the app before submitting.
-- [x] **Terms of use page** (`/terms`, 2026-12-03): a plain-English draft, linked from the site's
-      footer and sign-in, the app's sign-up line and Settings → About. It says there's no tolerance
-      for objectionable content and that reports are looked at within 24 hours (1.2).
-      **M:** have a lawyer review it with the privacy page; decide the minimum age (the draft says 16,
-      so apprentices can join); make sure someone can act on reports within 24 hours; put the URL in
-      the store listings.
+- [x] **Terms of use and privacy policy** (`/terms`, `/privacy`), finished 2026-12-03 without a lawyer's
+      review (Matt's decision); no "Draft" notices. Linked from the site's footer and sign-in, the app's
+      sign-up line and Settings → About. The terms say 16 and over, no tolerance for objectionable
+      content, Report and Block, and that reports are looked at within 24 hours (1.2). The privacy
+      policy covers what 5.1.1 and Play's data safety form ask: what's collected and why, who sees it,
+      each service it goes to (and that most are in the US), the Vericheck face template, cookies and
+      analytics, how long things are kept, and deleting the account in the app, on the website or by
+      email (`/privacy#delete-account` is the deletion URL for Play). **Matt** handles reports.
+      Staff who can review reports are **emailed** when one comes in (built 2026-12-03).
+      **M:** the URLs in both store listings (privacy policy URL, and Play's account deletion URL);
+      the App Store privacy label and Play's data safety form to match `/privacy` (§4, §4b); the
+      PlanetScale database in Sydney, as the policy says.
 - [ ] **Licensed welcome video**: `apps/mobile/assets/video/welcome.mp4` is a watermarked Envato preview.
-- [ ] **Directory credits** (Overture, ABS, ABR) on directory pages, before importing salons in production.
+      **M** (2026-12-03): keep it for now, licence it before release and swap the file in.
+- [x] **Directory credits** (Overture, ABS, ABR): in the website's footer, with their licences (2026-12-03).
 
 ## 3. Accounts, keys and deploy (M)
 
@@ -49,7 +58,7 @@ Follow docs/runbooks/first-deploy.md, then each service's runbook.
 - [ ] Secrets: `AUTH_SECRET`, Resend (domain verified: SPF, DKIM), Twilio Verify (twilio.md), APNs key
       (push-notifications.md), Apple sign-in (set-up-sign-in.md), Vericheck production keys (vericheck.md),
       `ANTHROPIC_API_KEY`, `ABR_GUID`. Google sign-in and Stripe can wait.
-- [ ] Twilio geo permissions (Australia only) and a spend cap (S-04).
+- [ ] Twilio geo permissions (Australia, and New Zealand for SMS) and a spend cap (S-04).
 - [ ] `bun run deploy`; first staff member; directory import.
 - [ ] Checks in first-deploy.md pass (`/readyz`, site, sitemap, admin PIN, an email code arrives).
 

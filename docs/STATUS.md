@@ -231,7 +231,7 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
     experience included.
   - **90-day check:** after 90 days, Profile asks "Still looking?". "Yes, it's current" calls
     `POST /v1/me/profile/current`.
-  - **Not tried:** the apply screen's note (the test account can't apply without an ID check).
+  - **Not tried:** the apply screen's note.
     Reminders by push or email: later.
 - Profile editing in the app (D-24):
   - **Dates:** "Can start from" (default today) and experience dates (Started, and Finished unless "I
@@ -379,12 +379,41 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   - **Not tried:** in a browser or the app (API tests cover it). The privacy page mentions reports.
 
 ### Launch
-- Terms of use at `/terms` (2026-12-03): a plain-English draft for a lawyer to review, like the privacy
-  page. It covers accounts (16 and over), no tolerance for objectionable content, reporting and
-  blocking (reports looked at within 24 hours), job seekers' and salons' duties, what badges mean, what
-  people post, that Salon Staff isn't the employer, and the Australian Consumer Law. Linked from the
-  site's footer and sign-in, the app's sign-up line and Settings → About (with the privacy policy).
-Job seekers first, in the app (iOS, and Android if Matt sets up Play): docs/launch-checklist.md (decisions, what App Review needs, keys and
+- Terms of use (`/terms`) and privacy policy (`/privacy`), finished 2026-12-03 without a lawyer's
+  review (Matt's decision); the "Draft" notices are off, each says when it was last updated.
+  - **Terms:** accounts (16 and over), no tolerance for objectionable content, Report and Block
+    (reports looked at within 24 hours), job seekers' and salons' duties (applying needs a verified
+    AU/NZ mobile and confirming work rights), what badges mean (the ID check is optional), what people
+    post, that Salon Staff isn't the employer, the Australian Consumer Law, and Apple's EULA terms.
+  - **Privacy:** what's collected and why (accounts, profiles, applications and messages, endorsements
+    about referees, devices and the audit log, salons, the directory's public data), the checks
+    (Vericheck's result and receipt, its face template for up to 2 years, visa details and
+    certificates deleted on decision), Write with AI, reports and blocks, who sees what, each service
+    and that most are in the US (database in Sydney), cookies and Cloudflare Web Analytics, deleting
+    the account and what stays (the audit log, a salon's own messages), security, rights and the
+    OAIC, 16 and over. `/privacy#delete-account` is the deletion URL for Google Play.
+  - Linked from the site's footer and sign-in, the app's sign-up line and Settings → About.
+  - When the product starts collecting, sharing or keeping something new, change `/privacy` (and
+    the store privacy label and data safety form) in the same change.
+- Launch decisions built (2026-12-03, docs/launch-checklist.md §1):
+  - **Applying needs a verified mobile, not the ID check** (D-08): `eligibilityOf`'s `verify` blocker
+    is now `mobile` (the account has an Australian or NZ mobile). The apply form's tick box, "I live
+    in Australia and have the right to work here", is required (`confirmsWorkRights: true`) and kept
+    in the application's audit entry. The ID check stays optional and earns the badge. Salons'
+    notices say "New applicant".
+  - **NZ mobiles** for accounts: `normaliseMobile` takes `+64 2…` (international form only, as a
+    leading 0 is Australian), on sign-in, adding a mobile and Better Auth's validator. The app's
+    phone field switches 🇦🇺 +61 / 🇳🇿 +64 from the flag. Listing and claim numbers stay Australian.
+    Twilio's geo permissions need New Zealand too (twilio.md).
+  - **Day one wording:** salons can't search profiles yet, so the app's welcome, the setup's last
+    screen and the visibility choices say salons "will be able to find you", not that they can.
+  - **Reports email staff:** a new report emails every active staff member who can review reports
+    (owner, support), with a link to the admin Reports queue.
+  - **Data credits** in the website's footer: Overture Maps Foundation, the Australian Bureau of
+    Statistics and the Australian Business Register, with their licences (D-09).
+  - **Not tried:** in a browser or the app (API and shared tests cover the rules); a NZ number
+    through Twilio.
+Job seekers first, in the app (iOS and Android): docs/launch-checklist.md (decisions, what App Review needs, keys and
 deploy, testing on a phone, growth).
 
 ### Known issues
@@ -408,9 +437,10 @@ deploy, testing on a phone, growth).
 ### Decided, deferred (not built)
 - Passkeys (D-21): signing in with Face ID on a new phone or on the website. Needs Better Auth's passkey
   plugin, the domain linked to the app and a native module. Best done once the site is deployed.
-- Applicant trust (D-08, docs/applicant-trust.md): Turnstile, application caps, a verified Australian mobile to apply,
-  work rights matched per job, My VEVO emails, held applications and salon reports, the ID check becoming optional.
-  Deferred until after the initial phase; needs more thought (Matt). Until then applying needs a passed ID check.
+- The rest of applicant trust (D-08, docs/applicant-trust.md): Turnstile, Twilio's line-type lookup,
+  work rights matched per job, My VEVO emails, held applications. Deferred until after the initial phase;
+  needs more thought (Matt). Built for launch: a verified AU/NZ mobile and the work-rights tick box to
+  apply, the ID check optional, and the daily application cap.
 - Identity provider for a later DVS check: research and shortlist in docs/idmatch-research.md.
 
 ### Proposed (not decided)
@@ -426,8 +456,6 @@ deploy, testing on a phone, growth).
   Salon Plan feature (D-13). Salons reporting job seekers (job seekers can report salons, D-28).
 - Nothing runs on GitHub while developing locally: CI only runs when a deploy calls it (none yet). Run
   `bun run ci` before merging. To check pull requests on GitHub again, add `pull_request:` to `.github/workflows/ci.yml`.
-- Directory pages don't yet credit the directory's data sources (Overture, ABS, ABR); needed before importing
-  the built CSVs in production (tools/directory/README.md).
 - No Cloudflare account, PlanetScale database or deploy yet (docs/runbooks/first-deploy.md).
 - Google, Apple, APNs, Firebase, Twilio, Stripe and Resend keys, and the Play upload key (Matt sets them).
 - Mobile app: not tried on a physical Android phone or iPhone; Google/Apple sign-in and connecting them not tried

@@ -47,7 +47,10 @@ export default function SetupDoneScreen() {
         </Text>
         {strength ? (
           <>
-            <Text color="textSecondary">Your profile is {strength.score}% complete.</Text>
+            <Text color="textSecondary">
+              Your profile is {strength.score}% complete. Finish it so you’re ready when salons near
+              you start hiring.
+            </Text>
             <StrengthBar score={strength.score} />
             <View>
               {strength.todo.slice(0, 3).map((t) => (

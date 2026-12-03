@@ -53,6 +53,7 @@ bun tools/directory/localities.ts packages/db/migrations/<that file>.sql
 | [ABS Suburbs and Localities, Postal Areas (ASGS 2021)](https://www.abs.gov.au/statistics/standards/australian-statistical-geography-standard-asgs-edition-3) | CC BY 4.0 | Australian Bureau of Statistics |
 | [ABN Bulk Extract](https://data.gov.au/data/dataset/abn-bulk-extract) | CC BY 3.0 AU | Australian Business Register |
 
-The directory pages must credit these, for example: "Business listings include data from the Overture
-Maps Foundation, the Australian Bureau of Statistics and the Australian Business Register."
+The website credits these in its footer (`DataCredits` in `apps/web/src/components/site-chrome.tsx`):
+"Business listings and suburbs include data from the Overture Maps Foundation, the Australian Bureau of
+Statistics and the Australian Business Register", with each licence. Change both together.
 Don't add sources D-04 rules out (scraped Google Maps or Seek data).

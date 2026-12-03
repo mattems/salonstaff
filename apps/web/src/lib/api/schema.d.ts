@@ -3503,7 +3503,7 @@ export interface paths {
     put?: never;
     /**
      * Apply for a job
-     * @description Needs a profile and a verified identity (and a verified qualification if the job asks for one). Up to 20 applications a day. The salon is told straight away; they see your full profile and contact details.
+     * @description Needs a profile and a verified Australian or NZ mobile on the account (and a verified qualification if the job asks for one), and `confirmsWorkRights: true`: they live in Australia and have the right to work here (D-08). The ID check isn't needed. Up to 20 applications a day. The salon is told straight away; they see your full profile and contact details.
      */
     post: {
       parameters: {
@@ -3518,6 +3518,8 @@ export interface paths {
         content: {
           "application/json": {
             coverNote?: string;
+            /** @enum {boolean} */
+            confirmsWorkRights: true;
           };
         };
       };
@@ -3549,7 +3551,7 @@ export interface paths {
             "application/problem+json": components["schemas"]["Problem"];
           };
         };
-        /** @description Not eligible: see `code` (`not_verified`, `cannot_apply`, `forbidden`) */
+        /** @description Not eligible: see `code` (`cannot_apply`, `forbidden`) */
         403: {
           headers: {
             [name: string]: unknown;
@@ -5655,7 +5657,7 @@ export interface paths {
     put?: never;
     /**
      * Report a salon's messages
-     * @description Sends the report to Salon Staff's staff with a copy of the conversation's last 20 messages (D-28), and blocks the salon unless `block` is false. 10 reports a day.
+     * @description Sends the report to Salon Staff's staff with a copy of the conversation's last 20 messages (D-28), and emails the staff who review reports, and blocks the salon unless `block` is false. 10 reports a day.
      */
     post: {
       parameters: {
@@ -8587,7 +8589,7 @@ export interface components {
         | "employer"
         | "applied"
         | "profile"
-        | "verify"
+        | "mobile"
         | "qualification"
         | "closed"
         | null;

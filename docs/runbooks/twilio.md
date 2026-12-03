@@ -10,7 +10,8 @@ code, sends it (in its own words: "Your Salon Staff verification code is: 123456
    so its usage and bills are separate. Use the subaccount's **Account SID** and **Auth Token**.
 2. **Verify → Services → Create**: friendly name **Salon Staff** (it's in every message), code length
    **6**, channels **SMS** and **Voice** on. Note the service's SID (`VA…`).
-3. **Verify → Geo permissions** (or the service's settings): allow **Australia** for SMS and Voice.
+3. **Verify → Geo permissions** (or the service's settings): allow **Australia** and **New Zealand** for SMS
+   (accounts can have a NZ mobile, D-08), and **Australia** for Voice.
    Turn on **Fraud Guard** for SMS.
 4. Nothing else: Verify sends from Twilio's own numbers, so no number or sender ID is needed for codes.
 

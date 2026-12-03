@@ -1,6 +1,6 @@
 # Salon Staff
 
-An Australian hair & beauty jobs marketplace: salons post jobs, job seekers with a verified Australian mobile and
+An Australian hair & beauty jobs marketplace: salons post jobs, job seekers with a verified Australian or NZ mobile and
 declared work rights apply (D-08), and a
 public directory lists every salon (owners claim theirs). Owner: Matt. Domain: salonstaff.com.au.
 

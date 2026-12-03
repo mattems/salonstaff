@@ -3977,7 +3977,7 @@ export interface components {
         | "employer"
         | "applied"
         | "profile"
-        | "verify"
+        | "mobile"
         | "qualification"
         | "closed"
         | null;

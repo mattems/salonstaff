@@ -1,6 +1,14 @@
 /** D-18: live conversations over a WebSocket, through the ConversationRoom of each salon and job seeker (D-19). */
 import { describe, expect, it } from "vitest";
-import { type Person, postJob, readySeeker, type SalonPerson, salonOwner, uid } from "./fixtures";
+import {
+  APPLY,
+  type Person,
+  postJob,
+  readySeeker,
+  type SalonPerson,
+  salonOwner,
+  uid,
+} from "./fixtures";
 import { APP_ORIGIN, createTestApp } from "./helpers";
 
 type App = ReturnType<typeof createTestApp>;
@@ -9,7 +17,7 @@ async function setup(app: App) {
   const { owner, salon } = await salonOwner(app);
   const job = await postJob(owner, { title: `Stylist ${uid()}` });
   const seeker = await readySeeker(app, "Live");
-  expect((await seeker.api("POST", `/v1/jobs/${job.id}/apply`, {})).status).toBe(201);
+  expect((await seeker.api("POST", `/v1/jobs/${job.id}/apply`, APPLY)).status).toBe(201);
   const found = await owner.api<{ items: { candidateId: string }[] }>(
     "GET",
     owner.at(`/applicants?jobId=${job.id}`),

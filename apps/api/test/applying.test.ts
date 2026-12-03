@@ -1,6 +1,6 @@
 import { LIMITS } from "@salonstaff/shared";
 import { describe, expect, it } from "vitest";
-import { postJob, readySeeker, salonOwner, seekerWithProfile, verifyIdentity } from "./fixtures";
+import { APPLY, addMobile, postJob, readySeeker, salonOwner, seekerWithProfile } from "./fixtures";
 import { createTestApp } from "./helpers";
 
 interface JobAd {
@@ -16,72 +16,70 @@ interface JobAd {
 }
 
 describe("applying for a job", () => {
-  it("is blocked until the person has a profile and a verified ID", async () => {
+  it("is blocked until the person has a profile and a mobile, and ticks the work-rights box", async () => {
     const app = createTestApp();
     const { owner } = await salonOwner(app);
     const job = await postJob(owner);
 
-    expect((await app.call(`/v1/jobs/${job.id}/apply`, { method: "POST" })).status).toBe(401);
+    const signedOut = await app.call(`/v1/jobs/${job.id}/apply`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(APPLY),
+    });
+    expect(signedOut.status).toBe(401);
 
     const person = await app.person("Applicant");
-    const noProfile = await person.api<{ code: string }>("POST", `/v1/jobs/${job.id}/apply`, {});
+    const noProfile = await person.api<{ code: string }>("POST", `/v1/jobs/${job.id}/apply`, APPLY);
     expect(noProfile.status).toBe(403);
     expect(noProfile.body.code).toBe("cannot_apply");
 
-    const seeker = await seekerWithProfile(app, "Unverified");
+    const seeker = await seekerWithProfile(app, "NoMobile");
     const ad = await seeker.api<JobAd>("GET", `/v1/jobs/by-path?path=${job.path}`);
-    expect(ad.body.viewer).toMatchObject({ canApply: false, blocker: "verify" });
-    const unverified = await seeker.api<{ code: string; hint: string }>(
+    expect(ad.body.viewer).toMatchObject({ canApply: false, blocker: "mobile" });
+    const noMobile = await seeker.api<{ code: string; hint: string }>(
       "POST",
       `/v1/jobs/${job.id}/apply`,
-      {},
+      APPLY,
     );
-    expect(unverified.status).toBe(403);
-    expect(unverified.body.code).toBe("not_verified");
-    expect(unverified.body.hint).toContain("/v1/me/checks/identity");
+    expect(noMobile.status).toBe(403);
+    expect(noMobile.body.code).toBe("cannot_apply");
+    expect(noMobile.body.hint).toContain("/v1/me/mobile");
 
-    // A failed check doesn't count.
-    await verifyIdentity(seeker, "failed");
-    expect((await seeker.api("POST", `/v1/jobs/${job.id}/apply`, {})).status).toBe(403);
-
-    await verifyIdentity(seeker);
-    const checks = await seeker.api<{
-      verification: {
-        identity: string;
-        level: number;
-        nameMatched: boolean;
-        references: { identity?: string };
-      };
-    }>("GET", "/v1/me/checks");
-    expect(checks.body.verification).toMatchObject({
-      identity: "verified",
-      level: 1,
-      nameMatched: true,
-    });
-    expect(checks.body.verification.references.identity).toMatch(
-      /^SSV-[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/,
+    // A New Zealand mobile counts (D-08); no ID check is needed.
+    await addMobile(
+      app,
+      seeker,
+      `+6421${String(Math.floor(Math.random() * 1e7)).padStart(7, "0")}`,
     );
+    const checks = await seeker.api<{ verification: { identity: string } }>("GET", "/v1/me/checks");
+    expect(checks.body.verification.identity).toBe("not_started");
     expect(
       (await seeker.api<JobAd>("GET", `/v1/jobs/by-path?path=${job.path}`)).body.viewer,
     ).toMatchObject({ canApply: true, blocker: null });
 
+    // The tick box is required.
+    for (const body of [{}, { confirmsWorkRights: false }]) {
+      expect((await seeker.api("POST", `/v1/jobs/${job.id}/apply`, body)).status).toBe(400);
+    }
+
     // A dry run checks everything and sends nothing.
-    const dry = await seeker.api("POST", `/v1/jobs/${job.id}/apply?dry_run=true`, {});
+    const sentBefore = app.sent.length;
+    const dry = await seeker.api("POST", `/v1/jobs/${job.id}/apply?dry_run=true`, APPLY);
     expect(dry.status).toBe(201);
-    expect(app.sent).toHaveLength(0);
+    expect(app.sent).toHaveLength(sentBefore);
 
     const applied = await seeker.api<{ id: string; status: string }>(
       "POST",
       `/v1/jobs/${job.id}/apply`,
-      { coverNote: "Keen!" },
+      { ...APPLY, coverNote: "Keen!" },
     );
     expect(applied.status).toBe(201);
     expect(applied.body.id).toMatch(/^app_/);
     expect(applied.body.status).toBe("submitted");
     // The salon owner is told.
-    expect(app.sent.find((m) => m.to === owner.email)?.subject).toContain("New verified applicant");
+    expect(app.sent.find((m) => m.to === owner.email)?.subject).toContain("New applicant");
 
-    const again = await seeker.api<{ code: string }>("POST", `/v1/jobs/${job.id}/apply`, {});
+    const again = await seeker.api<{ code: string }>("POST", `/v1/jobs/${job.id}/apply`, APPLY);
     expect(again.status).toBe(409);
     expect(again.body.code).toBe("conflict");
     expect(
@@ -105,13 +103,13 @@ describe("applying for a job", () => {
     const { owner } = await salonOwner(app);
     const job = await postJob(owner, { requireQualification: true });
     expect(
-      (await owner.api<{ code: string }>("POST", `/v1/jobs/${job.id}/apply`, {})).body.code,
+      (await owner.api<{ code: string }>("POST", `/v1/jobs/${job.id}/apply`, APPLY)).body.code,
     ).toBe("forbidden");
     const seeker = await readySeeker(app);
     const refused = await seeker.api<{ code: string; detail: string }>(
       "POST",
       `/v1/jobs/${job.id}/apply`,
-      {},
+      APPLY,
     );
     expect(refused.status).toBe(403);
     expect(refused.body.detail).toContain("qualification");
@@ -123,7 +121,7 @@ describe("applying for a job", () => {
     const job = await postJob(owner);
     expect((await owner.api("POST", owner.at(`/jobs/${job.id}/close`))).status).toBe(200);
     const seeker = await readySeeker(app);
-    expect((await seeker.api("POST", `/v1/jobs/${job.id}/apply`, {})).status).toBe(404);
+    expect((await seeker.api("POST", `/v1/jobs/${job.id}/apply`, APPLY)).status).toBe(404);
     expect(
       (await seeker.api<JobAd>("GET", `/v1/jobs/by-path?path=${job.path}`)).body.viewer,
     ).toMatchObject({ canApply: false, blocker: "closed" });
@@ -136,10 +134,10 @@ describe("applying for a job", () => {
     const jobs = [];
     for (let i = 0; i <= LIMITS.applicationsPerDay; i++) jobs.push(await postJob(owner));
     for (const job of jobs.slice(0, LIMITS.applicationsPerDay)) {
-      expect((await seeker.api("POST", `/v1/jobs/${job.id}/apply`, {})).status).toBe(201);
+      expect((await seeker.api("POST", `/v1/jobs/${job.id}/apply`, APPLY)).status).toBe(201);
     }
     const last = jobs.at(-1) as { id: string };
-    const limited = await seeker.api<{ code: string }>("POST", `/v1/jobs/${last.id}/apply`, {});
+    const limited = await seeker.api<{ code: string }>("POST", `/v1/jobs/${last.id}/apply`, APPLY);
     expect(limited.status).toBe(429);
     expect(limited.body.code).toBe("rate_limited");
   });

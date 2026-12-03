@@ -1,6 +1,7 @@
 /** D-17, D-19: the salon's list of applicants, and the one conversation between a salon and a job seeker. */
 import { describe, expect, it } from "vitest";
 import {
+  APPLY,
   type Person,
   postJob,
   profileInput,
@@ -42,7 +43,7 @@ async function setYears(person: Person, yearsExperience: number) {
 }
 
 async function apply(person: Person, jobId: string) {
-  const applied = await person.api<{ id: string }>("POST", `/v1/jobs/${jobId}/apply`, {});
+  const applied = await person.api<{ id: string }>("POST", `/v1/jobs/${jobId}/apply`, APPLY);
   expect(applied.status).toBe(201);
 }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  APPLY,
   asSalon,
   jobInput,
   type MySalon,
@@ -205,11 +206,11 @@ describe("salon teams (D-11)", () => {
 
     const seeker = await readySeeker(app, "Applicant");
     const newApplicant = (to: string) =>
-      app.sent.filter((m) => m.to === to && m.subject.startsWith("New verified applicant"));
-    expect((await seeker.api("POST", `/v1/jobs/${everyone.id}/apply`, {})).status).toBe(201);
+      app.sent.filter((m) => m.to === to && m.subject.startsWith("New applicant"));
+    expect((await seeker.api("POST", `/v1/jobs/${everyone.id}/apply`, APPLY)).status).toBe(201);
     expect(newApplicant(owner.email)).toHaveLength(1);
     expect(newApplicant(manager.email)).toHaveLength(1);
-    expect((await seeker.api("POST", `/v1/jobs/${picked.body.id}/apply`, {})).status).toBe(201);
+    expect((await seeker.api("POST", `/v1/jobs/${picked.body.id}/apply`, APPLY)).status).toBe(201);
     expect(newApplicant(owner.email)).toHaveLength(1);
     expect(newApplicant(manager.email)).toHaveLength(2);
     expect(newApplicant(manager.email)[1]?.text).toContain(`/employer/${owner.salonId}/jobs/`);
