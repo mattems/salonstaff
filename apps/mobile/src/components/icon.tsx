@@ -65,6 +65,8 @@ export const ICONS = {
   store: { ios: 'storefront', android: 'store' },
   swap: { ios: 'arrow.left.arrow.right', android: 'swap_horiz' },
   web: { ios: 'safari', android: 'open_in_browser' },
+  globe: { ios: 'globe', android: 'public' },
+  eyeSlash: { ios: 'eye.slash', android: 'visibility_off' },
 } as const satisfies Record<string, Exclude<SymbolName, string>>;
 
 export type IconName = keyof typeof ICONS;

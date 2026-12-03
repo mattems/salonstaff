@@ -3,7 +3,6 @@ import { File } from 'expo-file-system';
 import { type CaptureResult, VericheckCapture } from '@vericheck/react-native';
 import * as WebBrowser from 'expo-web-browser';
 import { useRouter } from 'expo-router';
-import { educationSchema } from '@salonstaff/shared';
 import { Fragment, useState } from 'react';
 import {
   Alert,
@@ -458,7 +457,6 @@ function QualificationStep({
   onUpdated: () => Promise<void>;
 }) {
   const router = useRouter();
-  const [adding, setAdding] = useState(false);
 
   return (
     <VerificationStep
@@ -492,24 +490,18 @@ function QualificationStep({
               ))}
               <RowDivider />
             </View>
-          ) : null}
-          {adding || education.length === 0 ? (
-            <AddQualification
-              existing={education}
-              onCancel={education.length ? () => setAdding(false) : undefined}
-              onUpdated={async () => {
-                setAdding(false);
-                await onUpdated();
-              }}
-            />
           ) : (
-            <Button
-              title="Add a qualification"
-              variant="ghost"
-              size="sm"
-              onPress={() => setAdding(true)}
-            />
+            <Text variant="small" color="textSecondary">
+              No qualifications on your profile yet.
+            </Text>
           )}
+          {/* Added and removed in one place, the profile; sent for checking here. */}
+          <Button
+            title={education.length ? 'Add or remove qualifications' : 'Add a qualification'}
+            variant="outline"
+            size="sm"
+            onPress={() => router.push('/profile/experience')}
+          />
         </View>
       )}
     </VerificationStep>
@@ -578,131 +570,6 @@ function QualificationRow({ entry, onUpdated }: { entry: Education; onUpdated: (
   );
 }
 
-/** A new qualification (an education entry) and its certificate, sent together. */
-function AddQualification({
-  existing,
-  onCancel,
-  onUpdated,
-}: {
-  existing: Education[];
-  onCancel?: () => void;
-  onUpdated: () => Promise<void>;
-}) {
-  const theme = useTheme();
-  const [title, setTitle] = useState('');
-  const [institution, setInstitution] = useState('');
-  const [year, setYear] = useState('');
-  const [file, setFile] = useState<PickedFile | null>(null);
-  const [errors, setErrors] = useState<{ title?: string; year?: string; file?: string }>({});
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  async function pick() {
-    setErrors((e) => ({ ...e, file: undefined }));
-    const picked = await pickCertificate();
-    if (!picked) return;
-    if ('tooBig' in picked) setErrors((e) => ({ ...e, file: TOO_BIG }));
-    else setFile(picked);
-  }
-
-  async function save() {
-    setError(null);
-    const next: typeof errors = {};
-    const parsed = educationSchema.safeParse({ qualification: title, institution, year });
-    if (!title.trim()) next.title = 'Add its name, e.g. Cert III in Hairdressing';
-    if (!parsed.success) {
-      for (const issue of parsed.error.issues) {
-        if (issue.path[0] === 'year') next.year ??= issue.message;
-      }
-    }
-    if (!file) next.file = 'Choose a PDF, JPG or PNG';
-    setErrors(next);
-    if (next.title || next.year || next.file || !file || !parsed.success) return;
-
-    setBusy(true);
-    try {
-      const before = new Set(existing.map((e) => e.id));
-      const profile = await api.addEducation(parsed.data);
-      const added = profile.education.find((e) => !before.has(e.id));
-      if (added) {
-        await api.uploadQualification({ blob: new File(file.uri), name: file.name }, added.id);
-      }
-      await onUpdated();
-    } catch (err) {
-      if (err instanceof ApiProblem && err.errors.length) {
-        setErrors({
-          title: err.field('qualification'),
-          year: err.field('year'),
-          file: err.field('file'),
-        });
-      }
-      setError(errorMessage(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <View style={styles.form}>
-      <TextField
-        label="Qualification or course"
-        value={title}
-        onChangeText={(t) => {
-          setTitle(t);
-          setErrors((e) => ({ ...e, title: undefined }));
-        }}
-        placeholder="e.g. Cert III in Hairdressing"
-        maxLength={120}
-        error={errors.title}
-      />
-      <View style={styles.row}>
-        <View style={styles.grow2}>
-          <TextField
-            label="Where (optional)"
-            value={institution}
-            onChangeText={setInstitution}
-            placeholder="TAFE NSW"
-            maxLength={120}
-          />
-        </View>
-        <View style={styles.flex}>
-          <TextField
-            label="Year"
-            value={year}
-            onChangeText={(v) => {
-              setYear(v.replace(/\D/g, ''));
-              setErrors((e) => ({ ...e, year: undefined }));
-            }}
-            keyboardType="number-pad"
-            maxLength={4}
-            error={errors.year}
-          />
-        </View>
-      </View>
-      <View
-        style={[
-          styles.file,
-          { borderColor: errors.file ? theme.danger : theme.border, backgroundColor: theme.surfaceMuted },
-        ]}>
-        <Icon name="upload" size={20} color={theme.textSecondary} />
-        <View style={styles.flex}>
-          <Text variant="smallStrong" numberOfLines={1}>
-            {file ? file.name : 'No certificate chosen'}
-          </Text>
-          <Text variant="caption" color={errors.file ? 'danger' : 'textMuted'}>
-            {errors.file ??
-              (file?.size ? `${(file.size / 1024 / 1024).toFixed(1)} MB` : 'PDF, JPG or PNG')}
-          </Text>
-        </View>
-        <Button title={file ? 'Change' : 'Choose'} size="sm" variant="outline" onPress={pick} />
-      </View>
-      <ErrorBanner message={error} />
-      <Button title="Add and send" onPress={save} loading={busy} />
-      {onCancel ? <Button title="Cancel" variant="ghost" size="sm" onPress={onCancel} /> : null}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { padding: Spacing.four, gap: Spacing.four, paddingBottom: Spacing.seven },
@@ -712,19 +579,8 @@ const styles = StyleSheet.create({
     padding: Spacing.four,
     borderRadius: Radius.lg,
   },
-  grow2: { flex: 2 },
-  row: { flexDirection: 'row', gap: Spacing.three },
   form: { gap: Spacing.three },
   rows: { marginHorizontal: -Spacing.four },
   entry: { gap: Spacing.two, paddingHorizontal: Spacing.four, paddingVertical: Spacing.three },
   entryRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  file: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.three,
-    padding: Spacing.three,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-  },
 });

@@ -5,6 +5,7 @@ import { Alert, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { profileSection } from '@/components/needs-profile';
+import type { IconName } from '@/components/icon';
 import { RadioList } from '@/components/radio-list';
 import { Screen } from '@/components/screen';
 import { SearchField } from '@/components/search-field';
@@ -19,6 +20,16 @@ import { siteUrl } from '@/lib/config';
 import { shareProfile } from '@/lib/share-profile';
 
 export default profileSection(SharingScreen);
+
+const VISIBILITY_ICONS: Record<ProfileVisibility, IconName> = {
+  public: 'globe',
+  salons: 'store',
+  hidden: 'eyeSlash',
+};
+const VISIBILITY_OPTIONS = PROFILE_VISIBILITY.map((option) => ({
+  ...option,
+  icon: VISIBILITY_ICONS[option.value],
+}));
 
 function SharingScreen() {
   const { data, error, loading, refreshing, reload, refresh, setData } = useRequest(
@@ -76,10 +87,7 @@ function Visibility({
       <Text variant="overline" color="textMuted">
         Who can see it
       </Text>
-      <RadioList options={PROFILE_VISIBILITY} value={value} onChange={choose} />
-      <Text variant="caption" color="textMuted">
-        Salons you apply to always see it.
-      </Text>
+      <RadioList options={VISIBILITY_OPTIONS} value={value} onChange={choose} />
       <ErrorBanner message={problem} />
     </View>
   );
@@ -212,8 +220,8 @@ function HiddenSalons({ salons, onChange }: { salons: HiddenSalon[]; onChange: (
         </Card>
       ) : null}
       <Text variant="caption" color="textMuted">
-        They can’t see or contact you unless you apply to them. Ones you blocked can’t even then.
-        {salons.length ? ' Swipe left to unhide (which unblocks too).' : ''}
+        They can’t see or contact you unless you apply to them.
+        {salons.length ? ' Swipe left to unhide.' : ''}
       </Text>
       <SearchField
         value={query}

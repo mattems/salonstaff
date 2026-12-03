@@ -4,14 +4,21 @@ import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { useFocusEffect, useRouter } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Platform, Share, StyleSheet, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  Linking,
+  Platform,
+  Pressable,
+  Share,
+  StyleSheet,
+  View,
+} from 'react-native';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Icon } from '@/components/icon';
-import { ListRow } from '@/components/list-row';
 import { Screen } from '@/components/screen';
 import { SegmentedControl } from '@/components/segmented-control';
 import { ErrorBanner } from '@/components/state-views';
@@ -29,10 +36,11 @@ import {
   setAppearance,
 } from '@/lib/appearance';
 import { useUser } from '@/lib/auth';
-import { API_URL, SITE_URL, siteUrl } from '@/lib/config';
+import { API_URL, SITE_URL } from '@/lib/config';
 import { useBiometricLock } from '@/lib/biometric-lock';
 import { useMode } from '@/lib/mode';
 import { pushAvailable, registerForPush } from '@/lib/push-notifications';
+import { openSitePage } from '@/lib/site-page';
 
 /**
  * Notifications, Face ID, light or dark, and which version this is (plus debug details in
@@ -314,22 +322,34 @@ function AboutCard() {
         About
       </Text>
       <Card style={styles.list}>
-        <ListRow
-          icon="applications"
-          title="Terms of use"
-          onPress={() => void WebBrowser.openBrowserAsync(siteUrl('/terms'))}
+        <LinkRow
+          label="Terms of use"
+          onPress={() => openSitePage('/terms')}
         />
         <RowDivider />
-        <ListRow
-          icon="lock"
-          title="Privacy policy"
-          onPress={() => void WebBrowser.openBrowserAsync(siteUrl('/privacy'))}
+        <LinkRow
+          label="Privacy policy"
+          onPress={() => openSitePage('/privacy')}
         />
       </Card>
       <Card>
         <Detail label="Version" value={build ? `${version} (${build})` : version} />
       </Card>
     </View>
+  );
+}
+
+/** A row that opens something, padded like the switch rows above it. */
+function LinkRow({ label, onPress }: { label: string; onPress: () => void }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="link"
+      style={({ pressed }) => [styles.toggle, pressed && { opacity: 0.6 }]}>
+      <Text style={styles.flex}>{label}</Text>
+      <Icon name="chevronRight" size={14} color={theme.textMuted} />
+    </Pressable>
   );
 }
 

@@ -1,7 +1,6 @@
 import { requestCodeSchema } from '@salonstaff/shared';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
 import {
   Keyboard,
@@ -26,7 +25,7 @@ import { Radius, Spacing } from '@/constants/theme';
 import { useIsDark, useTheme } from '@/hooks/use-theme';
 import { errorMessage, type OAuthProvider } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { siteUrl } from '@/lib/config';
+import { openSitePage } from '@/lib/site-page';
 import {
   isAppleAvailable,
   isGoogleConfigured,
@@ -198,14 +197,14 @@ export default function SignInScreen() {
                 <Text
                   variant="caption"
                   color="brand"
-                  onPress={() => void WebBrowser.openBrowserAsync(siteUrl('/terms'))}>
+                  onPress={() => openSitePage('/terms')}>
                   Terms of use
                 </Text>{' '}
                 and{' '}
                 <Text
                   variant="caption"
                   color="brand"
-                  onPress={() => void WebBrowser.openBrowserAsync(siteUrl('/privacy'))}>
+                  onPress={() => openSitePage('/privacy')}>
                   Privacy policy
                 </Text>
               </Text>
