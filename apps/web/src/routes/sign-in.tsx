@@ -8,7 +8,7 @@ import { Button } from "@salonstaff/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@salonstaff/ui/components/card";
 import { Separator } from "@salonstaff/ui/components/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@salonstaff/ui/components/tabs";
-import { createFileRoute, redirect, useNavigate, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, useNavigate, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
 import {
@@ -103,6 +103,17 @@ function SignIn() {
             </TabsContent>
           </Tabs>
           {local && <DevLogin />}
+          <p className="text-center text-muted-foreground text-xs">
+            By signing in you agree to our{" "}
+            <Link to="/terms" className="underline">
+              terms of use
+            </Link>{" "}
+            and{" "}
+            <Link to="/privacy" className="underline">
+              privacy policy
+            </Link>
+            .
+          </p>
         </CardContent>
       </Card>
     </Page>

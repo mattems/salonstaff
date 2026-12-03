@@ -42,6 +42,7 @@ import {
   ExternalLink,
   FileCheck,
   FileUp,
+  Flag,
   Hand,
   KeyRound,
   LayoutDashboard,
@@ -74,6 +75,7 @@ interface NavItem {
     | "/"
     | "/checks"
     | "/claims"
+    | "/reports"
     | "/users"
     | "/salons"
     | "/jobs"
@@ -115,6 +117,13 @@ const NAV: { label: string; items: NavItem[] }[] = [
         needs: "claims:review",
         count: "pending_claims",
       },
+      {
+        to: "/reports",
+        label: "Reports",
+        icon: Flag,
+        needs: "reports:review",
+        count: "open_reports",
+      },
     ],
   },
   {
@@ -139,6 +148,7 @@ const TITLES: Record<string, string> = {
   "": "Overview",
   checks: "Checks",
   claims: "Claims",
+  reports: "Reports",
   users: "People",
   salons: "Salons",
   jobs: "Jobs",

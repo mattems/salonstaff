@@ -530,3 +530,28 @@ export const CONTACT_LIMITS = {
   /** Headlines and abouts a job seeker can have written with AI a day: each one costs (D-26). */
   aboutDraftsPerDay: 10,
 } as const;
+
+/**
+ * Why a job seeker reports a salon's messages to staff (D-28). Staff see the label; the job seeker
+ * picks from these, with their own words for `other`.
+ */
+export const REPORT_REASONS = [
+  { value: "spam", label: "Spam or advertising" },
+  { value: "scam", label: "A scam, or asking for money or personal details" },
+  { value: "harassment", label: "Harassment or inappropriate messages" },
+  { value: "discrimination", label: "Discrimination" },
+  { value: "not_a_job", label: "Not a real job or salon" },
+  { value: "other", label: "Something else" },
+] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number]["value"];
+export const REPORT_REASON_VALUES = REPORT_REASONS.map((r) => r.value) as [
+  ReportReason,
+  ...ReportReason[],
+];
+
+/** What staff decided about a report: they acted on it (warned, suspended…) or it needed nothing. */
+export const REPORT_OUTCOMES = ["actioned", "dismissed"] as const;
+export type ReportOutcome = (typeof REPORT_OUTCOMES)[number];
+
+/** Reports one job seeker may send in a day (D-28), so the queue can't be flooded. */
+export const REPORTS_PER_DAY = 10;

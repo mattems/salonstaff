@@ -5,7 +5,7 @@ import type { ColorValue, StyleProp, ViewStyle } from 'react-native';
 type SymbolName = ComponentProps<typeof SymbolView>['name'];
 
 /** One name per concept, mapped to SF Symbols (iOS) and Material Symbols (Android). */
-const ICONS = {
+export const ICONS = {
   jobs: { ios: 'briefcase', android: 'work' },
   jobsFill: { ios: 'briefcase.fill', android: 'work' },
   saved: { ios: 'bookmark', android: 'bookmark_border' },
@@ -51,6 +51,7 @@ const ICONS = {
   phone: { ios: 'phone', android: 'call' },
   inbox: { ios: 'tray', android: 'inbox' },
   share: { ios: 'square.and.arrow.up', android: 'share' },
+  more: { ios: 'ellipsis.circle', android: 'more_vert' },
   eye: { ios: 'eye', android: 'visibility' },
   chat: { ios: 'bubble.left', android: 'chat' },
   lock: { ios: 'lock', android: 'lock' },

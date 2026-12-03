@@ -18,6 +18,9 @@ expo-env.d.ts
 *.key
 *.mobileprovision
 
+# Firebase's Android config (docs/runbooks/play-store.md)
+google-services.json
+
 # Metro
 .metro-health-check*
 

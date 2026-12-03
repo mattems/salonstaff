@@ -47,6 +47,11 @@ function Privacy() {
           name, contact details, pay or work rights. We don’t keep the draft unless you save it, and
           Anthropic doesn’t use it to train its models. Nothing is sent unless you press the button.
         </p>
+        <p>
+          <strong>Reporting a salon.</strong> If you report a salon’s messages, our team sees a copy
+          of your last 20 messages with that salon, kept with the report so we can look into it. The
+          salon isn’t told who reported it.
+        </p>
       </div>
     </Page>
   );

@@ -17,6 +17,8 @@ export const STAFF_PERMISSIONS = [
   "jobs:moderate",
   "checks:review",
   "claims:review",
+  // Job seekers' reports of salons' messages (D-28).
+  "reports:review",
   "directory:import",
   "audit:read",
   "staff:manage",
@@ -40,6 +42,7 @@ export const STAFF_ROLE_PERMISSIONS: Record<StaffRole, ReadonlySet<StaffPermissi
     "jobs:moderate",
     "checks:review",
     "claims:review",
+    "reports:review",
     "directory:import",
   ]),
   readonly: new Set(READ),

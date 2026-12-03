@@ -1414,8 +1414,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Salons you've hidden your profile from
-         * @description They can't see or contact you, wherever your profile is visible, unless you apply to one of their jobs.
+         * Salons you've hidden your profile from, or blocked
+         * @description They can't see or contact you, wherever your profile is visible, unless you apply to one of their jobs. Ones you blocked can't contact you even then.
          */
         get: {
             parameters: {
@@ -1527,7 +1527,7 @@ export interface paths {
         post?: never;
         /**
          * Stop hiding your profile from a salon
-         * @description Your profile shows to them again, as your visibility allows.
+         * @description Your profile shows to them again, as your visibility allows. If you'd blocked it, that's undone too.
          */
         delete: {
             parameters: {
@@ -1547,6 +1547,126 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["HiddenFromSalon"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Not allowed for this account */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/blocked-salons/{salonId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Block a salon
+         * @description It can't see your profile, message you or see your number, even if you applied to it (D-28). It sees only the applications you sent. Blocking twice is fine. To report its messages too, use POST /v1/me/conversations/{id}/report.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    salonId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Blocked */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BlockedSalon"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Not allowed for this account */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * Unblock a salon
+         * @description It can message you again if you applied to it. Your profile stays hidden from it until you show it again with DELETE /v1/me/hidden-salons/{salonId}.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    salonId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Unblocked */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BlockedSalon"];
                     };
                 };
                 /** @description Not signed in */
@@ -5473,6 +5593,96 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/conversations/{id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report a salon's messages
+         * @description Sends the report to Salon Staff's staff with a copy of the conversation's last 20 messages (D-28), and blocks the salon unless `block` is false. 10 reports a day.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReportSalon"];
+                };
+            };
+            responses: {
+                /** @description Reported */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SalonReported"];
+                    };
+                };
+                /** @description The request is not valid */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Not allowed for this account */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Too many reports today */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/applications/{id}": {
         parameters: {
             query?: never;
@@ -7905,9 +8115,14 @@ export interface components {
              * @enum {string}
              */
             state: "NSW" | "VIC" | "QLD" | "WA" | "SA" | "TAS" | "ACT" | "NT";
+            /** @description You also blocked it (D-28): no messages or number, even if you applied. Showing your profile to it again unblocks it too. */
+            blocked: boolean;
         };
         HiddenFromSalon: {
             hidden: boolean;
+        };
+        BlockedSalon: {
+            blocked: boolean;
         };
         MyEndorsements: {
             items: components["schemas"]["MyEndorsement"][];
@@ -8011,7 +8226,7 @@ export interface components {
         PushDeviceRegistered: {
             /** @enum {boolean} */
             registered: true;
-            /** @description Whether pushes actually reach phones. `false` when the API can't send them (locally, without an APNs key): watch for news another way, such as checking `GET /v1/me` now and then. */
+            /** @description Whether pushes actually reach this phone. `false` when the API can't send them to its kind of phone (locally, without an APNs or FCM key): watch for news another way, such as checking `GET /v1/me` now and then. */
             delivered: boolean;
         };
         PushDevice: {
@@ -8024,6 +8239,11 @@ export interface components {
              * @default false
              */
             sandbox: boolean;
+        } | {
+            /** @enum {string} */
+            platform: "android";
+            /** @description The phone's FCM registration token. */
+            token: string;
         };
         /**
          * @example {
@@ -8607,6 +8827,8 @@ export interface components {
             unreadMessages: number;
             /** @description You hid your profile from this salon (D-13). */
             hidden: boolean;
+            /** @description You blocked this salon (D-28): it can't message you or see your number, and you can't write to it. */
+            blocked: boolean;
         };
         MyConversationThread: components["schemas"]["MyConversation"] & {
             /** @description Your applications to this salon, newest first. */
@@ -8616,6 +8838,29 @@ export interface components {
             canSend: boolean;
             /** @description Why not, when you can't (the salon hasn't written yet, they don't take messages). */
             sendHint: string | null;
+        };
+        SalonReported: {
+            /** @example rpt_01k6q2x8h4f7tbn3m9vz5cdr0e */
+            id: string;
+            /** @description Whether the salon is now blocked. */
+            blocked: boolean;
+        };
+        ReportSalon: {
+            /**
+             * @description Why, from REPORT_REASONS: spam, scam, harassment, discrimination, not_a_job or other.
+             * @enum {string}
+             */
+            reason: "spam" | "scam" | "harassment" | "discrimination" | "not_a_job" | "other";
+            /**
+             * @description What happened, in your words. Needed for `other`.
+             * @default
+             */
+            note: string;
+            /**
+             * @description Also block the salon: it can't message you or see your number, even if you applied. Default true.
+             * @default true
+             */
+            block: boolean;
         };
         MyApplicationDetail: components["schemas"]["MyApplication"] & {
             /** @description Your conversation with this salon (GET /v1/me/conversations/{id}), once they've written. `unreadMessages` counts its messages you haven't read. */

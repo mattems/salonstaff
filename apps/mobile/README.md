@@ -83,6 +83,12 @@ Sign in with the demo job seeker, or an email code from Mailpit on the Mac (http
 | Your phone | set for you by `bun run phone` (below) |
 | Release build | `https://api.salonstaff.com.au` (default when not in development) |
 
+**Android 17 and later** ask a development build for "nearby devices" on first launch: that's local
+network access, which `10.0.2.2` needs. Allow it. If you said no, sign-in spins forever (the
+requests are silently dropped); grant it again with
+`adb shell pm grant au.com.salonstaff.app android.permission.ACCESS_LOCAL_NETWORK`. Release builds
+don't ask: production is on the internet.
+
 `EXPO_PUBLIC_SITE_URL` is the website, for share links and salon pages: `http://localhost:5300`
 in development (`10.0.2.2` on Android), `https://salonstaff.com.au` in release builds.
 
@@ -140,11 +146,13 @@ npx expo export --platform ios --output-dir /tmp/salonstaff-export   # bundle sm
 
 ## Build & release
 
-Releases are built on your Mac with Xcode, not on EAS. To put the iOS app on TestFlight, follow
-[docs/runbooks/testflight.md](../../docs/runbooks/testflight.md):
+Releases are built on your Mac, not on EAS. To put the iOS app on TestFlight, follow
+[docs/runbooks/testflight.md](../../docs/runbooks/testflight.md); for Google Play,
+[docs/runbooks/play-store.md](../../docs/runbooks/play-store.md):
 
 ```bash
-npm run testflight
+npm run testflight   # iOS, with Xcode
+npm run play         # Android, with Gradle (-- --apk for an installable APK)
 ```
 
 Bundle identifier / package: `au.com.salonstaff.app`. Deep-link scheme: `salonstaff`.

@@ -6,10 +6,14 @@ import { uuidv7 } from "@salonstaff/shared";
 import { and, eq, ne } from "drizzle-orm";
 import { type Actor, recordAudit } from "./audit";
 import type { Db } from "./index";
-import { pushDevices } from "./schema";
+import { type PushPlatform, pushDevices } from "./schema";
+
+export type { PushPlatform };
 
 export interface PushDevice {
+  platform: PushPlatform;
   token: string;
+  /** Apple's sandbox (an iOS development build). Always false on Android. */
   sandbox: boolean;
 }
 
@@ -20,7 +24,7 @@ export function myPushDevice(db: Db, userId: string, sessionId: string) {
      * Records this session's phone (again on every launch: tokens can change). A token another
      * session had moves to this one: it's the same phone, now signed in here.
      */
-    async register(device: PushDevice & { platform: "ios" }, actor: Actor): Promise<void> {
+    async register(device: PushDevice, actor: Actor): Promise<void> {
       await db.transaction(async (tx) => {
         await tx
           .delete(pushDevices)
@@ -32,7 +36,12 @@ export function myPushDevice(db: Db, userId: string, sessionId: string) {
         if (before) {
           await tx
             .update(pushDevices)
-            .set({ token: device.token, sandbox: device.sandbox, updatedAt: new Date() })
+            .set({
+              platform: device.platform,
+              token: device.token,
+              sandbox: device.sandbox,
+              updatedAt: new Date(),
+            })
             .where(eq(pushDevices.sessionId, sessionId));
         } else {
           await tx.insert(pushDevices).values({
@@ -79,12 +88,16 @@ export function pushDevicesOf(db: Db) {
   return {
     async forUser(userId: string): Promise<PushDevice[]> {
       return db
-        .select({ token: pushDevices.token, sandbox: pushDevices.sandbox })
+        .select({
+          platform: pushDevices.platform,
+          token: pushDevices.token,
+          sandbox: pushDevices.sandbox,
+        })
         .from(pushDevices)
         .where(eq(pushDevices.userId, userId));
     },
 
-    /** Apple said the token is no longer valid (the app was deleted, or notifications turned off). */
+    /** Apple or Firebase said the token is no longer valid (the app was deleted, say). */
     async forget(token: string): Promise<void> {
       await db.delete(pushDevices).where(eq(pushDevices.token, token));
     },

@@ -50,10 +50,23 @@ Short rules per area. `CLAUDE.md` has the ones that apply everywhere.
 - Public pages are server-rendered with canonical tags, titles, descriptions and JSON-LD (D-07).
 - Links to public pages come from `packages/shared/src/urls.ts`.
 
+## Mobile app (`apps/mobile`)
+- It ships on iOS and Android: check a new screen on both (`npx expo run:android` on the emulator).
+- Header buttons: `HeaderTextButton` for words (Save, Cancel), `useToolbarIcon` for a `Stack.Toolbar`
+  icon (`components/header-items.tsx`). On Android `Stack.Toolbar` draws only image icons, so a bare SF
+  Symbol name or label shows nothing there.
+- Icons by concept from `components/icon.tsx` (SF Symbol and Material Symbol), never a bare SF name.
+- Switches are `components/switch.tsx`, never React Native's own: it colours Android's thumb and track
+  so they show on a card in light and dark.
+- Native config changes go in `app.json`, `app.config.js` or `plugins/`, never in the generated
+  `ios/` or `android/` (D-14).
+
 ## Job seeker profiles (D-13)
 - Who may see or contact a profile is `salonAccessTo` in `packages/shared/src/rules.ts`; contact caps are
   `CONTACT_LIMITS`. Salons get `contact: { message, phone }`, never an address or number in a profile:
   messages go through us (reply-to the sender) and the number is revealed by request, both recorded.
+- A salon the job seeker blocked (D-28, `seeker_hidden_salons.blocked_at`) sees only their applications:
+  `salonAccessTo` gives it no messages and no number. Showing the profile to it again unblocks it.
 - Share pages and anything they return leave out the surname, postcode, work rights, pay and contact details.
 - The number salons see is the account's verified mobile. `seeker_profiles.phone`, `pay_expectation`
   and `qualifications` are deprecated: never read or write them.

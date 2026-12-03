@@ -1,6 +1,7 @@
 import * as Application from 'expo-application';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Notifications from 'expo-notifications';
+import { AndroidImportance } from 'expo-notifications';
 import type { Href } from 'expo-router';
 import { Platform } from 'react-native';
 
@@ -9,11 +10,17 @@ import { SITE_URL } from '@/lib/config';
 import { tokenStore } from '@/lib/token-store';
 
 /**
- * Pushes come straight from Apple to this app (D-15), so they need a development or release build:
- * Expo Go is a different app, with its own token.
+ * Pushes come straight from Apple, or on Android from Firebase Cloud Messaging, to this app (D-15),
+ * so they need a development or release build: Expo Go is a different app, with its own token.
  */
 export const pushAvailable =
-  Platform.OS === 'ios' && Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
+  Constants.executionEnvironment !== ExecutionEnvironment.StoreClient &&
+  (Platform.OS === 'ios' ||
+    // Android needs Firebase's config in the build (google-services.json, app.config.js).
+    (Platform.OS === 'android' && !!Constants.expoConfig?.android?.googleServicesFile));
+
+/** The Android channel the API sends to (`ANDROID_CHANNEL` in the API's lib/push.ts). */
+const ANDROID_CHANNEL = 'default';
 
 /** Set when they say "Not now" to notifications while setting up (D-24). */
 const LATER_KEY = 'salonstaff.push-later';
@@ -31,21 +38,37 @@ if (pushAvailable) {
 }
 
 /**
- * Asks once (iOS only ever shows its prompt the first time), then sends this phone's token to the
+ * Asks once (the phone only shows its prompt once or twice), then sends this phone's token to the
  * API. Run on every launch while signed in: the token can change. Signing out stops the pushes,
  * since the API ties the phone to the session.
  *
  * Returns whether pushes will reach this phone: allowed here, and the API can send them (locally,
- * without an APNs key, it can't).
+ * without an APNs or Firebase key, it can't: they go to Mailpit).
  */
 export async function registerForPush({ ask = true }: { ask?: boolean } = {}): Promise<boolean> {
   if (!pushAvailable) return false;
+  if (Platform.OS === 'android') {
+    // Android 13 and later only show the permission prompt once the app has a channel.
+    await Notifications.setNotificationChannelAsync(ANDROID_CHANNEL, {
+      name: 'Messages and updates',
+      importance: AndroidImportance.HIGH,
+    });
+  }
   let permission = await Notifications.getPermissionsAsync();
   if (!permission.granted && permission.canAskAgain && ask) {
     permission = await Notifications.requestPermissionsAsync();
     await tokenStore.remove(LATER_KEY).catch(() => {});
   }
   if (!permission.granted) return false;
+  if (Platform.OS === 'android') {
+    const token = await Notifications.getDevicePushTokenAsync().catch(() => null);
+    if (!token) return false;
+    const { delivered } = await api.registerPushDevice({
+      platform: 'android',
+      token: String(token.data),
+    });
+    return delivered;
+  }
   const { data: token } = await Notifications.getDevicePushTokenAsync();
   // Development builds (and the simulator, which says null) use Apple's sandbox.
   const environment = await Application.getIosPushNotificationServiceEnvironmentAsync().catch(
@@ -69,7 +92,7 @@ export async function pushWanted(): Promise<boolean> {
   return !(await tokenStore.get(LATER_KEY).catch(() => null));
 }
 
-/** Whether this phone still allows notifications (someone can turn them off in iOS Settings). */
+/** Whether this phone still allows notifications (someone can turn them off in the phone's settings). */
 export async function pushesAllowed(): Promise<boolean> {
   if (!pushAvailable) return false;
   return (await Notifications.getPermissionsAsync()).granted;

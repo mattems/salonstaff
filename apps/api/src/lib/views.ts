@@ -452,6 +452,7 @@ const SEND_HINTS: Record<MessageBlocker, string> = {
     "You can reply once the salon writes to you. If you applied, your cover note is with them already.",
   not_taking_messages:
     "They don't take messages from salons they haven't applied to. Call them instead, if their profile shows a number.",
+  blocked_salon: "You blocked this salon. Unblock it to write to them again.",
 };
 
 export const sendStateJson = (blocker: MessageBlocker | null) => ({
@@ -474,6 +475,7 @@ export const myConversationJson = (env: Env, row: SeekerConversationSummary) => 
   lastMessageAt: row.lastMessageAt.toISOString(),
   unreadMessages: row.unread,
   hidden: row.hidden,
+  blocked: row.blocked,
 });
 
 const salonRefJson = (salon: { id: string; name: string }) => ({

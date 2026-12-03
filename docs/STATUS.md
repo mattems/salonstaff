@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-02_
+_Last updated: 2026-12-03_
 
 ## Where things stand
 
@@ -91,6 +91,33 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   bundle that doesn't point at the production API, and uploads; the build number is the UTC time.
   docs/runbooks/testflight.md. Production now sets `APPLE_BUNDLE_ID` for the app's Apple tokens. Not signed
   or uploaded yet: it needs Matt's Apple account in Xcode and the first deploy.
+- Android build ready for Google Play (D-14), the same way: `apps/mobile/scripts/play.sh` (`npm run play`)
+  prebuilds, builds an app bundle with Gradle signed with the upload key from Matt's own
+  `~/.gradle/gradle.properties` (`plugins/android-release-signing.js`), and refuses a bundle that doesn't
+  point at production; `-- --apk` builds an installable APK. The version code is the UTC time.
+  `app.json` blocks the overlay, storage-write and microphone permissions. docs/runbooks/play-store.md.
+  Not signed or uploaded yet: it needs Matt's Play account and upload key. A release APK built with it
+  runs on the Android 17 emulator: the welcome video, "What brings you", the mobile number screen and the
+  back button work. A development build against the local API (2026-12-03), as the demo job seeker:
+  Jobs (filters, search, the Saved jobs button), a job (save and unsave), Apply (Cancel), the Inbox and a
+  conversation's menu (View salon, Hide, Block, Report), Report (Cancel, Send enabled by a reason, the
+  discard prompt), Profile, View profile (Share), Basics (Save enabled by a change) and Settings all
+  work. Not yet on Android: sending a report or an application, photo upload, the ID check's camera
+  screens, Google sign-in, and real pushes (no Firebase project yet). All four bottom tabs are
+  labelled on Android (it labelled only the selected one). Switches were near invisible on Android in
+  dark mode (a thumb in the card's colour); `components/switch.tsx` gives them a brand thumb when on and a
+  grey one when off, checked in light and dark.
+- Header buttons on Android: `Stack.Toolbar` there draws only image icons, so Save/Cancel/Send, the
+  bookmark and share buttons and the conversation's menu (Report, Block) showed nothing.
+  `components/header-items.tsx` fixes it: `HeaderTextButton` (the toolbar on iOS, a plain header button
+  on Android; `FormToolbar` uses it) and `useToolbarIcon` (the SF Symbol on iOS, the Material Symbol as
+  an image on Android). Use them for any new header button.
+- Android pushes (D-15) through Firebase Cloud Messaging's HTTP v1 API, sent by the API itself with a
+  service account (`FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, `FCM_PRIVATE_KEY`). `PUT /v1/me/push-device`
+  takes `{ platform: "android", token }`; each phone gets pushes from its own service, and locally a
+  service without its key goes to Mailpit. The app offers notifications on Android only when the build
+  has `google-services.json` (git ignores it), and makes the `default` channel first. Not tried against
+  Firebase yet: needs Matt's Firebase project.
 - Push notifications (D-15): the API sends the notices it emails as pushes too, straight to Apple (APNs key
   and JWT, no Expo push service); locally to Mailpit as `push+<userId>@local.test`. `push_devices` (migration
   0008) has one row per signed-in app session (`PUT`/`DELETE /v1/me/push-device`), deleted with the session.
@@ -298,6 +325,14 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   locally, the mock page in the browser as before. `metro.config.js` resolves the SDK's imports from
   the app's own node_modules (one React). Needs a development build. Development builds ask for the
   test outcome. Not yet tried on a phone.
+  - 2026-12-02: the capture screens' requests have a time limit (20s, 90s for photos), so an
+    unreachable Vericheck shows its error page (Try again, close) instead of a spinner forever. A
+    pending check offers "Start again". `bun run phone` / `ios:device` set the capture address from
+    the Mac's current one (a fixed one in `.env.local` went stale and caused the hang). Their
+    forwarder now passes a WebSocket's subprotocol on, so the site over the network (:8892) no
+    longer reloads itself endlessly (Vite's `vite-hmr` socket kept failing).
+- The website no longer asks the API who's signed in when a page request has no session cookie
+  (`apps/web/src/lib/session.ts`), so signed-out page views don't log a `GET /v1/me` 401 each.
 - Admin Checks queue is a table (person, check, what they sent, ID check, sent, status). A row opens
   a review panel: what they sent and the document, the person (contact, suburb, declared work rights,
   work, bans and open flags) and all their checks with status and verification ID, then Approve (one
@@ -331,6 +366,26 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   code to that number instead of the one asked for, so claims on real listings and sign-ups with
   made-up numbers can be tried on a phone. Texts start "[Local test, for +61…]" and calls say who
   they were for. Ignored deployed. Not yet tried against Twilio (tests fake it).
+- App Review and safety (D-28; migration 0018):
+  - **App Review's account:** with `APP_REVIEW_EMAIL` and `APP_REVIEW_CODE` set, that address signs in
+    with that six-digit code and nothing is emailed. Unset, no such account. docs/runbooks/testflight.md.
+  - **Blocking a salon:** from a conversation's menu (app and website). It's hidden from too, and
+    can't message the job seeker or see their number even after an application. The hidden-salons
+    lists say which are blocked.
+  - **Reporting a salon's messages:** from the same menu, with a reason; blocks it unless unticked.
+    Keeps a copy of the last 20 messages. 10 a day.
+  - **Admin:** a Reports queue (`reports:review`), counted in the menu and on the Overview. Staff
+    record "acted on" or "no action" with a note; acting on the salon is from its own page.
+  - **Not tried:** in a browser or the app (API tests cover it). The privacy page mentions reports.
+
+### Launch
+- Terms of use at `/terms` (2026-12-03): a plain-English draft for a lawyer to review, like the privacy
+  page. It covers accounts (16 and over), no tolerance for objectionable content, reporting and
+  blocking (reports looked at within 24 hours), job seekers' and salons' duties, what badges mean, what
+  people post, that Salon Staff isn't the employer, and the Australian Consumer Law. Linked from the
+  site's footer and sign-in, the app's sign-up line and Settings → About (with the privacy policy).
+Job seekers first, in the app (iOS, and Android if Matt sets up Play): docs/launch-checklist.md (decisions, what App Review needs, keys and
+deploy, testing on a phone, growth).
 
 ### Known issues
 - Security audit (2026-11-27): 34 findings in docs/security-audit.md. Most are fixed (its "Where it stands" lists them; migrations 0012 and 0013); what's left needs Matt's decision, a setting in Stripe, Twilio or R2, or is listed there as not done.
@@ -368,12 +423,12 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   `applications.last_message_at`/`salon_read_at`/`seeker_read_at` and `profile_contacts.message`/`read_at`
   (copied into conversations by migration 0011, D-19).
 - Salons searching and browsing job seeker profiles (by role, place, pay, availability): next, maybe a
-  Salon Plan feature (D-13). Reporting spam messages to staff.
+  Salon Plan feature (D-13). Salons reporting job seekers (job seekers can report salons, D-28).
 - Nothing runs on GitHub while developing locally: CI only runs when a deploy calls it (none yet). Run
   `bun run ci` before merging. To check pull requests on GitHub again, add `pull_request:` to `.github/workflows/ci.yml`.
 - Directory pages don't yet credit the directory's data sources (Overture, ABS, ABR); needed before importing
   the built CSVs in production (tools/directory/README.md).
 - No Cloudflare account, PlanetScale database or deploy yet (docs/runbooks/first-deploy.md).
-- Google, Apple, APNs, Twilio, Stripe and Resend keys (Matt sets them).
-- Mobile app: not tried on Android or a physical device; Google/Apple sign-in and connecting them not tried
+- Google, Apple, APNs, Firebase, Twilio, Stripe and Resend keys, and the Play upload key (Matt sets them).
+- Mobile app: not tried on a physical Android phone or iPhone; Google/Apple sign-in and connecting them not tried
   (needs keys and a development build). No post image for Instagram/TikTok (the website draws it).

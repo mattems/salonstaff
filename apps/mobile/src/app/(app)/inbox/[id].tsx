@@ -6,6 +6,7 @@ import { Alert, Pressable, StyleSheet } from 'react-native';
 
 import { Card } from '@/components/card';
 import { Chat } from '@/components/chat';
+import { useToolbarIcon } from '@/components/header-items';
 import { Icon } from '@/components/icon';
 import { Pill } from '@/components/pill';
 import { ErrorView, LoadingView } from '@/components/state-views';
@@ -26,6 +27,8 @@ import { STATUS_TONES } from '@/lib/status';
 export default function ConversationScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { refresh: refreshMe } = useAuth();
+  const router = useRouter();
+  const moreIcon = useToolbarIcon('more');
   const [hiding, setHiding] = useState(false);
   const { data, error, loading, reload, setData } = useRequest(() => api.conversation(id), {
     key: id,
@@ -67,11 +70,48 @@ export default function ConversationScreen() {
     );
   }
 
+  function block() {
+    Alert.alert(
+      `Block ${salon.name}?`,
+      'They won’t be able to see your profile, message you or see your number, even if you applied. You won’t be able to message them either.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Block',
+          style: 'destructive',
+          onPress: async () => {
+            setHiding(true);
+            try {
+              await api.blockSalon(salon.id);
+              await reload();
+            } catch (err) {
+              Alert.alert('Couldn’t block them', errorMessage(err));
+            } finally {
+              setHiding(false);
+            }
+          },
+        },
+      ],
+    );
+  }
+
+  async function unblock() {
+    setHiding(true);
+    try {
+      await api.unblockSalon(salon.id);
+      await reload();
+    } catch (err) {
+      Alert.alert('Couldn’t unblock them', errorMessage(err));
+    } finally {
+      setHiding(false);
+    }
+  }
+
   return (
     <>
       <Stack.Screen options={{ title: salon.name }} />
       <Stack.Toolbar placement="right">
-        <Stack.Toolbar.Menu icon="ellipsis.circle" accessibilityLabel="More">
+        <Stack.Toolbar.Menu icon={moreIcon} accessibilityLabel="More">
           <Stack.Toolbar.MenuAction
             onPress={() => void WebBrowser.openBrowserAsync(siteUrl(salon.path))}>
             View salon
@@ -82,6 +122,22 @@ export default function ConversationScreen() {
             subtitle={data.hidden ? 'Hidden' : undefined}
             onPress={hide}>
             {`Hide from ${salon.name}`}
+          </Stack.Toolbar.MenuAction>
+          <Stack.Toolbar.MenuAction
+            destructive={!data.blocked}
+            disabled={hiding}
+            onPress={data.blocked ? () => void unblock() : block}>
+            {data.blocked ? `Unblock ${salon.name}` : `Block ${salon.name}`}
+          </Stack.Toolbar.MenuAction>
+          <Stack.Toolbar.MenuAction
+            destructive
+            onPress={() =>
+              router.push({
+                pathname: '/inbox/report',
+                params: { id, name: salon.name, blocked: data.blocked ? '1' : '0' },
+              })
+            }>
+            Report
           </Stack.Toolbar.MenuAction>
         </Stack.Toolbar.Menu>
       </Stack.Toolbar>

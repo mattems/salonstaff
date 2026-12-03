@@ -10,6 +10,8 @@ import {
   contactLimitReached,
   type MessageBlocker,
   messageBlockerOf,
+  REPORTS_PER_DAY,
+  type ReportReason,
   SALON_APPLICATION_STATUS_VALUES,
   type SalonApplicationStatus,
 } from "@salonstaff/shared";
@@ -44,8 +46,10 @@ import {
 import {
   applications,
   conversationMessages,
+  conversationReports,
   conversations,
   jobs,
+  type ReportedMessage,
   salonMembers,
   salons,
   seekerChecks,
@@ -156,6 +160,11 @@ const BLOCKED: Record<MessageBlocker, () => ApiError> = {
     new ApiError("conflict", {
       detail: "This person doesn't take messages",
       hint: "Call them instead, if their profile shows a number.",
+    }),
+  blocked_salon: () =>
+    new ApiError("conflict", {
+      detail: "You blocked this salon",
+      hint: "Unblock it with DELETE /v1/me/blocked-salons/{salonId} to write to them again.",
     }),
 };
 
@@ -705,6 +714,8 @@ export interface SeekerConversationSummary {
   unread: number;
   /** They hid their profile from this salon (D-13). */
   hidden: boolean;
+  /** They blocked this salon (D-28): it can't message them, and they can't write to it. */
+  blocked: boolean;
 }
 
 export interface SeekerThread extends SeekerConversationSummary {
@@ -731,6 +742,7 @@ export function seekerConversations(db: Db, userId: string) {
         salon: salons,
         unread: unreadIn("salon"),
         hidden: seekerHiddenSalons.salonId,
+        blockedAt: seekerHiddenSalons.blockedAt,
       })
       .from(conversations)
       .innerJoin(salons, eq(salons.id, conversations.salonId))
@@ -755,6 +767,7 @@ export function seekerConversations(db: Db, userId: string) {
       lastMessageAt: r.conversation.lastMessageAt,
       unread: r.unread,
       hidden: r.hidden !== null,
+      blocked: r.blockedAt !== null,
     }));
   };
 
@@ -769,11 +782,12 @@ export function seekerConversations(db: Db, userId: string) {
     return row;
   }
 
-  const blockerFor = async (tx: Executor, salon: Salon, conversationId: string | null) =>
+  const blockerFor = async (tx: Executor, row: SeekerConversationSummary) =>
     messageBlockerOf({
       side: "seeker",
-      salonActive: salon.status === "active",
-      salonHasWritten: conversationId ? await salonHasWritten(tx, conversationId) : false,
+      salonActive: row.salon.status === "active",
+      salonHasWritten: await salonHasWritten(tx, row.conversationId),
+      blockedSalon: row.blocked,
     });
 
   const markRead = (conversationId: string) =>
@@ -786,6 +800,9 @@ export function seekerConversations(db: Db, userId: string) {
     /** Their conversations with salons, latest first. */
     list: () => summaries(sql`true`),
 
+    /** One conversation's summary, without opening it (nothing is marked read). */
+    summary: own,
+
     /** One conversation. Opening it marks the salon's messages read. */
     async thread(conversationId: string): Promise<SeekerThread> {
       const row = await own(conversationId);
@@ -793,7 +810,7 @@ export function seekerConversations(db: Db, userId: string) {
       const [messages, applied, blocker] = await Promise.all([
         messagesOf(db, conversationId),
         applicationsBetween(db, row.salon.id, userId, "seeker"),
-        blockerFor(db, row.salon, conversationId),
+        blockerFor(db, row),
       ]);
       return { ...row, unread: 0, applications: applied, messages, blocker };
     },
@@ -844,7 +861,7 @@ export function seekerConversations(db: Db, userId: string) {
           .from(conversations)
           .where(eq(conversations.id, conversationId))
           .for("update");
-        const blocker = await blockerFor(tx, row.salon, conversationId);
+        const blocker = await blockerFor(tx, row);
         if (blocker) throw BLOCKED[blocker]();
         let applicationId = await aboutApplication(
           tx,
@@ -917,7 +934,114 @@ export function seekerConversations(db: Db, userId: string) {
         .where(eq(conversations.seekerId, userId));
       return row?.n ?? 0;
     },
+
+    /**
+     * Reports the salon's messages to staff (D-28), with a copy of the conversation's last
+     * messages, and blocks the salon too if they asked. At most `REPORTS_PER_DAY` a day.
+     */
+    async report(
+      conversationId: string,
+      input: { reason: ReportReason; note: string; block: boolean },
+      actor: Actor,
+    ): Promise<{ id: string; blocked: boolean }> {
+      const row = await own(conversationId);
+      return db.transaction(async (tx) => {
+        // One person's reports happen one at a time, so two at once can't both pass the limit.
+        await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for("update");
+        const [today] = await tx
+          .select({ n: sql<number>`count(*)::int` })
+          .from(conversationReports)
+          .where(
+            and(
+              eq(conversationReports.reporterId, userId),
+              sql`${conversationReports.createdAt} > now() - interval '1 day'`,
+            ),
+          );
+        if ((today?.n ?? 0) >= REPORTS_PER_DAY) {
+          throw new ApiError("rate_limited", {
+            detail: `You can send ${REPORTS_PER_DAY} reports a day`,
+            hint: "Try again tomorrow, or email support@salonstaff.com.au.",
+          });
+        }
+        const recent = (await messagesOf(tx, conversationId)).slice(-REPORTED_MESSAGES);
+        const messages: ReportedMessage[] = recent.map((m) => ({
+          from: m.from,
+          senderName: m.senderName ?? "",
+          body: m.kind === "number_viewed" ? "(looked at their number)" : m.body,
+          createdAt: m.createdAt.toISOString(),
+        }));
+        const [report] = await tx
+          .insert(conversationReports)
+          .values({
+            salonId: row.salon.id,
+            reporterId: userId,
+            conversationId,
+            reason: input.reason,
+            note: input.note.trim(),
+            messages,
+            blocked: input.block || row.blocked,
+          })
+          .returning({ id: conversationReports.id });
+        if (!report) throw new Error("The report wasn't saved");
+        await recordAudit(tx, actor, {
+          action: "conversation.reported",
+          targetType: "salon",
+          targetId: row.salon.id,
+          after: { reportId: report.id, conversationId, reason: input.reason, block: input.block },
+        });
+        if (input.block) await blockSalon(tx, userId, row.salon.id, true, actor);
+        return { id: report.id, blocked: input.block || row.blocked };
+      });
+    },
   };
+}
+
+/** How many of a conversation's last messages a report keeps (D-28). */
+const REPORTED_MESSAGES = 20;
+
+/**
+ * Blocks a salon for a job seeker, or unblocks it (D-28). Blocking hides their profile from it too;
+ * unblocking leaves it hidden (they can show it again from their hidden salons). False if there's
+ * no such salon.
+ */
+export async function blockSalon(
+  tx: Executor,
+  userId: string,
+  salonId: string,
+  blocked: boolean,
+  actor: Actor,
+): Promise<boolean> {
+  const [salon] = await tx.select({ id: salons.id }).from(salons).where(eq(salons.id, salonId));
+  if (!salon) return false;
+  const changed = blocked
+    ? await tx
+        .insert(seekerHiddenSalons)
+        .values({ userId, salonId, blockedAt: new Date() })
+        .onConflictDoUpdate({
+          target: [seekerHiddenSalons.userId, seekerHiddenSalons.salonId],
+          set: { blockedAt: new Date() },
+          setWhere: isNull(seekerHiddenSalons.blockedAt),
+        })
+        .returning()
+    : await tx
+        .update(seekerHiddenSalons)
+        .set({ blockedAt: null })
+        .where(
+          and(
+            eq(seekerHiddenSalons.userId, userId),
+            eq(seekerHiddenSalons.salonId, salonId),
+            sql`${seekerHiddenSalons.blockedAt} is not null`,
+          ),
+        )
+        .returning();
+  if (changed.length > 0) {
+    await recordAudit(tx, actor, {
+      action: blocked ? "salon.blocked" : "salon.unblocked",
+      targetType: "salon",
+      targetId: salonId,
+    });
+  }
+  return true;
 }
 
 /**

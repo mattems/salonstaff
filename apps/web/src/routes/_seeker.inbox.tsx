@@ -1,8 +1,14 @@
 import { Badge } from "@salonstaff/ui/components/badge";
 import { Button } from "@salonstaff/ui/components/button";
 import { Card, CardContent } from "@salonstaff/ui/components/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@salonstaff/ui/components/dropdown-menu";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, MoreHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useRefresh } from "@/components/account-profile";
@@ -10,6 +16,7 @@ import { AppLink } from "@/components/app-link";
 import { Conversation } from "@/components/conversation";
 import { ConversationList } from "@/components/conversation-list";
 import { EmptyState, PageHeader } from "@/components/page";
+import { ReportSalonDialog } from "@/components/report-salon";
 import { api, errorMessage, type Schemas, unwrap } from "@/lib/api";
 import { applicationStatusLabel } from "@/lib/format";
 import { privatePage } from "@/lib/seo";
@@ -93,6 +100,7 @@ function Thread({ thread }: { thread: Schemas["MyConversationThread"] }) {
   const refresh = useRefresh();
   const navigate = useNavigate();
   const [pending, setPending] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const { salon } = thread;
 
   // Opening it read the salon's messages: bring the count in the header down, once.
@@ -112,6 +120,27 @@ function Thread({ thread }: { thread: Schemas["MyConversationThread"] }) {
         }),
       );
       await refresh(`Hidden from ${salon.name}. They can't see or contact you now.`);
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function setBlocked(blocked: boolean) {
+    setPending(true);
+    try {
+      const params = { params: { path: { salonId: salon.id } } };
+      unwrap(
+        blocked
+          ? await api.PUT("/v1/me/blocked-salons/{salonId}", params)
+          : await api.DELETE("/v1/me/blocked-salons/{salonId}", params),
+      );
+      await refresh(
+        blocked
+          ? `Blocked ${salon.name}. They can't message you or see your number now.`
+          : `Unblocked ${salon.name}.`,
+      );
     } catch (error) {
       toast.error(errorMessage(error));
     } finally {
@@ -151,16 +180,44 @@ function Thread({ thread }: { thread: Schemas["MyConversationThread"] }) {
             </div>
           )}
         </div>
-        {thread.hidden ? (
-          <span className="text-muted-foreground text-sm">
-            You've hidden your profile from them.
-          </span>
-        ) : (
-          <Button variant="outline" size="sm" disabled={pending} onClick={hide}>
-            Hide from {salon.name}
-          </Button>
-        )}
+        <div className="flex items-center gap-2">
+          {thread.blocked ? (
+            <span className="text-muted-foreground text-sm">You've blocked them.</span>
+          ) : thread.hidden ? (
+            <span className="text-muted-foreground text-sm">
+              You've hidden your profile from them.
+            </span>
+          ) : null}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="icon" aria-label="More" disabled={pending}>
+                <MoreHorizontal aria-hidden />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {thread.hidden ? null : (
+                <DropdownMenuItem onSelect={() => void hide()}>
+                  Hide from {salon.name}
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem onSelect={() => void setBlocked(!thread.blocked)}>
+                {thread.blocked ? `Unblock ${salon.name}` : `Block ${salon.name}`}
+              </DropdownMenuItem>
+              <DropdownMenuItem variant="destructive" onSelect={() => setReporting(true)}>
+                Report {salon.name}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </div>
+      <ReportSalonDialog
+        open={reporting}
+        onOpenChange={setReporting}
+        conversationId={thread.id}
+        salonName={salon.name}
+        blocked={thread.blocked}
+        onReported={(message) => refresh(message)}
+      />
       <Conversation
         messages={thread.messages}
         me="seeker"

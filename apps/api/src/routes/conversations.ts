@@ -12,6 +12,7 @@ import {
   conversationMessageSchema,
   encodeId,
   publicName,
+  REPORT_REASON_VALUES,
   SALON_APPLICATION_STATUS_VALUES,
 } from "@salonstaff/shared";
 import type { Context } from "hono";
@@ -481,6 +482,72 @@ conversationRoutes.openapi(
       });
     }
     return c.json(message, 201);
+  },
+);
+
+const ReportBody = z
+  .object({
+    reason: z.enum(REPORT_REASON_VALUES).openapi({
+      description:
+        "Why, from REPORT_REASONS: spam, scam, harassment, discrimination, not_a_job or other.",
+    }),
+    note: z.string().trim().max(1000).default("").openapi({
+      description: "What happened, in your words. Needed for `other`.",
+    }),
+    block: z.boolean().default(true).openapi({
+      description:
+        "Also block the salon: it can't message you or see your number, even if you applied. Default true.",
+    }),
+  })
+  .refine((b) => b.reason !== "other" || b.note.length >= 3, {
+    path: ["note"],
+    message: "Say what happened when the reason is other",
+  })
+  .openapi("ReportSalon");
+
+conversationRoutes.openapi(
+  createRoute({
+    method: "post",
+    path: "/v1/me/conversations/{id}/report",
+    summary: "Report a salon's messages",
+    description:
+      "Sends the report to Salon Staff's staff with a copy of the conversation's last 20 messages (D-28), and blocks the salon unless `block` is false. 10 reports a day.",
+    tags: SEEKER_TAGS,
+    request: { params: MyConversationParams, ...jsonBody(ReportBody) },
+    responses: {
+      201: json(
+        z
+          .object({
+            id: z.string().openapi({ example: "rpt_01k6q2x8h4f7tbn3m9vz5cdr0e" }),
+            blocked: z.boolean().openapi({ description: "Whether the salon is now blocked." }),
+          })
+          .openapi("SalonReported"),
+        "Reported",
+      ),
+      400: errors[400],
+      401: errors[401],
+      403: errors[403],
+      404: errors[404],
+      429: problemResponse("Too many reports today"),
+    },
+  }),
+  async (c) => {
+    const session = await requireSeeker(c);
+    const id = idFrom("conversation", c.req.valid("param").id, "conversation", conversationHint);
+    const input = c.req.valid("json");
+    const scope = seekerConversations(await c.get("db")(), session.user.id);
+    if (c.get("dryRun")) {
+      const found = await scope.summary(id);
+      return c.json(
+        {
+          id: encodeId("report", "00000000-0000-7000-8000-000000000000"),
+          blocked: input.block || found.blocked,
+        },
+        201,
+      );
+    }
+    const report = await scope.report(id, input, userActor(c, session.user.id));
+    return c.json({ id: encodeId("report", report.id), blocked: report.blocked }, 201);
   },
 );
 

@@ -11,7 +11,7 @@
   its email switches are off in the app (D-24); only notices that always go (a salon's team, a claim)
   come by text instead.
 - **Delivery:** the API sends to Apple's push service (APNs) itself, with an APNs key and a JWT (as for Sign in
-  with Apple). No Expo push service or Firebase: like the builds (D-14), nothing else in the chain.
+  with Apple). No Expo push service: like the builds (D-14), nothing else in the chain (Android needs Firebase, below).
   Locally, without a key, pushes go to Mailpit as `push+<userId>@local.test`.
 - **Devices:** `push_devices`, one row per signed-in app session (`PUT /v1/me/push-device`, sent on every
   launch). It's deleted with its session, so signing out, "sign out everywhere else" and expiry all stop the
@@ -26,7 +26,12 @@
   and replies from job seekers (D-20), shown on the app's salon side.
 - **Asking:** the app asks permission once the person has a profile (not during onboarding), and Settings
   offers it again or links to the phone's settings when it's off.
-- iOS only for now. Android, later, sends through Firebase Cloud Messaging the same way.
+- **Android** (2026-12-03): the API sends to Firebase Cloud Messaging's HTTP v1 API itself, with a
+  service account key and a JWT, as for APNs. Firebase is only the delivery pipe Android phones need: no
+  Firebase SDK beyond what expo-notifications uses, no Analytics. The push is data only
+  (`title`, `message`, `body` with the link, channel `default`), which expo-notifications shows and opens
+  like an iOS one. `push_devices.platform` says which service a token is for; a service without its key
+  sends nothing (locally, Mailpit).
 
 **Why.** Job seekers need to hear from a salon fast, and phones read push before email. Sending direct keeps
 it to the API and Apple, and the session link means a signed-out phone never gets someone's notices.

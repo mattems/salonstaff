@@ -53,3 +53,8 @@ TWILIO_VOICE_FROM=
 # Anthropic, for "Write with AI" on a job seeker's headline and about (D-26). Without it a
 # template written from the profile stands in locally.
 # ANTHROPIC_API_KEY=
+
+# App Review's account (D-28): this address signs in with this six-digit code instead of an
+# emailed one. Set both or neither. Production: only while a build is in App Review.
+# APP_REVIEW_EMAIL=
+# APP_REVIEW_CODE=

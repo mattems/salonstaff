@@ -30,7 +30,7 @@ export function OverviewPage() {
       <FormError message={overview.isError ? errorMessage(overview.error) : null} />
       {o ? (
         <>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Stat
               label="Checks to decide"
               value={n(o.queues.pending_checks)}
@@ -59,6 +59,15 @@ export function OverviewPage() {
               detail={
                 <Link to="/claims" className="underline underline-offset-4">
                   See the claims
+                </Link>
+              }
+            />
+            <Stat
+              label="Reports to decide"
+              value={n(o.queues.open_reports)}
+              detail={
+                <Link to="/reports" className="underline underline-offset-4">
+                  See the reports
                 </Link>
               }
             />

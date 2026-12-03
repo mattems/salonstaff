@@ -4,25 +4,19 @@ import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { useFocusEffect, useRouter } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  Linking,
-  Platform,
-  Share,
-  StyleSheet,
-  Switch,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Alert, Linking, Platform, Share, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Icon } from '@/components/icon';
+import { ListRow } from '@/components/list-row';
 import { Screen } from '@/components/screen';
 import { SegmentedControl } from '@/components/segmented-control';
 import { ErrorBanner } from '@/components/state-views';
 import { RowDivider } from '@/components/swipe-row';
+import { Switch } from '@/components/switch';
 import { Text } from '@/components/text';
 import { Spacing } from '@/constants/theme';
 import { useRequest } from '@/hooks/use-request';
@@ -35,7 +29,7 @@ import {
   setAppearance,
 } from '@/lib/appearance';
 import { useUser } from '@/lib/auth';
-import { API_URL, SITE_URL } from '@/lib/config';
+import { API_URL, SITE_URL, siteUrl } from '@/lib/config';
 import { useBiometricLock } from '@/lib/biometric-lock';
 import { useMode } from '@/lib/mode';
 import { pushAvailable, registerForPush } from '@/lib/push-notifications';
@@ -84,6 +78,12 @@ function usePushPermission() {
  * Above the notification settings when this phone won't show the app's pushes: turned off in iOS
  * Settings (open them), or never asked (ask now). Without it the push switches do nothing.
  */
+/** Running in Expo Go rather than this app's own build. */
+const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+
+/** Where the phone's own notification switch is. */
+const PHONE_SETTINGS = Platform.OS === 'ios' ? 'iPhone Settings' : 'the phone’s settings';
+
 function PushWarning({ permission, check }: ReturnType<typeof usePushPermission>) {
   const theme = useTheme();
   const { mode } = useMode();
@@ -109,13 +109,13 @@ function PushWarning({ permission, check }: ReturnType<typeof usePushPermission>
       </View>
       <Text variant="small" color="textSecondary">
         {permission === 'denied'
-          ? 'They’re turned off in iPhone Settings.'
+          ? `They’re turned off in ${PHONE_SETTINGS}.`
           : mode === 'salon'
             ? 'Turn them on to hear the moment someone applies or writes back to your salon.'
             : 'Hear the moment a salon writes to you.'}
       </Text>
       {permission === 'denied' ? (
-        <Button title="Open iPhone Settings" size="sm" onPress={() => Linking.openSettings()} />
+        <Button title={`Open ${PHONE_SETTINGS}`} size="sm" onPress={() => Linking.openSettings()} />
       ) : (
         <Button title="Turn on notifications" size="sm" icon="bell" onPress={turnOn} />
       )}
@@ -155,7 +155,9 @@ function NotificationsCard({ permission }: { permission: Permission }) {
     <>
       {permission === 'unavailable' ? (
         <Text variant="caption" color="textMuted">
-          Pushes need the installed app: Expo Go can’t receive them. Emails still come.
+          {Platform.OS === 'android' && !isExpoGo
+            ? 'This build can’t receive pushes: it was made without Firebase’s google-services.json. Emails still come.'
+            : 'Pushes need the installed app: Expo Go can’t receive them. Emails still come.'}
         </Text>
       ) : null}
 
@@ -232,7 +234,6 @@ function Toggle({
   disabled?: boolean;
   onChange: (value: boolean) => void;
 }) {
-  const theme = useTheme();
   return (
     <View style={styles.toggle}>
       <Text style={styles.flex}>{label}</Text>
@@ -241,8 +242,6 @@ function Toggle({
         disabled={disabled}
         onValueChange={onChange}
         accessibilityLabel={label}
-        trackColor={{ true: theme.brand, false: theme.border }}
-        thumbColor={Platform.OS === 'android' ? theme.surface : undefined}
       />
     </View>
   );
@@ -314,6 +313,19 @@ function AboutCard() {
       <Text variant="overline" color="textMuted">
         About
       </Text>
+      <Card style={styles.list}>
+        <ListRow
+          icon="applications"
+          title="Terms of use"
+          onPress={() => void WebBrowser.openBrowserAsync(siteUrl('/terms'))}
+        />
+        <RowDivider />
+        <ListRow
+          icon="lock"
+          title="Privacy policy"
+          onPress={() => void WebBrowser.openBrowserAsync(siteUrl('/privacy'))}
+        />
+      </Card>
       <Card>
         <Detail label="Version" value={build ? `${version} (${build})` : version} />
       </Card>

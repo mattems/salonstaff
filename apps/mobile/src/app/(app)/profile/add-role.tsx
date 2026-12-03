@@ -1,7 +1,7 @@
 import { experienceSchema } from '@salonstaff/shared';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Platform, StyleSheet, Switch, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Card } from '@/components/card';
 import { DateField, FIELD_ROW, monthFromDate } from '@/components/date-field';
@@ -9,6 +9,7 @@ import { FormToolbar } from '@/components/form-toolbar';
 import { profileSection } from '@/components/needs-profile';
 import { Screen } from '@/components/screen';
 import { ErrorBanner } from '@/components/state-views';
+import { Switch } from '@/components/switch';
 import { Text } from '@/components/text';
 import { TextField } from '@/components/text-field';
 import { useDiscardPrompt } from '@/hooks/use-discard-prompt';
@@ -92,8 +93,6 @@ function AddRoleScreen() {
           <Switch
             value={stillThere}
             onValueChange={setStillThere}
-            trackColor={{ true: theme.brand, false: theme.border }}
-            thumbColor={Platform.OS === 'android' ? theme.surface : undefined}
           />
         </View>
         {stillThere ? null : (

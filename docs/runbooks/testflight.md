@@ -71,6 +71,24 @@ App Store Connect → the app → **TestFlight**:
   use Apple's production push service.
 - The demo login and the other local stand-ins aren't in release builds.
 
+## App Review's sign-in (D-28)
+Apple's reviewer can't receive a code, so give them an address that signs in with a fixed one. Use an
+address of ours that nobody uses for anything else, e.g. `appreview@salonstaff.com.au`, and a
+six-digit code you make up:
+```bash
+cd apps/api
+bunx wrangler secret put APP_REVIEW_EMAIL --env production
+bunx wrangler secret put APP_REVIEW_CODE --env production
+```
+In App Store Connect → the version → **App Review Information**, tick "Sign-in required" and give the
+address as the user name and the code as the password, with this note: "Tap Get started, then
+I'm looking for work. On the sign-in screen open Other ways to sign in, enter the address under
+Email and tap Email me a code. Enter the password as the code. No email is sent to this address."
+
+Sign in with it once yourself and set up the profile, so the reviewer sees a full one. Once the
+build is approved, delete both secrets (`bunx wrangler secret delete …`); set them again, with a
+new code, for the next submission.
+
 ## If it fails
 - **No account / no team:** sign in to Xcode (Settings → Accounts) with an account on Studio 372's
   team.

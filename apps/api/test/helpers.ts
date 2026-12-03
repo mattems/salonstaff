@@ -32,11 +32,16 @@ export const NO_OUTSIDE_SERVICES = {
   RESEND_API_KEY: undefined,
   APNS_KEY_ID: undefined,
   APNS_PRIVATE_KEY: undefined,
+  FCM_PROJECT_ID: undefined,
+  FCM_CLIENT_EMAIL: undefined,
+  FCM_PRIVATE_KEY: undefined,
   VERICHECK_KEY: undefined,
   VERICHECK_URL: undefined,
   VERICHECK_APP: undefined,
   VERICHECK_WEBHOOK_SECRET: undefined,
   ANTHROPIC_API_KEY: undefined,
+  APP_REVIEW_EMAIL: undefined,
+  APP_REVIEW_CODE: undefined,
 };
 
 /** A limiter that always allows, so a busy test file can't trip the real limits. */

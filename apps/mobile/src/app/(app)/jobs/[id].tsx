@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
+import { useToolbarIcon } from '@/components/header-items';
 import { Icon, type IconName } from '@/components/icon';
 import { JobCard, SalonLogo } from '@/components/job-card';
 import { ErrorView, LoadingView } from '@/components/state-views';
@@ -65,6 +66,8 @@ function JobDetailView({ ad, onSavedChange }: { ad: JobAd; onSavedChange: (saved
   const theme = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const savedIcon = useToolbarIcon('saved');
+  const savedFillIcon = useToolbarIcon('savedFill');
   const job = ad.job;
   const viewer = viewerOf(ad);
   const [saving, setSaving] = useState(false);
@@ -90,7 +93,7 @@ function JobDetailView({ ad, onSavedChange }: { ad: JobAd; onSavedChange: (saved
     <View style={styles.flex}>
       <Stack.Toolbar placement="right">
         <Stack.Toolbar.Button
-          icon={viewer.saved ? 'bookmark.fill' : 'bookmark'}
+          icon={viewer.saved ? savedFillIcon : savedIcon}
           accessibilityLabel={viewer.saved ? 'Unsave' : 'Save'}
           disabled={saving}
           onPress={toggleSave}

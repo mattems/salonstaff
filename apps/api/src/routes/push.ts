@@ -13,18 +13,30 @@ export const pushRoutes = createRouter();
 const TAGS = ["Notifications"];
 
 const PushDeviceSchema = z
-  .object({
-    platform: z.literal("ios"),
-    token: z
-      .string()
-      .trim()
-      .regex(/^[0-9a-fA-F]{64,200}$/, "Apple's device token, in hex")
-      .transform((token) => token.toLowerCase())
-      .openapi({ example: "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90" }),
-    sandbox: z.boolean().default(false).openapi({
-      description: "True for a development build: its token only works with Apple's sandbox.",
+  .discriminatedUnion("platform", [
+    z.object({
+      platform: z.literal("ios"),
+      token: z
+        .string()
+        .trim()
+        .regex(/^[0-9a-fA-F]{64,200}$/, "Apple's device token, in hex")
+        .transform((token) => token.toLowerCase())
+        .openapi({
+          example: "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
+        }),
+      sandbox: z.boolean().default(false).openapi({
+        description: "True for a development build: its token only works with Apple's sandbox.",
+      }),
     }),
-  })
+    z.object({
+      platform: z.literal("android"),
+      token: z
+        .string()
+        .trim()
+        .regex(/^[\w:.-]{100,4096}$/, "Firebase Cloud Messaging's registration token")
+        .openapi({ description: "The phone's FCM registration token." }),
+    }),
+  ])
   .openapi("PushDevice");
 
 const RegisteredSchema = z
@@ -32,7 +44,7 @@ const RegisteredSchema = z
     registered: z.literal(true),
     delivered: z.boolean().openapi({
       description:
-        "Whether pushes actually reach phones. `false` when the API can't send them (locally, without an APNs key): watch for news another way, such as checking `GET /v1/me` now and then.",
+        "Whether pushes actually reach this phone. `false` when the API can't send them to its kind of phone (locally, without an APNs or FCM key): watch for news another way, such as checking `GET /v1/me` now and then.",
     }),
   })
   .openapi("PushDeviceRegistered");
@@ -57,11 +69,14 @@ pushRoutes.openapi(
     const device = c.req.valid("json");
     if (!c.get("dryRun")) {
       await myPushDevice(await c.get("db")(), user.id, session.id).register(
-        device,
+        { ...device, sandbox: device.platform === "ios" && device.sandbox },
         userActor(c, user.id),
       );
     }
-    return c.json({ registered: true as const, delivered: pushesReachPhones(c.env) }, 200);
+    return c.json(
+      { registered: true as const, delivered: pushesReachPhones(c.env, device.platform) },
+      200,
+    );
   },
 );
 

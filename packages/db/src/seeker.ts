@@ -20,7 +20,7 @@ import {
 import { and, asc, count, desc, eq, gt, ne, sql } from "drizzle-orm";
 import { type Actor, type Executor, recordAudit } from "./audit";
 import { type CheckSummary, type EducationCheck, educationChecks, summarise } from "./checks";
-import { seekerConversations, seekerUnreadSql } from "./conversations";
+import { blockSalon, seekerConversations, seekerUnreadSql } from "./conversations";
 import type { Db } from "./index";
 import { type MySalon, salonsFor } from "./salon";
 import {
@@ -415,17 +415,26 @@ export function seeker(db: Db, userId: string) {
 
     // ---------- Hidden salons and who contacted them (D-13) ----------
 
-    async hiddenSalons(): Promise<Salon[]> {
+    /** Salons they hid from, and whether they also blocked each (D-28). */
+    async hiddenSalons(): Promise<{ salon: Salon; blocked: boolean }[]> {
       const rows = await db
-        .select({ salon: salons })
+        .select({ salon: salons, blockedAt: seekerHiddenSalons.blockedAt })
         .from(seekerHiddenSalons)
         .innerJoin(salons, eq(salons.id, seekerHiddenSalons.salonId))
         .where(eq(seekerHiddenSalons.userId, userId))
         .orderBy(asc(salons.name));
-      return rows.map((r) => r.salon);
+      return rows.map((r) => ({ salon: r.salon, blocked: r.blockedAt !== null }));
     },
 
-    /** Hides the profile from a salon, or shows it again. False if there's no such salon. */
+    /** Blocks a salon or unblocks it (D-28; see `blockSalon`). False if there's no such salon. */
+    block(salonId: string, blocked: boolean, actor: Actor): Promise<boolean> {
+      return db.transaction((tx) => blockSalon(tx, userId, salonId, blocked, actor));
+    },
+
+    /**
+     * Hides the profile from a salon, or shows it again (which also unblocks it). False if there's
+     * no such salon.
+     */
     async hideFrom(salonId: string, hidden: boolean, actor: Actor): Promise<boolean> {
       return db.transaction(async (tx) => {
         const [salon] = await tx

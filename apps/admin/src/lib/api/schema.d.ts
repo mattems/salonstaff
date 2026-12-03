@@ -3096,6 +3096,140 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/admin/v1/reports": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Reports of salons' messages
+     * @description From job seekers, about a salon's messages to them (D-28). `open` (the default): not decided yet, oldest first. `all`: every one, newest first.
+     */
+    get: {
+      parameters: {
+        query?: {
+          /** @description How many items to return. */
+          limit?: number;
+          /** @description The `next_cursor` from the previous page. Omit for the first page. */
+          cursor?: string;
+          status?: "open" | "all";
+        };
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description A page of reports */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              data: components["schemas"]["AdminReport"][];
+              next_cursor: string | null;
+            };
+          };
+        };
+        /** @description Not through Cloudflare Access, not staff, the staff role does not allow this, or it needs confirming with a passkey (`confirmation_required`) */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/v1/reports/{id}/decision": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Decide a report
+     * @description Records what staff did: `actioned` (the salon was warned, suspended or its team member banned, from their own pages) or `dismissed` (nothing needed). `note` says what and why. The job seeker isn't told.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            /** @enum {string} */
+            outcome: "actioned" | "dismissed";
+            /** @default  */
+            note?: string;
+          };
+        };
+      };
+      responses: {
+        /** @description The report, decided */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["AdminReport"];
+          };
+        };
+        /** @description Not through Cloudflare Access, not staff, the staff role does not allow this, or it needs confirming with a passkey (`confirmation_required`) */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Nothing with that ID */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description It has already been decided */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3486,9 +3620,14 @@ export interface components {
        * @enum {string}
        */
       state: "NSW" | "VIC" | "QLD" | "WA" | "SA" | "TAS" | "ACT" | "NT";
+      /** @description You also blocked it (D-28): no messages or number, even if you applied. Showing your profile to it again unblocks it too. */
+      blocked: boolean;
     };
     HiddenFromSalon: {
       hidden: boolean;
+    };
+    BlockedSalon: {
+      blocked: boolean;
     };
     MyEndorsements: {
       items: components["schemas"]["MyEndorsement"][];
@@ -3592,20 +3731,27 @@ export interface components {
     PushDeviceRegistered: {
       /** @enum {boolean} */
       registered: true;
-      /** @description Whether pushes actually reach phones. `false` when the API can't send them (locally, without an APNs key): watch for news another way, such as checking `GET /v1/me` now and then. */
+      /** @description Whether pushes actually reach this phone. `false` when the API can't send them to its kind of phone (locally, without an APNs or FCM key): watch for news another way, such as checking `GET /v1/me` now and then. */
       delivered: boolean;
     };
-    PushDevice: {
-      /** @enum {string} */
-      platform: "ios";
-      /** @example a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90 */
-      token: string;
-      /**
-       * @description True for a development build: its token only works with Apple's sandbox.
-       * @default false
-       */
-      sandbox: boolean;
-    };
+    PushDevice:
+      | {
+          /** @enum {string} */
+          platform: "ios";
+          /** @example a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90 */
+          token: string;
+          /**
+           * @description True for a development build: its token only works with Apple's sandbox.
+           * @default false
+           */
+          sandbox: boolean;
+        }
+      | {
+          /** @enum {string} */
+          platform: "android";
+          /** @description The phone's FCM registration token. */
+          token: string;
+        };
     /**
      * @example {
      *       "messages": {
@@ -4355,6 +4501,8 @@ export interface components {
       unreadMessages: number;
       /** @description You hid your profile from this salon (D-13). */
       hidden: boolean;
+      /** @description You blocked this salon (D-28): it can't message you or see your number, and you can't write to it. */
+      blocked: boolean;
     };
     MyConversationThread: components["schemas"]["MyConversation"] & {
       /** @description Your applications to this salon, newest first. */
@@ -4364,6 +4512,29 @@ export interface components {
       canSend: boolean;
       /** @description Why not, when you can't (the salon hasn't written yet, they don't take messages). */
       sendHint: string | null;
+    };
+    SalonReported: {
+      /** @example rpt_01k6q2x8h4f7tbn3m9vz5cdr0e */
+      id: string;
+      /** @description Whether the salon is now blocked. */
+      blocked: boolean;
+    };
+    ReportSalon: {
+      /**
+       * @description Why, from REPORT_REASONS: spam, scam, harassment, discrimination, not_a_job or other.
+       * @enum {string}
+       */
+      reason: "spam" | "scam" | "harassment" | "discrimination" | "not_a_job" | "other";
+      /**
+       * @description What happened, in your words. Needed for `other`.
+       * @default
+       */
+      note: string;
+      /**
+       * @description Also block the salon: it can't message you or see your number, even if you applied. Default true.
+       * @default true
+       */
+      block: boolean;
     };
     MyApplicationDetail: components["schemas"]["MyApplication"] & {
       /** @description Your conversation with this salon (GET /v1/me/conversations/{id}), once they've written. `unreadMessages` counts its messages you haven't read. */
@@ -4810,6 +4981,8 @@ export interface components {
       pending_abn: number;
       /** @description Listing claims waiting for staff review. */
       pending_claims: number;
+      /** @description Job seekers' reports of salons' messages not yet decided (D-28). */
+      open_reports: number;
     };
     AdminStaffMember: {
       /** @example stf_01k6q2x8h4f7tbn3m9vz5cdr0e */
@@ -5186,6 +5359,45 @@ export interface components {
       decision_note: string | null;
       decided_at: string | null;
       created_at: string;
+    };
+    AdminReport: {
+      /** @example rpt_01k6q2x8h4f7tbn3m9vz5cdr0e */
+      id: string;
+      /** @enum {string} */
+      reason: "spam" | "scam" | "harassment" | "discrimination" | "not_a_job" | "other";
+      /** @description The job seeker's own words, if any. */
+      note: string;
+      /** @description They blocked the salon as they reported it. */
+      blocked: boolean;
+      salon: {
+        id: string;
+        name: string;
+        suburb: string;
+        state: string;
+        status: string;
+        path: string;
+        /** @description Every report on this salon, this one included. */
+        reports: number;
+      };
+      reporter: {
+        id: string;
+        name: string;
+        email: string | null;
+        phone: string | null;
+      };
+      /** @description The conversation's last messages when it was reported, oldest first. */
+      messages: {
+        /** @enum {string} */
+        from: "salon" | "seeker";
+        sender_name: string;
+        body: string;
+        created_at: string;
+      }[];
+      /** @enum {string|null} */
+      outcome: "actioned" | "dismissed" | null;
+      staff_note: string | null;
+      reported_at: string;
+      decided_at: string | null;
     };
   };
   responses: never;
