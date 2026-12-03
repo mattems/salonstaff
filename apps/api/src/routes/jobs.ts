@@ -190,7 +190,7 @@ function landingCrumbs(
 const BLOCKED_BY: Record<
   ApplyBlocker,
   {
-    code: "forbidden" | "conflict" | "not_verified" | "cannot_apply" | "unauthenticated";
+    code: "forbidden" | "conflict" | "cannot_apply" | "unauthenticated";
     hint: string;
   }
 > = {
@@ -201,9 +201,9 @@ const BLOCKED_BY: Record<
   },
   applied: { code: "conflict", hint: "See where it's up to with GET /v1/me/applications." },
   profile: { code: "cannot_apply", hint: "Save your profile with PUT /v1/me/profile, then apply." },
-  verify: {
-    code: "not_verified",
-    hint: "Verify your identity with POST /v1/me/checks/identity, then apply.",
+  mobile: {
+    code: "cannot_apply",
+    hint: "Add an Australian or NZ mobile with POST /v1/me/mobile (a code by SMS), then apply.",
   },
   qualification: {
     code: "cannot_apply",
@@ -223,7 +223,8 @@ async function eligibility(db: Db, session: CurrentSession, row: JobWithSalon) {
     signedIn: true,
     role: session.user.role,
     hasProfile: profile !== null,
-    identity: summary.identity,
+    // Only a code-verified flow sets an account's mobile (sign-in by SMS, POST /v1/me/mobile).
+    hasMobile: Boolean(session.user.phoneNumber),
     qualification: summary.qualification,
     alreadyApplied: state.applied,
     requireQualification: row.job.requireQualification,
@@ -369,16 +370,14 @@ jobsRoutes.openapi(
     method: "post",
     path: "/v1/jobs/{id}/apply",
     summary: "Apply for a job",
-    description: `Needs a profile and a verified identity (and a verified qualification if the job asks for one). Up to ${LIMITS.applicationsPerDay} applications a day. The salon is told straight away; they see your full profile and contact details.`,
+    description: `Needs a profile and a verified Australian or NZ mobile on the account (and a verified qualification if the job asks for one), and \`confirmsWorkRights: true\`: they live in Australia and have the right to work here (D-08). The ID check isn't needed. Up to ${LIMITS.applicationsPerDay} applications a day. The salon is told straight away; they see your full profile and contact details.`,
     tags: TAGS,
     request: { params: JobParams, ...jsonBody(applySchema) },
     responses: {
       201: json(ApplicationCreated, "Your application"),
       400: errors[400],
       401: errors[401],
-      403: problemResponse(
-        "Not eligible: see `code` (`not_verified`, `cannot_apply`, `forbidden`)",
-      ),
+      403: problemResponse("Not eligible: see `code` (`cannot_apply`, `forbidden`)"),
       404: problemResponse("No live job with that ID"),
       409: problemResponse("Already applied"),
       429: problemResponse("The daily limit is reached"),
@@ -417,9 +416,9 @@ jobsRoutes.openapi(
     for (const contact of team) {
       notify(c, contact, {
         topic: "applicants",
-        subject: `New verified applicant for ${row.job.title}`,
+        subject: `New applicant for ${row.job.title}`,
         title: `New applicant: ${row.job.title}`,
-        body: `Someone with a verified ID applied for "${row.job.title}" at ${row.salon.name}. Their profile, verification ID and contact details are waiting for you.`,
+        body: `Someone applied for "${row.job.title}" at ${row.salon.name}. Their profile and contact details are waiting for you.`,
         action: "Review applicants",
         url: appUrl(
           c,

@@ -13,6 +13,7 @@ import { PaymentsPage } from "./routes/payments";
 import { ReportsPage } from "./routes/reports";
 import { SalonPage } from "./routes/salon";
 import { SalonsPage, validateSalonsSearch } from "./routes/salons";
+import { SettingsPage } from "./routes/settings";
 import { StaffPage } from "./routes/staff";
 import { UserPage } from "./routes/user";
 import { UsersPage, validateUsersSearch } from "./routes/users";
@@ -73,6 +74,7 @@ const auditLogRoute = createRoute({
 });
 const staffRoute = createRoute({ ...page("/staff"), component: StaffPage });
 const passkeysRoute = createRoute({ ...page("/passkeys"), component: PasskeysPage });
+const settingsRoute = createRoute({ ...page("/settings"), component: SettingsPage });
 
 const routeTree = rootRoute.addChildren([
   overviewRoute,
@@ -89,6 +91,7 @@ const routeTree = rootRoute.addChildren([
   auditLogRoute,
   staffRoute,
   passkeysRoute,
+  settingsRoute,
 ]);
 
 export const router = createRouter({ routeTree, defaultPreload: "intent" });

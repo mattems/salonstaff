@@ -92,9 +92,32 @@ export async function verifyIdentity(person: Caller, outcome: "verified" | "fail
   return ref;
 }
 
-/** A job seeker who may apply: profile saved, identity verified. */
+/** An apply form's body: the work-rights tick box (D-08) is required. */
+export const APPLY = { confirmsWorkRights: true } as const;
+
+/** A random Australian mobile nobody else's test has. */
+export const randomMobile = () =>
+  `+6141${String(Math.floor(Math.random() * 1e7)).padStart(7, "0")}`;
+/** Where the local SMS stand-in sends a mobile's texts. */
+export const smsTo = (phoneNumber: string) => `sms+${phoneNumber.slice(1)}@local.test`;
+
+/** Gives the person a verified mobile through the audited change. */
+export async function addMobile(app: App, person: Person, phoneNumber = randomMobile()) {
+  const asked = await person.api("POST", "/v1/me/mobile", { phoneNumber });
+  expect(asked.status).toBe(200);
+  const code = codeFor(app.sent, smsTo(phoneNumber));
+  const done = await person.api("POST", "/v1/me/mobile/confirm", { phoneNumber, code });
+  expect(done.status).toBe(200);
+  return phoneNumber;
+}
+
+/**
+ * A job seeker who may apply: profile saved and a verified mobile (D-08). Their identity is
+ * verified too, which applying doesn't need, so salons' views show a badge and a reference.
+ */
 export async function readySeeker(app: App, name = "Ready") {
   const person = await seekerWithProfile(app, name);
+  await addMobile(app, person);
   await verifyIdentity(person);
   return person;
 }

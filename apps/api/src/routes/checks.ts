@@ -1,5 +1,12 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { type Check, checks, seeker, summarise, type VericheckEvent } from "@salonstaff/db";
+import {
+  type Check,
+  checks,
+  seeker,
+  siteSettings,
+  summarise,
+  type VericheckEvent,
+} from "@salonstaff/db";
 import { ApiError, encodeId, LIMITS, randomBase62, rightToWorkSchema } from "@salonstaff/shared";
 import type { Context } from "hono";
 import type { AppEnv } from "../env";
@@ -130,7 +137,7 @@ checksRoutes.openapi(
     path: "/v1/me/checks/identity",
     summary: "Start an identity check",
     description:
-      "Starts a Vericheck ID check (a passport or AU/NZ driver licence, and a selfie that must match it). The app runs it with `captureToken` and Vericheck's React Native screens; the website sends the person to `url`, Vericheck's own page, which sends them back to `returnUrl` afterwards (default: the website's /account/verify; the app passes `salonstaff://verify-complete`). The result arrives by webhook: re-read GET /v1/me/checks (`identity` becomes `verified` or `failed`). Needs a profile first, so the name on the ID can be compared with it. Locally without a Vericheck key, `url` is a mock page and the token is null.",
+      "Starts a Vericheck ID check (a passport or AU/NZ driver licence, and a selfie that must match it). The app runs it with `captureToken` and Vericheck's React Native screens; the website sends the person to `url`, Vericheck's own page, which sends them back to `returnUrl` afterwards (default: the website's /account/verify; the app passes `salonstaff://verify-complete`). The result arrives by webhook: re-read GET /v1/me/checks (`identity` becomes `verified` or `failed`). Needs a profile first, so the name on the ID can be compared with it. Locally without a Vericheck key, `url` is a mock page and the token is null. Deployed, it answers 503 while the ID check is turned off (`features.idCheck` on GET /v1/me, D-29).",
     tags: TAGS,
     request: jsonBody(
       z.object({
@@ -153,7 +160,7 @@ checksRoutes.openapi(
       409: problemResponse("Already verified, or no profile yet"),
       429: problemResponse("Too many ID checks today"),
       502: problemResponse("Vericheck didn't answer"),
-      503: problemResponse("Identity checks aren't set up here"),
+      503: problemResponse("Identity checks aren't set up here, or are turned off"),
     },
   }),
   async (c) => {
@@ -161,6 +168,13 @@ checksRoutes.openapi(
     const { returnUrl, testOutcome } = c.req.valid("json");
     const back = returnUrlFor(c, returnUrl);
     const db = await c.get("db")();
+    // Turned off in the admin portal (D-29). Locally it still runs, for tests and the mock page.
+    if (!isLocal(c.env) && !(await siteSettings(db).get()).idCheck) {
+      throw new ApiError("not_configured", {
+        detail: "The ID check isn't offered at the moment",
+        hint: "It's optional: nothing needs it. GET /v1/me shows `features.idCheck` once it's back.",
+      });
+    }
     const me = seeker(db, session.user.id);
     const profile = await me.profile();
     if (!profile) {

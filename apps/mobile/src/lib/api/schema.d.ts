@@ -2954,7 +2954,7 @@ export interface paths {
         put?: never;
         /**
          * Start an identity check
-         * @description Starts a Vericheck ID check (a passport or AU/NZ driver licence, and a selfie that must match it). The app runs it with `captureToken` and Vericheck's React Native screens; the website sends the person to `url`, Vericheck's own page, which sends them back to `returnUrl` afterwards (default: the website's /account/verify; the app passes `salonstaff://verify-complete`). The result arrives by webhook: re-read GET /v1/me/checks (`identity` becomes `verified` or `failed`). Needs a profile first, so the name on the ID can be compared with it. Locally without a Vericheck key, `url` is a mock page and the token is null.
+         * @description Starts a Vericheck ID check (a passport or AU/NZ driver licence, and a selfie that must match it). The app runs it with `captureToken` and Vericheck's React Native screens; the website sends the person to `url`, Vericheck's own page, which sends them back to `returnUrl` afterwards (default: the website's /account/verify; the app passes `salonstaff://verify-complete`). The result arrives by webhook: re-read GET /v1/me/checks (`identity` becomes `verified` or `failed`). Needs a profile first, so the name on the ID can be compared with it. Locally without a Vericheck key, `url` is a mock page and the token is null. Deployed, it answers 503 while the ID check is turned off (`features.idCheck` on GET /v1/me, D-29).
          */
         post: {
             parameters: {
@@ -3040,7 +3040,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description Identity checks aren't set up here */
+                /** @description Identity checks aren't set up here, or are turned off */
                 503: {
                     headers: {
                         [name: string]: unknown;
@@ -3452,7 +3452,7 @@ export interface paths {
         put?: never;
         /**
          * Apply for a job
-         * @description Needs a profile and a verified identity (and a verified qualification if the job asks for one). Up to 20 applications a day. The salon is told straight away; they see your full profile and contact details.
+         * @description Needs a profile and a verified Australian or NZ mobile on the account (and a verified qualification if the job asks for one), and `confirmsWorkRights: true`: they live in Australia and have the right to work here (D-08). The ID check isn't needed. Up to 20 applications a day. The salon is told straight away; they see your full profile and contact details.
          */
         post: {
             parameters: {
@@ -3467,6 +3467,8 @@ export interface paths {
                 content: {
                     "application/json": {
                         coverNote?: string;
+                        /** @enum {boolean} */
+                        confirmsWorkRights: true;
                     };
                 };
             };
@@ -3498,7 +3500,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description Not eligible: see `code` (`not_verified`, `cannot_apply`, `forbidden`) */
+                /** @description Not eligible: see `code` (`cannot_apply`, `forbidden`) */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -5604,7 +5606,7 @@ export interface paths {
         put?: never;
         /**
          * Report a salon's messages
-         * @description Sends the report to Salon Staff's staff with a copy of the conversation's last 20 messages (D-28), and blocks the salon unless `block` is false. 10 reports a day.
+         * @description Sends the report to Salon Staff's staff with a copy of the conversation's last 20 messages (D-28), and emails the staff who review reports, and blocks the salon unless `block` is false. 10 reports a day.
          */
         post: {
             parameters: {
@@ -7675,6 +7677,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/site/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the site offers
+         * @description The site-wide switches staff set (D-29), for pages anyone may see, such as the privacy policy. Signed in, the same is `features` on GET /v1/me.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The switches */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Features"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dev/identity/{ref}": {
         parameters: {
             query?: never;
@@ -7823,6 +7864,7 @@ export interface components {
             salons: components["schemas"]["OwnSalonSummary"][];
             /** @description What you haven't seen in your inbox: salons' messages on your applications (GET /v1/me/conversations), and their messages and number views (GET /v1/me/profile/contacts). */
             unreadMessages: number;
+            features: components["schemas"]["Features"];
         };
         SeekerProfile: {
             firstName: string;
@@ -7907,6 +7949,10 @@ export interface components {
              * @enum {string}
              */
             role: "owner" | "manager";
+        };
+        Features: {
+            /** @description Whether the optional ID check (Vericheck, D-25) is offered. When false, don't show it or ask for it, and leave it out of profile strength (`idCheckOffered`). */
+            idCheck: boolean;
         };
         Problem: {
             type: string;
@@ -8429,7 +8475,7 @@ export interface components {
              * @description Why you can't apply, so the right next step can be shown.
              * @enum {string|null}
              */
-            blocker: "login" | "employer" | "applied" | "profile" | "verify" | "qualification" | "closed" | null;
+            blocker: "login" | "employer" | "applied" | "profile" | "mobile" | "qualification" | "closed" | null;
             reason: string | null;
         };
         PathRedirect: {

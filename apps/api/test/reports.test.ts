@@ -1,6 +1,6 @@
 /** D-28: a job seeker blocks a salon, and reports its messages to staff. */
 import { describe, expect, it } from "vitest";
-import { postJob, readySeeker, salonOwner, uid } from "./fixtures";
+import { APPLY, postJob, readySeeker, salonOwner, uid } from "./fixtures";
 import { createTestApp } from "./helpers";
 import { admin, staffMember } from "./staff";
 
@@ -24,7 +24,7 @@ async function conversation(app: App) {
   const { owner, salon } = await salonOwner(app);
   const job = await postJob(owner, { title: `Stylist ${uid()}` });
   const seeker = await readySeeker(app, "Reporter");
-  expect((await seeker.api("POST", `/v1/jobs/${job.id}/apply`, {})).status).toBe(201);
+  expect((await seeker.api("POST", `/v1/jobs/${job.id}/apply`, APPLY)).status).toBe(201);
   const applicants = await owner.api<{ items: { candidateId: string }[] }>(
     "GET",
     owner.at("/applicants"),
@@ -93,6 +93,8 @@ describe("reporting a salon's messages", () => {
   it("reaches staff with a copy of the conversation, and blocks the salon", async () => {
     const app = createTestApp();
     const { salon, seeker, conversationId, text, write } = await conversation(app);
+    const support = await staffMember("support");
+    const readonly = await staffMember("readonly");
 
     const reported = await seeker.api<{ id: string; blocked: boolean }>(
       "POST",
@@ -102,9 +104,13 @@ describe("reporting a salon's messages", () => {
     expect(reported.status).toBe(201);
     expect(reported.body.id).toMatch(/^rpt_/);
     expect(reported.body.blocked).toBe(true);
+    // Staff who review reports are emailed straight away; read-only staff aren't.
+    const alert = app.sent.find((m) => m.to === support.email);
+    expect(alert?.subject).toBe(`New report about ${salon.name}`);
+    expect(alert?.html).toContain("/reports");
+    expect(app.sent.some((m) => m.to === readonly.email)).toBe(false);
     expect((await write("Did you get my message?")).status).toBe(409);
 
-    const support = await staffMember("support");
     const open = await admin<{ data: Report[] }>(support, "GET", "/reports?limit=100");
     expect(open.status).toBe(200);
     const report = open.body.data.find((r) => r.id === reported.body.id) as Report;

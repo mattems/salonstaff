@@ -4,9 +4,11 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { Card } from '@/components/card';
 import { HeaderTextButton } from '@/components/header-items';
 import { Icon } from '@/components/icon';
 import { ErrorBanner } from '@/components/state-views';
+import { Switch } from '@/components/switch';
 import { Text } from '@/components/text';
 import { TextField } from '@/components/text-field';
 import { ProfileNudge } from '@/components/profile-strength';
@@ -28,6 +30,7 @@ export default function ApplyScreen() {
     salon?: string;
   }>();
   const [coverNote, setCoverNote] = useState('');
+  const [confirmsWorkRights, setConfirmsWorkRights] = useState(false);
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -36,14 +39,16 @@ export default function ApplyScreen() {
   async function submit() {
     setError(null);
     setFieldError(null);
-    const parsed = applySchema.safeParse({ coverNote });
+    const parsed = applySchema.safeParse({ coverNote, confirmsWorkRights });
     if (!parsed.success) {
-      setFieldError(parsed.error.issues[0]?.message ?? 'Check your cover note');
+      const issue = parsed.error.issues[0];
+      if (issue?.path[0] === 'confirmsWorkRights') setError(issue.message);
+      else setFieldError(issue?.message ?? 'Check your cover note');
       return;
     }
     setSubmitting(true);
     try {
-      await api.apply(id, parsed.data.coverNote);
+      await api.apply(id, parsed.data);
       setDone(true);
     } catch (err) {
       const field = err instanceof ApiProblem ? err.field('coverNote') : undefined;
@@ -107,6 +112,20 @@ export default function ApplyScreen() {
         hint={`${coverNote.length}/${MAX_NOTE}`}
       />
 
+      <Card style={styles.toggleCard}>
+        <View style={styles.toggle}>
+          <Text style={styles.flex}>I live in Australia and have the right to work here</Text>
+          <Switch
+            value={confirmsWorkRights}
+            onValueChange={(value) => {
+              setConfirmsWorkRights(value);
+              if (value) setError(null);
+            }}
+            accessibilityLabel="I live in Australia and have the right to work here"
+          />
+        </View>
+      </Card>
+
       <ErrorBanner message={error} />
 
       <Button title="Send application" onPress={submit} loading={submitting} />
@@ -118,6 +137,14 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { padding: Spacing.four, gap: Spacing.four },
   header: { gap: Spacing.half },
+  toggleCard: { padding: 0 },
+  toggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+    paddingHorizontal: Spacing.four,
+    paddingVertical: Spacing.three,
+  },
   done: {
     flex: 1,
     alignItems: 'center',

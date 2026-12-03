@@ -36,8 +36,8 @@ const SLIDES = [
     body: 'Then chat with the salon in the app.',
   },
   {
-    title: 'Get seen by salons',
-    body: 'Your photos and skills in one profile.',
+    title: 'Be ready when salons hire',
+    body: 'Your photos and skills in one profile, ready to send.',
   },
 ];
 

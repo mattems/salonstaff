@@ -30,7 +30,7 @@ export default function TabsLayout() {
   const version = `${user?.id}:${user?.profile?.updatedAt}:${user?.verification.identity}`;
   const full = useLatestMyProfile(hasProfile, version);
   const profileTodo =
-    seeker && (!user?.profile || (!!full && strengthOfMyProfile(full).todo.length > 0));
+    seeker && (!user?.profile || (!!full && strengthOfMyProfile(full, !!user?.features.idCheck).todo.length > 0));
   const photo = mediaUrl(full?.profile.photoUrl ?? user?.profile?.photoUrl);
   const [photoIcon, setPhotoIcon] = useState<ImageSourcePropType | null>(null);
 

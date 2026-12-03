@@ -1,6 +1,7 @@
 /** D-20: jobs, applicants and conversations across every salon someone is on the team of. */
 import { describe, expect, it } from "vitest";
 import {
+  APPLY,
   asSalon,
   type MySalon,
   postJob,
@@ -52,7 +53,7 @@ describe("all your salons in one place", () => {
 
     const seeker = await readySeeker(app, "Desk");
     for (const job of [firstJob, secondJob, theirs]) {
-      expect((await seeker.api("POST", `/v1/jobs/${job.id}/apply`, {})).status).toBe(201);
+      expect((await seeker.api("POST", `/v1/jobs/${job.id}/apply`, APPLY)).status).toBe(201);
     }
     const applicants = await owner.api<Applicants>("GET", "/v1/employer/applicants");
     expect(applicants.status).toBe(200);

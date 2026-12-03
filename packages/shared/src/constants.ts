@@ -376,12 +376,14 @@ export const PROFILE_VISIBILITY = [
   {
     value: "public",
     label: "Public",
-    description: "Salons can find you, and anyone with your share link can see your profile.",
+    // Salons can't search profiles yet (launch, 2026-12-03): say "will", not "can".
+    description:
+      "Anyone with your share link can see your profile, and salons will be able to find you.",
   },
   {
     value: "salons",
     label: "Salons only",
-    description: "Salons on Salon Staff can find you. Your share link is off.",
+    description: "Salons on Salon Staff will be able to find you. Your share link is off.",
   },
   {
     value: "hidden",
@@ -555,3 +557,20 @@ export type ReportOutcome = (typeof REPORT_OUTCOMES)[number];
 
 /** Reports one job seeker may send in a day (D-28), so the queue can't be flooded. */
 export const REPORTS_PER_DAY = 10;
+
+/**
+ * Site-wide switches staff turn on and off in the admin portal (D-29), with what each is when
+ * nobody has set it. Stored in `site_settings`; the API reports them as `features` on `GET /v1/me`
+ * and at `GET /v1/site/features`.
+ */
+export interface SiteSettings {
+  /**
+   * The optional ID check through Vericheck (D-25). Off: the website and app don't offer it, it
+   * leaves profile strength, the privacy policy leaves Vericheck out, and deployed the API won't
+   * start one. Off at launch (Matt, 2026-12-03) until Vericheck is ready.
+   */
+  idCheck: boolean;
+}
+
+export const SITE_SETTING_DEFAULTS: SiteSettings = { idCheck: false };
+export const SITE_SETTING_KEYS = Object.keys(SITE_SETTING_DEFAULTS) as (keyof SiteSettings)[];

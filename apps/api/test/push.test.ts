@@ -1,7 +1,15 @@
 /** D-15: push notifications to the app. Locally (no APNs key) pushes arrive as push+<userId>@local.test. */
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { type Person, postJob, readySeeker, salonOwner, seekerWithProfile, uid } from "./fixtures";
+import {
+  APPLY,
+  type Person,
+  postJob,
+  readySeeker,
+  salonOwner,
+  seekerWithProfile,
+  uid,
+} from "./fixtures";
 import { APP_ORIGIN, createTestApp, query } from "./helpers";
 
 const token = () =>
@@ -165,7 +173,7 @@ describe("pushes", () => {
     await owner.api("PUT", "/v1/me/push-device", { platform: "ios", token: token() });
     const job = await postJob(owner);
     const seeker = await readySeeker(app, "Applier");
-    expect((await seeker.api("POST", `/v1/jobs/${job.id}/apply`, {})).status).toBe(201);
+    expect((await seeker.api("POST", `/v1/jobs/${job.id}/apply`, APPLY)).status).toBe(201);
 
     const pushes = pushesTo(app, ownerUserId);
     expect(pushes).toHaveLength(1);
@@ -222,7 +230,7 @@ describe("notification preferences", () => {
     });
     const job = await postJob(owner);
     const seeker = await readySeeker(app, "Applier");
-    expect((await seeker.api("POST", `/v1/jobs/${job.id}/apply`, {})).status).toBe(201);
+    expect((await seeker.api("POST", `/v1/jobs/${job.id}/apply`, APPLY)).status).toBe(201);
     expect(pushesTo(app, ownerUserId).map((m) => m.subject)).toEqual([
       expect.stringContaining("New applicant"),
     ]);
@@ -242,7 +250,7 @@ describe("notification preferences", () => {
     });
     const job = await postJob(owner);
     const seeker = await readySeeker(app, "Replier");
-    expect((await seeker.api("POST", `/v1/jobs/${job.id}/apply`, {})).status).toBe(201);
+    expect((await seeker.api("POST", `/v1/jobs/${job.id}/apply`, APPLY)).status).toBe(201);
     const me = await seeker.api<{ id: string }>("GET", "/v1/me");
     const wrote = await owner.api("POST", owner.at(`/candidates/${me.body.id}/messages`), {
       body: "Can you come in Tuesday?",
@@ -296,7 +304,7 @@ describe("notification preferences", () => {
       ...allOn,
       applications: { push: true, email: false },
     });
-    expect((await seeker.api("POST", `/v1/jobs/${job.id}/apply`, {})).status).toBe(201);
+    expect((await seeker.api("POST", `/v1/jobs/${job.id}/apply`, APPLY)).status).toBe(201);
     const list = await owner.api<{ items: { id: string }[] }>(
       "GET",
       owner.at(`/jobs/${job.id}/applicants`),

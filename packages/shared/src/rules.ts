@@ -129,14 +129,15 @@ export type ApplyBlocker =
   | "employer"
   | "applied"
   | "profile"
-  | "verify"
+  | "mobile"
   | "qualification";
 
 export interface EligibilityInput {
   signedIn: boolean;
   role?: "seeker" | "employer" | undefined;
   hasProfile: boolean;
-  identity: VerificationStatus;
+  /** A verified Australian or New Zealand mobile on the account (D-08). */
+  hasMobile: boolean;
   qualification: VerificationStatus;
   alreadyApplied: boolean;
   requireQualification: boolean;
@@ -147,11 +148,15 @@ const BLOCKER_REASONS: Record<ApplyBlocker, string> = {
   employer: "Employer accounts can't apply for jobs",
   applied: "You've already applied",
   profile: "Complete your profile first",
-  verify: "Verify your identity before applying",
+  mobile: "Add your mobile number before applying",
   qualification: "This salon requires a verified qualification",
 };
 
-/** Whether someone may apply for a job, and if not, why (in the order they'd fix it). */
+/**
+ * Whether someone may apply for a job, and if not, why (in the order they'd fix it). At launch a
+ * verified Australian or NZ mobile is enough, with the apply form's work-rights tick box (D-08): the
+ * ID check is optional and earns a badge.
+ */
 export function eligibilityOf(
   input: EligibilityInput,
 ): { canApply: true } | { canApply: false; blocker: ApplyBlocker; reason: string } {
@@ -164,7 +169,7 @@ export function eligibilityOf(
   if (input.role === "employer") return no("employer");
   if (input.alreadyApplied) return no("applied");
   if (!input.hasProfile) return no("profile");
-  if (input.identity !== "verified") return no("verify");
+  if (!input.hasMobile) return no("mobile");
   if (input.requireQualification && input.qualification !== "verified") return no("qualification");
   return { canApply: true };
 }
@@ -280,6 +285,11 @@ export interface ProfileStrengthInput {
   experience: number;
   endorsements: number;
   identityVerified: boolean;
+  /**
+   * Whether the ID check is offered (`SiteSettings.idCheck`, D-29). When it isn't, the identity
+   * part is left out and the other parts are scaled up to make 100.
+   */
+  idCheckOffered: boolean;
 }
 
 /**
@@ -302,8 +312,14 @@ export function profileStrength(p: ProfileStrengthInput): {
     pay: p.payMin !== null,
     endorsement: p.endorsements > 0,
   };
-  const score = PROFILE_PARTS.reduce((sum, x) => sum + (done[x.part] ? x.points : 0), 0);
-  return { score, missing: PROFILE_PARTS.filter((x) => !done[x.part]).map((x) => ({ ...x })) };
+  const parts = PROFILE_PARTS.filter((x) => p.idCheckOffered || x.part !== "identity");
+  const total = parts.reduce((sum, x) => sum + x.points, 0);
+  const scaled = (points: number) => Math.round((points * 100) / total);
+  const score = scaled(parts.reduce((sum, x) => sum + (done[x.part] ? x.points : 0), 0));
+  return {
+    score,
+    missing: parts.filter((x) => !done[x.part]).map((x) => ({ ...x, points: scaled(x.points) })),
+  };
 }
 
 /**

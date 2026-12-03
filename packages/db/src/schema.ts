@@ -55,6 +55,17 @@ export const launchTermsGiven = pgTable("launch_terms", {
 });
 
 /**
+ * Site-wide switches staff set in the admin portal (D-29), one row per key of `SiteSettings`. A
+ * key with no row has its default (`SITE_SETTING_DEFAULTS`). `updated_by` is the staff member.
+ */
+export const siteSettings = pgTable("site_settings", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").notNull(),
+  updatedBy: uuid("updated_by"),
+  updatedAt: updatedAt(),
+});
+
+/**
  * One row each time a sign-in code is sent to an email or mobile, so one destination can only be
  * sent so many an hour and a day, whoever asks and from wherever. Only a hash of the destination
  * is kept. Rows older than two days are dropped by the cron.

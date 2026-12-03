@@ -33,7 +33,7 @@ export default function ProfileScreen() {
   const fullProfile = profile ? full.data : null;
   const signedInAs = user.email ?? (user.phoneNumber ? formatAuMobile(user.phoneNumber) : '');
   // What's still missing, to mark on the rows that add it.
-  const todo = fullProfile ? strengthOfMyProfile(fullProfile).todo : [];
+  const todo = fullProfile ? strengthOfMyProfile(fullProfile, user.features.idCheck).todo : [];
   const pointsFor = (href: Href) =>
     todo.filter((t) => t.href === href).reduce((sum, t) => sum + t.points, 0);
 

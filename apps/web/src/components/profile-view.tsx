@@ -19,6 +19,7 @@ import { AppLink } from "@/components/app-link";
 import { PortfolioGallery } from "@/components/portfolio-gallery";
 import { VerifiedTick } from "@/components/qualification-check";
 import type { Schemas } from "@/lib/api";
+import { showsIdCheck, useFeatures } from "@/lib/features";
 import {
   employmentLabel,
   formatDate,
@@ -111,6 +112,7 @@ function VerificationPanel({
   verification: ViewableProfile["verification"];
   education: Schemas["Education"][];
 }) {
+  const features = useFeatures();
   const basis = v.rightToWorkBasis ? labelFor(RIGHT_TO_WORK_BASES, v.rightToWorkBasis) : null;
   const row = (label: string, status: Status, detail?: ReactNode, reference?: string) => (
     <li className="flex items-start justify-between gap-3">
@@ -133,7 +135,8 @@ function VerificationPanel({
   return (
     <div className="space-y-4 text-sm">
       <ul className="space-y-3">
-        {row("Identity", v.identity, null, v.references?.identity)}
+        {showsIdCheck(features, v.identity) &&
+          row("Identity", v.identity, null, v.references?.identity)}
         {row(
           "Right to work",
           v.rightToWork,
@@ -190,11 +193,14 @@ export function VerificationList({
 }: {
   verification: ViewableProfile["verification"];
 }) {
-  const rows = [
-    ["Identity", v.identity, v.references?.identity],
-    ["Right to work", v.rightToWork, v.references?.rightToWork],
-    ["Qualification", v.qualification, v.references?.qualification],
-  ] as const;
+  const features = useFeatures();
+  const rows = (
+    [
+      ["Identity", v.identity, v.references?.identity],
+      ["Right to work", v.rightToWork, v.references?.rightToWork],
+      ["Qualification", v.qualification, v.references?.qualification],
+    ] as const
+  ).filter(([label, status]) => label !== "Identity" || showsIdCheck(features, status));
   return (
     <ul className="space-y-3 text-sm">
       {rows.map(([label, status, reference]) => (

@@ -3,6 +3,7 @@ import { encodeId } from "@salonstaff/shared";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
+  APPLY,
   jobInput,
   type MySalon,
   phonePerson,
@@ -268,8 +269,8 @@ describe("applicants", () => {
     const jobB = await postJob(b.owner);
     const seeker = await readySeeker(app, "Candidate");
     const other = await readySeeker(app, "Elsewhere");
-    expect((await seeker.api("POST", `/v1/jobs/${jobA.id}/apply`, {})).status).toBe(201);
-    expect((await other.api("POST", `/v1/jobs/${jobB.id}/apply`, {})).status).toBe(201);
+    expect((await seeker.api("POST", `/v1/jobs/${jobA.id}/apply`, APPLY)).status).toBe(201);
+    expect((await other.api("POST", `/v1/jobs/${jobB.id}/apply`, APPLY)).status).toBe(201);
 
     const list = await a.owner.api<{
       job: SalonJob;
@@ -305,7 +306,8 @@ describe("applicants", () => {
       applications: { jobId: string }[];
     }>("GET", a.owner.at(`/candidates/${candidateId}`));
     expect(full.status).toBe(200);
-    expect(full.body.contact).toEqual({ message: true, phone: false });
+    // Applying needs a mobile (D-08), and their settings let salons call or text it.
+    expect(full.body.contact).toEqual({ message: true, phone: true });
     expect(JSON.stringify(full.body)).not.toContain(seeker.email);
     expect(full.body.applications.map((x) => x.jobId)).toEqual([jobA.id]);
     expect((await b.owner.api("GET", b.owner.at(`/candidates/${candidateId}`))).status).toBe(404);
@@ -344,7 +346,7 @@ describe("applicants", () => {
     const mobile = await phonePerson(app);
     expect((await mobile.api("PUT", "/v1/me/profile", profileInput())).status).toBe(200);
     await verifyIdentity(mobile);
-    expect((await mobile.api("POST", `/v1/jobs/${job.id}/apply`, {})).status).toBe(201);
+    expect((await mobile.api("POST", `/v1/jobs/${job.id}/apply`, APPLY)).status).toBe(201);
     const list = await owner.api<{ items: { id: string }[] }>(
       "GET",
       owner.at(`/jobs/${job.id}/applicants`),
@@ -365,8 +367,8 @@ describe("applicants", () => {
     const job = await postJob(owner);
     const banned = await readySeeker(app, "Banned");
     const fine = await readySeeker(app, "Fine");
-    await banned.api("POST", `/v1/jobs/${job.id}/apply`, {});
-    await fine.api("POST", `/v1/jobs/${job.id}/apply`, {});
+    await banned.api("POST", `/v1/jobs/${job.id}/apply`, APPLY);
+    await fine.api("POST", `/v1/jobs/${job.id}/apply`, APPLY);
     const before = await owner.api<{ items: { candidateId: string }[] }>(
       "GET",
       owner.at(`/jobs/${job.id}/applicants`),

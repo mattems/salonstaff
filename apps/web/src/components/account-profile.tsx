@@ -17,6 +17,7 @@ import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/page";
 import type { Schemas } from "@/lib/api";
+import { useFeatures } from "@/lib/features";
 import { forgetMe } from "@/lib/session";
 
 export type MyProfile = Schemas["MyProfile"];
@@ -79,7 +80,7 @@ export function NeedsProfile() {
 }
 
 /** The profile strength meter's numbers, from the shared rule (D-24) the app uses too. */
-export function strengthOf(full: MyProfile) {
+export function strengthOf(full: MyProfile, idCheckOffered: boolean) {
   const { profile: p } = full;
   const { score, missing } = profileStrength({
     ...p,
@@ -87,12 +88,13 @@ export function strengthOf(full: MyProfile) {
     experience: full.experience.length,
     endorsements: full.endorsements.length,
     identityVerified: full.verification.identity === "verified",
+    idCheckOffered,
   });
   return { score, missing: missing.map((m) => m.label) };
 }
 
 export function Strength({ full }: { full: MyProfile }) {
-  const { score, missing } = strengthOf(full);
+  const { score, missing } = strengthOf(full, useFeatures().idCheck);
   return (
     <div className="space-y-2">
       <div className="flex items-baseline justify-between text-sm">

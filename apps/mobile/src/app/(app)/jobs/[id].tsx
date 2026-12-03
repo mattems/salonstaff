@@ -53,8 +53,8 @@ function blockerCta(viewer: JobViewer): Cta | null {
   switch (viewer.blocker) {
     case 'profile':
       return { label: 'Complete profile', href: '/edit-profile', icon: 'edit' };
-    case 'verify':
-      return { label: 'Verify identity', href: '/verification', icon: 'shield' };
+    case 'mobile':
+      return { label: 'Add your mobile', href: '/profile/security', icon: 'phone' };
     case 'qualification':
       return { label: 'Verify a qualification', href: '/verification', icon: 'qualification' };
     default:

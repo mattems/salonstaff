@@ -3,7 +3,15 @@
 import { PHONE_EMAIL_DOMAIN } from "@salonstaff/auth";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { type Person, salonOwner, seekerWithProfile, uid } from "./fixtures";
+import {
+  addMobile,
+  type Person,
+  randomMobile,
+  salonOwner,
+  seekerWithProfile,
+  smsTo,
+  uid,
+} from "./fixtures";
 import { APP_ORIGIN, codeFor, createTestApp, query } from "./helpers";
 
 type App = ReturnType<typeof createTestApp>;
@@ -13,19 +21,6 @@ interface Settings {
   contactBy: string;
   shareCode: string | null;
   sharePath: string | null;
-}
-
-const randomMobile = () => `+6141${String(Math.floor(Math.random() * 1e7)).padStart(7, "0")}`;
-const smsTo = (phoneNumber: string) => `sms+${phoneNumber.slice(1)}@local.test`;
-
-/** Gives the person a verified mobile through the audited change. */
-async function addMobile(app: App, person: Person, phoneNumber = randomMobile()) {
-  const asked = await person.api("POST", "/v1/me/mobile", { phoneNumber });
-  expect(asked.status).toBe(200);
-  const code = codeFor(app.sent, smsTo(phoneNumber));
-  const done = await person.api("POST", "/v1/me/mobile/confirm", { phoneNumber, code });
-  expect(done.status).toBe(200);
-  return phoneNumber;
 }
 
 const idOf = async (person: Person) => (await person.api<{ id: string }>("GET", "/v1/me")).body.id;

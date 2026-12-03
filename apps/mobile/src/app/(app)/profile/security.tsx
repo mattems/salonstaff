@@ -69,7 +69,7 @@ const COPY = {
     none: 'Add one to sign in by SMS.',
     current: (value: string) => formatAuMobile(value),
     caption: 'Salons see it only if you let them.',
-    sent: 'It lasts 10 minutes. Australian mobiles only.',
+    sent: 'It lasts 10 minutes. Australian or NZ mobiles only.',
     done: (has: boolean) => (has ? 'Mobile changed' : 'Mobile added'),
   },
 } as const;
@@ -173,6 +173,7 @@ function CodeChange({
               autoCorrect={false}
               keyboardType={kind === 'email' ? 'email-address' : 'phone-pad'}
               placeholder={kind === 'email' ? 'you@example.com' : '0412 345 678'}
+              hint={kind === 'mobile' ? 'Australian, or a NZ one starting +64.' : undefined}
               error={fieldError}
             />
             <ErrorBanner message={problem} />

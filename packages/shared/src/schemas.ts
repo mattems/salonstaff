@@ -58,6 +58,32 @@ export function normaliseAuMobile(input: string): string | null {
 }
 
 /**
+ * Normalises a New Zealand mobile to E.164 (+642…), or null. Only in international form (+64 21…,
+ * 64 21…): a leading 0 means an Australian number here, and 02… is also an Australian landline.
+ */
+export function normaliseNzMobile(input: string): string | null {
+  const digits = input.replace(/[^\d+]/g, "");
+  const m = digits.match(/^\+?64(2\d{7,9})$/);
+  return m ? `+64${m[1]}` : null;
+}
+
+/**
+ * Normalises the mobile on an account, Australian or New Zealand (both may work in Australia), to
+ * E.164, or null. Listings' numbers stay Australian: see `normaliseAuMobile`.
+ */
+export function normaliseMobile(input: string): string | null {
+  return normaliseAuMobile(input) ?? normaliseNzMobile(input);
+}
+
+/** Whether an E.164 number can be an account's mobile (Australian or New Zealand). */
+export function isAccountMobile(e164: string): boolean {
+  return /^\+614\d{8}$/.test(e164) || /^\+642\d{7,9}$/.test(e164);
+}
+
+/** What to say when a mobile isn't one an account can have. */
+export const MOBILE_HINT = "Enter an Australian mobile (04xx xxx xxx), or a NZ one starting +64";
+
+/**
  * Normalises an Australian landline with an area code (02, 03, 07, 08, or +61 2…) to E.164, or
  * null. 13, 1300 and 1800 numbers aren't landlines: they're routed, often to a menu.
  */
@@ -72,9 +98,8 @@ const phoneField = z
   .string()
   .trim()
   .transform((v, ctx) => {
-    const n = normaliseAuMobile(v);
-    if (!n)
-      ctx.addIssue({ code: "custom", message: "Enter an Australian mobile number (04xx xxx xxx)" });
+    const n = normaliseMobile(v);
+    if (!n) ctx.addIssue({ code: "custom", message: MOBILE_HINT });
     return n ?? v;
   });
 
@@ -284,6 +309,10 @@ export type ConversationMessageInput = z.infer<typeof conversationMessageSchema>
 
 export const applySchema = z.object({
   coverNote: optionalText(1500),
+  /** They confirm they live in Australia and have the right to work here (D-08): the apply form's tick box. */
+  confirmsWorkRights: z.literal(true, {
+    error: "Confirm you live in Australia and have the right to work here",
+  }),
 });
 export type ApplyInput = z.infer<typeof applySchema>;
 

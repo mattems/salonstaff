@@ -1,6 +1,6 @@
 /**
  * Verification (D-03): an identity check (Vericheck's page, or the local mock page, at the URL
- * the API returns), right to work, and qualification certificates. Only the verification IDs
+ * the API returns) while it's offered (D-29), right to work, and qualification certificates. Only the verification IDs
  * are kept once decided.
  */
 import { rightToWorkSchema } from "@salonstaff/shared";
@@ -31,6 +31,7 @@ import { Notice, PageHeader } from "@/components/page";
 import { VerificationList } from "@/components/profile-view";
 import { QualificationItem } from "@/components/qualification-check";
 import { api, type Schemas, unwrap } from "@/lib/api";
+import { showsIdCheck } from "@/lib/features";
 import { formatDate } from "@/lib/format";
 import { privatePage } from "@/lib/seo";
 
@@ -68,7 +69,9 @@ function Verify() {
       />
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-6">
-          <Identity status={v.identity} hasProfile={me.profile !== null} />
+          {showsIdCheck(me.features, v.identity) && (
+            <Identity status={v.identity} hasProfile={me.profile !== null} />
+          )}
           <RightToWork status={v.rightToWork} />
           <Qualifications status={v.qualification} />
         </div>

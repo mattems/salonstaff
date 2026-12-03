@@ -12,7 +12,15 @@ import { toast } from "sonner";
 import { api, errorMessage, type Schemas, unwrap } from "@/lib/api";
 import { signInPath } from "@/lib/session";
 import { AppLink } from "./app-link";
-import { FormMessage, formText, parse, SubmitButton, TextAreaField, useAction } from "./form";
+import {
+  CheckboxField,
+  FormMessage,
+  formText,
+  parse,
+  SubmitButton,
+  TextAreaField,
+  useAction,
+} from "./form";
 
 type Viewer = Schemas["JobViewer"];
 
@@ -25,7 +33,8 @@ function nextStep(blocker: string, jobPath: string): { label: string; href: stri
       return { label: "Sign in as a job seeker", href: signInPath(jobPath) };
     case "profile":
       return { label: "Make your profile", href: `/account?next=${encodeURIComponent(jobPath)}` };
-    case "verify":
+    case "mobile":
+      return { label: "Add your mobile", href: "/account/security" };
     case "qualification":
       return { label: "Verify now", href: "/account/verify" };
     case "applied":
@@ -110,7 +119,10 @@ function ApplyForm({ job, onApplied }: { job: Schemas["JobDetail"]; onApplied: (
     <form
       className="space-y-3"
       onSubmit={action.submit(async (form) => {
-        const body = parse(applySchema, formText(form));
+        const body = parse(applySchema, {
+          ...formText(form),
+          confirmsWorkRights: form.get("confirmsWorkRights") === "on",
+        });
         unwrap(await api.POST("/v1/jobs/{id}/apply", { params: { path: { id: job.id } }, body }));
         toast.success(`Application sent to ${job.salon.name}`);
         onApplied();
@@ -124,12 +136,21 @@ function ApplyForm({ job, onApplied }: { job: Schemas["JobDetail"]; onApplied: (
         hint="A few lines about why you'd be great for this role."
         error={action.errors.coverNote}
       />
+      <div className="space-y-1">
+        <CheckboxField
+          name="confirmsWorkRights"
+          label="I live in Australia and have the right to work here"
+        />
+        {action.errors.confirmsWorkRights && (
+          <p className="text-destructive text-xs">{action.errors.confirmsWorkRights}</p>
+        )}
+      </div>
       <FormMessage message={action.message} />
       <SubmitButton pending={action.pending} className="w-full">
         Apply now
       </SubmitButton>
       <p className="text-muted-foreground text-xs">
-        {job.salon.name} will see your profile, verification and contact details.
+        {job.salon.name} will see your profile and contact details.
       </p>
     </form>
   );

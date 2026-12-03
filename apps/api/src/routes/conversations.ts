@@ -13,13 +13,14 @@ import {
   encodeId,
   publicName,
   REPORT_REASON_VALUES,
+  REPORT_REASONS,
   SALON_APPLICATION_STATUS_VALUES,
 } from "@salonstaff/shared";
 import type { Context } from "hono";
 import type { AppEnv } from "../env";
 import { userActor } from "../lib/actor";
 import { broadcast, connectLive, requireWebSocket } from "../lib/live";
-import { appUrl, notify } from "../lib/notify";
+import { appUrl, notify, sendEmail } from "../lib/notify";
 import { problemResponse } from "../lib/openapi";
 import { createRouter } from "../lib/router";
 import {
@@ -511,7 +512,7 @@ conversationRoutes.openapi(
     path: "/v1/me/conversations/{id}/report",
     summary: "Report a salon's messages",
     description:
-      "Sends the report to Salon Staff's staff with a copy of the conversation's last 20 messages (D-28), and blocks the salon unless `block` is false. 10 reports a day.",
+      "Sends the report to Salon Staff's staff with a copy of the conversation's last 20 messages (D-28), and emails the staff who review reports, and blocks the salon unless `block` is false. 10 reports a day.",
     tags: SEEKER_TAGS,
     request: { params: MyConversationParams, ...jsonBody(ReportBody) },
     responses: {
@@ -547,6 +548,16 @@ conversationRoutes.openapi(
       );
     }
     const report = await scope.report(id, input, userActor(c, session.user.id));
+    // Staff are told straight away, so it's looked at within 24 hours (D-28, the terms).
+    for (const reviewer of report.reviewers) {
+      sendEmail(c, reviewer, {
+        subject: `New report about ${report.salonName}`,
+        title: `A job seeker reported ${report.salonName}`,
+        body: `Reason: ${REPORT_REASONS.find((r) => r.value === input.reason)?.label ?? input.reason}. The report and the conversation's last messages are in the Reports queue. Look at it within 24 hours.`,
+        action: "Open the Reports queue",
+        url: `${c.env.ADMIN_ORIGIN}/reports`,
+      });
+    }
     return c.json({ id: encodeId("report", report.id), blocked: report.blocked }, 201);
   },
 );

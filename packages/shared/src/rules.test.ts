@@ -83,7 +83,7 @@ describe("eligibilityOf", () => {
     signedIn: true,
     role: "seeker" as const,
     hasProfile: true,
-    identity: "verified" as const,
+    hasMobile: true,
     qualification: "not_started" as const,
     alreadyApplied: false,
     requireQualification: false,
@@ -93,13 +93,13 @@ describe("eligibilityOf", () => {
     [{ ...ready, role: "employer" as const }, "employer"],
     [{ ...ready, alreadyApplied: true }, "applied"],
     [{ ...ready, hasProfile: false }, "profile"],
-    [{ ...ready, identity: "pending" as const }, "verify"],
+    [{ ...ready, hasMobile: false }, "mobile"],
     [{ ...ready, requireQualification: true }, "qualification"],
   ])("blocks with %s", (input, blocker) =>
     expect(eligibilityOf(input)).toMatchObject({ canApply: false, blocker }),
   );
 
-  it("lets a verified, profiled seeker apply", () => {
+  it("lets a seeker with a profile and a mobile apply, with no ID check", () => {
     expect(eligibilityOf(ready)).toEqual({ canApply: true });
     expect(
       eligibilityOf({ ...ready, requireQualification: true, qualification: "verified" }),
@@ -466,6 +466,7 @@ describe("profileStrength", () => {
     experience: 0,
     endorsements: 0,
     identityVerified: false,
+    idCheckOffered: true,
   };
   const full = {
     photoUrl: "https://media/x.jpg",
@@ -479,6 +480,7 @@ describe("profileStrength", () => {
     experience: 1,
     endorsements: 1,
     identityVerified: true,
+    idCheckOffered: true,
   };
 
   it("counts only the basics for a new profile, and suggests the portfolio first", () => {
@@ -507,6 +509,24 @@ describe("profileStrength", () => {
     expect(result.score).toBe(score);
     expect(result.missing.map((m) => m.part)).toEqual(missingPart ? [missingPart] : []);
   });
+
+  describe("without the ID check (D-29)", () => {
+    const off = { idCheckOffered: false, identityVerified: false };
+
+    it("is 100 with everything else, and never asks for the ID check", () => {
+      expect(profileStrength({ ...full, ...off })).toEqual({ score: 100, missing: [] });
+      expect(profileStrength({ ...empty, ...off }).missing.map((m) => m.part)).not.toContain(
+        "identity",
+      );
+    });
+
+    it("scales the other parts up to make 100", () => {
+      const { score, missing } = profileStrength({ ...empty, ...off });
+      expect(score).toBe(22); // the basics' 20 of 90
+      expect(missing[0]).toMatchObject({ part: "portfolio", points: 17 });
+      expect(missing).toHaveLength(8);
+    });
+  });
 });
 
 describe("aboutDraftReadiness", () => {
@@ -523,6 +543,7 @@ describe("aboutDraftReadiness", () => {
     experience: 1,
     endorsements: 0,
     identityVerified: false,
+    idCheckOffered: true,
   };
 
   it("is ready once a profile is complete, without the parts others give", () => {

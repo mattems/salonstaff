@@ -9,6 +9,7 @@ import { Text } from '@/components/text';
 import { Spacing } from '@/constants/theme';
 import { useMyProfile } from '@/hooks/use-my-profile';
 import { useTheme } from '@/hooks/use-theme';
+import { useAuth } from '@/lib/auth';
 import { strengthOfMyProfile } from '@/lib/profile-strength';
 
 /**
@@ -21,7 +22,8 @@ export default function SetupDoneScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { data } = useMyProfile();
-  const strength = data ? strengthOfMyProfile(data) : null;
+  const { user } = useAuth();
+  const strength = data ? strengthOfMyProfile(data, !!user?.features.idCheck) : null;
 
   function finish(href?: Href) {
     router.dismissTo('/profile');
@@ -47,7 +49,10 @@ export default function SetupDoneScreen() {
         </Text>
         {strength ? (
           <>
-            <Text color="textSecondary">Your profile is {strength.score}% complete.</Text>
+            <Text color="textSecondary">
+              Your profile is {strength.score}% complete. Finish it so you’re ready when salons near
+              you start hiring.
+            </Text>
             <StrengthBar score={strength.score} />
             <View>
               {strength.todo.slice(0, 3).map((t) => (
