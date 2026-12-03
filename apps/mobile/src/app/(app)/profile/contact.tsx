@@ -1,22 +1,25 @@
-import { CONTACT_BY, type ContactBy } from '@salonstaff/shared';
+import type { ContactBy } from '@salonstaff/shared';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { Card } from '@/components/card';
 import { profileSection } from '@/components/needs-profile';
-import { RadioList } from '@/components/radio-list';
 import { Screen } from '@/components/screen';
 import { ErrorBanner, ErrorView, LoadingView } from '@/components/state-views';
+import { RowDivider } from '@/components/swipe-row';
+import { Switch } from '@/components/switch';
 import { Text } from '@/components/text';
+import { Spacing } from '@/constants/theme';
 import { useMyProfile } from '@/hooks/use-my-profile';
 import { api, errorMessage } from '@/lib/api';
 import { useUser } from '@/lib/auth';
 
-const DESCRIPTIONS: Record<ContactBy, string> = {
-  both: 'Salons can send you a message and see your mobile.',
-  email: 'Your email stays hidden until you reply.',
-  phone: 'Salons can see your mobile and call or text you.',
-};
+/** `contactBy` as two switches (D-13; `email` is "Messages" since D-19). At least one stays on. */
+const toSwitches = (value: ContactBy) => ({ messages: value !== 'phone', phone: value !== 'email' });
+const fromSwitches = ({ messages, phone }: { messages: boolean; phone: boolean }): ContactBy =>
+  messages && phone ? 'both' : phone ? 'phone' : 'email';
 
 export default profileSection(ContactScreen);
 
@@ -31,32 +34,23 @@ function ContactScreen() {
   if (error && !data) return <ErrorView message={error} onRetry={reload} />;
   if (!data) return null;
 
-  /** What the account lacks for an option: an email, a mobile, or both. */
-  const needs = (value: ContactBy) =>
-    [value !== 'phone' && !user.email && 'an email', value !== 'email' && !user.phoneNumber && 'a mobile'].filter(
-      Boolean,
-    );
+  const current = data.settings.contactBy;
+  const on = toSwitches(current);
+  // Showing the mobile needs one on the account (the API checks it too).
+  const hasMobile = !!user.phoneNumber;
 
-  const options = CONTACT_BY.map((option) => {
-    const missing = needs(option.value);
-    return {
-      value: option.value,
-      label: option.label,
-      disabled: missing.length > 0,
-      description: missing.length
-        ? `Add ${missing.join(' and ')} to your account first.`
-        : DESCRIPTIONS[option.value],
-    };
-  });
-
-  async function choose(contactBy: ContactBy) {
-    if (!data || contactBy === data.settings.contactBy || saving) return;
+  /** Saves straight away; puts it back if the save fails. */
+  async function change(next: { messages: boolean; phone: boolean }) {
+    if (!data || saving || (!next.messages && !next.phone)) return;
+    const before = data.settings;
     setProblem(null);
     setSaving(true);
+    setData((prev) => (prev ? { ...prev, settings: { ...prev.settings, contactBy: fromSwitches(next) } } : prev));
     try {
-      const settings = await api.saveSettings({ contactBy });
+      const settings = await api.saveSettings({ contactBy: fromSwitches(next) });
       setData((prev) => (prev ? { ...prev, settings } : prev));
     } catch (err) {
+      setData((prev) => (prev ? { ...prev, settings: before } : prev));
       setProblem(errorMessage(err));
     } finally {
       setSaving(false);
@@ -65,14 +59,29 @@ function ContactScreen() {
 
   return (
     <Screen>
-      <Text variant="small" color="textSecondary">
-        Only salons that can see your profile can contact you.
-      </Text>
-      <RadioList options={options} value={data.settings.contactBy} onChange={choose} />
+      <Card style={styles.list}>
+        <Toggle
+          label="In-app messages"
+          value={on.messages}
+          // The only one on can't be turned off.
+          disabled={saving || !on.phone}
+          onChange={(messages) => change({ ...on, messages })}
+        />
+        <RowDivider />
+        <Toggle
+          label="Phone"
+          description={
+            hasMobile ? 'Salons will see your mobile number' : 'Add a mobile to your account first'
+          }
+          value={on.phone}
+          disabled={saving || !on.messages || (!on.phone && !hasMobile)}
+          onChange={(phone) => change({ ...on, phone })}
+        />
+      </Card>
       <ErrorBanner message={problem} />
-      {user.email && user.phoneNumber ? null : (
+      {hasMobile ? null : (
         <Button
-          title="Add an email or mobile"
+          title="Add a mobile"
           variant="outline"
           size="sm"
           onPress={() => router.push('/profile/security')}
@@ -81,3 +90,44 @@ function ContactScreen() {
     </Screen>
   );
 }
+
+function Toggle({
+  label,
+  description,
+  value,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  description?: string;
+  value: boolean;
+  disabled?: boolean;
+  onChange: (value: boolean) => void;
+}) {
+  return (
+    <View style={styles.toggle}>
+      <View style={styles.flex}>
+        <Text>{label}</Text>
+        {description ? (
+          <Text variant="small" color="textSecondary">
+            {description}
+          </Text>
+        ) : null}
+      </View>
+      <Switch value={value} disabled={disabled} onValueChange={onChange} accessibilityLabel={label} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  // Rows run edge to edge; each row has its own padding.
+  list: { padding: 0, gap: 0, overflow: 'hidden' },
+  toggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+    paddingHorizontal: Spacing.four,
+    paddingVertical: Spacing.three,
+  },
+});

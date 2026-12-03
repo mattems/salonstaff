@@ -69,7 +69,9 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
     not only applicants'.
   - Qualifications are one list (education entries); the Basics box is gone. Each entry is
     verified with its certificate from the Qualifications section or the Verification page, and
-    shows a "Verified" tick on the profile once staff pass it.
+    shows a "Verified" tick on the profile once staff pass it. They're added and removed only in
+    Experience and qualifications; the Verification page (website and app) lists them to send each
+    certificate, with a link back there to add one.
   - Profiles show a tick by the name once ID and right to work are verified, and a side panel of
     what was checked (right to work's basis and how, each qualification). Portfolio photos open
     in a lightbox.
@@ -191,6 +193,17 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   pinch or double tap to zoom (double tap zooms in around the spot tapped, and out again; then drag
   around the photo), and tap to show or hide the counter and caption
   (`components/image-viewer.tsx`, with Gesture Handler 3 and Reanimated, already in the build).
+- Adding portfolio photos in the app: choose several from the library at once (up to the slots left
+  of 24, in the order tapped; `pickImages`), each with its own caption, uploaded one by one. The
+  camera still takes one. Photos over 8MB are left out with a note; if an upload fails, the ones not
+  yet added stay picked.
+- The app's "How salons contact you" is two switches, "In-app messages" and "Phone" ("Salons will
+  see your mobile number"), saved as you flip them; at least one stays on, and they map to
+  `contactBy`. The website keeps its three options for now. Fixed: it turned Messages off for accounts without an email (a rule from before
+  D-19); like the API and the website, only showing the mobile needs one.
+- The app's "Visibility and sharing": the choices have icons (globe, shop, eye crossed out) and
+  shorter wording (`PROFILE_VISIBILITY`, so the website's Sharing page has the new wording too).
+  `RadioList` keeps the tick's space, so choosing doesn't move the text, on every screen that uses it.
 - Notification settings for salon teams (D-20): two topics, "New applicants" and "Replies from job
   seekers" (`applicants`, `replies` in `NOTIFICATION_TOPICS`, each with a `side`). The new-applicant and
   reply notices now go under them. The app's Settings shows the topics of the side it's on. Older apps
@@ -392,7 +405,10 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
     and that most are in the US (database in Sydney), cookies and Cloudflare Web Analytics, deleting
     the account and what stays (the audit log, a salon's own messages), security, rights and the
     OAIC, 16 and over. `/privacy#delete-account` is the deletion URL for Google Play.
-  - Linked from the site's footer and sign-in, the app's sign-up line and Settings → About.
+  - Linked from the site's footer and sign-in, the app's sign-up line and Settings → About. The app
+    opens them with `openSitePage`: on iOS a sheet that a pull down closes (Android's in-app browser
+    has no sheet), at `?view=app`, which leaves out the site's header and footer (the root layout);
+    the terms↔privacy links keep it.
   - When the product starts collecting, sharing or keeping something new, change `/privacy` (and
     the store privacy label and data safety form) in the same change.
 - Site settings and the ID check switch (D-29; migration 0019): the ID check is **off at launch**.

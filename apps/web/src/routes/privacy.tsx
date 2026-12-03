@@ -362,7 +362,7 @@ function Privacy() {
         <Section title="Age">
           <p>
             {BRAND.name} is for people 16 and older (see the{" "}
-            <Link to="/terms" className="underline">
+            <Link to="/terms" search={true} className="underline">
               terms of use
             </Link>
             ). We don't knowingly collect information about anyone younger; if we learn we have, we

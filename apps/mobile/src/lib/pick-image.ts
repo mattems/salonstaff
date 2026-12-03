@@ -44,6 +44,38 @@ function askSource(): Promise<Source | null> {
 }
 
 /**
+ * Photos from the library (several at once, up to `limit`, in the order they tapped them) or one
+ * from the camera (they choose), ready to upload. Empty if they cancelled. Any over 8MB are left
+ * out and counted in `tooBig`.
+ */
+export async function pickImages(limit: number): Promise<{ files: UploadFile[]; tooBig: number }> {
+  const source = await askSource();
+  if (!source) return { files: [], tooBig: 0 };
+  let result: ImagePicker.ImagePickerResult;
+  if (source === 'camera') {
+    const { granted } = await ImagePicker.requestCameraPermissionsAsync();
+    if (!granted) {
+      throw new Error('Salon Staff can’t use the camera. Allow it in Settings, or choose a photo.');
+    }
+    result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.85 });
+  } else {
+    result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 0.85,
+      allowsMultipleSelection: limit > 1,
+      selectionLimit: limit,
+      orderedSelection: true,
+    });
+  }
+  if (result.canceled) return { files: [], tooBig: 0 };
+  const fits = result.assets.filter((a) => !a.fileSize || a.fileSize <= MAX_IMAGE_BYTES);
+  const files = fits
+    .slice(0, limit)
+    .map((a) => toUploadBlob({ uri: a.uri, name: a.fileName ?? 'photo.jpg', file: a.file }));
+  return { files, tooBig: result.assets.length - fits.length };
+}
+
+/**
  * A photo from the camera or the library (they choose), ready to upload, or null if they
  * cancelled.
  */

@@ -37,7 +37,7 @@ function Terms() {
     </a>
   );
   const privacy = (
-    <Link to="/privacy" className="underline">
+    <Link to="/privacy" search={true} className="underline">
       privacy policy
     </Link>
   );

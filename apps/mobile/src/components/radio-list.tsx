@@ -2,7 +2,7 @@ import { Fragment } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Card } from '@/components/card';
-import { Icon } from '@/components/icon';
+import { Icon, type IconName } from '@/components/icon';
 import { RowDivider } from '@/components/swipe-row';
 import { Text } from '@/components/text';
 import { Spacing } from '@/constants/theme';
@@ -12,6 +12,8 @@ export type RadioOption<T extends string> = {
   value: T;
   label: string;
   description?: string;
+  /** Shown before the label. */
+  icon?: IconName;
   disabled?: boolean;
 };
 
@@ -43,6 +45,12 @@ export function RadioList<T extends string>({
                 styles.row,
                 { opacity: option.disabled ? 0.5 : pressed ? 0.6 : 1 },
               ]}>
+              {option.icon ? (
+                // Level with the label, not the middle of the row.
+                <View style={styles.icon}>
+                  <Icon name={option.icon} size={22} color={theme.textSecondary} />
+                </View>
+              ) : null}
               <View style={styles.text}>
                 <Text variant="bodyStrong">{option.label}</Text>
                 {option.description ? (
@@ -51,7 +59,10 @@ export function RadioList<T extends string>({
                   </Text>
                 ) : null}
               </View>
-              {selected ? <Icon name="check" size={18} color={theme.brand} /> : null}
+              {/* The tick's space is always there, so choosing doesn't move the text. */}
+              <View style={styles.tick}>
+                {selected ? <Icon name="check" size={18} color={theme.brand} /> : null}
+              </View>
             </Pressable>
           </Fragment>
         );
@@ -70,4 +81,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.three,
   },
   text: { flex: 1, gap: 2 },
+  tick: { width: 18, alignItems: 'center' },
+  // The label's line height (bodyStrong).
+  icon: { alignSelf: 'flex-start', height: 23, justifyContent: 'center' },
 });

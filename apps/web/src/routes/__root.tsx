@@ -63,9 +63,22 @@ function RootDocument({ children }: { children: ReactNode }) {
 const ownFrame = (pathname: string) =>
   pathname === "/employer" || pathname.startsWith("/employer/");
 
+/**
+ * `?view=app`: the app opened this page in its in-app browser (the terms, the privacy policy), so
+ * it shows only the page's content, with no header or footer to wander off through.
+ */
+const APP_VIEW = "app";
+
 function RootLayout() {
   const { me } = Route.useRouteContext();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  if ((search as { view?: unknown }).view === APP_VIEW) {
+    return (
+      <main className="flex-1">
+        <Outlet />
+      </main>
+    );
+  }
   if (ownFrame(pathname)) {
     return (
       <TooltipProvider>
