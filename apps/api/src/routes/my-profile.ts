@@ -127,6 +127,10 @@ const HiddenSalonSchema = z
     path: z.string(),
     suburb: z.string(),
     state: AuStateSchema,
+    blocked: z.boolean().openapi({
+      description:
+        "You also blocked it (D-28): no messages or number, even if you applied. Showing your profile to it again unblocks it too.",
+    }),
   })
   .openapi("HiddenSalon");
 
@@ -134,9 +138,9 @@ myProfileRoutes.openapi(
   createRoute({
     method: "get",
     path: "/v1/me/hidden-salons",
-    summary: "Salons you've hidden your profile from",
+    summary: "Salons you've hidden your profile from, or blocked",
     description:
-      "They can't see or contact you, wherever your profile is visible, unless you apply to one of their jobs.",
+      "They can't see or contact you, wherever your profile is visible, unless you apply to one of their jobs. Ones you blocked can't contact you even then.",
     tags: TAGS,
     responses: {
       200: json(
@@ -152,12 +156,13 @@ myProfileRoutes.openapi(
     const salons = await seeker(await c.get("db")(), session.user.id).hiddenSalons();
     return c.json(
       {
-        items: salons.map((salon) => ({
+        items: salons.map(({ salon, blocked }) => ({
           id: encodeId("salon", salon.id),
           name: salon.name,
           path: salonPath(salon),
           suburb: salon.suburb,
           state: salon.state,
+          blocked,
         })),
       },
       200,
@@ -176,7 +181,7 @@ for (const hidden of [true, false]) {
       summary: hidden ? "Hide your profile from a salon" : "Stop hiding your profile from a salon",
       description: hidden
         ? "Find the salon with GET /v1/salons?q=… Hiding from a salon twice is fine."
-        : "Your profile shows to them again, as your visibility allows.",
+        : "Your profile shows to them again, as your visibility allows. If you'd blocked it, that's undone too.",
       tags: TAGS,
       request: { params: SalonParam },
       responses: {
@@ -206,6 +211,50 @@ for (const hidden of [true, false]) {
         });
       }
       return c.json({ hidden }, 200);
+    },
+  );
+}
+
+const BlockedSchema = z.object({ blocked: z.boolean() }).openapi("BlockedSalon");
+
+for (const blocked of [true, false]) {
+  myProfileRoutes.openapi(
+    createRoute({
+      method: blocked ? "put" : "delete",
+      path: "/v1/me/blocked-salons/{salonId}",
+      summary: blocked ? "Block a salon" : "Unblock a salon",
+      description: blocked
+        ? "It can't see your profile, message you or see your number, even if you applied to it (D-28). It sees only the applications you sent. Blocking twice is fine. To report its messages too, use POST /v1/me/conversations/{id}/report."
+        : "It can message you again if you applied to it. Your profile stays hidden from it until you show it again with DELETE /v1/me/hidden-salons/{salonId}.",
+      tags: TAGS,
+      request: { params: SalonParam },
+      responses: {
+        200: json(BlockedSchema, blocked ? "Blocked" : "Unblocked"),
+        401: errors[401],
+        403: errors[403],
+        404: errors[404],
+      },
+    }),
+    async (c) => {
+      const session = await requireSeeker(c);
+      const salonId = idFrom(
+        "salon",
+        c.req.valid("param").salonId,
+        "salon",
+        "Find the salon with GET /v1/salons?q=… and use its `id`.",
+      );
+      const me = seeker(await c.get("db")(), session.user.id);
+      if (!(await me.profile())) throw noProfile();
+      const found = c.get("dryRun")
+        ? true
+        : await me.block(salonId, blocked, userActor(c, session.user.id));
+      if (!found) {
+        throw new ApiError("not_found", {
+          detail: "No salon with that ID",
+          hint: "Find the salon with GET /v1/salons?q=… and use its `id`.",
+        });
+      }
+      return c.json({ blocked }, 200);
     },
   );
 }

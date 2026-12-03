@@ -64,6 +64,18 @@ async function apple(env: Env) {
   };
 }
 
+/** App Review's fixed-code account (D-28), when both secrets are set. */
+export function reviewAccount(env: Env): { email: string; code: string } | undefined {
+  if (!env.APP_REVIEW_EMAIL && !env.APP_REVIEW_CODE) return undefined;
+  const email = env.APP_REVIEW_EMAIL?.trim().toLowerCase() ?? "";
+  const code = env.APP_REVIEW_CODE?.trim() ?? "";
+  if (!/^[^\s@]+@[^\s@]+$/.test(email) || !/^\d{6}$/.test(code))
+    throw new ConfigurationError(
+      "APP_REVIEW_EMAIL and APP_REVIEW_CODE go together: an email address and a six-digit code.",
+    );
+  return { email, code };
+}
+
 export async function authConfig(c: Context<AppEnv>, db: Db): Promise<AuthConfig> {
   const env = c.env;
   if (!env.AUTH_SECRET)
@@ -91,6 +103,7 @@ export async function authConfig(c: Context<AppEnv>, db: Db): Promise<AuthConfig
         ? { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET }
         : undefined,
     apple: await apple(env),
+    reviewAccount: reviewAccount(env),
     sendEmailCode: async ({ email, code, purpose }) => {
       await c
         .get("email")()

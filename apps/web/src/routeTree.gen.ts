@@ -19,6 +19,7 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as SeekerApplicationsRouteImport } from './routes/_seeker.applications'
 import { Route as SeekerInboxRouteImport } from './routes/_seeker.inbox'
 import { Route as AccountIndexRouteImport } from './routes/account.index'
@@ -114,6 +115,11 @@ const SignInRoute = SignInRouteImport.update({
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SeekerApplicationsRoute = SeekerApplicationsRouteImport.update({
@@ -367,6 +373,7 @@ export interface FileRoutesByFullPath {
   '/robots.txt': typeof RobotsDottxtRoute
   '/sign-in': typeof SignInRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/terms': typeof TermsRoute
   '/applications': typeof SeekerApplicationsRouteWithChildren
   '/inbox': typeof SeekerInboxRoute
   '/account/availability': typeof AccountAvailabilityRoute
@@ -423,6 +430,7 @@ export interface FileRoutesByTo {
   '/robots.txt': typeof RobotsDottxtRoute
   '/sign-in': typeof SignInRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/terms': typeof TermsRoute
   '/inbox': typeof SeekerInboxRoute
   '/account/availability': typeof AccountAvailabilityRoute
   '/account/contact': typeof AccountContactRoute
@@ -481,6 +489,7 @@ export interface FileRoutesById {
   '/robots.txt': typeof RobotsDottxtRoute
   '/sign-in': typeof SignInRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/terms': typeof TermsRoute
   '/_seeker/applications': typeof SeekerApplicationsRouteWithChildren
   '/_seeker/inbox': typeof SeekerInboxRoute
   '/account/availability': typeof AccountAvailabilityRoute
@@ -541,6 +550,7 @@ export interface FileRouteTypes {
     | '/robots.txt'
     | '/sign-in'
     | '/sitemap.xml'
+    | '/terms'
     | '/applications'
     | '/inbox'
     | '/account/availability'
@@ -597,6 +607,7 @@ export interface FileRouteTypes {
     | '/robots.txt'
     | '/sign-in'
     | '/sitemap.xml'
+    | '/terms'
     | '/inbox'
     | '/account/availability'
     | '/account/contact'
@@ -654,6 +665,7 @@ export interface FileRouteTypes {
     | '/robots.txt'
     | '/sign-in'
     | '/sitemap.xml'
+    | '/terms'
     | '/_seeker/applications'
     | '/_seeker/inbox'
     | '/account/availability'
@@ -714,6 +726,7 @@ export interface RootRouteChildren {
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SignInRoute: typeof SignInRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  TermsRoute: typeof TermsRoute
   ApiSplatRoute: typeof ApiSplatRoute
   ClaimVerifyRoute: typeof ClaimVerifyRoute
   DevMockCheckoutRoute: typeof DevMockCheckoutRoute
@@ -797,6 +810,13 @@ declare module '@tanstack/react-router' {
       path: '/sitemap.xml'
       fullPath: '/sitemap.xml'
       preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_seeker/applications': {
@@ -1261,6 +1281,7 @@ const rootRouteChildren: RootRouteChildren = {
   RobotsDottxtRoute: RobotsDottxtRoute,
   SignInRoute: SignInRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  TermsRoute: TermsRoute,
   ApiSplatRoute: ApiSplatRoute,
   ClaimVerifyRoute: ClaimVerifyRoute,
   DevMockCheckoutRoute: DevMockCheckoutRoute,

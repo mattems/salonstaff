@@ -1,6 +1,8 @@
-# Runbook: push notifications (APNs)
+# Runbook: push notifications (APNs and Firebase)
 
-The API sends pushes to Apple itself (D-15). It needs an APNs key; Matt sets it, nothing goes in chat or git.
+The API sends pushes to Apple, and for Android phones to Firebase Cloud Messaging, itself (D-15). It
+needs an APNs key and a Firebase service account; Matt sets them, nothing goes in chat or git.
+**Android:** setting up Firebase is step 2 of [play-store.md](play-store.md); the rest of this page is iOS.
 
 ## 1. The key (once)
 1. developer.apple.com → Certificates, Identifiers & Profiles → **Keys** → **+**. Name it "Salon Staff push",
@@ -35,7 +37,10 @@ xcrun simctl push booted au.com.salonstaff.app /tmp/push.apns
 Expo Go can't receive this app's pushes: use a development build (`npx expo run:ios`).
 
 ## If pushes don't arrive
-- The API logs `notification_failed` with Apple's reason (Workers logs).
+- The API logs `notification_failed` with Apple's or Firebase's reason (Workers logs).
+- Android: `SENDER_ID_MISMATCH` means `google-services.json` and the `FCM_*` secrets are from different
+  Firebase projects; `PERMISSION_DENIED`, a wrong service account. No row in `push_devices` from an
+  Android phone: the build had no `google-services.json`.
 - `BadDeviceToken` for every push: a sandbox token sent to production or the other way round. TestFlight
   and App Store builds are production; builds from `expo run:ios` are sandbox.
 - `InvalidProviderToken`: wrong key ID, team ID or `.p8`.

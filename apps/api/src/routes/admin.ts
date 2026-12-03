@@ -177,6 +177,10 @@ const Queues = z
       .number()
       .int()
       .openapi({ description: "Listing claims waiting for staff review." }),
+    open_reports: z
+      .number()
+      .int()
+      .openapi({ description: "Job seekers' reports of salons' messages not yet decided (D-28)." }),
   })
   .openapi("AdminQueues");
 
@@ -215,10 +219,16 @@ const Overview = z
 export const realEmail = (email: string | null | undefined) =>
   email && !isStandInEmail(email) ? email : null;
 
-const queuesJson = (q: { pendingChecks: number; pendingAbn: number; pendingClaims: number }) => ({
+const queuesJson = (q: {
+  pendingChecks: number;
+  pendingAbn: number;
+  pendingClaims: number;
+  openReports: number;
+}) => ({
   pending_checks: q.pendingChecks,
   pending_abn: q.pendingAbn,
   pending_claims: q.pendingClaims,
+  open_reports: q.openReports,
 });
 
 admin.openapi(

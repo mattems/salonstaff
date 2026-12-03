@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { HeaderTextButton } from '@/components/header-items';
 import { Icon } from '@/components/icon';
 import { ErrorBanner } from '@/components/state-views';
 import { Text } from '@/components/text';
@@ -77,11 +78,12 @@ export default function ApplyScreen() {
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets>
-      <Stack.Toolbar placement="left">
-        <Stack.Toolbar.Button onPress={() => router.back()} disabled={submitting}>
-          Cancel
-        </Stack.Toolbar.Button>
-      </Stack.Toolbar>
+      <HeaderTextButton
+        placement="left"
+        title="Cancel"
+        onPress={() => router.back()}
+        disabled={submitting}
+      />
       <View style={styles.header}>
         <Text variant="heading">{title ?? 'This job'}</Text>
         {salon ? (

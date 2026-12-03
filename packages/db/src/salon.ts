@@ -115,6 +115,7 @@ export async function salonAccessOf(
       visibility: seekerProfiles.visibility,
       contactBy: seekerProfiles.contactBy,
       hidden: seekerHiddenSalons.salonId,
+      blockedAt: seekerHiddenSalons.blockedAt,
     })
     .from(users)
     .innerJoin(seekerProfiles, eq(seekerProfiles.userId, users.id))
@@ -140,6 +141,7 @@ export async function salonAccessOf(
     visibility: person.visibility,
     applied: Boolean(applied),
     hiddenFromSalon: person.hidden !== null,
+    blockedSalon: person.blockedAt !== null,
     contactBy: person.contactBy,
     hasMobile: Boolean(person.phoneNumber),
   });

@@ -297,6 +297,17 @@ export const api = {
         body: applicationId ? { body, applicationId } : { body },
       }),
     ),
+  /** Reports a salon's messages to staff (D-28), and blocks it unless `block` is false. */
+  reportConversation: async (
+    conversationId: string,
+    body: { reason: Schemas['ReportSalon']['reason']; note: string; block: boolean },
+  ) =>
+    unwrap(
+      await client.POST('/v1/me/conversations/{id}/report', {
+        params: path(conversationId),
+        body,
+      }),
+    ),
   application: async (id: string) =>
     unwrap(await client.GET('/v1/me/applications/{id}', { params: path(id) })),
   /** Takes an application back (D-27): the salon no longer sees it. */
@@ -355,6 +366,13 @@ export const api = {
     unwrap(await client.PATCH('/v1/me/profile/settings', { body })),
   newShareCode: async () => unwrap(await client.POST('/v1/me/profile/share-code')),
   hiddenSalons: async () => unwrap(await client.GET('/v1/me/hidden-salons')),
+  /** Blocking (D-28): no messages or number from the salon, even after applying. */
+  blockSalon: async (salonId: string) =>
+    unwrap(await client.PUT('/v1/me/blocked-salons/{salonId}', { params: { path: { salonId } } })),
+  unblockSalon: async (salonId: string) =>
+    unwrap(
+      await client.DELETE('/v1/me/blocked-salons/{salonId}', { params: { path: { salonId } } }),
+    ),
   hideFromSalon: async (salonId: string) =>
     unwrap(await client.PUT('/v1/me/hidden-salons/{salonId}', { params: { path: { salonId } } })),
   unhideFromSalon: async (salonId: string) =>

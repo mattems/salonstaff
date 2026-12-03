@@ -7,7 +7,7 @@
  *                       Studio 372's Apple team (app.json), as `expo run:ios --device`.
  *
  * While it runs, it opens the API and the site to your Wi-Fi (on :8891 and :8892, forwarding to
- * localhost) and points the app at them. Ctrl-C closes all of it, and the API is back to
+ * localhost) and points the app at them, and at Vericheck's capture API if it's running. Ctrl-C closes all of it, and the API is back to
  * localhost only. Anyone on the same Wi-Fi can reach the local API meanwhile, including its dev
  * login: use it on a network you trust.
  */
@@ -17,6 +17,8 @@ import { resolve } from "node:path";
 const root = resolve(import.meta.dir, "..");
 const mobile = resolve(root, "apps/mobile");
 const device = process.argv.includes("--device");
+/** Vericheck's capture API for apps, in its local `bun dev`. */
+const VERICHECK_CAPTURE_PORT = 37404;
 
 /** The Mac's address on the local network (Wi-Fi first). */
 function lanAddress(): string | undefined {
@@ -64,10 +66,19 @@ function forward(port: number, target: number) {
           const value = request.headers.get(name);
           if (value) headers[name] = value;
         }
+        // The subprotocol goes both ways: Vite's reload socket asks for `vite-hmr`, and without it
+        // the socket fails and Vite reloads the page, over and over.
+        const protocols = (request.headers.get("sec-websocket-protocol") ?? "")
+          .split(",")
+          .map((p) => p.trim())
+          .filter(Boolean);
         const upstream = new WebSocket(`ws://localhost:${target}${url.pathname}${url.search}`, {
           headers,
+          protocols,
         } as never);
-        if (server.upgrade(request, { data: { upstream, queue: [] } })) return undefined;
+        const upgrade = protocols[0] ? { headers: { "Sec-WebSocket-Protocol": protocols[0] } } : {};
+        if (server.upgrade(request, { ...upgrade, data: { upstream, queue: [] } }))
+          return undefined;
         upstream.close();
         return new Response("Expected a WebSocket", { status: 400 });
       }
@@ -133,12 +144,33 @@ for (const [port, what] of [
   }
 }
 
+/**
+ * Vericheck's capture API for the app's ID check, on this Mac's current address (Vericheck's own
+ * `bun dev` opens it to the Wi-Fi). Set here so it follows the Mac to a new address; one in
+ * `.env.local` goes stale. Undefined when Vericheck isn't running.
+ */
+async function vericheckCapture(): Promise<string | undefined> {
+  const url = `http://${address}:${VERICHECK_CAPTURE_PORT}`;
+  try {
+    await fetch(url, { signal: AbortSignal.timeout(2000) });
+    return url;
+  } catch {
+    return undefined;
+  }
+}
+
 const api = forward(8891, 8890);
 const site = forward(8892, 5300);
 const apiUrl = `http://${address}:${api.port}`;
 const siteUrl = `http://${address}:${site.port}`;
 console.log(`• API on your network: ${apiUrl}`);
 console.log(`• Site on your network: ${siteUrl}`);
+const captureUrl = await vericheckCapture();
+console.log(
+  captureUrl
+    ? `• Vericheck capture: ${captureUrl}`
+    : `• Vericheck isn't running on ${address}:${VERICHECK_CAPTURE_PORT}: the ID check won't load.`,
+);
 if (device) {
   console.log(
     "• Building the app for your iPhone. Plug it in (or pair it in Xcode) and unlock it;",
@@ -158,6 +190,7 @@ const expo = Bun.spawn(command, {
     ...process.env,
     EXPO_PUBLIC_API_URL: apiUrl,
     EXPO_PUBLIC_SITE_URL: siteUrl,
+    ...(captureUrl ? { EXPO_PUBLIC_VERICHECK_CAPTURE_URL: captureUrl } : {}),
     // CocoaPods needs a UTF-8 locale.
     LANG: "en_US.UTF-8",
     LC_ALL: "en_US.UTF-8",

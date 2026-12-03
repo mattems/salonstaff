@@ -11,7 +11,7 @@ import {
 } from '@salonstaff/shared';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Platform, StyleSheet, Switch, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
@@ -20,6 +20,7 @@ import { Icon } from '@/components/icon';
 import { RadioList } from '@/components/radio-list';
 import { Screen } from '@/components/screen';
 import { ErrorBanner } from '@/components/state-views';
+import { Switch } from '@/components/switch';
 import { Text } from '@/components/text';
 import { TextField } from '@/components/text-field';
 import { YearsStepper } from '@/components/years-stepper';
@@ -79,7 +80,6 @@ const FALLBACK_MESSAGES: Partial<Record<keyof Form, string>> = {
 };
 
 export default function EditProfileScreen() {
-  const theme = useTheme();
   const router = useRouter();
   const user = useUser();
   const { refresh } = useAuth();
@@ -377,8 +377,6 @@ export default function EditProfileScreen() {
         <Switch
           value={form.openToWork}
           onValueChange={(v) => set('openToWork', v)}
-          trackColor={{ true: theme.brand, false: theme.border }}
-          thumbColor={Platform.OS === 'android' ? theme.surface : undefined}
         />
       </Card>
     </Screen>

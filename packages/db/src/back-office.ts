@@ -9,6 +9,7 @@ import {
   isValidAbn,
   nextFreeSlug,
   PRICING,
+  type ReportOutcome,
   slugify,
   type VerificationStatus,
   webAddress,
@@ -37,6 +38,7 @@ import { contains } from "./like";
 import { type SalonChanges, salonScope } from "./salon";
 import {
   applications,
+  conversationReports,
   jobs,
   payments,
   portfolioItems,
@@ -64,6 +66,7 @@ export type AdminCheck = typeof seekerChecks.$inferSelect;
 export type AdminClaim = typeof salonClaims.$inferSelect;
 export type AdminFlag = typeof userFlags.$inferSelect;
 export type AdminPayment = typeof payments.$inferSelect;
+export type AdminReport = typeof conversationReports.$inferSelect;
 
 /** Files to delete from R2 once a change has committed. */
 export interface FilesToDelete {
@@ -297,7 +300,7 @@ export function backOffice(db: Db) {
 
   /** What is waiting for staff: the counts beside the portal's menu. */
   async function queues() {
-    const [[checks], [abn], [claims]] = await Promise.all([
+    const [[checks], [abn], [claims], [reports]] = await Promise.all([
       db
         .select({ n: count() })
         .from(seekerChecks)
@@ -309,11 +312,16 @@ export function backOffice(db: Db) {
         ),
       db.select({ n: count() }).from(salons).where(eq(salons.abnStatus, "pending")),
       db.select({ n: count() }).from(salonClaims).where(eq(salonClaims.status, "pending_review")),
+      db
+        .select({ n: count() })
+        .from(conversationReports)
+        .where(isNull(conversationReports.decidedAt)),
     ]);
     return {
       pendingChecks: checks?.n ?? 0,
       pendingAbn: abn?.n ?? 0,
       pendingClaims: claims?.n ?? 0,
+      openReports: reports?.n ?? 0,
     };
   }
 
@@ -1334,6 +1342,85 @@ export function backOffice(db: Db) {
           )
           .orderBy(desc(salonClaims.id))
           .limit(options.limit);
+      },
+    },
+
+    // Job seekers' reports of salons' messages (D-28).
+    reports: {
+      /** `open`: not decided yet, oldest first. `all`: every one, newest first. */
+      list(options: {
+        limit: number;
+        before?: string | undefined;
+        status: "open" | "all";
+        id?: string | undefined;
+      }) {
+        const open = options.status === "open";
+        return db
+          .select({
+            report: conversationReports,
+            salon: {
+              id: salons.id,
+              name: salons.name,
+              suburb: salons.suburb,
+              state: salons.state,
+              status: salons.status,
+              slug: salons.slug,
+              suburbSlug: salons.suburbSlug,
+            },
+            reporter: {
+              id: users.id,
+              name: users.name,
+              email: users.email,
+              phoneNumber: users.phoneNumber,
+            },
+            /** Every report on this salon, this one included. */
+            salonReports: sql<number>`(select count(*)::int from ${conversationReports} r
+              where r.salon_id = ${conversationReports.salonId})`,
+          })
+          .from(conversationReports)
+          .innerJoin(salons, eq(salons.id, conversationReports.salonId))
+          .innerJoin(users, eq(users.id, conversationReports.reporterId))
+          .where(
+            and(
+              open ? isNull(conversationReports.decidedAt) : undefined,
+              options.id ? eq(conversationReports.id, options.id) : undefined,
+              options.before
+                ? open
+                  ? gt(conversationReports.id, options.before)
+                  : lt(conversationReports.id, options.before)
+                : undefined,
+            ),
+          )
+          .orderBy(open ? conversationReports.id : desc(conversationReports.id))
+          .limit(options.limit);
+      },
+
+      /** Records what staff did. False if it was already decided (someone else got there first). */
+      async decide(
+        id: string,
+        input: { outcome: ReportOutcome; note: string; staffId: string },
+        actor: Actor,
+      ): Promise<boolean> {
+        return db.transaction(async (tx) => {
+          const [row] = await tx
+            .update(conversationReports)
+            .set({
+              outcome: input.outcome,
+              staffNote: input.note.trim() || null,
+              decidedBy: input.staffId,
+              decidedAt: new Date(),
+            })
+            .where(and(eq(conversationReports.id, id), isNull(conversationReports.decidedAt)))
+            .returning({ salonId: conversationReports.salonId });
+          if (!row) return false;
+          await recordAudit(tx, actor, {
+            action: "report.decided",
+            targetType: "salon",
+            targetId: row.salonId,
+            after: { reportId: id, outcome: input.outcome, note: input.note.trim() || null },
+          });
+          return true;
+        });
       },
     },
   };

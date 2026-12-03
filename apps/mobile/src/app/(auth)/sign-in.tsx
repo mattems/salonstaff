@@ -187,6 +187,13 @@ export default function SignInScreen() {
                 <Text
                   variant="caption"
                   color="brand"
+                  onPress={() => void WebBrowser.openBrowserAsync(siteUrl('/terms'))}>
+                  Terms of use
+                </Text>{' '}
+                and{' '}
+                <Text
+                  variant="caption"
+                  color="brand"
                   onPress={() => void WebBrowser.openBrowserAsync(siteUrl('/privacy'))}>
                   Privacy policy
                 </Text>

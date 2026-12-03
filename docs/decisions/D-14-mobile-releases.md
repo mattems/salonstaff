@@ -15,4 +15,7 @@ service or account in the chain.
   `app.config.js` or a config plugin and build again.
 - No over-the-air updates (EAS Update): every change, JS included, ships as a new build.
 - The build number is the UTC time, set at build time, so builds never repeat one.
-- Android, when it comes, is the same: a local Gradle build uploaded to Google Play.
+- Android is the same (2026-12-03): `apps/mobile/scripts/play.sh` builds a signed app bundle with
+  Gradle, uploaded by hand in Play Console (docs/runbooks/play-store.md). The upload key and its
+  passwords stay in Matt's own `~/.gradle/gradle.properties`; Google holds the app signing key (Play App
+  Signing). The version code is the UTC time too.

@@ -37,6 +37,45 @@ describe("push devices", () => {
     expect(registered.body).toEqual({ registered: true, delivered: true });
   });
 
+  it("takes an Android phone's Firebase token, delivered once Firebase is set up", async () => {
+    const fcmToken = () => `${uid()}:APA91b${"x".repeat(140)}`;
+    const local = createTestApp();
+    const person = await local.person("Pushdroid");
+    const registered = await person.api("PUT", "/v1/me/push-device", {
+      platform: "android",
+      token: fcmToken(),
+    });
+    expect(registered.status).toBe(200);
+    expect(registered.body).toEqual({ registered: true, delivered: false });
+    const rows = await devicesOf(await userIdOf(person));
+    expect(rows).toEqual([expect.objectContaining({ sandbox: false })]);
+    const short = await person.api("PUT", "/v1/me/push-device", {
+      platform: "android",
+      token: "too-short",
+    });
+    expect(short.status).toBe(400);
+
+    const withFirebase = createTestApp({
+      env: {
+        FCM_PROJECT_ID: "salonstaff-test",
+        FCM_CLIENT_EMAIL: "push@salonstaff-test.iam.gserviceaccount.com",
+        FCM_PRIVATE_KEY: "not-used-to-register",
+      },
+    });
+    const other = await withFirebase.person("Pushdroid2");
+    const reaches = await other.api("PUT", "/v1/me/push-device", {
+      platform: "android",
+      token: fcmToken(),
+    });
+    expect(reaches.body).toEqual({ registered: true, delivered: true });
+    // Apple's service isn't set up there, so an iPhone's pushes don't arrive.
+    const iphone = await other.api("PUT", "/v1/me/push-device", {
+      platform: "ios",
+      token: token(),
+    });
+    expect(iphone.body).toEqual({ registered: true, delivered: false });
+  });
+
   it("registers this session's phone, once, and moves a token to whoever signs in on it", async () => {
     const app = createTestApp();
     const a = await app.person("Pusha");

@@ -3,6 +3,7 @@
 | Doc | What |
 |---|---|
 | [STATUS.md](STATUS.md) | Where things stand: built, not built, next |
+| [launch-checklist.md](launch-checklist.md) | What's left to launch the job seeker side in the app (iOS and Android) |
 | [architecture.md](architecture.md) | How it fits together: Workers, PlanetScale, R2, domains, auth, data rules |
 | [conventions.md](conventions.md) | The rules for each area of the code |
 | [decisions/](decisions/) | One short record per decision (D-01…) |

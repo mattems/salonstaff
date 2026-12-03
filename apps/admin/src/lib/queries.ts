@@ -19,6 +19,7 @@ export type Job = Schemas["AdminJob"];
 export type Payment = Schemas["AdminPayment"];
 export type Check = Schemas["AdminCheck"];
 export type Claim = Schemas["AdminClaim"];
+export type Report = Schemas["AdminReport"];
 export type ImportReport = Schemas["AdminImportReport"];
 export type ListingInput = Schemas["AdminListingInput"];
 export type ActorType = AuditEvent["actor_type"];
@@ -165,6 +166,18 @@ export const claimsQuery = (status: "open" | "all", cursor: string | undefined) 
     queryFn: async () =>
       unwrap(
         await api.GET("/admin/v1/claims", {
+          params: { query: { limit: PAGE, status, ...(cursor ? { cursor } : {}) } },
+        }),
+      ),
+  });
+
+export const reportsQuery = (status: "open" | "all", cursor: string | undefined) =>
+  queryOptions({
+    queryKey: ["reports", status, cursor ?? null],
+    placeholderData: keepPreviousData,
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/admin/v1/reports", {
           params: { query: { limit: PAGE, status, ...(cursor ? { cursor } : {}) } },
         }),
       ),

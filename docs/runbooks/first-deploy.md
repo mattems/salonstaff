@@ -32,7 +32,7 @@ bunx wrangler secret put RESEND_API_KEY --env production      # resend.md
 bunx wrangler secret put ABR_GUID --env production            # abn-lookup.md
 ```
 Later, as each is set up: Google/Apple ([set-up-sign-in.md](set-up-sign-in.md)), push notifications
-([push-notifications.md](push-notifications.md)), Twilio ([twilio.md](twilio.md)),
+([push-notifications.md](push-notifications.md); Android's Firebase secrets in [play-store.md](play-store.md)), Twilio ([twilio.md](twilio.md)),
 Stripe ([stripe.md](stripe.md)), and `ANTHROPIC_API_KEY` for "Write with AI" on profiles (D-26; an
 API key from platform.claude.com).
 

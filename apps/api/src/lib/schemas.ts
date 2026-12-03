@@ -467,6 +467,10 @@ export const MyConversationSchema = z
       .int()
       .openapi({ description: "The salon's messages you haven't read." }),
     hidden: z.boolean().openapi({ description: "You hid your profile from this salon (D-13)." }),
+    blocked: z.boolean().openapi({
+      description:
+        "You blocked this salon (D-28): it can't message you or see your number, and you can't write to it.",
+    }),
   })
   .openapi("MyConversation");
 

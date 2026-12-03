@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Builds the Android app on this Mac for Google Play: an app bundle (.aab) signed with the upload
+# key, to upload in Play Console. No Expo account or EAS. docs/runbooks/play-store.md
+#
+#   npm run play              # build the .aab for Play Console
+#   npm run play -- --apk     # build an .apk to install on a phone or emulator (adb install)
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+kind=aab
+[[ "${1:-}" == "--apk" ]] && kind=apk
+
+# Android Studio's own Java and SDK, unless you've set others.
+if [[ -z "${JAVA_HOME:-}" && -d "/Applications/Android Studio.app/Contents/jbr/Contents/Home" ]]; then
+  export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+fi
+export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
+: "${JAVA_HOME:?Install Android Studio, or set JAVA_HOME to a JDK.}"
+[[ -d "$ANDROID_HOME" ]] || { echo "No Android SDK at $ANDROID_HOME: install it from Android Studio." >&2; exit 1; }
+
+# Google Play only takes bundles signed with the upload key (plugins/android-release-signing.js).
+if [[ "$kind" == aab ]] && ! grep -qs '^SALONSTAFF_UPLOAD_STORE_FILE=' "$HOME/.gradle/gradle.properties"; then
+  echo "No upload key in ~/.gradle/gradle.properties: see docs/runbooks/play-store.md §1." >&2
+  exit 1
+fi
+if [[ ! -f google-services.json ]]; then
+  echo "Note: no google-services.json, so this build won't get push notifications (play-store.md §2)." >&2
+fi
+
+export NODE_ENV=production
+# Production URLs, over anything in .env (that's for local development). Google client IDs, if
+# any, go in .env.production.local.
+export EXPO_PUBLIC_API_URL=https://api.salonstaff.com.au
+export EXPO_PUBLIC_SITE_URL=https://salonstaff.com.au
+# Google Play refuses a version code it has seen, so use the time (UTC): yyDDDHHMM, e.g. 263371530.
+export ANDROID_VERSION_CODE="${ANDROID_VERSION_CODE:-$(date -u +%y%j%H%M)}"
+version="$(node -p "require('./app.json').expo.version")"
+
+out=build/android
+rm -rf "$out" && mkdir -p "$out"
+
+npx expo prebuild --platform android --clean --no-install
+
+echo "Building Salon Staff $version ($ANDROID_VERSION_CODE)"
+if [[ "$kind" == aab ]]; then
+  (cd android && ./gradlew --no-daemon bundleRelease)
+  built=android/app/build/outputs/bundle/release/app-release.aab
+  bundle_path=base/assets/index.android.bundle
+else
+  (cd android && ./gradlew --no-daemon assembleRelease)
+  built=android/app/build/outputs/apk/release/app-release.apk
+  bundle_path=assets/index.android.bundle
+fi
+
+# Never ship a bundle that talks to a local API.
+bundle="$out/index.android.bundle"
+unzip -p "$built" "$bundle_path" >"$bundle"
+if grep -qaE 'localhost:8890|10\.0\.2\.2' "$bundle" || ! grep -qa 'api.salonstaff.com.au' "$bundle"; then
+  echo "The app's bundle doesn't point at the production API; stopping." >&2
+  exit 1
+fi
+rm "$bundle"
+
+file="$out/SalonStaff-$version-$ANDROID_VERSION_CODE.$kind"
+cp "$built" "$file"
+if [[ "$kind" == aab ]]; then
+  echo "Built $file. Upload it in Play Console → Test and release → Internal testing → Create new release."
+else
+  echo "Built $file. Install it with: adb install -r $file"
+fi

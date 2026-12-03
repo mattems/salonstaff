@@ -79,6 +79,13 @@ export interface Env {
   APNS_KEY_ID?: string;
   /** The APNs key's .p8 contents. */
   APNS_PRIVATE_KEY?: string;
+  /**
+   * Android pushes (D-15), through Firebase Cloud Messaging: the Firebase project's ID, and its
+   * service account's `client_email` and `private_key` (from the JSON key Firebase gives you).
+   */
+  FCM_PROJECT_ID?: string;
+  FCM_CLIENT_EMAIL?: string;
+  FCM_PRIVATE_KEY?: string;
   /** Australian Business Register lookup GUID. Without it ABNs are only checksum-checked. */
   ABR_GUID?: string;
   STRIPE_SECRET_KEY?: string;
@@ -99,6 +106,13 @@ export interface Env {
    * it a template stands in locally, and deployed the button says it isn't set up.
    */
   ANTHROPIC_API_KEY?: string;
+  /**
+   * App Review's account (D-28): Apple's reviewer signs in as this address with APP_REVIEW_CODE
+   * (six digits) instead of an emailed code. Both unset (the default): no such account. Remove
+   * them once the app is approved, and set them again for the next submission.
+   */
+  APP_REVIEW_EMAIL?: string;
+  APP_REVIEW_CODE?: string;
 }
 
 export interface Variables extends TimingVariables {

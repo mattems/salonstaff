@@ -920,9 +920,13 @@
             "type": "string",
             "enum": ["NSW", "VIC", "QLD", "WA", "SA", "TAS", "ACT", "NT"],
             "example": "NSW"
+          },
+          "blocked": {
+            "type": "boolean",
+            "description": "You also blocked it (D-28): no messages or number, even if you applied. Showing your profile to it again unblocks it too."
           }
         },
-        "required": ["id", "name", "path", "suburb", "state"]
+        "required": ["id", "name", "path", "suburb", "state", "blocked"]
       },
       "HiddenFromSalon": {
         "type": "object",
@@ -932,6 +936,15 @@
           }
         },
         "required": ["hidden"]
+      },
+      "BlockedSalon": {
+        "type": "object",
+        "properties": {
+          "blocked": {
+            "type": "boolean"
+          }
+        },
+        "required": ["blocked"]
       },
       "MyEndorsements": {
         "type": "object",
@@ -1174,30 +1187,49 @@
           },
           "delivered": {
             "type": "boolean",
-            "description": "Whether pushes actually reach phones. `false` when the API can't send them (locally, without an APNs key): watch for news another way, such as checking `GET /v1/me` now and then."
+            "description": "Whether pushes actually reach this phone. `false` when the API can't send them to its kind of phone (locally, without an APNs or FCM key): watch for news another way, such as checking `GET /v1/me` now and then."
           }
         },
         "required": ["registered", "delivered"]
       },
       "PushDevice": {
-        "type": "object",
-        "properties": {
-          "platform": {
-            "type": "string",
-            "enum": ["ios"]
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "platform": {
+                "type": "string",
+                "enum": ["ios"]
+              },
+              "token": {
+                "type": "string",
+                "pattern": "^[0-9a-fA-F]{64,200}$",
+                "example": "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90"
+              },
+              "sandbox": {
+                "type": "boolean",
+                "default": false,
+                "description": "True for a development build: its token only works with Apple's sandbox."
+              }
+            },
+            "required": ["platform", "token"]
           },
-          "token": {
-            "type": "string",
-            "pattern": "^[0-9a-fA-F]{64,200}$",
-            "example": "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90"
-          },
-          "sandbox": {
-            "type": "boolean",
-            "default": false,
-            "description": "True for a development build: its token only works with Apple's sandbox."
+          {
+            "type": "object",
+            "properties": {
+              "platform": {
+                "type": "string",
+                "enum": ["android"]
+              },
+              "token": {
+                "type": "string",
+                "pattern": "^[\\w:.-]{100,4096}$",
+                "description": "The phone's FCM registration token."
+              }
+            },
+            "required": ["platform", "token"]
           }
-        },
-        "required": ["platform", "token"]
+        ]
       },
       "NotificationPreferences": {
         "type": "object",
@@ -2920,9 +2952,21 @@
           "hidden": {
             "type": "boolean",
             "description": "You hid your profile from this salon (D-13)."
+          },
+          "blocked": {
+            "type": "boolean",
+            "description": "You blocked this salon (D-28): it can't message you or see your number, and you can't write to it."
           }
         },
-        "required": ["id", "salon", "lastMessage", "lastMessageAt", "unreadMessages", "hidden"]
+        "required": [
+          "id",
+          "salon",
+          "lastMessage",
+          "lastMessageAt",
+          "unreadMessages",
+          "hidden",
+          "blocked"
+        ]
       },
       "MyConversationThread": {
         "allOf": [
@@ -2957,6 +3001,42 @@
             "required": ["applications", "messages", "canSend", "sendHint"]
           }
         ]
+      },
+      "SalonReported": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "rpt_01k6q2x8h4f7tbn3m9vz5cdr0e"
+          },
+          "blocked": {
+            "type": "boolean",
+            "description": "Whether the salon is now blocked."
+          }
+        },
+        "required": ["id", "blocked"]
+      },
+      "ReportSalon": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": ["spam", "scam", "harassment", "discrimination", "not_a_job", "other"],
+            "description": "Why, from REPORT_REASONS: spam, scam, harassment, discrimination, not_a_job or other."
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000,
+            "default": "",
+            "description": "What happened, in your words. Needed for `other`."
+          },
+          "block": {
+            "type": "boolean",
+            "default": true,
+            "description": "Also block the salon: it can't message you or see your number, even if you applied. Default true."
+          }
+        },
+        "required": ["reason"]
       },
       "MyApplicationDetail": {
         "allOf": [
@@ -4138,9 +4218,13 @@
           "pending_claims": {
             "type": "integer",
             "description": "Listing claims waiting for staff review."
+          },
+          "open_reports": {
+            "type": "integer",
+            "description": "Job seekers' reports of salons' messages not yet decided (D-28)."
           }
         },
-        "required": ["pending_checks", "pending_abn", "pending_claims"]
+        "required": ["pending_checks", "pending_abn", "pending_claims", "open_reports"]
       },
       "AdminStaffMember": {
         "type": "object",
@@ -5349,6 +5433,122 @@
           "decision_note",
           "decided_at",
           "created_at"
+        ]
+      },
+      "AdminReport": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "rpt_01k6q2x8h4f7tbn3m9vz5cdr0e"
+          },
+          "reason": {
+            "type": "string",
+            "enum": ["spam", "scam", "harassment", "discrimination", "not_a_job", "other"]
+          },
+          "note": {
+            "type": "string",
+            "description": "The job seeker's own words, if any."
+          },
+          "blocked": {
+            "type": "boolean",
+            "description": "They blocked the salon as they reported it."
+          },
+          "salon": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "suburb": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "reports": {
+                "type": "integer",
+                "description": "Every report on this salon, this one included."
+              }
+            },
+            "required": ["id", "name", "suburb", "state", "status", "path", "reports"]
+          },
+          "reporter": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "email": {
+                "type": ["string", "null"]
+              },
+              "phone": {
+                "type": ["string", "null"]
+              }
+            },
+            "required": ["id", "name", "email", "phone"]
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "string",
+                  "enum": ["salon", "seeker"]
+                },
+                "sender_name": {
+                  "type": "string"
+                },
+                "body": {
+                  "type": "string"
+                },
+                "created_at": {
+                  "type": "string"
+                }
+              },
+              "required": ["from", "sender_name", "body", "created_at"]
+            },
+            "description": "The conversation's last messages when it was reported, oldest first."
+          },
+          "outcome": {
+            "type": ["string", "null"],
+            "enum": ["actioned", "dismissed", null]
+          },
+          "staff_note": {
+            "type": ["string", "null"]
+          },
+          "reported_at": {
+            "type": "string"
+          },
+          "decided_at": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": [
+          "id",
+          "reason",
+          "note",
+          "blocked",
+          "salon",
+          "reporter",
+          "messages",
+          "outcome",
+          "staff_note",
+          "reported_at",
+          "decided_at"
         ]
       }
     },
@@ -8781,6 +8981,164 @@
           },
           "409": {
             "description": "Already decided",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/v1/reports": {
+      "get": {
+        "summary": "Reports of salons' messages",
+        "description": "From job seekers, about a salon's messages to them (D-28). `open` (the default): not decided yet, oldest first. `all`: every one, newest first.",
+        "tags": ["Admin"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "description": "How many items to return.",
+              "example": 50
+            },
+            "required": false,
+            "description": "How many items to return.",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The `next_cursor` from the previous page. Omit for the first page."
+            },
+            "required": false,
+            "description": "The `next_cursor` from the previous page. Omit for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["open", "all"],
+              "default": "open"
+            },
+            "required": false,
+            "name": "status",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of reports",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AdminReport"
+                      }
+                    },
+                    "next_cursor": {
+                      "type": ["string", "null"]
+                    }
+                  },
+                  "required": ["data", "next_cursor"]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not through Cloudflare Access, not staff, the staff role does not allow this, or it needs confirming with a passkey (`confirmation_required`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/v1/reports/{id}/decision": {
+      "post": {
+        "summary": "Decide a report",
+        "description": "Records what staff did: `actioned` (the salon was warned, suspended or its team member banned, from their own pages) or `dismissed` (nothing needed). `note` says what and why. The job seeker isn't told.",
+        "tags": ["Admin"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "outcome": {
+                    "type": "string",
+                    "enum": ["actioned", "dismissed"]
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "default": ""
+                  }
+                },
+                "required": ["outcome"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The report, decided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminReport"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not through Cloudflare Access, not staff, the staff role does not allow this, or it needs confirming with a passkey (`confirmation_required`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing with that ID",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It has already been decided",
             "content": {
               "application/problem+json": {
                 "schema": {

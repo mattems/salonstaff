@@ -151,3 +151,48 @@ describe("sign-in codes are limited per destination", () => {
     expect(landline.status).toBe(400);
   });
 });
+
+describe("App Review's account (D-28)", () => {
+  const reviewEmail = `review-${crypto.randomUUID().slice(0, 8)}@example.test`;
+  const review = { APP_REVIEW_EMAIL: reviewEmail, APP_REVIEW_CODE: "246810" };
+
+  it("signs in with the fixed code, and sends nothing", async () => {
+    const { call, sent } = createTestApp({ env: review });
+    const asked = await call(
+      "/v1/auth/email-otp/send-verification-otp",
+      json({ email: reviewEmail.toUpperCase(), type: "sign-in" }),
+    );
+    expect(asked.status).toBe(200);
+    expect(sent.filter((m) => m.to === reviewEmail)).toHaveLength(0);
+
+    const wrong = await call(
+      "/v1/auth/sign-in/email-otp",
+      json({ email: reviewEmail, otp: "135791" }),
+    );
+    expect(wrong.status).toBeGreaterThanOrEqual(400);
+    const signedIn = await call(
+      "/v1/auth/sign-in/email-otp",
+      json({ email: reviewEmail, otp: "246810" }),
+    );
+    expect(signedIn.status).toBe(200);
+  });
+
+  it("gives everyone else a random code by email, as before", async () => {
+    const { call, sent } = createTestApp({ env: review });
+    const email = `not-review-${crypto.randomUUID().slice(0, 8)}@example.test`;
+    await call("/v1/auth/email-otp/send-verification-otp", json({ email, type: "sign-in" }));
+    expect(codeFor(sent, email)).toMatch(/^\d{6}$/);
+    const fixed = await call("/v1/auth/sign-in/email-otp", json({ email, otp: "246810" }));
+    // The fixed code is the review address's only (a random code is 246810 one time in a million).
+    if (codeFor(sent, email) !== "246810") expect(fixed.status).toBeGreaterThanOrEqual(400);
+  });
+
+  it("refuses a code that isn't six digits", async () => {
+    const { call } = createTestApp({ env: { ...review, APP_REVIEW_CODE: "1234" } });
+    const asked = await call(
+      "/v1/auth/email-otp/send-verification-otp",
+      json({ email: reviewEmail, type: "sign-in" }),
+    );
+    expect(asked.status).toBe(500);
+  });
+});

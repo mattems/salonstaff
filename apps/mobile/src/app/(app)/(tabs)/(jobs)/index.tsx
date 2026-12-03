@@ -20,6 +20,7 @@ import {
 
 import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
+import { useToolbarIcon } from '@/components/header-items';
 import { JobCard } from '@/components/job-card';
 import { ProfileNudge } from '@/components/profile-strength';
 import { SelectSheet } from '@/components/select-sheet';
@@ -39,6 +40,7 @@ const STATE_OPTIONS = AU_STATES.map((s) => ({ value: s.value, label: `${s.value}
 
 export default function JobsScreen() {
   const theme = useTheme();
+  const savedIcon = useToolbarIcon('saved');
   const router = useRouter();
   const [query, setQuery] = useState('');
   const q = useDebounced(query.trim(), 350);
@@ -133,7 +135,7 @@ export default function JobsScreen() {
       />
       <Stack.Toolbar placement="right">
         <Stack.Toolbar.Button
-          icon="bookmark"
+          icon={savedIcon}
           accessibilityLabel="Saved jobs"
           onPress={() => router.push('/saved')}
         />

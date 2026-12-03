@@ -36,7 +36,11 @@ export default function TabsLayout() {
 
   return (
     <>
-      <NativeTabs tintColor={theme.brand} badgeBackgroundColor={theme.brand}>
+      <NativeTabs
+        tintColor={theme.brand}
+        badgeBackgroundColor={theme.brand}
+        // Android labels only the selected tab once there are four; label them all.
+        labelVisibilityMode="labeled">
         <NativeTabs.Trigger name="(jobs)" hidden={!seeker}>
           <NativeTabs.Trigger.Icon
             sf={{ default: 'briefcase', selected: 'briefcase.fill' }}

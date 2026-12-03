@@ -10,6 +10,7 @@ import { JobsPage, validateJobsSearch } from "./routes/jobs";
 import { OverviewPage } from "./routes/overview";
 import { PasskeysPage } from "./routes/passkeys";
 import { PaymentsPage } from "./routes/payments";
+import { ReportsPage } from "./routes/reports";
 import { SalonPage } from "./routes/salon";
 import { SalonsPage, validateSalonsSearch } from "./routes/salons";
 import { StaffPage } from "./routes/staff";
@@ -39,6 +40,11 @@ const claimsRoute = createRoute({
   ...page("/claims"),
   validateSearch: (search): { show?: "all" } => (search.show === "all" ? { show: "all" } : {}),
   component: ClaimsPage,
+});
+const reportsRoute = createRoute({
+  ...page("/reports"),
+  validateSearch: (search): { show?: "all" } => (search.show === "all" ? { show: "all" } : {}),
+  component: ReportsPage,
 });
 const usersRoute = createRoute({
   ...page("/users"),
@@ -72,6 +78,7 @@ const routeTree = rootRoute.addChildren([
   overviewRoute,
   checksRoute,
   claimsRoute,
+  reportsRoute,
   usersRoute,
   userRoute,
   salonsRoute,

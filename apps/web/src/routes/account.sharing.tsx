@@ -267,6 +267,7 @@ function HiddenSalons({ salons }: { salons: Schemas["HiddenSalon"][] }) {
                   <span className="font-medium">{salon.name}</span>
                   <span className="block text-muted-foreground">
                     {salon.suburb}, {salon.state}
+                    {salon.blocked ? " · Blocked: no messages, even if you apply" : ""}
                   </span>
                 </span>
                 <Button

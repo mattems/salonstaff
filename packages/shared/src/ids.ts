@@ -28,6 +28,7 @@ export const ID_PREFIXES = {
   profileContact: "pct",
   message: "msg",
   conversation: "cnv",
+  report: "rpt",
 } as const;
 
 export type IdKind = keyof typeof ID_PREFIXES;

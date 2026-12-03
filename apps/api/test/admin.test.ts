@@ -288,6 +288,7 @@ describe("overview", () => {
     expect(Array.isArray(body.newest)).toBe(true);
     const queues = await admin<Body>(matt, "GET", "/queues");
     expect(Object.keys(queues.body).sort()).toEqual([
+      "open_reports",
       "pending_abn",
       "pending_checks",
       "pending_claims",

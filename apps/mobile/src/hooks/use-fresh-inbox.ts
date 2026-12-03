@@ -51,7 +51,7 @@ export function useFreshInbox(refresh: () => Promise<unknown>, pushReachesPhone:
     void messagePushesOn().then(setMessagePushes);
   }, []);
 
-  // Back in the app: re-check, and read the settings again (they may have changed in iOS Settings).
+  // Back in the app: re-check, and read the settings again (they may have changed in the phone's settings).
   useEffect(() => {
     readSettings();
     const sub = AppState.addEventListener('change', (state) => {

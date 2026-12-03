@@ -1,4 +1,6 @@
-import { Stack, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
+
+import { HeaderTextButton } from '@/components/header-items';
 
 /**
  * A form's header buttons, the same on every form: Save (or Add, Send) on the right, enabled only
@@ -24,17 +26,20 @@ export function FormToolbar({
   return (
     <>
       {cancel ? (
-        <Stack.Toolbar placement="left">
-          <Stack.Toolbar.Button onPress={() => router.back()} disabled={busy}>
-            Cancel
-          </Stack.Toolbar.Button>
-        </Stack.Toolbar>
+        <HeaderTextButton
+          placement="left"
+          title="Cancel"
+          onPress={() => router.back()}
+          disabled={busy}
+        />
       ) : null}
-      <Stack.Toolbar placement="right">
-        <Stack.Toolbar.Button variant="done" disabled={!ready || busy} onPress={onSave}>
-          {title}
-        </Stack.Toolbar.Button>
-      </Stack.Toolbar>
+      <HeaderTextButton
+        placement="right"
+        title={title}
+        done
+        disabled={!ready || busy}
+        onPress={onSave}
+      />
     </>
   );
 }

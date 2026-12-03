@@ -4,12 +4,27 @@
  */
 import { redirect } from "@tanstack/react-router";
 import { api, orNull, type Schemas } from "./api";
+import { serverHooks } from "./server-context";
 
 export type Me = Schemas["Me"];
 
 let cached: Promise<Me | null> | undefined;
 
+/** Better Auth's session cookie: `<prefix>.session_token`, with `__Secure-` in front when deployed. */
+const SESSION_COOKIE = /(?:^|;\s*)[^=;\s]*\.session_token=/;
+
+/**
+ * Rendering on the Worker without a session cookie: nobody is signed in, so there's no need to ask
+ * the API (which would answer 401 for every signed-out page view). The browser can't see the
+ * cookie (it's httpOnly), so there it always asks.
+ */
+function signedOutOnServer(): boolean {
+  const request = serverHooks()?.current()?.request;
+  return !!request && !SESSION_COOKIE.test(request.headers.get("Cookie") ?? "");
+}
+
 async function load(): Promise<Me | null> {
+  if (signedOutOnServer()) return null;
   return orNull(await api.GET("/v1/me"));
 }
 

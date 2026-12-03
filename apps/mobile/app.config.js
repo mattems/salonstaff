@@ -1,5 +1,7 @@
 // Extends app.json with values that depend on environment variables.
 // https://docs.expo.dev/workflow/configuration/#dynamic-configuration
+const fs = require('node:fs');
+const path = require('node:path');
 
 /** `123-abc.apps.googleusercontent.com` → `com.googleusercontent.apps.123-abc` */
 function reversedClientId(clientId) {
@@ -29,5 +31,18 @@ module.exports = ({ config }) => {
     ...(appleTeamId ? { appleTeamId } : {}),
   };
 
-  return { ...config, ios, plugins };
+  // Android release builds (scripts/play.sh) set a new version code each time.
+  const versionCode = Number(process.env.ANDROID_VERSION_CODE?.trim());
+  // Firebase's config for pushes on Android (D-15), downloaded from the Firebase console. Git ignores
+  // it; without it the app still builds and simply doesn't offer notifications.
+  // eslint-disable-next-line no-undef -- Node's, as this file runs in Node
+  const googleServices = path.join(__dirname, 'google-services.json');
+  const android = {
+    ...config.android,
+    ...(Number.isInteger(versionCode) && versionCode > 0 ? { versionCode } : {}),
+    ...(fs.existsSync(googleServices) ? { googleServicesFile: './google-services.json' } : {}),
+  };
+  plugins.push('./plugins/android-release-signing');
+
+  return { ...config, ios, android, plugins };
 };

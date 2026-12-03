@@ -19,6 +19,7 @@ import "./routes/admin-users";
 import "./routes/admin-salons";
 import "./routes/admin-jobs";
 import "./routes/admin-queues";
+import "./routes/admin-reports";
 import { auth } from "./routes/auth";
 import { billingRoutes } from "./routes/billing";
 import { checksRoutes } from "./routes/checks";

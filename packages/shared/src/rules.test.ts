@@ -274,6 +274,7 @@ describe("salonAccessTo", () => {
     visibility: "salons" as const,
     applied: false,
     hiddenFromSalon: false,
+    blockedSalon: false,
     contactBy: "both" as const,
     hasMobile: true,
   };
@@ -290,6 +291,12 @@ describe("salonAccessTo", () => {
     ["phone only", { ...base, contactBy: "phone" as const }, { ...all, message: false }],
     ["phone only, but applied here", { ...base, contactBy: "phone" as const, applied: true }, all],
     ["no mobile to show", { ...base, hasMobile: false }, { ...all, phone: false }],
+    ["blocked this salon", { ...base, blockedSalon: true }, none],
+    [
+      "blocked this salon, after applying",
+      { ...base, blockedSalon: true, applied: true },
+      { ...none, view: true },
+    ],
   ])("%s", (_label, input, expected) => {
     expect(salonAccessTo(input)).toEqual(expected);
   });
@@ -359,6 +366,9 @@ describe("messageBlockerOf", () => {
     ["seeker", { ...ok, salonActive: false }, "salon_suspended"],
     ["salon", { ...ok, takesMessages: false }, "not_taking_messages"],
     ["seeker", { ...ok, takesMessages: false }, null],
+    ["seeker", { ...ok, blockedSalon: true }, "blocked_salon"],
+    ["seeker", { ...ok, salonActive: false, blockedSalon: true }, "blocked_salon"],
+    ["salon", { ...ok, blockedSalon: true }, null],
   ] as const)("%s %j → %s", (side, input, blocker) =>
     expect(messageBlockerOf({ side, ...input })).toBe(blocker),
   );

@@ -8,6 +8,8 @@ import {
   type NotificationTopic,
   type PayPeriod,
   type ProfileVisibility,
+  type ReportOutcome,
+  type ReportReason,
   type RightToWork,
   uuidv7,
   type VerificationStatus,
@@ -173,6 +175,9 @@ export const verifications = pgTable(
  * A phone that gets push notifications (D-15): one per signed-in app session, so signing out (or the
  * session ending) removes it. The token is Apple's (APNs) device token.
  */
+/** Where a phone's pushes go: Apple's push service, or Firebase Cloud Messaging (D-15). */
+export type PushPlatform = "ios" | "android";
+
 export const pushDevices = pgTable(
   "push_devices",
   {
@@ -184,7 +189,8 @@ export const pushDevices = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    platform: text("platform").$type<"ios">().notNull(),
+    /** `ios`: an APNs token. `android`: a Firebase Cloud Messaging token. */
+    platform: text("platform").$type<PushPlatform>().notNull(),
     /** A phone has one token; signing in to another account on it moves the token there. */
     token: text("token").notNull().unique(),
     /** Development builds get tokens for Apple's sandbox, which only it accepts. */
@@ -301,7 +307,10 @@ export const seekerEndorsements = pgTable(
   ],
 );
 
-/** Salons a job seeker has hidden their profile from (D-13). Applying there still shows it. */
+/**
+ * Salons a job seeker has hidden their profile from (D-13). Applying there still shows it. With
+ * `blocked_at` they also blocked the salon (D-28): no messages or number, even after applying.
+ */
 export const seekerHiddenSalons = pgTable(
   "seeker_hidden_salons",
   {
@@ -311,6 +320,7 @@ export const seekerHiddenSalons = pgTable(
     salonId: uuid("salon_id")
       .notNull()
       .references(() => salons.id, { onDelete: "cascade" }),
+    blockedAt: ts("blocked_at"),
     createdAt: createdAt(),
   },
   (table) => [primaryKey({ columns: [table.userId, table.salonId] })],
@@ -848,6 +858,52 @@ export const conversationMessages = pgTable(
     index("conversation_messages_conversation_idx").on(table.conversationId, table.createdAt),
     // For the hourly limit on what one person sends.
     index("conversation_messages_sender_idx").on(table.senderId, table.createdAt),
+  ],
+);
+
+/** One message in a report's copy of the conversation (D-28). */
+export interface ReportedMessage {
+  from: "salon" | "seeker";
+  senderName: string;
+  body: string;
+  createdAt: string;
+}
+
+/**
+ * A job seeker's report of a salon's messages, for staff (D-28). It keeps a copy of the
+ * conversation's last messages when it was sent, so it still stands if a message or account goes.
+ */
+export const conversationReports = pgTable(
+  "conversation_reports",
+  {
+    id: id(),
+    salonId: uuid("salon_id")
+      .notNull()
+      .references(() => salons.id, { onDelete: "cascade" }),
+    reporterId: uuid("reporter_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    conversationId: uuid("conversation_id").references(() => conversations.id, {
+      onDelete: "set null",
+    }),
+    reason: text("reason").$type<ReportReason>().notNull(),
+    /** The job seeker's own words (needed for `other`). */
+    note: text("note").notNull().default(""),
+    /** The conversation's last messages when reported, oldest first. */
+    messages: jsonb("messages").$type<ReportedMessage[]>().notNull().default([]),
+    /** They blocked the salon as they reported it. */
+    blocked: boolean("blocked").notNull().default(false),
+    outcome: text("outcome").$type<ReportOutcome>(),
+    /** Staff's note on what they did. */
+    staffNote: text("staff_note"),
+    decidedBy: uuid("decided_by"),
+    decidedAt: ts("decided_at"),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    index("conversation_reports_open_idx").on(table.decidedAt, table.createdAt),
+    index("conversation_reports_salon_idx").on(table.salonId, table.createdAt),
+    index("conversation_reports_reporter_idx").on(table.reporterId, table.createdAt),
   ],
 );
 

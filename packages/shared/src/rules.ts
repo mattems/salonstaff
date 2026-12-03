@@ -177,6 +177,8 @@ export interface SalonAccessInput {
   applied: boolean;
   /** They hid their profile from this salon. */
   hiddenFromSalon: boolean;
+  /** They blocked this salon (D-28): hidden, and no messages or number, even after applying. */
+  blockedSalon: boolean;
   contactBy: ContactBy;
   /** The account has a verified mobile to show. */
   hasMobile: boolean;
@@ -193,14 +195,17 @@ export interface SalonAccess {
 /**
  * What a salon's team may do with a job seeker's profile. Applying always lets the salon in, and
  * write to them; otherwise a hidden profile, or one hidden from this salon, stays shut, and messages
- * need "Messages" in how they take contact.
+ * need "Messages" in how they take contact. A salon they blocked (D-28) sees only what they applied
+ * with: no messages, no number.
  */
 export function salonAccessTo(input: SalonAccessInput): SalonAccess {
-  const view = input.applied || (input.visibility !== "hidden" && !input.hiddenFromSalon);
+  const hidden = input.hiddenFromSalon || input.blockedSalon;
+  const view = input.applied || (input.visibility !== "hidden" && !hidden);
+  const contact = view && !input.blockedSalon;
   return {
     view,
-    message: view && (input.applied || input.contactBy !== "phone"),
-    phone: view && input.contactBy !== "email" && input.hasMobile,
+    message: contact && (input.applied || input.contactBy !== "phone"),
+    phone: contact && input.contactBy !== "email" && input.hasMobile,
   };
 }
 
@@ -607,7 +612,11 @@ export function formatDistance(km: number): string {
 
 // ---------- Conversations (D-17, D-19) ----------
 
-export type MessageBlocker = "salon_suspended" | "wait_for_salon" | "not_taking_messages";
+export type MessageBlocker =
+  | "salon_suspended"
+  | "wait_for_salon"
+  | "not_taking_messages"
+  | "blocked_salon";
 
 /**
  * Why one side can't write in their conversation right now, or null if they can (D-19). The job
@@ -621,7 +630,10 @@ export function messageBlockerOf(input: {
   salonHasWritten: boolean;
   /** For the salon: whether this person may be written to (`SalonAccess.message`). */
   takesMessages?: boolean;
+  /** For the job seeker: they blocked this salon (D-28). The salon just sees `not_taking_messages`. */
+  blockedSalon?: boolean;
 }): MessageBlocker | null {
+  if (input.side === "seeker" && input.blockedSalon) return "blocked_salon";
   if (!input.salonActive) return "salon_suspended";
   if (input.side === "salon" && input.takesMessages === false) return "not_taking_messages";
   if (input.side === "seeker" && !input.salonHasWritten) return "wait_for_salon";

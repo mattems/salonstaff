@@ -7,6 +7,9 @@
  *  - a 6-digit code by email (emailOTP)
  *  - a 6-digit code by SMS (phoneNumber, sent with Twilio)
  * There are no passwords. Changing the account's email sends a code to the new address first. Mobile apps use the bearer plugin: the session token in a header.
+ *
+ * One exception, for App Review (D-28): Apple's reviewer can't receive a code, so one review
+ * address may sign in with a fixed code. Only when both are set as secrets.
  */
 import { type Db, schema } from "@salonstaff/db";
 import { BRAND, LIMITS, uuidv7 } from "@salonstaff/shared";
@@ -63,6 +66,11 @@ export interface AuthConfig {
   sendSmsCode: (message: { phoneNumber: string; code: string }) => Promise<void>;
   /** Checks an SMS code with the outside service that sent it, instead of the stored one. */
   checkSmsCode?: ((message: { phoneNumber: string; code: string }) => Promise<boolean>) | undefined;
+  /**
+   * App Review's account (D-28): signing in as `email` takes `code` (six digits) instead of a code
+   * sent by email. Nothing is sent to it.
+   */
+  reviewAccount?: { email: string; code: string } | undefined;
   /** Called once an account exists, for the audit log. */
   onSignUp?: ((person: { userId: string }) => Promise<void>) | undefined;
   /** Called when Google or Apple is connected to an account, for the audit log. */
@@ -79,6 +87,9 @@ const suspended = () =>
 
 export function createAuth(config: AuthConfig) {
   const codeTtl = LIMITS.otpTtlMinutes * 60;
+  const review = config.reviewAccount;
+  const isReviewSignIn = (email: string, type: string) =>
+    review !== undefined && type === "sign-in" && email.toLowerCase() === review.email;
   return betterAuth({
     appName: BRAND.name,
     baseURL: config.baseUrl,
@@ -105,7 +116,10 @@ export function createAuth(config: AuthConfig) {
         expiresIn: codeTtl,
         allowedAttempts: LIMITS.otpMaxAttempts,
         storeOTP: "hashed",
+        // The review account's code is fixed and never sent; everyone else's is random.
+        generateOTP: ({ email, type }) => (isReviewSignIn(email, type) ? review?.code : undefined),
         sendVerificationOTP: async ({ email, otp, type }) => {
+          if (isReviewSignIn(email, type)) return;
           await config.sendEmailCode({
             email,
             code: otp,

@@ -202,15 +202,18 @@ function HiddenSalons({ salons, onChange }: { salons: HiddenSalon[]; onChange: (
                     },
                   },
                 ]}>
-                <SalonText name={salon.name} place={`${salon.suburb}, ${salon.state}`} />
+                <SalonText
+                  name={salon.name}
+                  place={`${salon.suburb}, ${salon.state}${salon.blocked ? ' · Blocked' : ''}`}
+                />
               </SwipeRow>
             </Fragment>
           ))}
         </Card>
       ) : null}
       <Text variant="caption" color="textMuted">
-        They can’t see or contact you unless you apply to them.
-        {salons.length ? ' Swipe left to unhide.' : ''}
+        They can’t see or contact you unless you apply to them. Ones you blocked can’t even then.
+        {salons.length ? ' Swipe left to unhide (which unblocks too).' : ''}
       </Text>
       <SearchField
         value={query}
@@ -229,7 +232,10 @@ function HiddenSalons({ salons, onChange }: { salons: HiddenSalon[]; onChange: (
             <Fragment key={salon.id}>
               {i > 0 ? <RowDivider /> : null}
               <View style={styles.salon}>
-                <SalonText name={salon.name} place={`${salon.suburb}, ${salon.state}`} />
+                <SalonText
+                  name={salon.name}
+                  place={`${salon.suburb}, ${salon.state}`}
+                />
                 <Button
                   title="Hide"
                   size="sm"

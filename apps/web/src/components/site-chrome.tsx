@@ -124,6 +124,9 @@ export function SiteFooter() {
           <Link to="/for-salons" className="hover:underline">
             For salons
           </Link>
+          <Link to="/terms" className="hover:underline">
+            Terms
+          </Link>
           <Link to="/privacy" className="hover:underline">
             Privacy
           </Link>

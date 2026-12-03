@@ -40,6 +40,7 @@ import {
   type VerificationStatus,
 } from '@/lib/api';
 import { useAuth, useUser } from '@/lib/auth';
+import { captureFetch } from '@/lib/capture-fetch';
 import { VERIFY_RETURN_URL, vericheckCaptureBase } from '@/lib/config';
 
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
@@ -174,7 +175,11 @@ function IdentityStep({
   const [error, setError] = useState<string | null>(null);
   // This attempt's capture session. The token lives here only: never in route params, storage or
   // logs. Another try starts a new check.
-  const [capture, setCapture] = useState<{ baseUrl: string; token: string } | null>(null);
+  const [capture, setCapture] = useState<{
+    baseUrl: string;
+    token: string;
+    fetch: typeof fetch;
+  } | null>(null);
   // They left Vericheck's screens part way: the check stays pending on the server until that
   // session expires, but they can start again.
   const [left, setLeft] = useState(false);
@@ -191,7 +196,8 @@ function IdentityStep({
     try {
       const { url, captureToken } = await api.startIdentity(VERIFY_RETURN_URL, testOutcome);
       if (captureToken) {
-        setCapture({ baseUrl: vericheckCaptureBase(url), token: captureToken });
+        const baseUrl = vericheckCaptureBase(url);
+        setCapture({ baseUrl, token: captureToken, fetch: captureFetch(baseUrl) });
         return;
       }
       // No Vericheck here (locally without a key): the mock page, in the browser.
@@ -270,7 +276,11 @@ function IdentityStep({
       ) : canStart ? (
         <Button title={label} icon="shield" loading={busy} onPress={start} />
       ) : status === 'pending' ? (
-        <Button title="Check status" variant="outline" onPress={onDone} />
+        <>
+          <Button title="Check status" variant="outline" onPress={onDone} />
+          {/* Closed part way (the app quit, say): a new check replaces it. */}
+          <Button title="Start again" variant="ghost" size="sm" loading={busy} onPress={start} />
+        </>
       ) : null}
 
       <Modal
@@ -283,6 +293,7 @@ function IdentityStep({
             <VericheckCapture
               baseUrl={capture.baseUrl}
               token={capture.token}
+              fetch={capture.fetch}
               onFinish={finished}
             />
           </SafeAreaView>
