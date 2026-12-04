@@ -17,6 +17,7 @@ import { Conversation } from "@/components/conversation";
 import { ConversationList } from "@/components/conversation-list";
 import { EmptyState, PageHeader } from "@/components/page";
 import { ReportSalonDialog } from "@/components/report-salon";
+import { SalonLogo } from "@/components/salon-brand";
 import { api, errorMessage, type Schemas, unwrap } from "@/lib/api";
 import { applicationStatusLabel } from "@/lib/format";
 import { privatePage } from "@/lib/seo";
@@ -74,6 +75,7 @@ function Inbox() {
             rows={items.map((item) => ({
               key: item.id,
               title: item.salon.name,
+              picture: <SalonLogo name={item.salon.name} logoUrl={item.salon.logoUrl} size="xs" />,
               lastMessage: item.lastMessage,
               lastMessageAt: item.lastMessageAt,
               unread: item.unreadMessages,
