@@ -16,7 +16,8 @@ export function loadMessageTone() {
 
 /**
  * The pop for a message from the other side while the conversation is on screen (its push is
- * skipped then, D-18). Never throws: a tone that can't play is just skipped.
+ * skipped then, D-18), and with the in-app notice for one elsewhere in the app (D-15). Never
+ * throws: a tone that can't play is just skipped.
  */
 export function playMessageTone() {
   const tone = loadMessageTone();
