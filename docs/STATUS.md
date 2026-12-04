@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-03_
+_Last updated: 2026-12-04_
 
 ## Where things stand
 
@@ -390,6 +390,12 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   - **Admin:** a Reports queue (`reports:review`), counted in the menu and on the Overview. Staff
     record "acted on" or "no action" with a note; acting on the salon is from its own page.
   - **Not tried:** in a browser or the app (API tests cover it). The privacy page mentions reports.
+- **Log in as** (local development only): a button on a person's page in the admin portal (`users:ban`)
+  opens the website (in the same tab) signed in as them, and gives a `salonstaff://dev-sign-in?token=…` link
+  (and the bearer token) that signs a development build of the app in as them. `POST
+  /admin/v1/users/{id}/sign-in-as` makes the session (audited `user.signed_in_as`; refused for a banned
+  person); `POST /v1/dev/session` sets the website's cookie. Both 404 unless `ENVIRONMENT` is local, and
+  the admin route also needs no Cloudflare Access in front; the button shows only where the staff picker does.
 
 ### Launch
 - Terms of use (`/terms`) and privacy policy (`/privacy`), finished 2026-12-03 without a lawyer's

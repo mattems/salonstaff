@@ -241,7 +241,7 @@ Not verified, so try before relying on it:
 ## Checked and sound
 
 - **Staff gate:** Access JWT verified (RS256, issuer, audience), fails closed when unset, exact Origin for changes, role permissions match actions, last-owner guards, passkey challenges single-use and bound to staff, action and target.
-- **Local stand-ins:** dev login, staff picker, `/v1/dev/*`, mock identity and checkout, `/media` all gated on the server by `ENVIRONMENT === "local"`, which no wrangler file sets.
+- **Local stand-ins:** dev login, staff picker, Log in as, `/v1/dev/*`, mock identity and checkout, `/media` all gated on the server by `ENVIRONMENT === "local"`, which no wrangler file sets.
 - **CSRF and CORS:** cookie-authenticated changes need an allowed Origin; WebSockets too; CORS allows only our origins.
 - **Ownership checks:** every `/v1/me/*` and `/v1/employer/salons/{salonId}/*` route goes through a scope bound to the caller or the salon; IDs of other people's rows return 404.
 - **Stripe webhook:** signature over the raw body, 404 when secrets are unset, fulfilment locked and idempotent, amounts from the server.

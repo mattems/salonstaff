@@ -1,9 +1,10 @@
 import { createRoute, z } from "@hono/zod-openapi";
+import { createAuth, getSession, sessionCookie } from "@salonstaff/auth";
 import { billing, checks, seeker } from "@salonstaff/db";
 import { ApiError } from "@salonstaff/shared";
 import type { MiddlewareHandler } from "hono";
 import type { AppEnv } from "../env";
-import { isLocal } from "../lib/auth-config";
+import { authConfig, isLocal } from "../lib/auth-config";
 import { problemResponse } from "../lib/openapi";
 import { createRouter } from "../lib/router";
 import { json, jsonBody, pathParam } from "../lib/schemas";
@@ -11,7 +12,7 @@ import { billingOn } from "../lib/stripe";
 
 /**
  * Local stand-ins: the website's mock identity page (when there's no Vericheck key) and mock
- * checkout page finish here.
+ * checkout page finish here, and the admin portal's Log in as signs the website in here.
  * Only when ENVIRONMENT is local; anywhere else every route is a 404.
  */
 export const devRoutes = createRouter();
@@ -70,6 +71,45 @@ devRoutes.openapi(
       { type: "system", requestId: c.get("requestId") },
     );
     return c.json({ status: done?.status ?? outcome }, 200);
+  },
+);
+
+devRoutes.openapi(
+  createRoute({
+    method: "post",
+    path: "/v1/dev/session",
+    summary: "Sign the website in with a session token (local only)",
+    description:
+      "The admin portal's Log in as: the portal posts the token from POST /admin/v1/users/{id}/sign-in-as here as a form, from the browser, and this sets the website's session cookie and sends the browser to the website.",
+    tags: ["Development"],
+    request: {
+      body: {
+        required: true,
+        content: {
+          "application/x-www-form-urlencoded": { schema: z.object({ token: z.string().min(1) }) },
+        },
+      },
+    },
+    responses: {
+      303: { description: "Signed in: on to the website" },
+      401: problemResponse("No open session with that token"),
+    },
+  }),
+  async (c) => {
+    const { token } = c.req.valid("form");
+    const config = await authConfig(c, await c.get("db")());
+    const session = await getSession(
+      createAuth(config),
+      new Headers({ Authorization: `Bearer ${token}` }),
+    );
+    if (!session) {
+      throw new ApiError("unauthenticated", {
+        detail: "That token isn't an open session",
+        hint: "Use Log in as on the person's page in the admin portal again: a token works until it's signed out.",
+      });
+    }
+    c.header("Set-Cookie", await sessionCookie(config, token), { append: true });
+    return c.redirect(`${c.env.APP_ORIGIN}/`, 303);
   },
 );
 

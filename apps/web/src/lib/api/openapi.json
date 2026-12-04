@@ -11963,6 +11963,45 @@
         }
       }
     },
+    "/v1/dev/session": {
+      "post": {
+        "summary": "Sign the website in with a session token (local only)",
+        "description": "The admin portal's Log in as: the portal posts the token from POST /admin/v1/users/{id}/sign-in-as here as a form, from the browser, and this sets the website's session cookie and sends the browser to the website.",
+        "tags": ["Development"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": ["token"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "303": {
+            "description": "Signed in: on to the website"
+          },
+          "401": {
+            "description": "No open session with that token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/dev/checkout/{ref}": {
       "post": {
         "summary": "Finish a mock checkout (local only)",

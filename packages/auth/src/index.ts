@@ -419,8 +419,20 @@ export async function signInWithoutCode(
     ipAddress: device.ipAddress ?? "",
     userAgent: device.userAgent ?? "",
   });
-  const { name: cookieName, attributes } = context.authCookies.sessionToken;
-  // Signed the way the library signs it, so it reads this cookie as its own.
-  const value = `${session.token}.${await makeSignature(session.token, context.secret)}`;
-  return `${cookieName}=${encodeURIComponent(value)}; Path=${attributes.path ?? "/"}; HttpOnly; SameSite=Lax`;
+  return sessionCookie(config, await signSessionToken(config, session.token));
+}
+
+/**
+ * A session's token signed the way the library signs it, so it reads it as its own: the value of
+ * the website's session cookie, and the mobile app's bearer token.
+ */
+export async function signSessionToken(config: AuthConfig, token: string): Promise<string> {
+  const context = await createAuth(config).$context;
+  return `${token}.${await makeSignature(token, context.secret)}`;
+}
+
+/** The `Set-Cookie` value that signs the website in with a signed session token. */
+export async function sessionCookie(config: AuthConfig, signedToken: string): Promise<string> {
+  const { name, attributes } = (await createAuth(config).$context).authCookies.sessionToken;
+  return `${name}=${encodeURIComponent(signedToken)}; Path=${attributes.path ?? "/"}; HttpOnly; SameSite=Lax`;
 }
