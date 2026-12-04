@@ -17,7 +17,7 @@ import {
   TeamSchema,
 } from "../lib/schemas";
 import { idFrom, requireSalon, requireUser } from "../lib/session";
-import { mySalonJson, teamInviteJson, teamMemberJson } from "../lib/views";
+import { freeListingsOf, mySalonJson, teamInviteJson, teamMemberJson } from "../lib/views";
 
 /**
  * A salon's team (D-11): owners and managers, and owners' emailed invites. Everyone on the team can
@@ -299,6 +299,6 @@ teamRoutes.openapi(
       session.user.id,
       userActor(c, session.user.id),
     );
-    return c.json(mySalonJson(c.env, salon, role), 200);
+    return c.json(mySalonJson(c.env, await freeListingsOf(c), salon, role), 200);
   },
 );

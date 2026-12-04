@@ -2,8 +2,7 @@
  * Claiming a directory listing (D-04). ABNs are public, so a claim needs a matching ABN *and*
  * proof of control: a link sent to the listing's business email (48 hours, single use), or
  * staff approval. An approved claim makes the claimant an owner (D-11): any account can claim any
- * number of listings, including ones that already have owners (who are told). A listing's first
- * claim gets the same launch terms as a new salon.
+ * number of listings, including ones that already have owners (who are told).
  */
 import {
   ApiError,
@@ -22,7 +21,7 @@ import {
 import { and, count, desc, eq, gt, inArray, lt, ne, or, sql } from "drizzle-orm";
 import { type Actor, type Executor, recordAudit } from "./audit";
 import type { Db } from "./index";
-import { type AbnCheck, type Contact, launchTerms, makeEmployer } from "./salon";
+import { type AbnCheck, type Contact, makeEmployer } from "./salon";
 import {
   type ClaimProof,
   type ClaimStatus,
@@ -549,8 +548,7 @@ export function claims(db: Db) {
 
     /**
      * Approves a claim: the claimant becomes an owner of the listing (and an employer). On a
-     * listing nobody had claimed, it also gets the free period and, if any are left, founding
-     * pricing, and other open claims on it are rejected. On one that already had owners, they're
+     * listing nobody had claimed, other open claims on it are rejected. On one that already had owners, they're
      * returned to be told. `decidedBy` is the staff member's ID, or `email-link`.
      */
     async approve(
@@ -608,12 +606,6 @@ export function claims(db: Db) {
                   : {}),
                 contactName: claim.contactName,
                 phone: salon.phone ?? claim.phone,
-                ...(await launchTerms(tx, {
-                  abn: claim.abn ?? salon.abn,
-                  abnVerified: Boolean(claim.abn && claim.abnEntityName),
-                  founding: salon.founding,
-                  freeUntil: salon.freeUntil,
-                })),
               })
               .where(eq(salons.id, salon.id))
               .returning()

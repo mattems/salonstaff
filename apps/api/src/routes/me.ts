@@ -5,7 +5,6 @@ import {
   type Db,
   profileValues,
   type SeekerProfile,
-  salonsFor,
   seeker,
   summarise,
 } from "@salonstaff/db";
@@ -45,7 +44,6 @@ import {
   requireUploadAllowance,
   storeUpload,
 } from "../lib/storage";
-import { cancelSubscription } from "../lib/stripe";
 import { forgetPeople } from "../lib/vericheck";
 import {
   jobSummaryJson,
@@ -694,7 +692,7 @@ meRoutes.openapi(
     path: "/v1/me",
     summary: "Delete your account",
     description:
-      "Permanently deletes your account, profile, pictures, applications and checks, and signs you out everywhere. Vericheck forgets your ID check (your face template there is deleted). A salon you created is deleted with its jobs; a directory listing you claimed goes back to being unclaimed. Either way its Salon Plan is cancelled. This can't be undone.",
+      "Permanently deletes your account, profile, pictures, applications and checks, and signs you out everywhere. Vericheck forgets your ID check (your face template there is deleted). A salon you created is deleted with its jobs; a directory listing you claimed goes back to being unclaimed. This can't be undone.",
     tags: TAGS,
     responses: { 200: json(Deleted, "Deleted"), 401: errors[401] },
   }),
@@ -702,20 +700,6 @@ meRoutes.openapi(
     const session = await requireUser(c);
     const db = await c.get("db")();
     if (c.get("dryRun")) return c.json({ deleted: true as const }, 200);
-    // Their salons' plans are cancelled before anything is deleted: if Stripe can't be reached
-    // the account stays, rather than a plan billing for a salon that's gone.
-    if (c.env.STRIPE_SECRET_KEY) {
-      try {
-        for (const id of await salonsFor(db).soleOwnerSubscriptions(session.user.id)) {
-          await cancelSubscription(c.env, id);
-        }
-      } catch {
-        throw new ApiError("billing_unavailable", {
-          detail: "Your salon's plan couldn't be cancelled just now, so nothing was deleted",
-          hint: "Try again in a few minutes, or cancel the plan from the salon's Billing page first.",
-        });
-      }
-    }
     // Vericheck forgets their face first: if it can't be reached, nothing is deleted (D-25).
     await forgetPeople(c, await checksOf(db).rememberedPeople(session.user.id));
     const { mediaKeys, privateKeys } = await seeker(db, session.user.id).deleteAccount(

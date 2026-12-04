@@ -1,7 +1,7 @@
 import { salonScope } from "@salonstaff/db";
 import { decodeId } from "@salonstaff/shared";
 import { describe, expect, it } from "vitest";
-import { salonOwner, uid } from "./fixtures";
+import { postJob, salonOwner, uid } from "./fixtures";
 import { createTestApp, withDb } from "./helpers";
 
 const SECRET = "whsec_test_secret_for_signatures";
@@ -40,16 +40,16 @@ describe("billing", () => {
     const billing = await owner.api<{
       billingOn: boolean;
       entitlement: { via: string };
-      prices: { singleListingCents: number; planMonthlyCents: number };
-      subscription: unknown;
+      freeListings: boolean;
+      prices: { singleListingCents: number; featuredCents: number };
     }>("GET", owner.at("/billing"));
     expect(billing.status).toBe(200);
     expect(billing.body).toMatchObject({
       billingOn: true,
-      entitlement: { via: "free_period" },
-      subscription: null,
+      entitlement: { via: "free" },
+      freeListings: true,
+      prices: { singleListingCents: 4900, featuredCents: 2900 },
     });
-    expect(billing.body.prices.singleListingCents).toBe(4900);
     // Off locally, there's no Stripe portal.
     expect((await owner.api("POST", owner.at("/billing/portal"))).status).toBe(404);
   });
@@ -71,11 +71,7 @@ describe("billing", () => {
       ),
     );
 
-    const body = event("checkout.session.completed", {
-      id: ref,
-      object: "checkout.session",
-      subscription: null,
-    });
+    const body = event("checkout.session.completed", { id: ref, object: "checkout.session" });
     const forged = await app.call("/v1/webhooks/stripe", {
       method: "POST",
       headers: { "Stripe-Signature": await stripeSignature(body, "whsec_someone_else") },
@@ -93,5 +89,79 @@ describe("billing", () => {
     }
     const billing = await owner.api<{ listingCredits: number }>("GET", owner.at("/billing"));
     expect(billing.body.listingCredits).toBe(1);
+  });
+});
+
+describe("featuring a job", () => {
+  type Job = { id: string; status: string; featured: boolean };
+
+  it("features a live job once paid, and relisting starts it unfeatured", async () => {
+    const app = createTestApp();
+    const { owner } = await salonOwner(app);
+    const draft = await postJob(owner, {}, false);
+    const featureDraft = await owner.api("POST", owner.at("/billing/checkout"), {
+      kind: "featured",
+      jobId: draft.id,
+    });
+    expect(featureDraft.status).toBe(409);
+    expect(
+      (await owner.api("POST", owner.at("/billing/checkout"), { kind: "featured" })).status,
+    ).toBe(400);
+
+    const job = await postJob(owner);
+    // A checkout left open is replaced by the next one, so only one can ever be paid.
+    const abandoned = await owner.api<{ url: string }>("POST", owner.at("/billing/checkout"), {
+      kind: "featured",
+      jobId: job.id,
+    });
+    const abandonedRef = new URL(abandoned.body.url).searchParams.get("ref") as string;
+    const checkout = await owner.api<{ url: string }>("POST", owner.at("/billing/checkout"), {
+      kind: "featured",
+      jobId: job.id,
+    });
+    const late = await owner.api<{ status: string }>("POST", `/v1/dev/checkout/${abandonedRef}`, {
+      outcome: "paid",
+    });
+    expect(late.body.status).toBe("failed");
+    expect(checkout.status).toBe(200);
+    const ref = new URL(checkout.body.url).searchParams.get("ref") as string;
+    expect((await owner.api<Job>("GET", owner.at(`/jobs/${job.id}`))).body.featured).toBe(false);
+    expect((await owner.api("POST", `/v1/dev/checkout/${ref}`, { outcome: "paid" })).status).toBe(
+      200,
+    );
+    expect((await owner.api<Job>("GET", owner.at(`/jobs/${job.id}`))).body.featured).toBe(true);
+
+    const billing = await owner.api<{
+      payments: { kind: string; jobId: string | null; amountCents: number; status: string }[];
+    }>("GET", owner.at("/billing"));
+    expect(billing.body.payments[0]).toMatchObject({
+      kind: "featured",
+      jobId: job.id,
+      amountCents: 2900,
+      status: "paid",
+    });
+    // Already featured: nothing more to buy.
+    const again = await owner.api("POST", owner.at("/billing/checkout"), {
+      kind: "featured",
+      jobId: job.id,
+    });
+    expect(again.status).toBe(409);
+
+    // Closed and relisted, it's a new listing: not featured.
+    await owner.api("POST", owner.at(`/jobs/${job.id}/close`));
+    const relisted = await owner.api<Job>("POST", owner.at(`/jobs/${job.id}/publish`));
+    expect(relisted.body).toMatchObject({ status: "published", featured: false });
+  });
+
+  it("doesn't feature another salon's job", async () => {
+    const app = createTestApp();
+    const a = await salonOwner(app);
+    const b = await salonOwner(app);
+    const job = await postJob(a.owner);
+    const stolen = await b.owner.api("POST", b.owner.at("/billing/checkout"), {
+      kind: "featured",
+      jobId: job.id,
+    });
+    expect(stolen.status).toBe(404);
   });
 });

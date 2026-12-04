@@ -71,7 +71,9 @@ export const CLAIM_STATUSES: Record<string, string> = {
 };
 
 export const PAYMENT_KINDS: Record<string, string> = {
-  single_listing: "Single listing",
+  single_listing: "Job listing",
+  featured: "Featured job",
+  // Before D-32.
   salon_plan: "Salon Plan",
   founding_plan: "Salon Plan (founding)",
 };

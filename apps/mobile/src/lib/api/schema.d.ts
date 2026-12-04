@@ -87,7 +87,7 @@ export interface paths {
         post?: never;
         /**
          * Delete your account
-         * @description Permanently deletes your account, profile, pictures, applications and checks, and signs you out everywhere. Vericheck forgets your ID check (your face template there is deleted). A salon you created is deleted with its jobs; a directory listing you claimed goes back to being unclaimed. Either way its Salon Plan is cancelled. This can't be undone.
+         * @description Permanently deletes your account, profile, pictures, applications and checks, and signs you out everywhere. Vericheck forgets your ID check (your face template there is deleted). A salon you created is deleted with its jobs; a directory listing you claimed goes back to being unclaimed. This can't be undone.
          */
         delete: {
             parameters: {
@@ -3692,7 +3692,7 @@ export interface paths {
         put?: never;
         /**
          * Add a salon
-         * @description You become its owner; an account can have any number of salons (a group's locations). The ABN is checksum-checked, then looked up on the Australian Business Register. If the business is already in the directory (an unclaimed listing with that ABN), claim it instead: the 409's `hint` names its claim page. New salons list jobs free for 90 days, and the first 200 keep founding pricing. Your account becomes an employer account.
+         * @description You become its owner; an account can have any number of salons (a group's locations). The ABN is checksum-checked, then looked up on the Australian Business Register. If the business is already in the directory (an unclaimed listing with that ABN), claim it instead: the 409's `hint` names its claim page. Your account becomes an employer account.
          */
         post: {
             parameters: {
@@ -3772,7 +3772,7 @@ export interface paths {
         };
         /**
          * One of your salons
-         * @description Its details, public `path`, launch terms, whether it can publish a job now (`entitlement`) and your `role`.
+         * @description Its details, public `path`, listing credits, whether it can publish a job now (`entitlement`) and your `role`.
          */
         get: {
             parameters: {
@@ -4267,7 +4267,7 @@ export interface paths {
         put?: never;
         /**
          * Post a job
-         * @description Saved as a draft, or published for 30 days with `publish: true`. Publishing uses the free period, then the Salon Plan, then a listing credit; with none of those it's refused (`listing_needed`) and nothing is saved.
+         * @description Saved as a draft, or published for 30 days with `publish: true`. Publishing is free while listings are free; otherwise it uses a free period we gave the salon, then a listing credit. With none of those it's refused (`listing_needed`) and nothing is saved.
          */
         post: {
             parameters: {
@@ -4311,7 +4311,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description A listing credit or the Salon Plan is needed to publish */
+                /** @description A listing credit is needed to publish */
                 402: {
                     headers: {
                         [name: string]: unknown;
@@ -4471,7 +4471,7 @@ export interface paths {
         put?: never;
         /**
          * Publish or relist a job
-         * @description Live for 30 days from now. Uses the free period, then the Salon Plan, then a listing credit (taken in the same step). A job that's already live is left alone and nothing is charged.
+         * @description Live for 30 days from now. Free while listings are free; otherwise uses a free period we gave the salon, then a listing credit (taken in the same step). A job that's already live is left alone and nothing is charged. Relisting starts it unfeatured.
          */
         post: {
             parameters: {
@@ -4503,7 +4503,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description A listing credit or the Salon Plan is needed */
+                /** @description A listing credit is needed */
                 402: {
                     headers: {
                         [name: string]: unknown;
@@ -6865,7 +6865,7 @@ export interface paths {
         put?: never;
         /**
          * Claim a directory listing
-         * @description An ABN is optional when a code proves the claim, and needed for a staff check; when given, it must match the listing's (or, when it has none, be active on the Australian Business Register). Prove you run the business (D-22): with `method: email` we send a six-digit code and a link to the listing's own email; with `method: phone`, a code by SMS to the listing's own mobile; with `method: call`, a phone call to its own landline or mobile that reads out the code (8am to 8pm, the salon's time). Type the code with POST /v1/claims/{id}/code (or open the emailed link) while signed in as you; it lasts 48 hours and takes 5 wrong tries. `sentTo` shows where it went, masked. Without a listing email, or with `method: review`, staff check it. Starting again sends a new code (not within 5 minutes) and counts towards the day's claims. An approved claim makes you an owner of the listing: an unclaimed one gets the free period and founding pricing of a new salon. A listing that already has owners can be claimed too (when someone has left the business); its owners are emailed. You can claim any number of listings.
+         * @description An ABN is optional when a code proves the claim, and needed for a staff check; when given, it must match the listing's (or, when it has none, be active on the Australian Business Register). Prove you run the business (D-22): with `method: email` we send a six-digit code and a link to the listing's own email; with `method: phone`, a code by SMS to the listing's own mobile; with `method: call`, a phone call to its own landline or mobile that reads out the code (8am to 8pm, the salon's time). Type the code with POST /v1/claims/{id}/code (or open the emailed link) while signed in as you; it lasts 48 hours and takes 5 wrong tries. `sentTo` shows where it went, masked. Without a listing email, or with `method: review`, staff check it. Starting again sends a new code (not within 5 minutes) and counts towards the day's claims. An approved claim makes you an owner of the listing. A listing that already has owners can be claimed too (when someone has left the business); its owners are emailed. You can claim any number of listings.
          */
         post: {
             parameters: {
@@ -7454,7 +7454,7 @@ export interface paths {
         };
         /**
          * Your salon's billing
-         * @description Owners only. Whether you can publish now and how (free period, Salon Plan or credits), your prices, plan, and recent payments.
+         * @description Owners only. Whether you can publish now and how (free for everyone, a free period we gave you, or credits), your prices and recent payments.
          */
         get: {
             parameters: {
@@ -7523,8 +7523,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Buy a listing or start the Salon Plan
-         * @description Owners only. Returns a checkout `url` (Stripe Checkout; locally a mock page). A single listing ($49, GST included) adds one credit that publishes a job for 30 days. The Salon Plan is monthly with unlimited listings. What you bought arrives once the payment is confirmed.
+         * Buy a listing or feature a job
+         * @description Owners only. Returns a checkout `url` (Stripe Checkout; locally a mock page). A listing ($49, GST included) adds one credit that publishes a job for 30 days. Featured ($29, GST included, `jobId` needed) shows a live job first for the rest of its listing; relisting it starts it unfeatured. What you bought arrives once the payment is confirmed.
          */
         post: {
             parameters: {
@@ -7577,7 +7577,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description Not one of your salons, or billing is off */
+                /** @description Not one of your salons or jobs, or billing is off */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -7586,7 +7586,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description Already on the Salon Plan */
+                /** @description The job isn't live, or is already featured */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -7613,8 +7613,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Manage your plan and invoices
-         * @description Owners only. Returns a Stripe billing portal `url`: change or cancel the Salon Plan, see invoices.
+         * Your invoices
+         * @description Owners only. Returns a Stripe billing portal `url`: invoices and receipts.
          */
         post: {
             parameters: {
@@ -7691,7 +7691,7 @@ export interface paths {
         put?: never;
         /**
          * Stripe webhooks
-         * @description Checkout payments and subscription changes, signed with the webhook secret (`Stripe-Signature`). For Stripe only.
+         * @description Checkout payments, signed with the webhook secret (`Stripe-Signature`). For Stripe only.
          */
         post: {
             parameters: {
@@ -8106,6 +8106,8 @@ export interface components {
         Features: {
             /** @description Whether the optional ID check (Vericheck, D-25) is offered. When false, don't show it or ask for it, and leave it out of profile strength (`idCheckOffered`). */
             idCheck: boolean;
+            /** @description Whether every salon publishes jobs free right now (D-32). When false, a job needs a listing credit. */
+            freeListings: boolean;
         };
         Problem: {
             type: string;
@@ -8680,7 +8682,6 @@ export interface components {
             statusReason: string | null;
             /** @enum {string} */
             source: "owner" | "directory";
-            founding: boolean;
             /**
              * Format: date-time
              * @example 2026-11-25T03:00:00.000Z
@@ -8707,8 +8708,11 @@ export interface components {
         Entitlement: {
             /** @description Whether a job can be published right now. */
             ok: boolean;
-            /** @enum {string|null} */
-            via: "free_period" | "subscription" | "credit" | null;
+            /**
+             * @description `free`: every salon publishes free for now. `free_period`: a free period we gave your salon (`freeUntil`). `credit`: a listing credit is used.
+             * @enum {string|null}
+             */
+            via: "free" | "free_period" | "credit" | null;
             /** @enum {string|null} */
             reason: "suspended" | "needs_listing" | null;
         };
@@ -9404,24 +9408,23 @@ export interface components {
             /** @description Real payments are switched on here. */
             billingOn: boolean;
             entitlement: components["schemas"]["Entitlement"];
+            /** @description Every salon publishes jobs free right now. */
+            freeListings: boolean;
+            /** @description The end of a free period we gave your salon. */
             freeUntil: string | null;
             listingCredits: number;
-            founding: boolean;
             prices: {
                 singleListingCents: number;
-                /** @description Your plan price (founding salons pay less). */
-                planMonthlyCents: number;
+                /** @description Featuring a live job for the rest of its listing. */
+                featuredCents: number;
                 listingDays: number;
             };
-            subscription: {
-                status: string;
-                currentPeriodEnd: string | null;
-                active: boolean;
-            } | null;
             payments: {
                 id: string;
                 /** @enum {string} */
-                kind: "single_listing" | "salon_plan" | "founding_plan";
+                kind: "single_listing" | "featured" | "salon_plan" | "founding_plan";
+                /** @description The job a `featured` payment features. */
+                jobId: string | null;
                 amountCents: number;
                 /** @enum {string} */
                 status: "pending" | "paid" | "failed";
@@ -9434,7 +9437,12 @@ export interface components {
         };
         Checkout: {
             /** @enum {string} */
-            kind: "single_listing" | "salon_plan";
+            kind: "single_listing" | "featured";
+            /**
+             * @description With `featured`: the live job to feature.
+             * @example job_01k6q2x8h4f7tbn3m9vz5cdr0e
+             */
+            jobId?: string;
         };
         WebhookReceived: {
             /** @enum {boolean} */

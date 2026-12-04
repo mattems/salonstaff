@@ -51,7 +51,6 @@ const ROUTES: [string, string, unknown?][] = [
   ["POST", `/salons/${some.salon}/abn`, { status: "verified" }],
   ["POST", `/salons/${some.salon}/free-period`, { days: 30 }],
   ["POST", `/salons/${some.salon}/credits`, { delta: 1, reason: "Testing" }],
-  ["POST", `/salons/${some.salon}/founding`, { founding: true }],
   ["POST", `/salons/${some.salon}/unclaim`],
   [
     "POST",
@@ -275,7 +274,7 @@ describe("overview", () => {
       "employers",
       "live_jobs",
       "signups_week",
-      "active_plans",
+      "featured_jobs",
       "revenue_cents",
     ]) {
       expect(typeof body[key]).toBe("number");

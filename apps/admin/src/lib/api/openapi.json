@@ -362,9 +362,13 @@
           "idCheck": {
             "type": "boolean",
             "description": "Whether the optional ID check (Vericheck, D-25) is offered. When false, don't show it or ask for it, and leave it out of profile strength (`idCheckOffered`)."
+          },
+          "freeListings": {
+            "type": "boolean",
+            "description": "Whether every salon publishes jobs free right now (D-32). When false, a job needs a listing credit."
           }
         },
-        "required": ["idCheck"]
+        "required": ["idCheck", "freeListings"]
       },
       "Problem": {
         "type": "object",
@@ -1892,9 +1896,6 @@
             "type": "string",
             "enum": ["owner", "directory"]
           },
-          "founding": {
-            "type": "boolean"
-          },
           "freeUntil": {
             "type": ["string", "null"],
             "format": "date-time",
@@ -1945,7 +1946,6 @@
           "status",
           "statusReason",
           "source",
-          "founding",
           "freeUntil",
           "listingCredits",
           "claimedAt",
@@ -1963,7 +1963,8 @@
           },
           "via": {
             "type": ["string", "null"],
-            "enum": ["free_period", "subscription", "credit", null]
+            "enum": ["free", "free_period", "credit", null],
+            "description": "`free`: every salon publishes free for now. `free_period`: a free period we gave your salon (`freeUntil`). `credit`: a listing credit is used."
           },
           "reason": {
             "type": ["string", "null"],
@@ -4023,14 +4024,16 @@
           "entitlement": {
             "$ref": "#/components/schemas/Entitlement"
           },
+          "freeListings": {
+            "type": "boolean",
+            "description": "Every salon publishes jobs free right now."
+          },
           "freeUntil": {
-            "type": ["string", "null"]
+            "type": ["string", "null"],
+            "description": "The end of a free period we gave your salon."
           },
           "listingCredits": {
             "type": "integer"
-          },
-          "founding": {
-            "type": "boolean"
           },
           "prices": {
             "type": "object",
@@ -4038,30 +4041,15 @@
               "singleListingCents": {
                 "type": "integer"
               },
-              "planMonthlyCents": {
+              "featuredCents": {
                 "type": "integer",
-                "description": "Your plan price (founding salons pay less)."
+                "description": "Featuring a live job for the rest of its listing."
               },
               "listingDays": {
                 "type": "integer"
               }
             },
-            "required": ["singleListingCents", "planMonthlyCents", "listingDays"]
-          },
-          "subscription": {
-            "type": ["object", "null"],
-            "properties": {
-              "status": {
-                "type": "string"
-              },
-              "currentPeriodEnd": {
-                "type": ["string", "null"]
-              },
-              "active": {
-                "type": "boolean"
-              }
-            },
-            "required": ["status", "currentPeriodEnd", "active"]
+            "required": ["singleListingCents", "featuredCents", "listingDays"]
           },
           "payments": {
             "type": "array",
@@ -4073,7 +4061,11 @@
                 },
                 "kind": {
                   "type": "string",
-                  "enum": ["single_listing", "salon_plan", "founding_plan"]
+                  "enum": ["single_listing", "featured", "salon_plan", "founding_plan"]
+                },
+                "jobId": {
+                  "type": ["string", "null"],
+                  "description": "The job a `featured` payment features."
                 },
                 "amountCents": {
                   "type": "integer"
@@ -4086,18 +4078,17 @@
                   "type": "string"
                 }
               },
-              "required": ["id", "kind", "amountCents", "status", "createdAt"]
+              "required": ["id", "kind", "jobId", "amountCents", "status", "createdAt"]
             }
           }
         },
         "required": [
           "billingOn",
           "entitlement",
+          "freeListings",
           "freeUntil",
           "listingCredits",
-          "founding",
           "prices",
-          "subscription",
           "payments"
         ]
       },
@@ -4116,7 +4107,12 @@
         "properties": {
           "kind": {
             "type": "string",
-            "enum": ["single_listing", "salon_plan"]
+            "enum": ["single_listing", "featured"]
+          },
+          "jobId": {
+            "type": "string",
+            "description": "With `featured`: the live job to feature.",
+            "example": "job_01k6q2x8h4f7tbn3m9vz5cdr0e"
           }
         },
         "required": ["kind"]
@@ -4241,8 +4237,9 @@
           "signups_week": {
             "type": "integer"
           },
-          "active_plans": {
-            "type": "integer"
+          "featured_jobs": {
+            "type": "integer",
+            "description": "Live jobs that are featured."
           },
           "revenue_cents": {
             "type": "integer",
@@ -4285,7 +4282,7 @@
           "live_jobs",
           "applications",
           "signups_week",
-          "active_plans",
+          "featured_jobs",
           "revenue_cents",
           "queues",
           "newest"
@@ -4877,29 +4874,11 @@
             "type": ["string", "null"],
             "description": "The registered name the ABR gave."
           },
-          "founding": {
-            "type": "boolean"
-          },
           "free_until": {
             "type": ["string", "null"]
           },
           "listing_credits": {
             "type": "integer"
-          },
-          "subscription": {
-            "type": "object",
-            "properties": {
-              "status": {
-                "type": ["string", "null"]
-              },
-              "current_period_end": {
-                "type": ["string", "null"]
-              },
-              "active": {
-                "type": "boolean"
-              }
-            },
-            "required": ["status", "current_period_end", "active"]
           },
           "entitlement": {
             "type": "object",
@@ -4909,7 +4888,7 @@
               },
               "via": {
                 "type": ["string", "null"],
-                "enum": ["free_period", "subscription", "credit", null]
+                "enum": ["free", "free_period", "credit", null]
               },
               "reason": {
                 "type": ["string", "null"],
@@ -5086,10 +5065,8 @@
           "logo_url",
           "hero_url",
           "abn_entity_name",
-          "founding",
           "free_until",
           "listing_credits",
-          "subscription",
           "entitlement",
           "owner",
           "team",
@@ -5118,7 +5095,11 @@
           },
           "kind": {
             "type": "string",
-            "enum": ["single_listing", "salon_plan", "founding_plan"]
+            "enum": ["single_listing", "featured", "salon_plan", "founding_plan"]
+          },
+          "job_id": {
+            "type": ["string", "null"],
+            "description": "The job a `featured` payment features."
           },
           "amount_cents": {
             "type": "integer"
@@ -5134,7 +5115,16 @@
             "type": "string"
           }
         },
-        "required": ["id", "salon", "kind", "amount_cents", "provider", "status", "created_at"]
+        "required": [
+          "id",
+          "salon",
+          "kind",
+          "job_id",
+          "amount_cents",
+          "provider",
+          "status",
+          "created_at"
+        ]
       },
       "AdminSalonChanges": {
         "type": "object",
@@ -5299,7 +5289,7 @@
           },
           "paid_via": {
             "type": ["string", "null"],
-            "description": "free_period, subscription, credit or staff."
+            "description": "free, free_period, credit or staff (subscription before D-32)."
           },
           "suburb": {
             "type": "string"
@@ -5664,9 +5654,13 @@
           "id_check": {
             "type": "boolean",
             "description": "The optional ID check through Vericheck (D-25). Off: the website and app don't offer it, and the privacy policy leaves Vericheck out."
+          },
+          "free_listings": {
+            "type": "boolean",
+            "description": "Every salon publishes jobs free (D-32). Off: a job needs a listing credit ($49), or a free period staff gave the salon."
           }
         },
-        "required": ["id_check"]
+        "required": ["id_check", "free_listings"]
       }
     },
     "parameters": {}
@@ -7539,7 +7533,7 @@
     "/admin/v1/salons/{id}": {
       "get": {
         "summary": "A salon's page",
-        "description": "Its owner, contact details, ABN, what lets it publish (free period, plan or credits), its jobs with applicant counts, payments and claims.",
+        "description": "Its owner, contact details, ABN, what lets it publish (free listings, a free period or credits), its jobs with applicant counts, payments and claims.",
         "tags": ["Admin"],
         "parameters": [
           {
@@ -8056,77 +8050,6 @@
         }
       }
     },
-    "/admin/v1/salons/{id}/founding": {
-      "post": {
-        "summary": "Switch founding pricing on or off",
-        "description": "Founding salons pay the lower Salon Plan price for life.",
-        "tags": ["Admin"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "founding": {
-                    "type": "boolean"
-                  }
-                },
-                "required": ["founding"]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Whether it's a founding salon",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "founding": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": ["founding"]
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not through Cloudflare Access, not staff, the staff role does not allow this, or it needs confirming with a passkey (`confirmation_required`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Nothing with that ID",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/admin/v1/salons/{id}/unclaim": {
       "post": {
         "summary": "Detach a salon's team",
@@ -8608,7 +8531,7 @@
     "/admin/v1/payments": {
       "get": {
         "summary": "Payments",
-        "description": "Every payment, newest first: listing credits and Salon Plans.",
+        "description": "Every payment, newest first: listings and featured jobs.",
         "tags": ["Admin"],
         "parameters": [
           {
@@ -8984,7 +8907,7 @@
     "/admin/v1/claims/{id}/approve": {
       "post": {
         "summary": "Approve a claim",
-        "description": "The claimant becomes an owner of the listing. On an unclaimed listing it gets the launch free period (and founding pricing while places last) and other open claims on it are rejected; on a listing that already has owners, they're emailed (D-11). An ABN is public, so confirm the person first: call the salon on its listed number, or check the ABR, its website or Instagram. `note` says how. Confirmed with a passkey (action `claim.approve`, target the claim's ID).",
+        "description": "The claimant becomes an owner of the listing. On an unclaimed listing, other open claims on it are rejected; on a listing that already has owners, they're emailed (D-11). An ABN is public, so confirm the person first: call the salon on its listed number, or check the ABR, its website or Instagram. `note` says how. Confirmed with a passkey (action `claim.approve`, target the claim's ID).",
         "tags": ["Admin"],
         "parameters": [
           {
@@ -9358,6 +9281,10 @@
                   "id_check": {
                     "type": "boolean",
                     "description": "The optional ID check through Vericheck (D-25). Off: the website and app don't offer it, and the privacy policy leaves Vericheck out."
+                  },
+                  "free_listings": {
+                    "type": "boolean",
+                    "description": "Every salon publishes jobs free (D-32). Off: a job needs a listing credit ($49), or a free period staff gave the salon."
                   }
                 }
               }

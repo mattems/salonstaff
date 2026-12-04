@@ -287,6 +287,10 @@ export const FeaturesSchema = z
       description:
         "Whether the optional ID check (Vericheck, D-25) is offered. When false, don't show it or ask for it, and leave it out of profile strength (`idCheckOffered`).",
     }),
+    freeListings: z.boolean().openapi({
+      description:
+        "Whether every salon publishes jobs free right now (D-32). When false, a job needs a listing credit.",
+    }),
   })
   .openapi("Features");
 
@@ -515,7 +519,10 @@ export const MyApplicationDetailSchema = MyApplicationSchema.extend({
 export const EntitlementSchema = z
   .object({
     ok: z.boolean().openapi({ description: "Whether a job can be published right now." }),
-    via: z.enum(["free_period", "subscription", "credit"]).nullable(),
+    via: z.enum(["free", "free_period", "credit"]).nullable().openapi({
+      description:
+        "`free`: every salon publishes free for now. `free_period`: a free period we gave your salon (`freeUntil`). `credit`: a listing credit is used.",
+    }),
     reason: z.enum(["suspended", "needs_listing"]).nullable(),
   })
   .openapi("Entitlement");
@@ -546,7 +553,6 @@ export const MySalonSchema = z
     status: z.enum(["active", "suspended", "removed"]),
     statusReason: z.string().nullable(),
     source: z.enum(["owner", "directory"]),
-    founding: z.boolean(),
     freeUntil: Timestamp.nullable(),
     listingCredits: z.number().int(),
     claimedAt: Timestamp.nullable(),

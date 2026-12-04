@@ -1,6 +1,6 @@
 /**
  * Salons and the directory in the admin portal: search, a salon's page, suspending, removing and
- * deleting, the ABN, the free period, listing credits, founding pricing, detaching the owner,
+ * deleting, the ABN, the free period, listing credits, detaching the owner,
  * and adding directory listings one at a time or from a CSV.
  */
 import { createRoute, z } from "@hono/zod-openapi";
@@ -15,13 +15,13 @@ import {
   DirectoryImportError,
   DuplicateListingError,
   isClaimed,
+  siteSettings,
 } from "@salonstaff/db";
 import {
   ApiError,
   AU_STATE_VALUES,
   encodeId,
   entitlementOf,
-  isSubscribed,
   jobPath,
   salonPath,
   VERIFICATION_STATUSES,
@@ -34,7 +34,6 @@ import { decodeCursor, PaginationQuery } from "../lib/pagination";
 import { Confirmation, requireConfirmation } from "../lib/staff-confirmation";
 import { requireStaff } from "../lib/staff-context";
 import { mediaUrl } from "../lib/storage";
-import { cancelSubscriptions } from "../lib/stripe";
 import {
   admin,
   body,
@@ -79,7 +78,12 @@ export const Payment = z
   .object({
     id: z.string(),
     salon: z.object({ id: z.string(), name: z.string() }),
-    kind: z.enum(["single_listing", "salon_plan", "founding_plan"]),
+    // salon_plan and founding_plan: Salon Plan payments from before D-32.
+    kind: z.enum(["single_listing", "featured", "salon_plan", "founding_plan"]),
+    job_id: z
+      .string()
+      .nullable()
+      .openapi({ description: "The job a `featured` payment features." }),
     amount_cents: z.number().int(),
     provider: z.string(),
     status: z.enum(["pending", "paid", "failed"]),
@@ -91,6 +95,7 @@ export const paymentJson = (payment: AdminPayment, salon: { id: string; name: st
   id: encodeId("payment", payment.id),
   salon: { id: encodeId("salon", salon.id), name: salon.name },
   kind: payment.kind,
+  job_id: payment.jobId ? encodeId("job", payment.jobId) : null,
   amount_cents: payment.amountCents,
   provider: payment.provider,
   status: payment.status,
@@ -137,17 +142,11 @@ const SalonDetail = z
       .string()
       .nullable()
       .openapi({ description: "The registered name the ABR gave." }),
-    founding: z.boolean(),
     free_until: z.string().nullable(),
     listing_credits: z.number().int(),
-    subscription: z.object({
-      status: z.string().nullable(),
-      current_period_end: z.string().nullable(),
-      active: z.boolean(),
-    }),
     entitlement: z.object({
       ok: z.boolean(),
-      via: z.enum(["free_period", "subscription", "credit"]).nullable(),
+      via: z.enum(["free", "free_period", "credit"]).nullable(),
       reason: z.enum(["suspended", "needs_listing"]).nullable(),
     }),
     owner: z
@@ -282,7 +281,7 @@ admin.openapi(
     path: `${LIST}/{id}`,
     summary: "A salon's page",
     description:
-      "Its owner, contact details, ABN, what lets it publish (free period, plan or credits), its jobs with applicant counts, payments and claims.",
+      "Its owner, contact details, ABN, what lets it publish (free listings, a free period or credits), its jobs with applicant counts, payments and claims.",
     tags: ["Admin"],
     request: { params: IdParams },
     responses: { 200: ok(SalonDetail, "The salon"), ...errors, ...notFound },
@@ -292,7 +291,10 @@ admin.openapi(
     const d = await data.salons.detail(pathId(c, "salon", LIST));
     if (!d) missing("salon", LIST);
     const { salon, owner } = d;
-    const entitlement = entitlementOf(salon);
+    const entitlement = entitlementOf(
+      salon,
+      (await siteSettings(await c.get("db")()).get()).freeListings,
+    );
     const jobs = d.jobs.map(({ job, applicants }) => ({
       id: encodeId("job", job.id),
       title: job.title,
@@ -322,14 +324,8 @@ admin.openapi(
         logo_url: mediaUrl(c.env, salon.logoKey),
         hero_url: mediaUrl(c.env, salon.heroKey),
         abn_entity_name: salon.abnEntityName,
-        founding: salon.founding,
         free_until: iso(salon.freeUntil),
         listing_credits: salon.listingCredits,
-        subscription: {
-          status: salon.subscriptionStatus,
-          current_period_end: iso(salon.subscriptionCurrentPeriodEnd),
-          active: isSubscribed(salon),
-        },
         entitlement: entitlement.ok
           ? { ok: true, via: entitlement.via, reason: null }
           : { ok: false, via: null, reason: entitlement.reason },
@@ -570,32 +566,6 @@ admin.openapi(
 admin.openapi(
   createRoute({
     method: "post",
-    path: `${LIST}/{id}/founding`,
-    summary: "Switch founding pricing on or off",
-    description: "Founding salons pay the lower Salon Plan price for life.",
-    tags: ["Admin"],
-    request: { params: IdParams, body: body(z.object({ founding: z.boolean() })) },
-    responses: {
-      200: ok(z.object({ founding: z.boolean() }), "Whether it's a founding salon"),
-      ...errors,
-      ...notFound,
-    },
-  }),
-  async (c) => {
-    const { data, actor } = await requireStaff(c, "salons:credits");
-    const salon = await findSalon(c, data);
-    const { founding } = c.req.valid("json");
-    if (c.get("dryRun")) return c.json({ founding }, 200);
-    return c.json(
-      { founding: (await data.salons.setFounding(salon, founding, actor)).founding },
-      200,
-    );
-  },
-);
-
-admin.openapi(
-  createRoute({
-    method: "post",
     path: `${LIST}/{id}/unclaim`,
     summary: "Detach a salon's team",
     description:
@@ -629,11 +599,6 @@ admin.openapi(
       c.req.valid("json").confirmation,
     );
     const row = await data.salons.unclaim(salon, actor);
-    // The listing's next owner mustn't inherit a plan someone else is paying for.
-    await cancelSubscriptions(
-      c.env,
-      salon.stripeSubscriptionId ? [salon.stripeSubscriptionId] : [],
-    );
     return c.json(await salonRow(data, row), 200);
   },
 );

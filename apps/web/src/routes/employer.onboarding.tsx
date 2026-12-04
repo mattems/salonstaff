@@ -22,6 +22,7 @@ import { Notice, PageHeader } from "@/components/page";
 import { SalonLogo } from "@/components/salon-brand";
 import { SalonPictures } from "@/components/salon-pictures";
 import { api, type Schemas, unwrap } from "@/lib/api";
+import { dollars } from "@/lib/format";
 import { privatePage } from "@/lib/seo";
 import { forgetMe, safeNext } from "@/lib/session";
 
@@ -112,7 +113,9 @@ function Onboarding() {
         title={first ? "Add your salon" : "Add another salon"}
         description={
           first
-            ? `List jobs free for your first ${PRICING.freePeriodDays} days. The first ${PRICING.foundingSalonLimit} salons keep founding pricing.`
+            ? me.features.freeListings
+              ? "Posting jobs is free for now."
+              : `Jobs are ${dollars(PRICING.singleListingCents)} a listing for ${PRICING.listingDurationDays} days.`
             : "Each location is a salon with its own page. Its jobs, applicants and messages join your others here."
         }
       />

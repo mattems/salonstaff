@@ -1,11 +1,10 @@
 import { createAuth } from "@salonstaff/auth";
 import { salonScope } from "@salonstaff/db";
 import { CONTACT_LIMITS, decodeId, LIMITS } from "@salonstaff/shared";
-import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { ALLOWED } from "../src/routes/auth";
 import { salonInput, salonOwner, uid } from "./fixtures";
-import { APP_ORIGIN, createTestApp, query, withDb } from "./helpers";
+import { APP_ORIGIN, createTestApp, withDb } from "./helpers";
 
 describe("the sign-in library's routes", () => {
   it("are all shut except the ones the website and app use, whatever it adds later", async () => {
@@ -50,25 +49,6 @@ describe("limits on what one account can set off", () => {
     }
     const over = await person.api("POST", "/v1/employer/salons", salonInput());
     expect(over.status).toBe(409);
-  });
-
-  it("doesn't let an unverified ABN stand for the business: its terms aren't the ABN's", async () => {
-    const app = createTestApp();
-    const { salon } = await salonOwner(app);
-    const person = await app.person("Again", { role: "employer" });
-    const again = await person.api<{ freeUntil: string; founding: boolean }>(
-      "POST",
-      "/v1/employer/salons",
-      salonInput({ abn: (salon as unknown as { abn: string }).abn }),
-    );
-    expect(again.status).toBe(201);
-    // No register lookup here, so neither ABN is verified: the first salon didn't use up the
-    // ABN's free period for whoever really owns it.
-    expect(again.body.freeUntil).not.toBe((salon as unknown as { freeUntil: string }).freeUntil);
-    const given = await query(
-      sql`select 1 from launch_terms where abn = ${(salon as unknown as { abn: string }).abn}`,
-    );
-    expect(given).toHaveLength(0);
   });
 
   it("lets a salon email only so many invites a day", async () => {
@@ -133,7 +113,7 @@ describe("a checkout that isn't paid yet", () => {
         { type: "system" },
       ),
     );
-    const session = { id: ref, object: "checkout.session", subscription: null };
+    const session = { id: ref, object: "checkout.session" };
     const credits = async () =>
       (await owner.api<{ listingCredits: number }>("GET", owner.at("/billing"))).body
         .listingCredits;

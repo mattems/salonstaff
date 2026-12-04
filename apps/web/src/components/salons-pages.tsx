@@ -2,7 +2,7 @@
  * The /salons pages (D-07): the directory by place, salon pages, and claiming a listing
  * (`{salon page}/claim`, D-04).
  */
-import { AU_STATES, BRAND, PRICING, salonsLandingPath } from "@salonstaff/shared";
+import { AU_STATES, BRAND, salonsLandingPath } from "@salonstaff/shared";
 import { Badge } from "@salonstaff/ui/components/badge";
 import { Button } from "@salonstaff/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@salonstaff/ui/components/card";
@@ -440,8 +440,7 @@ function SalonView({ page }: { page: SalonPage }) {
               </CardHeader>
               <CardContent className="space-y-3 text-sm">
                 <p className="text-muted-foreground">
-                  Claim it to add your photos and logo, and post jobs free for your first{" "}
-                  {PRICING.freePeriodDays} days.
+                  Claim it to add your photos and logo, and post jobs.
                 </p>
                 <Button asChild className="w-full">
                   <AppLink href={`${salon.path}/claim`}>Claim this business</AppLink>

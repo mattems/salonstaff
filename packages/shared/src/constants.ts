@@ -239,16 +239,15 @@ export const CLAIM_REJECT_REASON_VALUES: [ClaimRejectReason, ...ClaimRejectReaso
   ...CLAIM_REJECT_REASONS.map((r): ClaimRejectReason => r.value),
 ];
 
-/** Pricing in Australian cents (GST inclusive). */
+/**
+ * Pricing in Australian cents (GST inclusive), D-32: pay per job, nothing while `freeListings` is on.
+ * Volume pricing is by arrangement (staff give listing credits).
+ */
 export const PRICING = {
   singleListingCents: 4900,
-  salonPlanMonthlyCents: 9900,
-  foundingPlanMonthlyCents: 6900,
-  featuredAddonCents: 2900,
-  freePeriodDays: 90,
+  /** Featured for the rest of a live listing. */
+  featuredCents: 2900,
   listingDurationDays: 30,
-  /** Founding offer only applies to the first N salons. */
-  foundingSalonLimit: 200,
 } as const;
 
 /** Anti-bot / anti-spam limits for job seekers. */
@@ -571,7 +570,12 @@ export interface SiteSettings {
    * start one. Off at launch (Matt, 2026-12-03) until Vericheck is ready.
    */
   idCheck: boolean;
+  /**
+   * Every salon publishes jobs free (D-32). On until Matt starts charging; off, a job needs a
+   * listing credit (or a free period staff gave the salon).
+   */
+  freeListings: boolean;
 }
 
-export const SITE_SETTING_DEFAULTS: SiteSettings = { idCheck: false };
+export const SITE_SETTING_DEFAULTS: SiteSettings = { idCheck: false, freeListings: true };
 export const SITE_SETTING_KEYS = Object.keys(SITE_SETTING_DEFAULTS) as (keyof SiteSettings)[];

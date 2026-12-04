@@ -10,9 +10,7 @@ import {
   BRAND,
   type ContactLimit,
   contactLimitReached,
-  type Entitlement,
   entitlementOf,
-  isFoundingSlot,
   type JobInput,
   jobBaseSlug,
   LIMITS,
@@ -33,7 +31,6 @@ import type { Db } from "./index";
 import {
   applications,
   jobs,
-  launchTermsGiven,
   payments,
   profileContacts,
   type SalonRole,
@@ -203,11 +200,6 @@ const notFoundApplication = () =>
     hint: "List a job's applicants with GET /v1/employer/salons/{salonId}/jobs/{id}/applicants.",
   });
 
-async function foundingSoFar(tx: Executor): Promise<number> {
-  const [row] = await tx.select({ n: count() }).from(salons).where(eq(salons.founding, true));
-  return row?.n ?? 0;
-}
-
 /** Makes the person an employer (a seeker becomes one by creating or claiming a salon). */
 export async function makeEmployer(tx: Executor, userId: string, actor: Actor): Promise<void> {
   const changed = await tx
@@ -224,46 +216,6 @@ export async function makeEmployer(tx: Executor, userId: string, actor: Actor): 
       after: { role: "employer" },
     });
   }
-}
-
-/**
- * A new or claimed salon's launch terms (D-05): the free period, and a founding place if any are
- * left. Given once per verified ABN and once per salon: the same ABN again (the salon deleted and made
- * again, or another salon with it) keeps the first free period and takes no founding place, and a
- * listing claimed a second time keeps the free period it had.
- */
-export async function launchTerms(
-  tx: Executor,
-  salon: {
-    abn: string | null;
-    /** Whether the ABN is verified as this salon's (`salonAbnStatus`, or the claim's). */
-    abnVerified: boolean;
-    founding?: boolean;
-    freeUntil?: Date | null;
-  },
-) {
-  // One at a time, so two salons made at once can't both take the last founding place.
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtext('launch_terms'))`);
-  const fresh = new Date(Date.now() + PRICING.freePeriodDays * DAY_MS);
-  if (salon.freeUntil) return { founding: salon.founding ?? false, freeUntil: salon.freeUntil };
-  // Only an ABN we know is the salon's stands for it: ABNs are public, so anyone could type a
-  // real business's and use up its free period before it arrives.
-  if (!salon.abn || !salon.abnVerified) {
-    return {
-      founding: salon.founding || isFoundingSlot(await foundingSoFar(tx)),
-      freeUntil: fresh,
-    };
-  }
-  const [given] = await tx
-    .select()
-    .from(launchTermsGiven)
-    .where(eq(launchTermsGiven.abn, salon.abn));
-  if (given) return { founding: salon.founding ?? false, freeUntil: given.freeUntil };
-  await tx.insert(launchTermsGiven).values({ abn: salon.abn, freeUntil: fresh });
-  return {
-    founding: salon.founding || isFoundingSlot(await foundingSoFar(tx)),
-    freeUntil: fresh,
-  };
 }
 
 export function salonsFor(db: Db) {
@@ -310,33 +262,7 @@ export function salonsFor(db: Db) {
       return row ?? null;
     },
 
-    /**
-     * A new salon, owned by the person who makes it, with the free period and (if any are left)
-     * founding pricing. An account can make any number (D-11).
-     */
-    /**
-     * The Stripe subscriptions of salons this person is the only owner of: the ones that go (or
-     * are handed back) with their account, to cancel first.
-     */
-    async soleOwnerSubscriptions(userId: string): Promise<string[]> {
-      const rows = await db
-        .select({ id: salons.stripeSubscriptionId })
-        .from(salonMembers)
-        .innerJoin(salons, eq(salons.id, salonMembers.salonId))
-        .where(
-          and(
-            eq(salonMembers.userId, userId),
-            eq(salonMembers.role, "owner"),
-            sql`${salons.stripeSubscriptionId} is not null`,
-            // One that has already ended needs nothing done.
-            sql`coalesce(${salons.subscriptionStatus}, '') not in ('canceled', 'incomplete_expired')`,
-            sql`not exists (select 1 from salon_members m where m.salon_id = "salons"."id"
-              and m.role = 'owner' and m.user_id <> ${userId})`,
-          ),
-        );
-      return rows.map((row) => row.id).filter((id): id is string => Boolean(id));
-    },
-
+    /** A new salon, owned by the person who makes it. An account can make any number (D-11). */
     /** Whether this person owns a salon with this ABN that's already verified (another location). */
     async ownsVerifiedWithAbn(userId: string, abn: string, exceptSalonId?: string) {
       const [row] = await db
@@ -391,10 +317,6 @@ export function salonsFor(db: Db) {
               abnStatus: abn.status,
               abnEntityName: abn.entityName,
               source: "owner",
-              ...(await launchTerms(tx, {
-                abn: input.abn,
-                abnVerified: abn.status === "verified",
-              })),
             })
             .returning();
           const salon = row as Salon;
@@ -403,7 +325,7 @@ export function salonsFor(db: Db) {
             action: "salon.created",
             targetType: "salon",
             targetId: salon.id,
-            after: { name: salon.name, founding: salon.founding },
+            after: { name: salon.name },
           });
           await addMember(tx, salon.id, ownerId, "owner", actor);
           return salon;
@@ -504,8 +426,6 @@ export function salonScope(db: Db, salonId: string) {
 
   return {
     get: () => salonRow(),
-
-    entitlement: async (): Promise<Entitlement> => entitlementOf(await salonRow()),
 
     /**
      * Sets (or with null, removes) the salon's logo or the wide picture across the top of its
@@ -677,16 +597,22 @@ export function salonScope(db: Db, salonId: string) {
     },
 
     /**
-     * Publishes (or relists) a job for 30 days, paid for by the free period, the Salon Plan or a
-     * listing credit, in that order. A credit is used up in the same transaction. A job that is
-     * already live is left as it is, and nothing is charged.
+     * Publishes (or relists) a job for 30 days: free while listings are free (`freeListings`, which
+     * the caller reads from the site settings), then with a free period
+     * staff gave the salon, then a listing credit (D-32). A credit is used up in the same transaction.
+     * A job that is already live is left as it is, and nothing is charged. Relisting starts it
+     * unfeatured: featured is bought per listing.
      */
-    async publish(jobId: string, actor: Actor): Promise<{ job: Job; charged: boolean }> {
+    async publish(
+      jobId: string,
+      freeListings: boolean,
+      actor: Actor,
+    ): Promise<{ job: Job; charged: boolean }> {
       return db.transaction(async (tx) => {
         const salon = await salonRow(tx, true);
         const job = await jobRow(tx, jobId, true);
         if (isLive(job)) return { job, charged: false };
-        const entitlement = entitlementOf(salon);
+        const entitlement = entitlementOf(salon, freeListings);
         if (!entitlement.ok) {
           if (entitlement.reason === "suspended") {
             throw new ApiError("salon_suspended", {
@@ -695,8 +621,8 @@ export function salonScope(db: Db, salonId: string) {
             });
           }
           throw new ApiError("listing_needed", {
-            detail: "Your free period has ended and there's no listing credit or Salon Plan",
-            hint: "Buy a single listing or start the Salon Plan with POST /v1/employer/salons/{salonId}/billing/checkout, then publish again.",
+            detail: "Publishing a job needs a listing credit",
+            hint: "Buy a listing with POST /v1/employer/salons/{salonId}/billing/checkout, then publish again.",
           });
         }
         if (entitlement.via === "credit") {
@@ -718,6 +644,7 @@ export function salonScope(db: Db, salonId: string) {
           .set({
             status: "published",
             paidVia: entitlement.via,
+            featured: false,
             publishedAt: now,
             expiresAt: new Date(now.getTime() + PRICING.listingDurationDays * DAY_MS),
           })
@@ -1087,13 +1014,20 @@ export function salonScope(db: Db, salonId: string) {
         amountCents: number;
         provider: "stripe" | "mock";
         checkoutRef?: string;
+        /** The job a `featured` payment features. */
+        jobId?: string;
       },
       actor: Actor,
     ): Promise<Payment> {
       return db.transaction(async (tx) => {
         const [row] = await tx
           .insert(payments)
-          .values({ salonId, ...input, checkoutRef: input.checkoutRef ?? null })
+          .values({
+            salonId,
+            ...input,
+            checkoutRef: input.checkoutRef ?? null,
+            jobId: input.jobId ?? null,
+          })
           .returning();
         const payment = row as Payment;
         await recordAudit(tx, actor, {
@@ -1106,8 +1040,10 @@ export function salonScope(db: Db, salonId: string) {
       });
     },
 
-    /** The salon's plan checkouts that were started and not finished. */
-    async openPlanCheckouts(): Promise<{ id: string; checkoutRef: string | null }[]> {
+    /** Checkouts to feature this job that were started and not finished. */
+    async openFeaturedCheckouts(
+      jobId: string,
+    ): Promise<{ id: string; checkoutRef: string | null }[]> {
       return db
         .select({ id: payments.id, checkoutRef: payments.checkoutRef })
         .from(payments)
@@ -1115,7 +1051,8 @@ export function salonScope(db: Db, salonId: string) {
           and(
             eq(payments.salonId, salonId),
             eq(payments.status, "pending"),
-            inArray(payments.kind, ["salon_plan", "founding_plan"]),
+            eq(payments.kind, "featured"),
+            eq(payments.jobId, jobId),
           ),
         );
     },

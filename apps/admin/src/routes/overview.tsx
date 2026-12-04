@@ -94,7 +94,7 @@ export function OverviewPage() {
               value={n(o.applications.all)}
               detail={`${n(o.applications.week)} in 7 days`}
             />
-            <Stat label="Active Salon Plans" value={n(o.active_plans)} />
+            <Stat label="Featured jobs live" value={n(o.featured_jobs)} />
             <Stat
               label="Revenue collected"
               value={formatMoney(o.revenue_cents)}

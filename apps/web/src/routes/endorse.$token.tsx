@@ -1,4 +1,4 @@
-import { BRAND, ENDORSEMENT_RELATIONSHIPS, endorsementSchema, PRICING } from "@salonstaff/shared";
+import { BRAND, ENDORSEMENT_RELATIONSHIPS, endorsementSchema } from "@salonstaff/shared";
 import { Avatar, AvatarFallback, AvatarImage } from "@salonstaff/ui/components/avatar";
 import { Button } from "@salonstaff/ui/components/button";
 import {
@@ -159,9 +159,8 @@ function ForSalons() {
       <CardHeader>
         <CardTitle>Run a salon?</CardTitle>
         <CardDescription>
-          Add your salon to {BRAND.name} and post jobs free for your first {PRICING.freePeriodDays}{" "}
-          days. Hair and beauty people across Australia apply with one profile, endorsements
-          included.
+          Add your salon to {BRAND.name} and post jobs. Hair and beauty people across Australia
+          apply with one profile, endorsements included.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-wrap gap-2">

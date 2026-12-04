@@ -30,8 +30,12 @@ const NEVER_FORWARDED = [
   "x-real-ip",
 ];
 
-/** The website and app use the API's /v1 routes only: the admin API has its own way in. */
-export const forwards = (pathname: string) => pathname.startsWith("/api/v1/");
+/**
+ * The website and app use the API's /v1 routes only: the admin API has its own way in. `/api/v1`
+ * itself says which environment the API is (`isLocalApi`).
+ */
+export const forwards = (pathname: string) =>
+  pathname === "/api/v1" || pathname.startsWith("/api/v1/");
 
 /** What a local binding answers when its Worker isn't running. Never seen deployed. */
 const NOT_RUNNING = /^Worker ".+" not found/;

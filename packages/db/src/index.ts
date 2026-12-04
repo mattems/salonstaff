@@ -76,4 +76,4 @@ export * from "./site-settings";
 export * from "./staff-office";
 export * from "./team";
 export type { Job, JobWithSalon, PageOf, Salon } from "./visibility";
-export { isClaimed } from "./visibility";
+export { isClaimed, isLive } from "./visibility";

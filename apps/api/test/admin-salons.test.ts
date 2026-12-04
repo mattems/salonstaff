@@ -68,7 +68,9 @@ describe("finding salons", () => {
       `/salons/${id(salon)}`,
     );
     expect(status).toBe(200);
-    expect(body.entitlement).toEqual({ ok: true, via: "free_period", reason: null });
+    // Listings are free for everyone for now (D-32); its own free period shows too.
+    expect(body.entitlement).toEqual({ ok: true, via: "free", reason: null });
+    expect(body.free_until).toEqual(expect.any(String));
     expect(body.listing_credits).toBe(2);
     expect(body.jobs[0]).toMatchObject({ status: "live", applicants: 0 });
     expect(body.payments[0]).toMatchObject({ amount_cents: 4900, status: "paid" });
@@ -147,7 +149,7 @@ describe("billing levers", () => {
     expect(audit[0]).toMatchObject({ before: { credits: 1 }, after: { credits: 4, delta: 3 } });
   });
 
-  it("extends and ends the free period, and switches founding pricing", async () => {
+  it("extends and ends the free period", async () => {
     const support = await staffMember("support");
     const salon = await seedSalon();
     const extended = await admin<{ free_until: string }>(
@@ -166,16 +168,8 @@ describe("billing levers", () => {
       { end: true },
     );
     expect(new Date(ended.body.free_until).getTime()).toBeLessThanOrEqual(Date.now());
-    expect(
-      (await admin<Body>(support, "POST", `/salons/${id(salon)}/founding`, { founding: true })).body
-        .founding,
-    ).toBe(true);
     const actions = (await auditFor(salon.id)).map((row) => row.action);
-    expect(actions).toEqual([
-      "salon.free_period_extended",
-      "salon.free_period_ended",
-      "salon.founding_on",
-    ]);
+    expect(actions).toEqual(["salon.free_period_extended", "salon.free_period_ended"]);
   });
 
   it("checks an ABN, and detaches an owner", async () => {
@@ -394,8 +388,8 @@ describe("jobs", () => {
     await withDb((db) =>
       db.insert(schema.payments).values({
         salonId: salon.id,
-        kind: "salon_plan",
-        amountCents: 9900,
+        kind: "featured",
+        amountCents: 2900,
         provider: "mock",
         status: "paid",
       }),

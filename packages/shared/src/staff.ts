@@ -12,7 +12,7 @@ export const STAFF_PERMISSIONS = [
   // Suspending, removing and reinstating a business; its details, ABN status and owner.
   "salons:moderate",
   "salons:delete",
-  // Listing credits, the free period and founding pricing.
+  // Listing credits and the free period.
   "salons:credits",
   "jobs:moderate",
   "checks:review",

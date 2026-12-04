@@ -15,11 +15,15 @@ export function SettingsPage() {
   const allowed = me.data ? can(me.data, "settings:manage") : false;
   const settings = useQuery({ ...settingsQuery, enabled: allowed });
   const change = useMutation({
-    mutationFn: async (idCheck: boolean) =>
-      unwrap(await api.PATCH("/admin/v1/settings", { body: { id_check: idCheck } })),
-    onSuccess: async (after) => {
+    mutationFn: async (body: { id_check?: boolean; free_listings?: boolean }) =>
+      unwrap(await api.PATCH("/admin/v1/settings", { body })),
+    onSuccess: async (after, body) => {
       queryClient.setQueryData(settingsQuery.queryKey, after);
-      toast.success(after.id_check ? "ID checks are on" : "ID checks are off");
+      if (body.id_check !== undefined) {
+        toast.success(after.id_check ? "ID checks are on" : "ID checks are off");
+      } else {
+        toast.success(after.free_listings ? "Job listings are free" : "Job listings are paid");
+      }
     },
     onError: (error) => toast.error(errorMessage(error)),
   });
@@ -39,9 +43,28 @@ export function SettingsPage() {
   }
 
   const idCheck = settings.data?.id_check ?? false;
+  const freeListings = settings.data?.free_listings ?? true;
   return (
     <>
       {header}
+      <Section title="Pricing">
+        <div className="flex items-start justify-between gap-6 p-4">
+          <div className="grid gap-1">
+            <Label htmlFor="free-listings">Free job listings</Label>
+            <p className="text-sm text-muted-foreground">
+              On: every salon publishes jobs free (D-32). Off: a job needs a listing credit ($49),
+              or a free period given to the salon. Featured ($29) is paid either way. Before turning
+              it off, tell salons and switch payments on (BILLING and Stripe's keys).
+            </p>
+          </div>
+          <Switch
+            id="free-listings"
+            checked={freeListings}
+            disabled={!settings.data || change.isPending}
+            onCheckedChange={(on) => change.mutate({ free_listings: on })}
+          />
+        </div>
+      </Section>
       <Section title="Verification">
         <div className="flex items-start justify-between gap-6 p-4">
           <div className="grid gap-1">
@@ -57,7 +80,7 @@ export function SettingsPage() {
             id="id-check"
             checked={idCheck}
             disabled={!settings.data || change.isPending}
-            onCheckedChange={(on) => change.mutate(on)}
+            onCheckedChange={(on) => change.mutate({ id_check: on })}
           />
         </div>
       </Section>
