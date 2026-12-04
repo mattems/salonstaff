@@ -434,6 +434,15 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   billing page, featuring a job through the mock checkout. Fixed on the way: the website never
   forwarded `/api/v1` itself, so the mock checkout, mock ID check and dev login thought the API
   wasn't local.
+- Hidden pay (D-33): a salon can hide a job's pay from job seekers (a checkbox on the website's
+  job form, a switch on the job's page in the app; `jobs.hide_pay`, migration 0023). Only the salon's team sees it; the ad, lists, app and JSON-LD
+  show no pay. The demo skin clinic's Dermal Therapist job hides its pay. Fixed on the way: a
+  partial job `PATCH` reset `payPeriod` and `requireQualification` to their defaults. 2 API tests.
+- Job ads and their salon (D-34): per job, the salon chooses whether the ad links to the salon's
+  page and lists its other live jobs (checkboxes on the job form, both on; `otherJobs` on the ad).
+  The app shows the salon's cover across the top of a job and the Apply screen, and has a salon
+  page (cover, links, about, jobs). Salons have a TikTok handle beside Instagram (details form,
+  salon page, JSON-LD, admin). Migration 0024. 2 API tests.
 
 ### Launch
 - Terms of use (`/terms`) and privacy policy (`/privacy`), finished 2026-12-03 without a lawyer's

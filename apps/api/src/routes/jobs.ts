@@ -154,6 +154,10 @@ const JobAdSchema = z
     similar: z
       .array(JobSummarySchema)
       .openapi({ description: "Up to 5 live jobs like it, for a closed ad." }),
+    otherJobs: z.array(JobSummarySchema).openapi({
+      description:
+        "Up to 10 of the salon's other live jobs. Empty when it has none, or chose not to list them on this ad (D-34).",
+    }),
     viewer: orNull(ViewerSchema).openapi({ description: "Set when signed in." }),
   })
   .openapi("JobAd");
@@ -293,8 +297,9 @@ jobsRoutes.openapi(
         if (target) return c.json({ kind: "redirect" as const, redirect: target }, 200);
         throw nothing;
       }
-      const [similar, viewer] = await Promise.all([
+      const [similar, otherJobs, viewer] = await Promise.all([
         found.live ? [] : site.similarJobs(found.job, 5),
+        found.job.showOtherJobs ? site.otherJobsAt(found.job) : [],
         viewerFor(c, db, found, found.live),
       ]);
       return c.json(
@@ -308,6 +313,7 @@ jobsRoutes.openapi(
             { name: found.job.title, path: pathname },
           ],
           similar: similar.map((row) => jobSummaryJson(c.env, row)),
+          otherJobs: otherJobs.map((row) => jobSummaryJson(c.env, row)),
           viewer,
         },
         200,

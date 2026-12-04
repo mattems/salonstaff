@@ -226,9 +226,13 @@ function JobAdView({ ad }: { ad: JobAd }) {
             {ad.closed && <Badge variant="outline">This job has closed</Badge>}
             <h1 className="font-semibold text-2xl tracking-tight">{job.title}</h1>
             <p>
-              <AppLink href={job.salon.path} className="font-medium hover:underline">
-                {job.salon.name}
-              </AppLink>{" "}
+              {job.showSalonLink ? (
+                <AppLink href={job.salon.path} className="font-medium hover:underline">
+                  {job.salon.name}
+                </AppLink>
+              ) : (
+                <span className="font-medium">{job.salon.name}</span>
+              )}{" "}
               · {job.suburb} {job.state} {job.postcode}
             </p>
             <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -249,6 +253,11 @@ function JobAdView({ ad }: { ad: JobAd }) {
           {job.requirements && (
             <Section title="What you'll need">
               <p className="whitespace-pre-line leading-relaxed">{job.requirements}</p>
+            </Section>
+          )}
+          {ad.otherJobs.length > 0 && (
+            <Section title={`More jobs at ${job.salon.name}`}>
+              <JobList jobs={ad.otherJobs} />
             </Section>
           )}
           {ad.closed && (

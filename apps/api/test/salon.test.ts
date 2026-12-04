@@ -154,6 +154,18 @@ describe("salon onboarding", () => {
     const again = await owner.api<Details>("PATCH", owner.at(), { instagram: null });
     expect(again.body).toMatchObject({ website: null, instagram: null });
   });
+
+  it("keeps a TikTok handle, from a handle or a link", async () => {
+    const app = createTestApp();
+    const { owner } = await salonOwner(app, { tiktok: "@testsalon" });
+    type Details = MySalon & { tiktok: string | null };
+    expect((await owner.api<Details>("GET", owner.at())).body.tiktok).toBe("testsalon");
+    const changed = await owner.api<Details>("PATCH", owner.at(), {
+      tiktok: "https://www.tiktok.com/@other.salon/",
+    });
+    expect(changed.body.tiktok).toBe("other.salon");
+    expect((await owner.api<Details>("PATCH", owner.at(), { tiktok: "" })).body.tiktok).toBeNull();
+  });
 });
 
 describe("posting and publishing", () => {
@@ -276,6 +288,78 @@ describe("posting and publishing", () => {
       redirect: string;
     };
     expect(old.redirect).toBe(changed.body.path);
+  });
+
+  it("keeps what a PATCH doesn't send", async () => {
+    const app = createTestApp();
+    const { owner } = await salonOwner(app);
+    const job = await postJob(owner, {
+      payPeriod: "week",
+      hidePay: true,
+      requireQualification: true,
+    });
+    const changed = await owner.api<SalonJob>("PATCH", owner.at(`/jobs/${job.id}`), { payMin: 40 });
+    expect(changed.status).toBe(200);
+    expect(changed.body).toMatchObject({
+      payMin: 40,
+      payPeriod: "week",
+      hidePay: true,
+      requireQualification: true,
+    });
+  });
+
+  it("links the salon and lists its other jobs on an ad, unless the salon turns them off (D-34)", async () => {
+    const app = createTestApp();
+    const { owner } = await salonOwner(app);
+    const job = await postJob(owner);
+    const other = await postJob(owner, { title: `Junior Stylist ${Date.now()}` });
+    type Ad = { job: { showSalonLink: boolean }; otherJobs: { id: string }[] };
+    const adOf = async (path: string) =>
+      (await (await app.call(`/v1/jobs/by-path?path=${path}`)).json()) as Ad;
+
+    const ad = await adOf(job.path);
+    expect(ad.job.showSalonLink).toBe(true);
+    expect(ad.otherJobs.map((j) => j.id)).toEqual([other.id]);
+
+    const changed = await owner.api<SalonJob & { showSalonLink: boolean; showOtherJobs: boolean }>(
+      "PATCH",
+      owner.at(`/jobs/${job.id}`),
+      { showSalonLink: false, showOtherJobs: false },
+    );
+    expect(changed.body).toMatchObject({ showSalonLink: false, showOtherJobs: false });
+    const after = await adOf(changed.body.path);
+    expect(after.job.showSalonLink).toBe(false);
+    expect(after.otherJobs).toEqual([]);
+    // The other ad still chose to list this one.
+    expect((await adOf(other.path)).otherJobs.map((j) => j.id)).toEqual([job.id]);
+  });
+
+  it("hides the pay from job seekers when the salon asks (D-33)", async () => {
+    const app = createTestApp();
+    const { owner } = await salonOwner(app);
+    const job = await postJob(owner, { hidePay: true });
+    const own = await owner.api<SalonJob>("GET", owner.at(`/jobs/${job.id}`));
+    expect(own.body).toMatchObject({
+      hidePay: true,
+      payMin: 38,
+      payMax: 45,
+      pay: "$38–$45 per hour",
+    });
+
+    const seen = (await (await app.call(`/v1/jobs/by-path?path=${job.path}`)).json()) as {
+      job: Record<string, unknown>;
+    };
+    expect(seen.job).toMatchObject({ payMin: null, payMax: null, pay: null });
+    expect(seen.job).not.toHaveProperty("hidePay");
+
+    const shown = await owner.api<SalonJob>("PATCH", owner.at(`/jobs/${job.id}`), {
+      hidePay: false,
+    });
+    expect(shown.body.hidePay).toBe(false);
+    const again = (await (await app.call(`/v1/jobs/by-path?path=${job.path}`)).json()) as {
+      job: { pay: string | null };
+    };
+    expect(again.job.pay).toBe("$38–$45 per hour");
   });
 });
 

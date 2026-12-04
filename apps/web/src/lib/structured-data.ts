@@ -91,6 +91,7 @@ export function salonBusiness(salon: Schemas["PublicSalon"], jobs: Schemas["JobS
   const sameAs = [
     salon.website,
     salon.instagram ? `https://www.instagram.com/${salon.instagram.replace(/^@/, "")}` : null,
+    salon.tiktok ? `https://www.tiktok.com/@${salon.tiktok.replace(/^@/, "")}` : null,
   ].filter(Boolean);
   return {
     "@context": "https://schema.org",

@@ -187,6 +187,13 @@ export function SalonFields({
           placeholder="yoursalon"
           error={e.instagram}
         />
+        <TextField
+          label="TikTok"
+          name="tiktok"
+          defaultValue={salon?.tiktok ?? ""}
+          placeholder="yoursalon"
+          error={e.tiktok}
+        />
       </div>
       <TextAreaField
         label="About the salon"
@@ -204,6 +211,9 @@ export const readJobForm = (form: FormData): z.output<typeof jobInputSchema> =>
   parse(jobInputSchema, {
     ...formText(form),
     requireQualification: form.get("requireQualification") === "on",
+    hidePay: form.get("hidePay") === "on",
+    showSalonLink: form.get("showSalonLink") === "on",
+    showOtherJobs: form.get("showOtherJobs") === "on",
   });
 
 export function JobFields({
@@ -271,6 +281,11 @@ export function JobFields({
           error={e.payPeriod}
         />
       </div>
+      <CheckboxField
+        label="Hide the pay from job seekers (they'll see the rest of the ad)"
+        name="hidePay"
+        defaultChecked={job?.hidePay ?? false}
+      />
       <div className="grid gap-4 sm:grid-cols-3">
         <TextField
           label="Suburb"
@@ -318,6 +333,16 @@ export function JobFields({
         label="Applicants need a verified qualification"
         name="requireQualification"
         defaultChecked={job?.requireQualification ?? false}
+      />
+      <CheckboxField
+        label="Link to your salon's page from the ad"
+        name="showSalonLink"
+        defaultChecked={job?.showSalonLink ?? true}
+      />
+      <CheckboxField
+        label="Show your salon's other jobs on the ad"
+        name="showOtherJobs"
+        defaultChecked={job?.showOtherJobs ?? true}
       />
     </div>
   );

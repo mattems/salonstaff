@@ -69,6 +69,7 @@ function Settings() {
                 ...salonForm,
                 website: salonForm.website ?? null,
                 instagram: salonForm.instagram ?? null,
+                tiktok: salonForm.tiktok ?? null,
                 about: salonForm.about ?? null,
               };
               unwrap(

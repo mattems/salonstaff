@@ -135,7 +135,7 @@ const noProfile = () =>
   });
 
 /** "@jess", "https://www.tiktok.com/@jess/" → "jess". */
-const handle = (value: string | undefined) =>
+export const handle = (value: string | undefined) =>
   value
     ?.replace(/^https?:\/\/(www\.)?(instagram|tiktok)\.com\//i, "")
     .replace(/^@+/, "")

@@ -541,7 +541,9 @@ export const salons = pgTable(
     /** The business's own published email. Claim links are sent here. */
     email: text("email"),
     website: text("website"),
+    /** Handles, without the @. */
     instagram: text("instagram"),
+    tiktok: text("tiktok"),
     address: text("address"),
     suburb: text("suburb").notNull(),
     state: text("state").$type<AuState>().notNull(),
@@ -700,6 +702,12 @@ export const jobs = pgTable(
     payMin: doublePrecision("pay_min"),
     payMax: doublePrecision("pay_max"),
     payPeriod: text("pay_period").$type<PayPeriod>().notNull().default("hour"),
+    /** The salon keeps the pay to itself: job seekers, the ad and its JSON-LD don't see it (D-33). */
+    hidePay: boolean("hide_pay").notNull().default(false),
+    /** The ad links to the salon's page (D-34). */
+    showSalonLink: boolean("show_salon_link").notNull().default(true),
+    /** The ad lists the salon's other live jobs (D-34). */
+    showOtherJobs: boolean("show_other_jobs").notNull().default(true),
     suburb: text("suburb").notNull(),
     state: text("state").$type<AuState>().notNull(),
     postcode: text("postcode").notNull(),

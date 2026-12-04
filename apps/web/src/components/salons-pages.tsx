@@ -291,6 +291,7 @@ function SearchView({ data }: { data: SalonsSearch }) {
 function SalonView({ page }: { page: SalonPage }) {
   const { salon, jobs } = page;
   const instagram = salon.instagram?.replace(/^@/, "");
+  const tiktok = salon.tiktok?.replace(/^@/, "");
   const contact = salon.contact;
   const hasContact = Boolean(contact?.phone || contact?.email || contact?.address);
   return (
@@ -319,6 +320,18 @@ function SalonView({ page }: { page: SalonPage }) {
                 >
                   <AtSignIcon />
                   {instagram}
+                </a>
+              </Button>
+            )}
+            {tiktok && (
+              <Button asChild variant="outline" size="sm">
+                <a
+                  href={`https://www.tiktok.com/@${tiktok}`}
+                  rel="nofollow noopener"
+                  target="_blank"
+                >
+                  <AtSignIcon />
+                  {tiktok} on TikTok
                 </a>
               </Button>
             )}

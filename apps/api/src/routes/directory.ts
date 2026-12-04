@@ -128,6 +128,7 @@ const PublicSalonSchema = DirectorySalonSchema.extend({
   postcode: z.string(),
   website: z.string().nullable(),
   instagram: z.string().nullable(),
+  tiktok: z.string().nullable(),
   contact: z
     .object({
       phone: z.string().nullable(),
@@ -216,6 +217,7 @@ directoryRoutes.openapi(
             postcode: salon.postcode,
             website: salon.website,
             instagram: salon.instagram,
+            tiktok: salon.tiktok,
             contact: signedIn
               ? { phone: salon.phone, email: salon.email, address: salon.address }
               : null,

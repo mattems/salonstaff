@@ -11,6 +11,7 @@ import { ApplicantRow, JOB_STATUS, Separator } from '@/components/salon';
 import { Screen } from '@/components/screen';
 import { SectionHeader } from '@/components/section-header';
 import { ErrorView, LoadingView } from '@/components/state-views';
+import { Switch } from '@/components/switch';
 import { Text } from '@/components/text';
 import { Spacing } from '@/constants/theme';
 import { useRequest } from '@/hooks/use-request';
@@ -19,13 +20,15 @@ import { siteUrl } from '@/lib/config';
 import { formatDate } from '@/lib/format';
 
 /**
- * One of your jobs (D-20): where it's up to, closing or relisting it, and who applied. Editing it
- * is on the website.
+ * One of your jobs (D-20): where it's up to, closing or relisting it, hiding its pay (D-33), and who
+ * applied. The rest of editing it is on the website.
  */
 export default function SalonJobScreen() {
   const { salonId, id } = useLocalSearchParams<{ salonId: string; id: string }>();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  /** The switch's value while it saves, so it moves at once. */
+  const [hidingPay, setHidingPay] = useState<boolean | null>(null);
   const { data, error, loading, refreshing, reload, refresh } = useRequest(
     async () => {
       const [job, applicants] = await Promise.all([
@@ -56,6 +59,18 @@ export default function SalonJobScreen() {
     }
   }
 
+  async function setHidePay(hidePay: boolean) {
+    setHidingPay(hidePay);
+    try {
+      await api.salon.updateJob(salonId, id, { hidePay });
+      await reload();
+    } catch (err) {
+      Alert.alert('Couldn’t change it', errorMessage(err));
+    } finally {
+      setHidingPay(null);
+    }
+  }
+
   function confirmClose() {
     Alert.alert('Close this job?', 'It stops taking applications. You can relist it later.', [
       { text: 'Cancel', style: 'cancel' },
@@ -78,12 +93,28 @@ export default function SalonJobScreen() {
         </Text>
         <Text variant="small" color="textSecondary">
           {labelFor(JOB_ROLES, job.role)} · {labelFor(EMPLOYMENT_TYPES, job.employmentType)}
-          {job.pay ? ` · ${job.pay}` : ''}
+          {job.pay ? ` · ${job.pay}${job.hidePay ? ' (hidden from job seekers)' : ''}` : ''}
         </Text>
         {live && job.expiresAt ? (
           <Text variant="small" color="textMuted">
             Live until {formatDate(job.expiresAt)}
           </Text>
+        ) : null}
+        {job.pay ? (
+          <View style={styles.toggle}>
+            <View style={styles.flex}>
+              <Text>Hide the pay</Text>
+              <Text variant="small" color="textSecondary">
+                Job seekers see the rest of the ad. You still see the pay here.
+              </Text>
+            </View>
+            <Switch
+              value={hidingPay ?? job.hidePay}
+              disabled={hidingPay !== null}
+              onValueChange={(value) => void setHidePay(value)}
+              accessibilityLabel="Hide the pay from job seekers"
+            />
+          </View>
         ) : null}
         <View style={styles.actions}>
           {live ? (
@@ -139,6 +170,7 @@ export default function SalonJobScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
+  toggle: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   section: { gap: Spacing.two },
 });

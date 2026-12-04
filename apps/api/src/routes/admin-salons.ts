@@ -134,6 +134,7 @@ const SalonDetail = z
       .openapi({ description: "The business's own email. Claim links go here." }),
     website: z.string().nullable(),
     instagram: z.string().nullable(),
+    tiktok: z.string().nullable(),
     address: z.string().nullable(),
     about: z.string().nullable(),
     logo_url: z.string().nullable(),
@@ -319,6 +320,7 @@ admin.openapi(
         email: salon.email,
         website: salon.website,
         instagram: salon.instagram,
+        tiktok: salon.tiktok,
         address: salon.address,
         about: salon.about,
         logo_url: mediaUrl(c.env, salon.logoKey),
@@ -632,6 +634,7 @@ const SalonChanges = z
       .refine((v) => !v || webAddress(v) !== null, "Not a web address")
       .transform((v) => (v ? webAddress(v) : v)),
     instagram: clearable(100),
+    tiktok: clearable(100),
     about: clearable(2000),
     confirmation: Confirmation,
   })
@@ -643,7 +646,7 @@ admin.openapi(
     path: `${LIST}/{id}`,
     summary: "Change a salon's details",
     description:
-      "Send only what changes; for address, phone, email, website, Instagram and about, blank or `null` clears it. A new name, suburb or state gives the salon a new public address, and the old one redirects (as when its owner changes it). The email and phone are where claim codes go (D-22), so changing either is confirmed with a passkey (action `salon.change_email`, or `salon.change_phone` when only the phone changes; target the salon's ID).",
+      "Send only what changes; for address, phone, email, website, Instagram, TikTok and about, blank or `null` clears it. A new name, suburb or state gives the salon a new public address, and the old one redirects (as when its owner changes it). The email and phone are where claim codes go (D-22), so changing either is confirmed with a passkey (action `salon.change_email`, or `salon.change_phone` when only the phone changes; target the salon's ID).",
     tags: ["Admin"],
     request: { params: IdParams, body: body(SalonChanges) },
     responses: { 200: ok(Salon, "The salon, changed"), ...errors, ...notFound },

@@ -227,6 +227,17 @@ export function publicSite(db: Db) {
         .limit(limit);
     },
 
+    /** The salon's other live jobs, featured first, then newest. */
+    async otherJobsAt(job: JobWithSalon["job"], limit = 10): Promise<JobWithSalon[]> {
+      return db
+        .select({ job: jobs, salon: salons })
+        .from(jobs)
+        .innerJoin(salons, eq(salons.id, jobs.salonId))
+        .where(and(liveJob(), eq(jobs.salonId, job.salonId), ne(jobs.id, job.id)))
+        .orderBy(desc(jobs.featured), desc(jobs.publishedAt))
+        .limit(limit);
+    },
+
     /** A suburb's name as written ("Surry Hills"), from any job or salon there. Null if we know of none. */
     async suburbName(state: AuState, suburbSlug: string): Promise<string | null> {
       const [job] = await db

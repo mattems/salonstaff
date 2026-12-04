@@ -104,6 +104,7 @@ export default function AppLayout() {
         }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="jobs/[id]" options={{ title: '' }} />
+        <Stack.Screen name="salons/[id]" options={{ title: '' }} />
         <Stack.Screen
           name="apply/[id]"
           options={{ presentation: 'modal', title: 'Apply' }}

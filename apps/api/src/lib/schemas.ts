@@ -334,6 +334,9 @@ export const SalonSummarySchema = z
     suburb: z.string(),
     state: AuStateSchema,
     logoUrl: z.string().nullable(),
+    heroUrl: z.string().nullable().openapi({
+      description: "The salon's cover: the wide picture across the top of its page.",
+    }),
     verified: z.boolean().openapi({ description: "Claimed, with its ABN checked on the ABR." }),
     claimed: z.boolean(),
   })
@@ -352,7 +355,10 @@ export const JobSummarySchema = z
     payMin: z.number().nullable(),
     payMax: z.number().nullable(),
     payPeriod: PayPeriodSchema,
-    pay: z.string().nullable().openapi({ example: "$38–$45 per hour" }),
+    pay: z.string().nullable().openapi({
+      example: "$38–$45 per hour",
+      description: "Null when there's no pay, or the salon hides it (D-33).",
+    }),
     suburb: z.string(),
     suburbSlug: z.string(),
     state: AuStateSchema,
@@ -371,6 +377,10 @@ export const JobDetailSchema = JobSummarySchema.extend({
   description: z.string(),
   requirements: z.string().nullable(),
   requireQualification: z.boolean(),
+  showSalonLink: z.boolean().openapi({
+    description:
+      "Link the salon's name to its page (`salon.path`). The salon chooses, per job (D-34).",
+  }),
 }).openapi("JobDetail");
 
 export const ApplyBlockerSchema = z.enum([
@@ -541,6 +551,7 @@ export const MySalonSchema = z
     email: z.string().nullable(),
     website: z.string().nullable(),
     instagram: z.string().nullable(),
+    tiktok: z.string().nullable(),
     address: z.string().nullable(),
     suburb: z.string(),
     state: AuStateSchema,
@@ -600,6 +611,13 @@ export const TeamSchema = z
   .openapi("Team");
 
 export const SalonJobSchema = JobDetailSchema.extend({
+  showOtherJobs: z.boolean().openapi({
+    description: "The ad lists the salon's other live jobs (`otherJobs` on the ad, D-34).",
+  }),
+  hidePay: z.boolean().openapi({
+    description:
+      "Job seekers don't see the pay (D-33). The salon still does: `pay`, `payMin` and `payMax` are always filled in here.",
+  }),
   status: z
     .enum(["draft", "published", "expired", "closed"])
     .openapi({ description: "`expired`: published, but its 30 days are up." }),
@@ -826,9 +844,6 @@ export const SharedProfileSchema = z
 export const DirectorySalonSchema = SalonSummarySchema.extend({
   suburbSlug: z.string(),
   about: z.string().nullable(),
-  heroUrl: z.string().nullable().openapi({
-    description: "The wide picture across the top of the salon's page.",
-  }),
   liveJobs: z.number().int(),
   distanceKm: z.number().nullable().openapi({
     description: "Kilometres from the point searched near (between suburb centres), or null.",
