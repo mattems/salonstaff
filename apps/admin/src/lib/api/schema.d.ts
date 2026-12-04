@@ -4557,6 +4557,8 @@ export interface components {
       /** @description Their applications to your salon, newest first. */
       applications: components["schemas"]["ConversationApplication"][];
       messages: components["schemas"]["Message"][];
+      /** @description Catch-ups written with AI for your team, oldest first (D-30). */
+      catchUps: components["schemas"]["CatchUp"][];
       /** @description Whether you can write in it now. */
       canSend: boolean;
       /** @description Why not, when you can't (the salon hasn't written yet, they don't take messages). */
@@ -4582,7 +4584,10 @@ export interface components {
        */
       createdAt: string;
     };
-    ConversationSummary: {
+    /** @description A catch-up of the conversation written with AI (D-30). The salon's team sees it in the thread; the job seeker never does. */
+    CatchUp: {
+      /** @example cup_01k6q2x8h4f7tbn3m9vz5cdr0e */
+      id: string;
       /**
        * @description Where things stand, in a sentence or two.
        * @example Jess is keen on the senior colourist role and is coming in for a trial.
@@ -4596,10 +4601,17 @@ export interface components {
        *     ]
        */
       points: string[];
-      /** @description How many messages it covers. */
+      /** @description How many messages it covers: show it after that many messages in `messages` (oldest first). */
       messagesSummarised: number;
+      /** @description The name of who asked for it; null once their account is gone. */
+      askedBy: string | null;
+      /** @description You folded it away: show it as one line. Only for you; the team still sees it. */
+      hidden: boolean;
       /** Format: date-time */
       createdAt: string;
+    };
+    /** @description A catch-up of the conversation written with AI (D-30). The salon's team sees it in the thread; the job seeker never does. */
+    ConversationSummary: components["schemas"]["CatchUp"] & {
       /** @description How many more you can have written in the next 24 hours. */
       remainingToday: number;
     };

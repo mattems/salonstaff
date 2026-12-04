@@ -386,11 +386,13 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
 - The privacy page says what "Write with AI" sends to Anthropic (D-26), and what "Catch me up" sends (D-30).
 - AI catch-up of a conversation (D-30): "Catch me up" at the top of a salon's conversation on the
   website, and the sparkles button in the app's header, once there are 2 written messages. Claude
-  Opus 5.5 sums up where things stand in a sentence and up to 5 points, shown in the thread below
-  the newest message as "Catch-up by AI", for the person who asked only (not saved, not sent to the
-  job seeker, doesn't mark anything read). `POST /v1/employer/salons/{salonId}/candidates/{userId}/summary`,
-  20 a day per person (audit `conversation.summarised`), 7 API tests. Tried on the website locally
-  against Claude; not yet in the app (needs the dev build with `expo-audio`).
+  Opus 5.5 sums up where things stand in a sentence and up to 5 points. It's kept in the thread as
+  a note from the AI assistant, after the last message it covers, for the salon's whole team; the
+  job seeker never sees it. Each person can fold one away (stays folded for them), and anyone on
+  the team can delete one for everyone (migration 0022, `catchUps` on the conversation,
+  `PATCH`/`DELETE …/catch-ups/{id}`). `POST /v1/employer/salons/{salonId}/candidates/{userId}/summary`,
+  20 a day per person (audit `conversation.summarised`), 9 API tests. Kept catch-ups not yet tried
+  in a browser or the app (the app needs the dev build with `expo-audio`).
 - Locally, `TWILIO_LOCAL_REDIRECT` (one number, yours) sends every real text, call and Twilio Verify
   code to that number instead of the one asked for, so claims on real listings and sign-ups with
   made-up numbers can be tried on a phone. Texts start "[Local test, for +61…]" and calls say who

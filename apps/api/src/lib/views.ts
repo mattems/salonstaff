@@ -3,6 +3,7 @@ import { isStandInEmail } from "@salonstaff/auth";
 import type {
   Applicant,
   Candidate,
+  CatchUp,
   CheckSummary,
   Claim,
   ConversationApplication,
@@ -505,12 +506,23 @@ export const salonConversationSummaryJson = (env: Env, row: SalonConversationSum
   unreadMessages: row.unread,
 });
 
+export const catchUpJson = (c: CatchUp) => ({
+  id: encodeId("catchUp", c.id),
+  summary: c.summary,
+  points: c.points,
+  messagesSummarised: c.messagesSummarised,
+  askedBy: c.askedByName,
+  hidden: c.hidden,
+  createdAt: c.createdAt.toISOString(),
+});
+
 export const candidateConversationJson = (env: Env, thread: SalonThread) => ({
   candidateId: encodeId("user", thread.seekerId),
   name: thread.name,
   photoUrl: mediaUrl(env, thread.photoKey),
   applications: thread.applications.map(conversationApplicationJson),
   messages: thread.messages.map((m) => messageJson(env, m)),
+  catchUps: thread.catchUps.map(catchUpJson),
   ...sendStateJson(thread.blocker),
 });
 

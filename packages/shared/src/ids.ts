@@ -28,6 +28,7 @@ export const ID_PREFIXES = {
   profileContact: "pct",
   message: "msg",
   conversation: "cnv",
+  catchUp: "cup",
   report: "rpt",
 } as const;
 

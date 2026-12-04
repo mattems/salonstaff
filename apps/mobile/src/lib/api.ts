@@ -69,6 +69,7 @@ export type SalonApplicant = Schemas['SalonApplicant'];
 export type SalonConversation = Schemas['SalonConversationSummary'];
 export type CandidateConversation = Schemas['CandidateConversation'];
 export type ConversationSummary = Schemas['ConversationSummary'];
+export type CatchUp = Schemas['CatchUp'];
 export type Candidate = Schemas['Candidate'];
 export type ApplicationStatus = SalonApplicant['status'];
 export type SalonApplicantsQuery = NonNullable<
@@ -528,11 +529,26 @@ export const api = {
           body: { body, ...(applicationId ? { applicationId } : {}) },
         }),
       ),
-    /** A catch-up of the conversation written with AI, for you only (nothing is saved). */
+    /** A catch-up of the conversation written with AI, kept in it for the salon's team (D-30). */
     summary: async (salonId: string, userId: string) =>
       unwrap(
         await client.POST('/v1/employer/salons/{salonId}/candidates/{userId}/summary', {
           params: { path: { salonId, userId } },
+        }),
+      ),
+    /** Folds a catch-up away for you only, or opens it again. */
+    hideCatchUp: async (salonId: string, userId: string, id: string, hidden: boolean) =>
+      unwrap(
+        await client.PATCH('/v1/employer/salons/{salonId}/candidates/{userId}/catch-ups/{id}', {
+          params: { path: { salonId, userId, id } },
+          body: { hidden },
+        }),
+      ),
+    /** Deletes a catch-up for the whole team. */
+    deleteCatchUp: async (salonId: string, userId: string, id: string) =>
+      unwrap(
+        await client.DELETE('/v1/employer/salons/{salonId}/candidates/{userId}/catch-ups/{id}', {
+          params: { path: { salonId, userId, id } },
         }),
       ),
   },

@@ -5075,7 +5075,7 @@ export interface paths {
         };
         /**
          * Your conversation with someone
-         * @description Every message between your salon and this person, oldest first, and their applications to you. It may have no messages yet. Opening it marks their messages read.
+         * @description Every message between your salon and this person, oldest first, their applications to you, and your team's catch-ups written with AI. It may have no messages yet. Opening it marks their messages read.
          */
         get: {
             parameters: {
@@ -5316,7 +5316,7 @@ export interface paths {
         put?: never;
         /**
          * Catch up on a conversation with AI
-         * @description Claude reads your conversation with this person and says where things stand: what's agreed, what's still open and the next step. Only you see it, and nothing is saved; it doesn't mark their messages read. Needs at least 2 messages. 20 a day per person. Only the conversation goes to Anthropic: the salon's name, first names, the jobs it's about and the messages, never anyone's last name or verification details.
+         * @description Claude reads your conversation with this person and says where things stand: what's agreed, what's still open and the next step. It's kept in the conversation for your salon's team (`catchUps`), after the messages it covers; the job seeker never sees it. It doesn't mark their messages read. Needs at least 2 messages. 20 a day per person. Only the conversation goes to Anthropic: the salon's name, first names, the jobs it's about and the messages, never anyone's last name or verification details.
          */
         post: {
             parameters: {
@@ -5399,6 +5399,126 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/employer/salons/{salonId}/candidates/{userId}/catch-ups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a catch-up
+         * @description Deletes the catch-up for your whole team. It can't be undone.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    salonId: string;
+                    userId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Fold a catch-up away, or open it
+         * @description `hidden: true` folds the catch-up to one line for you only; the rest of your team still sees it open. `false` opens it again.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    salonId: string;
+                    userId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description Fold it away for you. */
+                        hidden: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description The catch-up */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CatchUp"];
+                    };
+                };
+                /** @description The request is not valid */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
         trace?: never;
     };
     "/v1/me/conversations": {
@@ -9001,6 +9121,8 @@ export interface components {
             /** @description Their applications to your salon, newest first. */
             applications: components["schemas"]["ConversationApplication"][];
             messages: components["schemas"]["Message"][];
+            /** @description Catch-ups written with AI for your team, oldest first (D-30). */
+            catchUps: components["schemas"]["CatchUp"][];
             /** @description Whether you can write in it now. */
             canSend: boolean;
             /** @description Why not, when you can't (the salon hasn't written yet, they don't take messages). */
@@ -9019,7 +9141,10 @@ export interface components {
              */
             createdAt: string;
         };
-        ConversationSummary: {
+        /** @description A catch-up of the conversation written with AI (D-30). The salon's team sees it in the thread; the job seeker never does. */
+        CatchUp: {
+            /** @example cup_01k6q2x8h4f7tbn3m9vz5cdr0e */
+            id: string;
             /**
              * @description Where things stand, in a sentence or two.
              * @example Jess is keen on the senior colourist role and is coming in for a trial.
@@ -9033,10 +9158,17 @@ export interface components {
              *     ]
              */
             points: string[];
-            /** @description How many messages it covers. */
+            /** @description How many messages it covers: show it after that many messages in `messages` (oldest first). */
             messagesSummarised: number;
+            /** @description The name of who asked for it; null once their account is gone. */
+            askedBy: string | null;
+            /** @description You folded it away: show it as one line. Only for you; the team still sees it. */
+            hidden: boolean;
             /** Format: date-time */
             createdAt: string;
+        };
+        /** @description A catch-up of the conversation written with AI (D-30). The salon's team sees it in the thread; the job seeker never does. */
+        ConversationSummary: components["schemas"]["CatchUp"] & {
             /** @description How many more you can have written in the next 24 hours. */
             remainingToday: number;
         };

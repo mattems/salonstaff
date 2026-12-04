@@ -1,6 +1,6 @@
 import { fillQuickReply, QUICK_REPLIES } from '@salonstaff/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { CatchUpCard } from '@/components/catch-up-card';
@@ -14,18 +14,14 @@ import { Text } from '@/components/text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useRequest } from '@/hooks/use-request';
 import { useTheme } from '@/hooks/use-theme';
-import {
-  api,
-  type CandidateConversation,
-  type ConversationSummary,
-  errorMessage,
-} from '@/lib/api';
+import { api, type CandidateConversation, type CatchUp, errorMessage } from '@/lib/api';
 import { splitName } from '@/lib/format';
 import { useMode } from '@/lib/mode';
 
 /**
  * Your salon's conversation with a job seeker (D-19), from an application or their profile: live
- * while open (D-18), with quick replies about their latest application. Opening it reads it.
+ * while open (D-18), with quick replies about their latest application, and the team's AI
+ * catch-ups in the thread (D-30). Opening it reads it.
  */
 export default function SalonConversationScreen() {
   const { salonId, userId } = useLocalSearchParams<{ salonId: string; userId: string }>();
@@ -36,30 +32,64 @@ export default function SalonConversationScreen() {
     { key: `${salonId}/${userId}`, refetchOnFocus: true },
   );
   const catchUpIcon = useToolbarIcon('sparkles');
-  // The AI catch-up, below the message that was newest when it was asked for; null while it's written.
-  const [catchUp, setCatchUp] = useState<{
-    afterId: string;
-    asked: string;
-    summary: ConversationSummary | null;
-  } | null>(null);
+  // A catch-up being written, below the newest message; it joins the thread's own once it's back.
+  const [asking, setAsking] = useState<string | null>(null);
+  // The newest catch-up asked for here, to scroll down to it.
+  const [newest, setNewest] = useState<string | null>(null);
 
   // Opening it read their messages: bring the Messages badge up to date.
   useEffect(() => {
     if (data) void refreshSalons();
   }, [data?.candidateId, refreshSalons]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const setCatchUps = (update: (catchUps: CatchUp[]) => CatchUp[]) =>
+    setData((prev) => (prev ? { ...prev, catchUps: update(prev.catchUps) } : prev));
+
   async function askForCatchUp() {
     const afterId = data?.messages.at(-1)?.id;
-    if (!afterId || (catchUp && !catchUp.summary)) return;
-    const asked = new Date().toISOString();
-    setCatchUp({ afterId, asked, summary: null });
+    if (!afterId || asking) return;
+    setAsking(afterId);
+    setNewest(`asking-${afterId}`);
     try {
-      const summary = await api.salon.summary(salonId, userId);
-      setCatchUp((now) => (now?.asked === asked ? { ...now, summary } : now));
+      const { remainingToday: _, ...written } = await api.salon.summary(salonId, userId);
+      setCatchUps((all) => [...all, written]);
+      setNewest(written.id);
     } catch (err) {
-      setCatchUp(null);
       Alert.alert('Couldn’t catch you up', errorMessage(err));
+    } finally {
+      setAsking(null);
     }
+  }
+
+  async function toggleCatchUp(catchUp: CatchUp) {
+    const hidden = !catchUp.hidden;
+    const set = (to: boolean) =>
+      setCatchUps((all) => all.map((c) => (c.id === catchUp.id ? { ...c, hidden: to } : c)));
+    set(hidden);
+    try {
+      await api.salon.hideCatchUp(salonId, userId, catchUp.id, hidden);
+    } catch (err) {
+      set(!hidden);
+      Alert.alert('Couldn’t change that', errorMessage(err));
+    }
+  }
+
+  function deleteCatchUp(catchUp: CatchUp) {
+    Alert.alert('Delete this catch-up?', 'It’s deleted for everyone on your salon’s team.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await api.salon.deleteCatchUp(salonId, userId, catchUp.id);
+            setCatchUps((all) => all.filter((c) => c.id !== catchUp.id));
+          } catch (err) {
+            Alert.alert('Couldn’t delete it', errorMessage(err));
+          }
+        },
+      },
+    ]);
   }
 
   if (loading && !data) return <LoadingView />;
@@ -67,6 +97,27 @@ export default function SalonConversationScreen() {
   if (!data) return null;
 
   const firstName = data.name.split(' ')[0] || 'them';
+  // Each catch-up goes after the last message it covers (messages are never taken back).
+  const after: Record<string, ReactNode[]> = {};
+  for (const catchUp of data.catchUps) {
+    const covered = Math.min(catchUp.messagesSummarised, data.messages.length);
+    const id = data.messages[covered - 1]?.id;
+    if (!id) continue;
+    (after[id] ??= []).push(
+      <CatchUpCard
+        key={catchUp.id}
+        catchUp={catchUp}
+        onToggle={() => void toggleCatchUp(catchUp)}
+        onDelete={() => deleteCatchUp(catchUp)}
+      />,
+    );
+  }
+  if (asking) (after[asking] ??= []).push(<CatchUpCard key="asking" catchUp={null} />);
+  const afterKey = [
+    asking ?? '',
+    ...data.catchUps.map((c) => `${c.id}:${c.hidden}`),
+    data.messages.length,
+  ].join(',');
   // Written about their latest application, if there is one.
   const latest = data.applications[0];
   const quickReplies = latest
@@ -88,7 +139,7 @@ export default function SalonConversationScreen() {
           <Stack.Toolbar.Button
             icon={catchUpIcon}
             accessibilityLabel="Catch me up with AI"
-            disabled={!!catchUp && !catchUp.summary}
+            disabled={!!asking}
             onPress={() => void askForCatchUp()}
           />
         </Stack.Toolbar>
@@ -112,13 +163,11 @@ export default function SalonConversationScreen() {
         }
         send={(body) => api.salon.send(salonId, userId, body, latest?.id)}
         header={<About thread={data} salonId={salonId} salonName={salon?.name} />}
-        after={
-          catchUp && {
-            id: catchUp.afterId,
-            key: catchUp.asked,
-            node: <CatchUpCard summary={catchUp.summary} onDelete={() => setCatchUp(null)} />,
-          }
-        }
+        after={{
+          nodes: Object.fromEntries(Object.entries(after).map(([id, nodes]) => [id, <>{nodes}</>])),
+          key: afterKey,
+          scrollKey: newest,
+        }}
       />
     </>
   );

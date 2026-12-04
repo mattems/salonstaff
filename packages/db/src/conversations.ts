@@ -51,6 +51,8 @@ import {
 import {
   applications,
   auditLog,
+  conversationCatchUpHides,
+  conversationCatchUps,
   conversationMessages,
   conversationReports,
   conversations,
@@ -71,6 +73,12 @@ export type { ConversationMessage } from "./conversation-rows";
 export { roomAudience, roomOf } from "./conversation-rows";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+const notFoundCatchUp = () =>
+  new ApiError("not_found", {
+    detail: "No catch-up with that ID in this conversation",
+    hint: "It may have been deleted. Open the conversation again to see its catch-ups.",
+  });
 
 /** One of the job seeker's applications to the salon, shown at the top of their conversation. */
 export interface ConversationApplication {
@@ -220,7 +228,49 @@ export interface SalonThread {
   photoKey: string | null;
   applications: ConversationApplication[];
   messages: ConversationMessage[];
+  /** Catch-ups written with AI for the team (D-30), oldest first. Never the job seeker's to see. */
+  catchUps: CatchUp[];
   blocker: MessageBlocker | null;
+}
+
+/** A catch-up of a conversation written with AI, as someone on the salon's team sees it (D-30). */
+export interface CatchUp {
+  id: string;
+  summary: string;
+  points: string[];
+  /** How many messages it covers: it goes after the last of them. */
+  messagesSummarised: number;
+  /** Who asked for it, or null once their account is gone. */
+  askedByName: string | null;
+  /** Folded away by the person looking. */
+  hidden: boolean;
+  createdAt: Date;
+}
+
+/** The catch-ups in a conversation, oldest first, with whether `viewerId` folded each away. */
+async function catchUpsOf(db: Executor, conversationId: string, viewerId: string) {
+  const rows = await db
+    .select({
+      id: conversationCatchUps.id,
+      summary: conversationCatchUps.summary,
+      points: conversationCatchUps.points,
+      messagesSummarised: conversationCatchUps.messagesSummarised,
+      askedByName: users.name,
+      hiddenBy: conversationCatchUpHides.userId,
+      createdAt: conversationCatchUps.createdAt,
+    })
+    .from(conversationCatchUps)
+    .leftJoin(users, eq(users.id, conversationCatchUps.askedBy))
+    .leftJoin(
+      conversationCatchUpHides,
+      and(
+        eq(conversationCatchUpHides.catchUpId, conversationCatchUps.id),
+        eq(conversationCatchUpHides.userId, viewerId),
+      ),
+    )
+    .where(eq(conversationCatchUps.conversationId, conversationId))
+    .orderBy(asc(conversationCatchUps.createdAt));
+  return rows.map(({ hiddenBy, ...row }): CatchUp => ({ ...row, hidden: hiddenBy !== null }));
 }
 
 /** Applicants to the jobs of some salons: one salon's team, or everyone a person manages. */
@@ -547,6 +597,17 @@ export function salonConversations(db: Db, salonId: string) {
     };
   }
 
+  /** A catch-up in the salon's conversation with someone it may still see; not found otherwise. */
+  async function findCatchUp(seekerId: string, catchUpId: string, viewerId: string) {
+    await personOf(seekerId);
+    const found = await findConversation(db, salonId, seekerId);
+    const match = found
+      ? (await catchUpsOf(db, found.id, viewerId)).find((c) => c.id === catchUpId)
+      : undefined;
+    if (!found || !match) throw notFoundCatchUp();
+    return match;
+  }
+
   return {
     /** Everyone who applied for the salon's jobs (see `applicantQueries`). */
     search,
@@ -558,7 +619,7 @@ export function salonConversations(db: Db, salonId: string) {
      * The conversation with someone the salon may see (it may have no messages yet). Opening it
      * marks their messages read.
      */
-    async thread(seekerId: string): Promise<SalonThread> {
+    async thread(seekerId: string, viewerId: string): Promise<SalonThread> {
       const person = await personOf(seekerId);
       const [salon, found, applied] = await Promise.all([
         salonRow(),
@@ -577,6 +638,7 @@ export function salonConversations(db: Db, salonId: string) {
         photoKey: person.photoKey,
         applications: applied,
         messages: found ? await messagesOf(db, found.id) : [],
+        catchUps: found ? await catchUpsOf(db, found.id, viewerId) : [],
         blocker: messageBlockerOf({
           side: "salon",
           salonActive: salon.status === "active",
@@ -622,15 +684,105 @@ export function salonConversations(db: Db, salonId: string) {
     },
 
     /**
-     * Records that AI wrote someone a catch-up of a conversation: it counts towards their day's
-     * limit. What it wrote isn't kept.
+     * Keeps a catch-up AI wrote of a conversation, for the whole team (D-30). Its audit entry
+     * counts towards the asker's day's limit.
      */
-    async recordSummary(actor: Actor, conversationId: string, seekerId: string, model: string) {
-      await recordAudit(db, actor, {
-        action: "conversation.summarised",
-        targetType: "conversation",
-        targetId: conversationId,
-        after: { salonId, seekerId, model },
+    async saveCatchUp(
+      actor: Actor,
+      input: {
+        conversationId: string;
+        seekerId: string;
+        askedBy: string;
+        summary: string;
+        points: string[];
+        messagesSummarised: number;
+        model: string;
+      },
+    ): Promise<CatchUp> {
+      return db.transaction(async (tx) => {
+        const [row] = await tx
+          .insert(conversationCatchUps)
+          .values({
+            conversationId: input.conversationId,
+            askedBy: input.askedBy,
+            summary: input.summary,
+            points: input.points,
+            messagesSummarised: input.messagesSummarised,
+            model: input.model,
+          })
+          .returning();
+        if (!row) throw new Error("Catch-up not saved");
+        await recordAudit(tx, actor, {
+          action: "conversation.summarised",
+          targetType: "conversation",
+          targetId: input.conversationId,
+          after: { salonId, seekerId: input.seekerId, model: input.model, catchUpId: row.id },
+        });
+        const [asker] = await tx
+          .select({ name: users.name })
+          .from(users)
+          .where(eq(users.id, input.askedBy));
+        return {
+          id: row.id,
+          summary: row.summary,
+          points: row.points,
+          messagesSummarised: row.messagesSummarised,
+          askedByName: asker?.name ?? null,
+          hidden: false,
+          createdAt: row.createdAt,
+        };
+      });
+    },
+
+    catchUp: findCatchUp,
+
+    /** Folds a catch-up away for one person on the team, or opens it again. */
+    async setCatchUpHidden(
+      seekerId: string,
+      catchUpId: string,
+      hidden: boolean,
+      userId: string,
+      actor: Actor,
+    ): Promise<CatchUp> {
+      const found = await findCatchUp(seekerId, catchUpId, userId);
+      if (found.hidden === hidden) return found;
+      await db.transaction(async (tx) => {
+        if (hidden) {
+          await tx
+            .insert(conversationCatchUpHides)
+            .values({ catchUpId, userId })
+            .onConflictDoNothing();
+        } else {
+          await tx
+            .delete(conversationCatchUpHides)
+            .where(
+              and(
+                eq(conversationCatchUpHides.catchUpId, catchUpId),
+                eq(conversationCatchUpHides.userId, userId),
+              ),
+            );
+        }
+        await recordAudit(tx, actor, {
+          action: hidden ? "conversation.catch_up_hidden" : "conversation.catch_up_shown",
+          targetType: "conversation_catch_up",
+          targetId: catchUpId,
+          after: { salonId, hidden },
+        });
+      });
+      return { ...found, hidden };
+    },
+
+    /** Deletes a catch-up for the whole team. */
+    async deleteCatchUp(seekerId: string, catchUpId: string, userId: string, actor: Actor) {
+      await findCatchUp(seekerId, catchUpId, userId);
+      await db.transaction(async (tx) => {
+        await tx.delete(conversationCatchUps).where(eq(conversationCatchUps.id, catchUpId));
+        await recordAudit(tx, actor, {
+          action: "conversation.catch_up_deleted",
+          targetType: "conversation_catch_up",
+          targetId: catchUpId,
+          after: { salonId, seekerId },
+        });
       });
     },
 

@@ -2906,6 +2906,13 @@
               "$ref": "#/components/schemas/Message"
             }
           },
+          "catchUps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatchUp"
+            },
+            "description": "Catch-ups written with AI for your team, oldest first (D-30)."
+          },
           "canSend": {
             "type": "boolean",
             "description": "Whether you can write in it now."
@@ -2921,6 +2928,7 @@
           "photoUrl",
           "applications",
           "messages",
+          "catchUps",
           "canSend",
           "sendHint"
         ]
@@ -2958,9 +2966,13 @@
         },
         "required": ["id", "jobId", "jobTitle", "status", "createdAt"]
       },
-      "ConversationSummary": {
+      "CatchUp": {
         "type": "object",
         "properties": {
+          "id": {
+            "type": "string",
+            "example": "cup_01k6q2x8h4f7tbn3m9vz5cdr0e"
+          },
           "summary": {
             "type": "string",
             "description": "Where things stand, in a sentence or two.",
@@ -2979,18 +2991,49 @@
           },
           "messagesSummarised": {
             "type": "integer",
-            "description": "How many messages it covers."
+            "description": "How many messages it covers: show it after that many messages in `messages` (oldest first)."
+          },
+          "askedBy": {
+            "type": ["string", "null"],
+            "description": "The name of who asked for it; null once their account is gone."
+          },
+          "hidden": {
+            "type": "boolean",
+            "description": "You folded it away: show it as one line. Only for you; the team still sees it."
           },
           "createdAt": {
             "type": "string",
             "format": "date-time"
-          },
-          "remainingToday": {
-            "type": "integer",
-            "description": "How many more you can have written in the next 24 hours."
           }
         },
-        "required": ["summary", "points", "messagesSummarised", "createdAt", "remainingToday"]
+        "required": [
+          "id",
+          "summary",
+          "points",
+          "messagesSummarised",
+          "askedBy",
+          "hidden",
+          "createdAt"
+        ],
+        "description": "A catch-up of the conversation written with AI (D-30). The salon's team sees it in the thread; the job seeker never does."
+      },
+      "ConversationSummary": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CatchUp"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "remainingToday": {
+                "type": "integer",
+                "description": "How many more you can have written in the next 24 hours."
+              }
+            },
+            "required": ["remainingToday"]
+          }
+        ],
+        "description": "A catch-up of the conversation written with AI (D-30). The salon's team sees it in the thread; the job seeker never does."
       },
       "MyConversations": {
         "type": "object",
@@ -9343,7 +9386,7 @@
     "/v1/employer/salons/{salonId}/candidates/{userId}/conversation": {
       "get": {
         "summary": "Your conversation with someone",
-        "description": "Every message between your salon and this person, oldest first, and their applications to you. It may have no messages yet. Opening it marks their messages read.",
+        "description": "Every message between your salon and this person, oldest first, their applications to you, and your team's catch-ups written with AI. It may have no messages yet. Opening it marks their messages read.",
         "tags": ["Messages"],
         "parameters": [
           {
@@ -9595,7 +9638,7 @@
     "/v1/employer/salons/{salonId}/candidates/{userId}/summary": {
       "post": {
         "summary": "Catch up on a conversation with AI",
-        "description": "Claude reads your conversation with this person and says where things stand: what's agreed, what's still open and the next step. Only you see it, and nothing is saved; it doesn't mark their messages read. Needs at least 2 messages. 20 a day per person. Only the conversation goes to Anthropic: the salon's name, first names, the jobs it's about and the messages, never anyone's last name or verification details.",
+        "description": "Claude reads your conversation with this person and says where things stand: what's agreed, what's still open and the next step. It's kept in the conversation for your salon's team (`catchUps`), after the messages it covers; the job seeker never sees it. It doesn't mark their messages read. Needs at least 2 messages. 20 a day per person. Only the conversation goes to Anthropic: the salon's name, first names, the jobs it's about and the messages, never anyone's last name or verification details.",
         "tags": ["Messages"],
         "parameters": [
           {
@@ -9680,6 +9723,160 @@
           },
           "503": {
             "description": "Not set up on this server",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/employer/salons/{salonId}/candidates/{userId}/catch-ups/{id}": {
+      "patch": {
+        "summary": "Fold a catch-up away, or open it",
+        "description": "`hidden: true` folds the catch-up to one line for you only; the rest of your team still sees it open. `false` opens it again.",
+        "tags": ["Messages"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "sln_01k6q2x8h4f7tbn3m9vz5cdr0e"
+            },
+            "required": true,
+            "name": "salonId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "usr_01k6q2x8h4f7tbn3m9vz5cdr0e"
+            },
+            "required": true,
+            "name": "userId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "cup_01k6q2x8h4f7tbn3m9vz5cdr0e"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "hidden": {
+                    "type": "boolean",
+                    "description": "Fold it away for you."
+                  }
+                },
+                "required": ["hidden"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The catch-up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatchUp"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete a catch-up",
+        "description": "Deletes the catch-up for your whole team. It can't be undone.",
+        "tags": ["Messages"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "sln_01k6q2x8h4f7tbn3m9vz5cdr0e"
+            },
+            "required": true,
+            "name": "salonId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "usr_01k6q2x8h4f7tbn3m9vz5cdr0e"
+            },
+            "required": true,
+            "name": "userId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "cup_01k6q2x8h4f7tbn3m9vz5cdr0e"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
             "content": {
               "application/problem+json": {
                 "schema": {

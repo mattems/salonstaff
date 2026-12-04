@@ -882,6 +882,45 @@ export const conversationMessages = pgTable(
   ],
 );
 
+/**
+ * A catch-up of a conversation written with AI for the salon's team (D-30): in the thread for
+ * everyone on the team, never shown to the job seeker. Deleted by anyone on the team, or with the
+ * conversation.
+ */
+export const conversationCatchUps = pgTable(
+  "conversation_catch_ups",
+  {
+    id: id(),
+    conversationId: uuid("conversation_id")
+      .notNull()
+      .references(() => conversations.id, { onDelete: "cascade" }),
+    /** Who asked for it. Null once their account is gone. */
+    askedBy: uuid("asked_by").references(() => users.id, { onDelete: "set null" }),
+    summary: text("summary").notNull(),
+    points: jsonb("points").$type<string[]>().notNull(),
+    /** How many messages it covers: it sits after the last of them. */
+    messagesSummarised: integer("messages_summarised").notNull(),
+    model: text("model").notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [index("conversation_catch_ups_conversation_idx").on(table.conversationId)],
+);
+
+/** A catch-up someone on the team has folded away, for them only (D-30). */
+export const conversationCatchUpHides = pgTable(
+  "conversation_catch_up_hides",
+  {
+    catchUpId: uuid("catch_up_id")
+      .notNull()
+      .references(() => conversationCatchUps.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: createdAt(),
+  },
+  (table) => [primaryKey({ columns: [table.catchUpId, table.userId] })],
+);
+
 /** One message in a report's copy of the conversation (D-28). */
 export interface ReportedMessage {
   from: "salon" | "seeker";

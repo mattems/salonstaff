@@ -228,13 +228,28 @@ function Thread({
             ? `No messages yet. ${firstName} can reply once you write.`
             : `No messages yet. Introduce your salon: ${firstName} can reply once you write. Until they reply, you can write to them once a day.`
         }
-        catchUp={async () =>
-          unwrap(
-            await api.POST("/v1/employer/salons/{salonId}/candidates/{userId}/summary", {
-              params: { path: { salonId, userId: thread.candidateId } },
-            }),
-          )
-        }
+        catchUps={{
+          items: thread.catchUps,
+          ask: async () =>
+            unwrap(
+              await api.POST("/v1/employer/salons/{salonId}/candidates/{userId}/summary", {
+                params: { path: { salonId, userId: thread.candidateId } },
+              }),
+            ),
+          setHidden: async (id, hidden) =>
+            unwrap(
+              await api.PATCH("/v1/employer/salons/{salonId}/candidates/{userId}/catch-ups/{id}", {
+                params: { path: { salonId, userId: thread.candidateId, id } },
+                body: { hidden },
+              }),
+            ),
+          remove: async (id) =>
+            unwrap(
+              await api.DELETE("/v1/employer/salons/{salonId}/candidates/{userId}/catch-ups/{id}", {
+                params: { path: { salonId, userId: thread.candidateId, id } },
+              }),
+            ),
+        }}
         send={async (body) => {
           unwrap(
             await api.POST("/v1/employer/salons/{salonId}/candidates/{userId}/messages", {

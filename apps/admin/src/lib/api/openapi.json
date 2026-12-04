@@ -2906,6 +2906,13 @@
               "$ref": "#/components/schemas/Message"
             }
           },
+          "catchUps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatchUp"
+            },
+            "description": "Catch-ups written with AI for your team, oldest first (D-30)."
+          },
           "canSend": {
             "type": "boolean",
             "description": "Whether you can write in it now."
@@ -2921,6 +2928,7 @@
           "photoUrl",
           "applications",
           "messages",
+          "catchUps",
           "canSend",
           "sendHint"
         ]
@@ -2958,9 +2966,13 @@
         },
         "required": ["id", "jobId", "jobTitle", "status", "createdAt"]
       },
-      "ConversationSummary": {
+      "CatchUp": {
         "type": "object",
         "properties": {
+          "id": {
+            "type": "string",
+            "example": "cup_01k6q2x8h4f7tbn3m9vz5cdr0e"
+          },
           "summary": {
             "type": "string",
             "description": "Where things stand, in a sentence or two.",
@@ -2979,18 +2991,49 @@
           },
           "messagesSummarised": {
             "type": "integer",
-            "description": "How many messages it covers."
+            "description": "How many messages it covers: show it after that many messages in `messages` (oldest first)."
+          },
+          "askedBy": {
+            "type": ["string", "null"],
+            "description": "The name of who asked for it; null once their account is gone."
+          },
+          "hidden": {
+            "type": "boolean",
+            "description": "You folded it away: show it as one line. Only for you; the team still sees it."
           },
           "createdAt": {
             "type": "string",
             "format": "date-time"
-          },
-          "remainingToday": {
-            "type": "integer",
-            "description": "How many more you can have written in the next 24 hours."
           }
         },
-        "required": ["summary", "points", "messagesSummarised", "createdAt", "remainingToday"]
+        "required": [
+          "id",
+          "summary",
+          "points",
+          "messagesSummarised",
+          "askedBy",
+          "hidden",
+          "createdAt"
+        ],
+        "description": "A catch-up of the conversation written with AI (D-30). The salon's team sees it in the thread; the job seeker never does."
+      },
+      "ConversationSummary": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CatchUp"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "remainingToday": {
+                "type": "integer",
+                "description": "How many more you can have written in the next 24 hours."
+              }
+            },
+            "required": ["remainingToday"]
+          }
+        ],
+        "description": "A catch-up of the conversation written with AI (D-30). The salon's team sees it in the thread; the job seeker never does."
       },
       "MyConversations": {
         "type": "object",
