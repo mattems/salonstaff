@@ -1,13 +1,17 @@
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
-import { StyleSheet, View, type ViewStyle } from 'react-native';
+import { useState } from 'react';
+import { Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { Text } from '@/components/text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useIsDark, useTheme } from '@/hooks/use-theme';
+import { formatDate } from '@/lib/format';
 
 /**
- * A date picked with the phone's own date picker (iOS's compact one: tap the date for a calendar).
- * The label sits on the left, the date on the right, like a row in Settings.
+ * A date picked with the phone's own date picker. The label sits on the left, the date on the
+ * right, like a row in Settings: on iOS the compact picker (tap the date for a calendar); on
+ * Android the date itself, which opens Material's date picker dialog. That dialog is open for as
+ * long as it's mounted, so it's only rendered while open.
  */
 export function DateField({
   label,
@@ -28,6 +32,24 @@ export function DateField({
 }) {
   const theme = useTheme();
   const dark = useIsDark();
+  const [open, setOpen] = useState(false);
+  const picker = (
+    <DateTimePicker
+      value={value}
+      mode="date"
+      display={Platform.OS === 'ios' ? 'compact' : 'default'}
+      presentation={Platform.OS === 'ios' ? 'inline' : 'dialog'}
+      minimumDate={minimumDate}
+      maximumDate={maximumDate}
+      onValueChange={(_, date) => {
+        setOpen(false);
+        onChange(date);
+      }}
+      onDismiss={() => setOpen(false)}
+      accentColor={theme.brand}
+      themeVariant={dark ? 'dark' : 'light'}
+    />
+  );
   return (
     <View style={styles.wrap}>
       <View
@@ -36,16 +58,23 @@ export function DateField({
           { backgroundColor: theme.surface, borderColor: error ? theme.danger : theme.border },
         ]}>
         <Text style={styles.flex}>{label}</Text>
-        <DateTimePicker
-          value={value}
-          mode="date"
-          display="compact"
-          minimumDate={minimumDate}
-          maximumDate={maximumDate}
-          onValueChange={(_, date) => onChange(date)}
-          accentColor={theme.brand}
-          themeVariant={dark ? 'dark' : 'light'}
-        />
+        {Platform.OS === 'ios' ? (
+          picker
+        ) : (
+          <>
+            <Pressable
+              onPress={() => setOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel={`${label}: ${formatDate(value.toISOString())}. Change`}
+              style={({ pressed }) => [
+                styles.value,
+                { backgroundColor: theme.surfaceMuted, opacity: pressed ? 0.6 : 1 },
+              ]}>
+              <Text variant="bodyStrong">{formatDate(value.toISOString())}</Text>
+            </Pressable>
+            {open ? picker : null}
+          </>
+        )}
       </View>
       {error ? (
         <Text variant="caption" color="danger">
@@ -102,4 +131,11 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   wrap: { gap: Spacing.one + 2 },
   row: FIELD_ROW,
+  // Like iOS's compact picker: the date in a small grey capsule.
+  value: {
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two - 1,
+    borderRadius: Radius.sm,
+    marginVertical: Spacing.two,
+  },
 });

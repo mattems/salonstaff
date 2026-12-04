@@ -1,12 +1,4 @@
-import {
-  createContext,
-  use,
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-  type PropsWithChildren,
-} from 'react';
+import { createContext, type PropsWithChildren, use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking } from 'react-native';
 
 import {
@@ -39,7 +31,7 @@ type AuthContextValue = {
   /** Native Google / Apple sign-in: the provider's ID token becomes a session. */
   signInWithOAuth: (provider: OAuthProvider, idToken: string, name?: string) => Promise<Me>;
   /** Local development only: the demo job seeker (or salon owner), without a code. */
-  devLogin: (role?: 'seeker' | 'employer') => Promise<Me>;
+  devLogin: (role?: 'seeker' | 'employer', email?: string) => Promise<Me>;
   /** Re-fetch `/v1/me` (e.g. after a profile update or verification). */
   refresh: () => Promise<Me | null>;
   /** Ends the session. Pass `{ revoke: false }` when the token is already invalid. */
@@ -165,22 +157,32 @@ export function AuthProvider({ children }: PropsWithChildren) {
   );
 
   const devLogin = useCallback(
-    async (role: 'seeker' | 'employer' = 'seeker') => startSession(await api.devLogin(role)),
+    async (role: 'seeker' | 'employer' = 'seeker', email?: string) =>
+      startSession(await api.devLogin(role, email)),
     [startSession],
   );
 
-  const refresh = useCallback(async () => {
-    try {
-      const user = await api.me();
-      setState((prev) =>
-        prev.status === 'signedIn' || prev.status === 'unreachable'
-          ? { status: 'signedIn', token: prev.token, user }
-          : prev,
-      );
-      return user;
-    } catch {
-      return null;
-    }
+  // Several screens ask at once (a tab switch, a focus, the badge poll): one request serves them.
+  const refreshing = useRef<Promise<Me | null> | null>(null);
+  const refresh = useCallback(() => {
+    if (refreshing.current) return refreshing.current;
+    const task = (async () => {
+      try {
+        const user = await api.me();
+        setState((prev) =>
+          prev.status === 'signedIn' || prev.status === 'unreachable'
+            ? { status: 'signedIn', token: prev.token, user }
+            : prev,
+        );
+        return user;
+      } catch {
+        return null;
+      } finally {
+        refreshing.current = null;
+      }
+    })();
+    refreshing.current = task;
+    return task;
   }, []);
 
   const signOut = useCallback(async ({ revoke = true }: { revoke?: boolean } = {}) => {

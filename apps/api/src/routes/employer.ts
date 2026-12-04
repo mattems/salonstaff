@@ -736,8 +736,17 @@ employerRoutes.openapi(
   async (c) => {
     const { salon, scope, actor } = await requireSalon(c, c.req.valid("param").salonId);
     const jobId = jobIdFrom(c.req.valid("param").id);
-    const { applicants } = await scope.applicants(jobId, { markViewed: true, actor });
-    const job = await scope.job(jobId);
+    const { job: row, applicants } = await scope.applicants(jobId, {
+      markViewed: true,
+      actor,
+    });
+    // The list was built with the counts' own rules (not banned, not withdrawn), and its new
+    // applications have just become viewed: no second read of the job.
+    const job: SalonJob = {
+      ...row,
+      applicants: applicants.length,
+      newApplicants: applicants.filter((a) => a.application.status === "submitted").length,
+    };
     return c.json(
       {
         job: salonJobJson(c.env, salon, job),

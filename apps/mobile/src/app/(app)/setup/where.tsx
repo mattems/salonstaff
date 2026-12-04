@@ -142,7 +142,8 @@ export default function SetupWhereScreen() {
 
 const styles = StyleSheet.create({
   // No extra letter spacing: iOS doesn't give it to the placeholder, so the two wouldn't match.
-  postcode: { fontSize: 24, fontWeight: '600', height: 60 },
+  // A fixed height centres the text itself; padding on top of it clips the placeholder on iOS.
+  postcode: { fontSize: 24, fontWeight: '600', height: 60, paddingVertical: 0 },
   start: { alignSelf: 'flex-start' },
   place: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   group: { gap: Spacing.two },

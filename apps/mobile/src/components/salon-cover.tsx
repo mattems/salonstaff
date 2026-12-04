@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { Stack, useFocusEffect } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
-import { type ReactNode, useCallback, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useState } from 'react';
 import {
   Animated,
   type NativeScrollEvent,
@@ -50,7 +50,8 @@ export function CoverScrollView({
   children: ReactNode;
 }) {
   const theme = useTheme();
-  const scrollY = useRef(new Animated.Value(0)).current;
+  // State, not a ref: the lint for React's compiler won't have a ref read during render.
+  const [scrollY] = useState(() => new Animated.Value(0));
   const [onCover, setOnCover] = useState(true);
   const light = statusBar && !!cover && onCover;
   useFocusEffect(

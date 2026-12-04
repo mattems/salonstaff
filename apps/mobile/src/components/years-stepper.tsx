@@ -14,12 +14,10 @@ export function YearsStepper({ years, onChange }: { years: number; onChange: (ye
     <View style={[styles.box, { backgroundColor: theme.surface, borderColor: theme.border }]}>
       <View style={styles.flex}>
         <Text variant="bodyStrong">Years of experience</Text>
-        {/* The number is beside it; only 0 needs saying. */}
-        {years === 0 ? (
-          <Text variant="small" color="textSecondary">
-            Under a year
-          </Text>
-        ) : null}
+        {/* The number is beside it. A second line either way, so the row doesn't jump. */}
+        <Text variant="small" color="textSecondary">
+          {years === 0 ? 'Under a year' : 'Roughly is fine'}
+        </Text>
       </View>
       <Step
         icon="minus"

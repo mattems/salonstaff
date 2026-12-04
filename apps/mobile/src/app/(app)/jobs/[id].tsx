@@ -160,7 +160,7 @@ function JobDetailView({ ad, onSavedChange }: { ad: JobAd; onSavedChange: (saved
           {ad.otherJobs.length ? (
             <Section title={`More jobs at ${job.salon.name}`}>
               {ad.otherJobs.map((other) => (
-                <JobCard key={other.id} job={other} />
+                <JobCard key={other.id} job={other} showSalon={false} />
               ))}
             </Section>
           ) : null}

@@ -8,7 +8,6 @@ import {
   Alert,
   KeyboardAvoidingView,
   Modal,
-  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -26,6 +25,7 @@ import { TextField } from '@/components/text-field';
 import { StatusPill, VerificationStep } from '@/components/verification-step';
 import { Radius, Spacing } from '@/constants/theme';
 import { useRequest } from '@/hooks/use-request';
+import { useKeyboardOffset } from '@/hooks/use-keyboard-offset';
 import { useTheme } from '@/hooks/use-theme';
 import {
   ApiProblem,
@@ -49,6 +49,7 @@ const canSubmit = (s: VerificationStatus) => s !== 'verified' && s !== 'pending'
 
 export default function VerificationScreen() {
   const theme = useTheme();
+  const keyboardOffset = useKeyboardOffset();
   const { refresh: refreshMe } = useAuth();
   const user = useUser();
   const hasProfile = !!user.profile;
@@ -76,8 +77,8 @@ export default function VerificationScreen() {
   return (
     <KeyboardAvoidingView
       style={styles.flex}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}>
+      behavior="padding"
+      keyboardVerticalOffset={keyboardOffset}>
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"

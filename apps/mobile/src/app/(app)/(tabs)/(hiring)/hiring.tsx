@@ -1,15 +1,16 @@
 import * as WebBrowser from 'expo-web-browser';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { Fragment, useState } from 'react';
+import { StyleSheet } from 'react-native';
 
 import { Button } from '@/components/button';
-import { JobRow, SalonChips, Separator } from '@/components/salon';
+import { Card } from '@/components/card';
+import { JobRow, SalonChips } from '@/components/salon';
+import { Screen } from '@/components/screen';
 import { SegmentedControl } from '@/components/segmented-control';
 import { EmptyView, ErrorView, LoadingView } from '@/components/state-views';
-import { Spacing } from '@/constants/theme';
+import { RowDivider } from '@/components/swipe-row';
 import { useRequest } from '@/hooks/use-request';
-import { useTheme } from '@/hooks/use-theme';
 import { api, type SalonJob } from '@/lib/api';
 import { siteUrl } from '@/lib/config';
 import { useMode } from '@/lib/mode';
@@ -30,7 +31,6 @@ const MATCHES: Record<Show, (job: SalonJob) => boolean> = {
 
 /** Every job at every salon you're on (D-20). Jobs are posted and edited on the website. */
 export default function HiringScreen() {
-  const theme = useTheme();
   const router = useRouter();
   const { salons } = useMode();
   const [salonId, setSalonId] = useState<string>();
@@ -48,34 +48,30 @@ export default function HiringScreen() {
   const postOnWebsite = () => WebBrowser.openBrowserAsync(siteUrl('/employer/jobs/new'));
 
   return (
-    <FlatList
-      data={jobs}
-      keyExtractor={(job) => job.id}
-      contentContainerStyle={styles.list}
-      contentInsetAdjustmentBehavior="automatic"
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.brand} colors={[theme.brand]} />
-      }
-      ListHeaderComponent={
-        <View style={styles.header}>
-          <SalonChips salons={salons} value={salonId} onChange={setSalonId} />
-          <SegmentedControl segments={SHOWS} value={show} onChange={setShow} />
-        </View>
-      }
-      ItemSeparatorComponent={Separator}
-      renderItem={({ item }) => (
-        <JobRow
-          job={item}
-          showSalon={salons.length > 1 && !salonId}
-          onPress={() =>
-            router.push({
-              pathname: '/hire/job/[salonId]/[id]',
-              params: { salonId: item.salon.id, id: item.id },
-            })
-          }
-        />
-      )}
-      ListEmptyComponent={
+    <Screen refreshing={refreshing} onRefresh={refresh}>
+      <SalonChips salons={salons} value={salonId} onChange={setSalonId} />
+      <SegmentedControl segments={SHOWS} value={show} onChange={setShow} />
+      {jobs.length ? (
+        <Card style={styles.list}>
+          {jobs.map((job, i) => (
+            <Fragment key={job.id}>
+              {i > 0 ? <RowDivider /> : null}
+              <JobRow
+                job={job}
+                showSalon={salons.length > 1 && !salonId}
+                // Live and drafts are all one status; ended tells closed from expired.
+                showStatus={show === 'ended'}
+                onPress={() =>
+                  router.push({
+                    pathname: '/hire/job/[salonId]/[id]',
+                    params: { salonId: job.salon.id, id: job.id },
+                  })
+                }
+              />
+            </Fragment>
+          ))}
+        </Card>
+      ) : (
         <EmptyView
           icon="jobs"
           title={show === 'live' ? 'No live jobs' : show === 'drafts' ? 'No drafts' : 'Nothing ended'}
@@ -83,24 +79,15 @@ export default function HiringScreen() {
           actionLabel="Post a job on the website"
           onAction={postOnWebsite}
         />
-      }
-      ListFooterComponent={
-        jobs.length ? (
-          <Button
-            title="Post a job on the website"
-            variant="ghost"
-            icon="web"
-            onPress={postOnWebsite}
-            style={styles.footer}
-          />
-        ) : undefined
-      }
-    />
+      )}
+      {jobs.length ? (
+        <Button title="Post a job on the website" variant="ghost" icon="web" onPress={postOnWebsite} />
+      ) : null}
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  list: { padding: Spacing.four, paddingBottom: Spacing.seven, flexGrow: 1 },
-  header: { paddingBottom: Spacing.two },
-  footer: { marginTop: Spacing.four },
+  // Rows run edge to edge; each row has its own padding.
+  list: { padding: 0, gap: 0, overflow: 'hidden' },
 });

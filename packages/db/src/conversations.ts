@@ -632,13 +632,16 @@ export function salonConversations(db: Db, salonId: string) {
           .set({ salonReadAt: new Date() })
           .where(eq(conversations.id, found.id));
       }
+      const [messages, catchUps] = found
+        ? await Promise.all([messagesOf(db, found.id), catchUpsOf(db, found.id, viewerId)])
+        : [[], []];
       return {
         seekerId,
         name: person.name,
         photoKey: person.photoKey,
         applications: applied,
-        messages: found ? await messagesOf(db, found.id) : [],
-        catchUps: found ? await catchUpsOf(db, found.id, viewerId) : [],
+        messages,
+        catchUps,
         blocker: messageBlockerOf({
           side: "salon",
           salonActive: salon.status === "active",
@@ -1056,11 +1059,17 @@ export function seekerConversations(db: Db, userId: string) {
     async thread(conversationId: string): Promise<SeekerThread> {
       const row = await own(conversationId);
       await markRead(conversationId);
-      const [messages, applied, blocker] = await Promise.all([
+      const [messages, applied] = await Promise.all([
         messagesOf(db, conversationId),
         applicationsBetween(db, row.salon.id, userId, "seeker"),
-        blockerFor(db, row),
       ]);
+      // The messages are all here: no separate query for whether the salon has written.
+      const blocker = messageBlockerOf({
+        side: "seeker",
+        salonActive: row.salon.status === "active",
+        salonHasWritten: messages.some((m) => m.from === "salon" && m.kind === "text"),
+        blockedSalon: row.blocked,
+      });
       return { ...row, unread: 0, applications: applied, messages, blocker };
     },
 

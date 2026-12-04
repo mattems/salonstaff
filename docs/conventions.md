@@ -62,6 +62,22 @@ Short rules per area. `CLAUDE.md` has the ones that apply everywhere.
   so they show on a card in light and dark.
 - Native config changes go in `app.json`, `app.config.js` or `plugins/`, never in the generated
   `ios/` or `android/` (D-14).
+- Keyboards: `KeyboardAvoidingView` with `behavior="padding"` on both platforms (React Native 0.88
+  draws Android edge to edge, so the window no longer shrinks for the keyboard and `adjustResize`
+  does nothing), and under a stack header `keyboardVerticalOffset={useKeyboardOffset()}`
+  (`hooks/use-keyboard-offset.ts`: the header's height on Android, 100 on iOS). `Screen`,
+  `SetupScreen`, `Chat` and the Apply screen do this already. Android has only
+  `keyboardDidShow`/`keyboardDidHide`, never the `keyboardWill*` events.
+- Dates are `components/date-field.tsx`: on Android it mounts `@expo/ui`'s picker dialog only while
+  open (mounted all the time, the dialog sticks).
+- Android's own colours (alert buttons, ripples) come from `plugins/android-theme.js` (`colorAccent`
+  in the light and dark themes); a change needs `npx expo prebuild` and a rebuild.
+- Lists of rows go in a `Card` with `{ padding: 0, gap: 0, overflow: 'hidden' }` and a `RowDivider`
+  between rows (`components/swipe-row.tsx`); rows carry their own padding. Chip bars run to the
+  screen's edges (`marginHorizontal: -Spacing.four`, `paddingHorizontal: Spacing.four` inside).
+- Locally the "Development only" sign-in buttons sign in as the seeded job seeker or salon owner, or
+  start a fresh job seeker at setup (`POST /v1/auth/dev-login`). "Text me a code" sends a real SMS
+  to `TWILIO_LOCAL_REDIRECT`; email codes go to Mailpit.
 
 ## Job seeker profiles (D-13)
 - Who may see or contact a profile is `salonAccessTo` in `packages/shared/src/rules.ts`; contact caps are

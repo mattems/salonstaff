@@ -1,17 +1,18 @@
 import { EMPLOYMENT_TYPES, JOB_ROLES, labelFor } from '@salonstaff/shared';
 import * as WebBrowser from 'expo-web-browser';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Pill } from '@/components/pill';
-import { ApplicantRow, JOB_STATUS, Separator } from '@/components/salon';
+import { ApplicantRow, JOB_STATUS } from '@/components/salon';
 import { Screen } from '@/components/screen';
 import { SectionHeader } from '@/components/section-header';
 import { ErrorView, LoadingView } from '@/components/state-views';
 import { Switch } from '@/components/switch';
+import { RowDivider } from '@/components/swipe-row';
 import { Text } from '@/components/text';
 import { Spacing } from '@/constants/theme';
 import { useRequest } from '@/hooks/use-request';
@@ -146,21 +147,23 @@ export default function SalonJobScreen() {
               : 'Publish the job to start getting applicants.'}
           </Text>
         ) : (
-          applicants.items.map((applicant, i) => (
-            <View key={applicant.id}>
-              {i > 0 ? <Separator /> : null}
-              <ApplicantRow
-                applicant={applicant}
-                showSalon={false}
-                onPress={() =>
-                  router.push({
-                    pathname: '/hire/application/[salonId]/[id]',
-                    params: { salonId, id: applicant.id },
-                  })
-                }
-              />
-            </View>
-          ))
+          <Card style={styles.list}>
+            {applicants.items.map((applicant, i) => (
+              <Fragment key={applicant.id}>
+                {i > 0 ? <RowDivider /> : null}
+                <ApplicantRow
+                  applicant={applicant}
+                  showSalon={false}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/hire/application/[salonId]/[id]',
+                      params: { salonId, id: applicant.id },
+                    })
+                  }
+                />
+              </Fragment>
+            ))}
+          </Card>
         )}
       </View>
     </Screen>
@@ -173,4 +176,6 @@ const styles = StyleSheet.create({
   toggle: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   section: { gap: Spacing.two },
+  // Rows run edge to edge; each row has its own padding.
+  list: { padding: 0, gap: 0, overflow: 'hidden' },
 });

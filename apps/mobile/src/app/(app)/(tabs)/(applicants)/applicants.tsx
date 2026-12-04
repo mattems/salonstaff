@@ -1,15 +1,17 @@
 import type { SalonApplicationStatus } from '@salonstaff/shared';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Fragment, useState } from 'react';
+import { ScrollView, StyleSheet } from 'react-native';
 
+import { Card } from '@/components/card';
 import { Chip } from '@/components/chip';
-import { ApplicantRow, SalonChips, Separator } from '@/components/salon';
+import { ApplicantRow, SalonChips } from '@/components/salon';
+import { Screen } from '@/components/screen';
 import { EmptyView, ErrorView, LoadingView } from '@/components/state-views';
+import { RowDivider } from '@/components/swipe-row';
 import { Text } from '@/components/text';
 import { Spacing } from '@/constants/theme';
 import { useRequest } from '@/hooks/use-request';
-import { useTheme } from '@/hooks/use-theme';
 import { api } from '@/lib/api';
 import { useMode } from '@/lib/mode';
 
@@ -28,7 +30,6 @@ const STATUSES: { value: SalonApplicationStatus | undefined; label: string }[] =
  * become viewed, as on the website.
  */
 export default function ApplicantsScreen() {
-  const theme = useTheme();
   const router = useRouter();
   const { salons } = useMode();
   const [salonId, setSalonId] = useState<string>();
@@ -41,66 +42,66 @@ export default function ApplicantsScreen() {
   if (loading && !data) return <LoadingView />;
   if (error && !data) return <ErrorView message={error} onRetry={reload} />;
 
+  const items = data?.items ?? [];
   const count = (value: SalonApplicationStatus | undefined) =>
     value ? (data?.counts[value] ?? 0) : (data?.total ?? 0);
 
   return (
-    <FlatList
-      data={data?.items ?? []}
-      keyExtractor={(item) => item.id}
-      contentContainerStyle={styles.list}
-      contentInsetAdjustmentBehavior="automatic"
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.brand} colors={[theme.brand]} />
-      }
-      ListHeaderComponent={
-        <View>
-          <SalonChips salons={salons} value={salonId} onChange={setSalonId} />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-            {STATUSES.map((s) => (
-              <Chip
-                key={s.label}
-                label={`${s.label} ${count(s.value)}`}
-                selected={status === s.value}
-                onPress={() => setStatus(s.value)}
+    <Screen refreshing={refreshing} onRefresh={refresh}>
+      <SalonChips salons={salons} value={salonId} onChange={setSalonId} />
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.filterBar}
+        contentContainerStyle={styles.chips}>
+        {STATUSES.map((s) => (
+          <Chip
+            key={s.label}
+            label={`${s.label} ${count(s.value)}`}
+            selected={status === s.value}
+            onPress={() => setStatus(s.value)}
+          />
+        ))}
+      </ScrollView>
+      {items.length ? (
+        <Card style={styles.list}>
+          {items.map((item, i) => (
+            <Fragment key={item.id}>
+              {i > 0 ? <RowDivider /> : null}
+              <ApplicantRow
+                applicant={item}
+                showSalon={salons.length > 1 && !salonId}
+                onPress={() =>
+                  router.push({
+                    pathname: '/hire/application/[salonId]/[id]',
+                    params: { salonId: item.salon.id, id: item.id },
+                  })
+                }
               />
-            ))}
-          </ScrollView>
-        </View>
-      }
-      ItemSeparatorComponent={Separator}
-      renderItem={({ item }) => (
-        <ApplicantRow
-          applicant={item}
-          showSalon={salons.length > 1 && !salonId}
-          onPress={() =>
-            router.push({
-              pathname: '/hire/application/[salonId]/[id]',
-              params: { salonId: item.salon.id, id: item.id },
-            })
-          }
-        />
-      )}
-      ListEmptyComponent={
+            </Fragment>
+          ))}
+        </Card>
+      ) : (
         <EmptyView
           icon="people"
           title={status ? 'Nobody here' : 'No applicants yet'}
           body={status ? undefined : 'When someone applies for one of your jobs, they show up here.'}
         />
-      }
-      ListFooterComponent={
-        data?.truncated ? (
-          <Text variant="caption" color="textMuted" style={styles.more}>
-            Showing the first {data.items.length}. Choose a salon or status to see the rest.
-          </Text>
-        ) : undefined
-      }
-    />
+      )}
+      {data?.truncated ? (
+        <Text variant="caption" color="textMuted" style={styles.more}>
+          Showing the first {items.length}. Choose a salon or status to see the rest.
+        </Text>
+      ) : null}
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  list: { padding: Spacing.four, paddingBottom: Spacing.seven, flexGrow: 1 },
-  chips: { gap: Spacing.two, paddingBottom: Spacing.two },
-  more: { marginTop: Spacing.three, textAlign: 'center' },
+  // The chips scroll to the screen's edges.
+  filterBar: { marginHorizontal: -Spacing.four },
+  chips: { gap: Spacing.two, paddingHorizontal: Spacing.four },
+  // Rows run edge to edge; each row has its own padding.
+  list: { padding: 0, gap: 0, overflow: 'hidden' },
+  more: { textAlign: 'center' },
 });

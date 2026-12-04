@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-04_
+_Last updated: 2026-12-05_
 
 ## Where things stand
 
@@ -443,6 +443,25 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   The app shows the salon's cover across the top of a job and the Apply screen, and has a salon
   page (cover, links, about, jobs). Salons have a TikTok handle beside Instagram (details form,
   salon page, JSON-LD, admin). Migration 0024. 2 API tests.
+- App audit (2026-12-05): every screen checked on an iPhone simulator and a Pixel emulator, light
+  and dark, both sides, and polished to one look. The salon side's lists (Jobs, Applicants, Messages,
+  a job's applicants) are cards with row dividers like the job seeker's; job cards show the salon's
+  logo or its initials, and leave the salon line off on the salon's own page; the Jobs tab's filter
+  chips scroll with the list, which stays mounted while it loads; Applications has a Withdrawn
+  filter and "Active" leaves withdrawn out; an application with no messages says so. Android: the
+  keyboard no longer covers forms or the chat composer (React Native 0.88 draws edge to edge, so
+  `adjustResize` does nothing; `KeyboardAvoidingView` now pads on both platforms, offset by the
+  header's height under a stack header: `hooks/use-keyboard-offset.ts`); the date picker's dialog
+  mounts only while open (it used to stick); alert buttons are brand pink (`plugins/android-theme.js`,
+  needs a native rebuild); the tab bar's photo no longer fades in dim. Locally a third sign-in
+  button, "New job seeker (setup)", starts a fresh account at the setup flow. A quick API efficiency
+  pass: a salon's conversation thread loads its messages and catch-ups together; a job seeker's
+  thread derives "the salon has written" from the messages it loaded (one query fewer); the
+  applicants route no longer reads the job twice; `notify` reads a person's notification settings
+  once per message instead of once for push and once for email; the check purge is one UPDATE; the
+  app de-duplicates concurrent `/v1/me` refreshes. Looked at and left (not done): caching site
+  settings, `count(*) over()` for `/v1/jobs`, the shared-profile route's per-row reads, the app's
+  15 s `/v1/me` poll.
 
 ### Launch
 - Terms of use (`/terms`) and privacy policy (`/privacy`), finished 2026-12-03 without a lawyer's
@@ -507,9 +526,10 @@ deploy, testing on a phone, growth).
 - Not yet tried in a browser: the Team page, invite page and employer account page (API tests cover the
   flows). The salon area's Overview, Jobs, Post a job, Applicants and Messages were tried locally with two
   salons, on desktop and phone widths.
-- The app's salon side was tried in the simulator (lists, a job, an application, the conversation, switching
-  sides, signing out and in). Not yet tried there: changing a status, sending a message, showing a number,
-  closing or relisting a job, or opening one from a push.
+- The app's salon side was tried on the iPhone simulator and the Android emulator (lists, a job, an
+  application, the conversation with the keyboard up, switching sides, signing out and in). Not yet
+  tried there: changing a status, sending a message, showing a number, closing or relisting a job, or
+  opening one from a push.
 - Not yet tried for real: connecting Google/Apple from the account page (needs keys; the API side is
   Better Auth's `link-social`).
 - Not yet tried for real: Google/Apple sign-in, Twilio SMS, Stripe, Vericheck, ABR lookup (all need keys),

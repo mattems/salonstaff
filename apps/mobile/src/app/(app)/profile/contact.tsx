@@ -78,6 +78,9 @@ function ContactScreen() {
           onChange={(phone) => change({ ...on, phone })}
         />
       </Card>
+      <Text variant="caption" color="textMuted">
+        At least one stays on. Salons never see your email or address.
+      </Text>
       <ErrorBanner message={problem} />
       {hasMobile ? null : (
         <Button

@@ -41,10 +41,16 @@ export function SetupScreen({
   const index = steps.indexOf(step);
   const [keyboardUp, setKeyboardUp] = useState(false);
 
-  // With the keyboard up, the home indicator's gap is under it: no need for it twice.
+  // With the keyboard up, the home indicator's gap is under it: no need for it twice. (Android
+  // has no "will" events.)
   useEffect(() => {
-    const show = Keyboard.addListener('keyboardWillShow', () => setKeyboardUp(true));
-    const hide = Keyboard.addListener('keyboardWillHide', () => setKeyboardUp(false));
+    const ios = Platform.OS === 'ios';
+    const show = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', () =>
+      setKeyboardUp(true),
+    );
+    const hide = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () =>
+      setKeyboardUp(false),
+    );
     return () => {
       show.remove();
       hide.remove();
@@ -52,9 +58,10 @@ export function SetupScreen({
   }, []);
 
   return (
+    // Edge to edge on Android, the window doesn't shrink for the keyboard: pad on both platforms.
     <KeyboardAvoidingView
       style={[styles.flex, { backgroundColor: theme.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      behavior="padding">
       <View style={[styles.top, { paddingTop: insets.top + Spacing.two }]}>
         {index > 0 ? (
           <Pressable

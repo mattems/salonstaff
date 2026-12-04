@@ -75,7 +75,7 @@ export default function SalonScreen() {
         <View style={styles.section}>
           <Text variant="heading">{jobs.length ? `Jobs (${jobs.length})` : 'Jobs'}</Text>
           {jobs.length ? (
-            jobs.map((job) => <JobCard key={job.id} job={job} />)
+            jobs.map((job) => <JobCard key={job.id} job={job} showSalon={false} />)
           ) : (
             <Text variant="small" color="textSecondary">
               No jobs open right now.

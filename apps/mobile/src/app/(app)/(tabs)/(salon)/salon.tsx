@@ -148,8 +148,7 @@ export default function SalonAccountScreen() {
 }
 
 const styles = StyleSheet.create({
-  // Room below the last row to scroll it clear of the floating tab bar.
-  content: { padding: Spacing.four, gap: Spacing.four, paddingBottom: 120 },
+  content: { padding: Spacing.four, gap: Spacing.four, paddingBottom: Spacing.seven },
   header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   headerText: { gap: 2 },
   flex: { flex: 1 },

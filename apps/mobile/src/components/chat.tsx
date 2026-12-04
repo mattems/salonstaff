@@ -6,7 +6,6 @@ import {
   KeyboardAvoidingView,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -22,6 +21,7 @@ import { ProfilePhoto } from '@/components/profile-photo';
 import { Text } from '@/components/text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useLiveConversation } from '@/hooks/use-live-conversation';
+import { useKeyboardOffset } from '@/hooks/use-keyboard-offset';
 import { useTheme } from '@/hooks/use-theme';
 import { errorMessage, type Message } from '@/lib/api';
 import { splitName, timeAgo } from '@/lib/format';
@@ -72,6 +72,7 @@ export function Chat({
   after?: { nodes: Record<string, ReactNode>; key: string; scrollKey: string | null };
 }) {
   const theme = useTheme();
+  const keyboardOffset = useKeyboardOffset();
   const insets = useSafeAreaInsets();
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
@@ -132,8 +133,8 @@ export function Chat({
   return (
     <KeyboardAvoidingView
       style={[styles.flex, { backgroundColor: theme.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}>
+      behavior="padding"
+      keyboardVerticalOffset={keyboardOffset}>
       {messages.length ? (
         <View style={styles.flex}>
           {/* Inverted, so the newest message stays at the bottom, above the keyboard too. */}
