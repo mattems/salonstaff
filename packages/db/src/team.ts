@@ -9,7 +9,14 @@ import { type Actor, type Executor, recordAudit } from "./audit";
 import { codeLimits } from "./code-limits";
 import type { Db } from "./index";
 import { type Contact, makeEmployer } from "./salon";
-import { type SalonRole, salonInvites, salonMembers, salons, users } from "./schema";
+import {
+  type SalonRole,
+  salonInvites,
+  salonMembers,
+  salons,
+  seekerProfiles,
+  users,
+} from "./schema";
 import type { Salon } from "./visibility";
 
 export type { SalonRole };
@@ -26,6 +33,8 @@ export interface TeamMember {
   phoneNumber: string | null;
   role: SalonRole;
   joinedAt: Date;
+  /** Their picture: their job seeker profile's photo if they have a profile, else the account's (D-31). */
+  photoKey: string | null;
 }
 
 /** Makes someone a member (or changes their role), recording it. */
@@ -188,7 +197,7 @@ export function salonTeam(db: Db, salonId: string) {
   return {
     /** Owners first, then by when they joined. */
     async members(): Promise<TeamMember[]> {
-      return db
+      const rows = await db
         .select({
           userId: salonMembers.userId,
           name: users.name,
@@ -196,11 +205,19 @@ export function salonTeam(db: Db, salonId: string) {
           phoneNumber: users.phoneNumber,
           role: salonMembers.role,
           joinedAt: salonMembers.createdAt,
+          accountPhotoKey: users.photoKey,
+          profileUserId: seekerProfiles.userId,
+          profilePhotoKey: seekerProfiles.photoKey,
         })
         .from(salonMembers)
         .innerJoin(users, eq(users.id, salonMembers.userId))
+        .leftJoin(seekerProfiles, eq(seekerProfiles.userId, salonMembers.userId))
         .where(eq(salonMembers.salonId, salonId))
         .orderBy(sql`${salonMembers.role} = 'owner' desc`, asc(salonMembers.createdAt));
+      return rows.map(({ accountPhotoKey, profileUserId, profilePhotoKey, ...member }) => ({
+        ...member,
+        photoKey: profileUserId ? profilePhotoKey : accountPhotoKey,
+      }));
     },
 
     /** Invites not yet accepted or expired, newest first. */

@@ -11,6 +11,7 @@ import {
   conversations,
   jobs,
   salonMembers,
+  seekerProfiles,
   users,
 } from "./schema";
 
@@ -19,6 +20,11 @@ export type Side = "salon" | "seeker";
 export type ConversationMessage = typeof conversationMessages.$inferSelect & {
   /** Who wrote it, as the other side sees them: a first name. Null once their account is gone. */
   senderName: string | null;
+  /**
+   * The writer's picture (D-31): a job seeker's profile photo, or a team member's account picture.
+   * Null when they haven't one, or once their account is gone.
+   */
+  senderPhotoKey: string | null;
   /** The job of the application it's about, if any. */
   aboutJob: string | null;
 };
@@ -79,19 +85,39 @@ export async function conversationFor(
   return row.id;
 }
 
+/** What a message is read with: select these, joined with `withMessageDetails`. */
+export const messageColumns = {
+  message: conversationMessages,
+  name: users.name,
+  accountPhotoKey: users.photoKey,
+  profileUserId: seekerProfiles.userId,
+  profilePhotoKey: seekerProfiles.photoKey,
+  job: jobs.title,
+};
+
+/** The writer, their profile (for the picture) and the job a message is about. */
+export const messageJoins = {
+  users: eq(users.id, conversationMessages.senderId),
+  seekerProfiles: eq(seekerProfiles.userId, conversationMessages.senderId),
+  applications: eq(applications.id, conversationMessages.applicationId),
+  jobs: eq(jobs.id, applications.jobId),
+};
+
 const messageQuery = (tx: Executor) =>
   tx
-    .select({ message: conversationMessages, name: users.name, job: jobs.title })
+    .select(messageColumns)
     .from(conversationMessages)
-    .leftJoin(users, eq(users.id, conversationMessages.senderId))
-    .leftJoin(applications, eq(applications.id, conversationMessages.applicationId))
-    .leftJoin(jobs, eq(jobs.id, applications.jobId));
+    .leftJoin(users, messageJoins.users)
+    .leftJoin(seekerProfiles, messageJoins.seekerProfiles)
+    .leftJoin(applications, messageJoins.applications)
+    .leftJoin(jobs, messageJoins.jobs);
 
 type MessageRow = Awaited<ReturnType<ReturnType<typeof messageQuery>["where"]>>[number];
 
 export const toMessage = (r: MessageRow): ConversationMessage => ({
   ...r.message,
   senderName: firstName(r.name),
+  senderPhotoKey: r.profileUserId ? r.profilePhotoKey : r.accountPhotoKey,
   aboutJob: r.job,
 });
 

@@ -116,6 +116,11 @@ export const users = pgTable("users", {
   email: text("email").notNull().unique(),
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
+  /**
+   * The picture of someone without a job seeker profile (a salon's team), in the public media
+   * bucket. A job seeker's picture is their profile's `photo_key` instead, as their name is (D-31).
+   */
+  photoKey: text("photo_key"),
   /** E.164, e.g. +61412345678. Kept by the phone-number sign-in plugin. */
   phoneNumber: text("phone_number").unique(),
   phoneNumberVerified: boolean("phone_number_verified").notNull().default(false),

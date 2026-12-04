@@ -486,8 +486,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Set your profile photo
-         * @description A JPG, PNG, WebP or HEIC image of 8MB or less, as the `file` field of a multipart form. Replaces (and deletes) any earlier photo.
+         * Set your picture
+         * @description A JPG, PNG, WebP or HEIC image of 8MB or less, as the `file` field of a multipart form. Replaces (and deletes) any earlier one. A job seeker's picture is their profile's photo, so they make a profile first; a salon's team member without a profile sets their account's picture (D-31).
          */
         post: {
             parameters: {
@@ -573,7 +573,10 @@ export interface paths {
                 };
             };
         };
-        /** Remove your profile photo */
+        /**
+         * Remove your picture
+         * @description Removes (and deletes) your picture (see POST /v1/me/photo).
+         */
         delete: {
             parameters: {
                 query?: never;
@@ -634,7 +637,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Your profile photo's file
+         * Your picture's file
          * @description The picture itself, from this address rather than the media CDN, so the website can draw it into a post image to share (D-13).
          */
         get: {
@@ -5302,6 +5305,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/employer/salons/{salonId}/candidates/{userId}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Catch up on a conversation with AI
+         * @description Claude reads your conversation with this person and says where things stand: what's agreed, what's still open and the next step. Only you see it, and nothing is saved; it doesn't mark their messages read. Needs at least 2 messages. 20 a day per person. Only the conversation goes to Anthropic: the salon's name, first names, the jobs it's about and the messages, never anyone's last name or verification details.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    salonId: string;
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The catch-up */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConversationSummary"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Not enough to catch up on yet */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Today's catch-ups are used up */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description The writer didn't answer */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Not set up on this server */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/conversations": {
         parameters: {
             query?: never;
@@ -7905,6 +8004,8 @@ export interface components {
             phoneNumber: string | null;
             /** @enum {string} */
             role: "seeker" | "employer";
+            /** @description Your picture (D-31): your job seeker profile's photo if you have a profile, otherwise your account's. Null: show your initials. Set it with POST /v1/me/photo. */
+            photoUrl: string | null;
             /**
              * Format: date-time
              * @example 2026-11-25T03:00:00.000Z
@@ -8847,6 +8948,8 @@ export interface components {
             /** @example usr_01k6q2x8h4f7tbn3m9vz5cdr0e */
             candidateId: string;
             name: string;
+            /** @description Their profile photo, or null: show their initials (D-31). */
+            photoUrl: string | null;
             lastMessage: components["schemas"]["Message"] | null;
             /**
              * Format: date-time
@@ -8871,6 +8974,8 @@ export interface components {
             kind: "text" | "number_viewed";
             /** @description The writer's first name; null once their account is gone. */
             senderName: string | null;
+            /** @description The writer's picture (D-31): a job seeker's profile photo, or a team member's own. Null: show their initials. */
+            senderPhotoUrl: string | null;
             body: string;
             /** @description The application it's about, if any. */
             about: {
@@ -8887,6 +8992,8 @@ export interface components {
             /** @example usr_01k6q2x8h4f7tbn3m9vz5cdr0e */
             candidateId: string;
             name: string;
+            /** @description Their profile photo, or null: show their initials (D-31). */
+            photoUrl: string | null;
             /** @description Their applications to your salon, newest first. */
             applications: components["schemas"]["ConversationApplication"][];
             messages: components["schemas"]["Message"][];
@@ -8907,6 +9014,27 @@ export interface components {
              * @example 2026-11-25T03:00:00.000Z
              */
             createdAt: string;
+        };
+        ConversationSummary: {
+            /**
+             * @description Where things stand, in a sentence or two.
+             * @example Jess is keen on the senior colourist role and is coming in for a trial.
+             */
+            summary: string;
+            /**
+             * @description Up to 5 short points: what's agreed, what's still open, who's waiting on whom, the next step.
+             * @example [
+             *       "Trial agreed for Saturday at 10am.",
+             *       "Jess asked about weekend hours: not answered yet."
+             *     ]
+             */
+            points: string[];
+            /** @description How many messages it covers. */
+            messagesSummarised: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description How many more you can have written in the next 24 hours. */
+            remainingToday: number;
         };
         MyConversations: {
             items: components["schemas"]["MyConversation"][];
@@ -8981,6 +9109,8 @@ export interface components {
             userId: string;
             name: string;
             email: string | null;
+            /** @description Their picture (D-31), or null: show their initials. */
+            photoUrl: string | null;
             role: components["schemas"]["SalonRole"];
             /**
              * Format: date-time

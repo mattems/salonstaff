@@ -3399,6 +3399,8 @@ export interface components {
       phoneNumber: string | null;
       /** @enum {string} */
       role: "seeker" | "employer";
+      /** @description Your picture (D-31): your job seeker profile's photo if you have a profile, otherwise your account's. Null: show your initials. Set it with POST /v1/me/photo. */
+      photoUrl: string | null;
       /**
        * Format: date-time
        * @example 2026-11-25T03:00:00.000Z
@@ -4567,6 +4569,8 @@ export interface components {
       /** @example usr_01k6q2x8h4f7tbn3m9vz5cdr0e */
       candidateId: string;
       name: string;
+      /** @description Their profile photo, or null: show their initials (D-31). */
+      photoUrl: string | null;
       lastMessage: components["schemas"]["Message"] | null;
       /**
        * Format: date-time
@@ -4591,6 +4595,8 @@ export interface components {
       kind: "text" | "number_viewed";
       /** @description The writer's first name; null once their account is gone. */
       senderName: string | null;
+      /** @description The writer's picture (D-31): a job seeker's profile photo, or a team member's own. Null: show their initials. */
+      senderPhotoUrl: string | null;
       body: string;
       /** @description The application it's about, if any. */
       about: {
@@ -4607,6 +4613,8 @@ export interface components {
       /** @example usr_01k6q2x8h4f7tbn3m9vz5cdr0e */
       candidateId: string;
       name: string;
+      /** @description Their profile photo, or null: show their initials (D-31). */
+      photoUrl: string | null;
       /** @description Their applications to your salon, newest first. */
       applications: components["schemas"]["ConversationApplication"][];
       messages: components["schemas"]["Message"][];
@@ -4634,6 +4642,27 @@ export interface components {
        * @example 2026-11-25T03:00:00.000Z
        */
       createdAt: string;
+    };
+    ConversationSummary: {
+      /**
+       * @description Where things stand, in a sentence or two.
+       * @example Jess is keen on the senior colourist role and is coming in for a trial.
+       */
+      summary: string;
+      /**
+       * @description Up to 5 short points: what's agreed, what's still open, who's waiting on whom, the next step.
+       * @example [
+       *       "Trial agreed for Saturday at 10am.",
+       *       "Jess asked about weekend hours: not answered yet."
+       *     ]
+       */
+      points: string[];
+      /** @description How many messages it covers. */
+      messagesSummarised: number;
+      /** Format: date-time */
+      createdAt: string;
+      /** @description How many more you can have written in the next 24 hours. */
+      remainingToday: number;
     };
     MyConversations: {
       items: components["schemas"]["MyConversation"][];
@@ -4708,6 +4737,8 @@ export interface components {
       userId: string;
       name: string;
       email: string | null;
+      /** @description Their picture (D-31), or null: show their initials. */
+      photoUrl: string | null;
       role: components["schemas"]["SalonRole"];
       /**
        * Format: date-time

@@ -27,6 +27,7 @@ import {
   useAction,
 } from "@/components/form";
 import { PageHeader } from "@/components/page";
+import { PersonAvatar } from "@/components/person-avatar";
 import { api, errorMessage, type Schemas, unwrap } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { privatePage } from "@/lib/seo";
@@ -167,7 +168,10 @@ function MemberRow({ member, canManage }: { member: Schemas["TeamMember"]; canMa
   return (
     <TableRow>
       <TableCell className="font-medium">
-        {member.name || "–"} {member.you && <Badge variant="secondary">You</Badge>}
+        <span className="flex items-center gap-2">
+          <PersonAvatar name={member.name} photoUrl={member.photoUrl} />
+          {member.name || "–"} {member.you && <Badge variant="secondary">You</Badge>}
+        </span>
       </TableCell>
       <TableCell>{member.email ?? "Mobile only"}</TableCell>
       <TableCell>{ROLE[member.role]}</TableCell>

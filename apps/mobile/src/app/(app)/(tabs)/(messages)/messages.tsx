@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 
+import { ProfilePhoto } from '@/components/profile-photo';
 import { SalonChips } from '@/components/salon';
 import { EmptyView, ErrorView, LoadingView } from '@/components/state-views';
 import { Text } from '@/components/text';
@@ -9,7 +10,7 @@ import { Spacing } from '@/constants/theme';
 import { useRequest } from '@/hooks/use-request';
 import { useTheme } from '@/hooks/use-theme';
 import { api, type SalonConversation } from '@/lib/api';
-import { timeAgo } from '@/lib/format';
+import { splitName, timeAgo } from '@/lib/format';
 import { useMode } from '@/lib/mode';
 
 /** Every salon's conversations with job seekers (D-19, D-20), latest first. */
@@ -96,6 +97,7 @@ function Row({
       accessibilityLabel={`${name}${showSalon ? `, ${item.salon.name}` : ''}${unread ? ', unread' : ''}`}
       style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}>
       <View style={[styles.dot, { backgroundColor: unread ? theme.brand : 'transparent' }]} />
+      <ProfilePhoto photoUrl={item.photoUrl} {...splitName(item.name)} size={40} />
       <View style={styles.flex}>
         <View style={styles.titleRow}>
           <Text variant={unread ? 'bodyStrong' : 'body'} numberOfLines={1} style={styles.flex}>

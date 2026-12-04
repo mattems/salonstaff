@@ -58,7 +58,7 @@ teamRoutes.openapi(
     const [members, pending] = await Promise.all([team.members(), team.invites()]);
     return c.json(
       {
-        members: members.map((m) => teamMemberJson(m, session.user.id)),
+        members: members.map((m) => teamMemberJson(c.env, m, session.user.id)),
         invites: pending.map(teamInviteJson),
       },
       200,
@@ -187,7 +187,7 @@ teamRoutes.openapi(
     const [members, pending] = await Promise.all([team.members(), team.invites()]);
     return c.json(
       {
-        members: members.map((m) => teamMemberJson(m, session.user.id)),
+        members: members.map((m) => teamMemberJson(c.env, m, session.user.id)),
         invites: pending.map(teamInviteJson),
       },
       200,

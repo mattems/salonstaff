@@ -65,7 +65,7 @@ function Privacy() {
   );
   return (
     <Page width="narrow">
-      <PageHeader title="Privacy policy" description="Last updated 3 December 2026." />
+      <PageHeader title="Privacy policy" description="Last updated 4 December 2026." />
       <div className="space-y-8 leading-relaxed">
         <p>
           {BRAND.name} (salonstaff.com.au and the {BRAND.name} app for iPhone and Android) is run by
@@ -99,7 +99,9 @@ function Privacy() {
             may give a private relay address instead). We send codes to your email or mobile to
             prove they're yours; we don't use passwords. To apply for jobs you need a verified
             Australian or New Zealand mobile, which helps keep out fake and overseas applications.
-            Salons see your mobile only if your contact settings allow.
+            Salons see your mobile only if your contact settings allow. If you're on a salon's team,
+            you can add a photo: your salons' teams see it next to your name, and job seekers see it
+            by the messages you write to them.
           </p>
           <p>
             <strong>Your profile</strong> (if you're looking for work): your name, photo, suburb,
@@ -185,6 +187,14 @@ function Privacy() {
             and Anthropic doesn't use it to train its models. Nothing is sent unless you press the
             button.
           </p>
+          <p>
+            Someone on a salon's team can press "Catch me up" on a conversation between their salon
+            and a job seeker. We then send that conversation to Anthropic, whose Claude model sums
+            it up for them: the salon's name, the first names of the people writing, the jobs it's
+            about, and the messages. Never anyone's last name, profile, contact details on file or
+            checks. Only the person who pressed it sees the summary; we don't keep it, and Anthropic
+            doesn't use it to train its models.
+          </p>
         </Section>
 
         <Section id="reports" title="Reports and blocks">
@@ -257,7 +267,8 @@ function Privacy() {
               Android), which carry the notice's text to your phone.
             </li>
             <li>
-              <strong>Anthropic</strong> writes drafts when you press "Write with AI" (above).
+              <strong>Anthropic</strong> writes drafts when you press "Write with AI", and catch-ups
+              when a salon presses "Catch me up" (above).
             </li>
             <li>
               <strong>Stripe</strong> takes salons' payments.

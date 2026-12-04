@@ -799,6 +799,7 @@ export function backOffice(db: Db) {
           return {
             media: [
               profile?.key,
+              user.photoKey,
               ...portfolio.map((p) => p.key),
               ...made.flatMap((s) => [s.logoKey, s.heroKey]),
             ].filter((key): key is string => Boolean(key)),

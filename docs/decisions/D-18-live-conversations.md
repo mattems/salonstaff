@@ -18,6 +18,10 @@
 - **No double notice:** someone with the conversation open isn't also sent the push and email for a
   message. Views close their socket when the tab is hidden or the app goes to the background, so
   "open" means "looking at it"; they reconnect (and read the conversation again) when it's back.
+- **A tone instead** (2026-12-04): a message from the other side, arriving in an open view, plays a
+  soft electronic pop (0.4 s, well below full volume; Matt's own sound, the same file in
+  `apps/web/src/assets/message.wav` and `apps/mobile/assets/sounds/message.wav`). Only written messages, not "looked at your number". The browser may refuse it until you've
+  clicked on the page; the app plays it alongside other audio and not when the phone is on silent.
 - **One client for both:** `openLive` in `packages/shared` (reconnect with backoff, keep-alive,
   typing throttle) is used by the website and the app.
 

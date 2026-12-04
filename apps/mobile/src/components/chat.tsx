@@ -1,5 +1,5 @@
 import { withMessage } from '@salonstaff/shared';
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   FlatList,
@@ -18,12 +18,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
 import { Icon } from '@/components/icon';
+import { ProfilePhoto } from '@/components/profile-photo';
 import { Text } from '@/components/text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useLiveConversation } from '@/hooks/use-live-conversation';
 import { useTheme } from '@/hooks/use-theme';
 import { errorMessage, type Message } from '@/lib/api';
-import { timeAgo } from '@/lib/format';
+import { splitName, timeAgo } from '@/lib/format';
+import { loadMessageTone, playMessageTone } from '@/lib/message-tone';
 
 /**
  * A conversation between a salon and a job seeker (D-19), from either side (`me`): live while on
@@ -43,6 +45,7 @@ export function Chat({
   emptyText,
   send,
   header,
+  after,
 }: {
   /** Whose side this is: the job seeker's (their inbox) or the salon's. */
   me?: 'seeker' | 'salon';
@@ -62,6 +65,11 @@ export function Chat({
   send: (body: string) => Promise<Message>;
   /** Above the messages, e.g. the job; it scrolls away with them. */
   header?: ReactNode;
+  /**
+   * Shown below one message (`id`), like the salon's AI catch-up below the newest message when it
+   * was asked for. A new `key` scrolls to the bottom, to show it.
+   */
+  after?: { id: string; key: string; node: ReactNode } | null;
 }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -72,13 +80,21 @@ export function Chat({
   // bottom. Anything the salon sends after it waits below, behind the "new messages" button.
   const [readTo, setReadTo] = useState<string | null>(null);
   const them = me === 'seeker' ? 'salon' : 'seeker';
+  useEffect(() => {
+    if (after?.key) list.current?.scrollToOffset({ offset: 0, animated: true });
+  }, [after?.key]);
   const { typing, live } = useLiveConversation(livePath, me, {
     onMessage(message) {
       setMessages((prev) => withMessage(prev, message));
-      if (message.from === them) onTheirs();
+      if (message.from !== them) return;
+      if (message.kind === 'text') playMessageTone();
+      onTheirs();
     },
     onReconnect: onTheirs,
   });
+  useEffect(() => {
+    if (livePath) loadMessageTone();
+  }, [livePath]);
 
   async function submit() {
     const body = draft.trim();
@@ -135,13 +151,17 @@ export function Chat({
               minIndexForVisible: 0,
               autoscrollToTopThreshold: AT_BOTTOM_WITHIN,
             }}
+            extraData={after?.key}
             renderItem={({ item, index }) => (
-              <Item
-                me={me}
-                message={item}
-                before={newestFirst.slice(index + 1).find((m) => m.kind === 'text')}
-                previous={newestFirst[index + 1]}
-              />
+              <>
+                <Item
+                  me={me}
+                  message={item}
+                  before={newestFirst.slice(index + 1).find((m) => m.kind === 'text')}
+                  previous={newestFirst[index + 1]}
+                />
+                {after?.id === item.id ? after.node : null}
+              </>
             )}
             // Inverted, so the footer sits above the oldest message.
             ListFooterComponent={header ? <>{header}</> : undefined}
@@ -281,6 +301,9 @@ function startsGroup(message: Message, previous: Message | undefined) {
   );
 }
 
+/** The writers' pictures by their messages. */
+const AVATAR = 28;
+
 function Bubble({
   me,
   message,
@@ -293,26 +316,38 @@ function Bubble({
   const theme = useTheme();
   const mine = message.from === me;
   return (
-    <View style={[styles.bubbleRow, mine ? styles.right : styles.left]}>
+    <View style={[styles.messageRow, mine ? styles.mineRow : styles.left]}>
+      {/* The writer's picture (D-31) by the first of a run; the same room by the rest. */}
       {showSender ? (
-        <Text variant="caption" color="textMuted" style={mine ? styles.rightText : undefined}>
-          {mine && me === 'seeker'
-            ? 'You'
-            : (message.senderName ?? (me === 'seeker' ? 'The salon' : 'Them'))}{' '}
-          · {timeAgo(message.createdAt)}
-        </Text>
-      ) : null}
-      <View
-        style={[
-          styles.bubble,
-          {
-            backgroundColor: mine ? theme.brand : theme.surface,
-            borderColor: mine ? theme.brand : theme.border,
-          },
-        ]}>
-        <Text style={{ color: mine ? theme.onBrand : theme.text }} selectable>
-          {message.body}
-        </Text>
+        <ProfilePhoto
+          photoUrl={message.senderPhotoUrl}
+          {...splitName(message.senderName ?? '')}
+          size={AVATAR}
+        />
+      ) : (
+        <View style={styles.avatarSpace} />
+      )}
+      <View style={styles.bubbleRow}>
+        {showSender ? (
+          <Text variant="caption" color="textMuted" style={mine ? styles.rightText : undefined}>
+            {mine && me === 'seeker'
+              ? 'You'
+              : (message.senderName ?? (me === 'seeker' ? 'The salon' : 'Them'))}{' '}
+            · {timeAgo(message.createdAt)}
+          </Text>
+        ) : null}
+        <View
+          style={[
+            styles.bubble,
+            {
+              backgroundColor: mine ? theme.brand : theme.surface,
+              borderColor: mine ? theme.brand : theme.border,
+            },
+          ]}>
+          <Text style={{ color: mine ? theme.onBrand : theme.text }} selectable>
+            {message.body}
+          </Text>
+        </View>
       </View>
     </View>
   );
@@ -359,9 +394,16 @@ const styles = StyleSheet.create({
   emptyHeader: { paddingHorizontal: Spacing.four, paddingTop: Spacing.four },
   emptyWrap: { justifyContent: 'center', padding: Spacing.five },
   empty: { textAlign: 'center' },
-  bubbleRow: { maxWidth: '85%', gap: Spacing.half },
+  messageRow: {
+    maxWidth: '85%',
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.two,
+  },
+  mineRow: { alignSelf: 'flex-end', flexDirection: 'row-reverse' },
+  avatarSpace: { width: AVATAR },
+  bubbleRow: { flexShrink: 1, gap: Spacing.half },
   left: { alignSelf: 'flex-start' },
-  right: { alignSelf: 'flex-end' },
   rightText: { textAlign: 'right' },
   bubble: {
     paddingHorizontal: Spacing.three,

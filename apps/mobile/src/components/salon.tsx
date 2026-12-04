@@ -11,6 +11,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Chip } from '@/components/chip';
 import { Pill, type Tone } from '@/components/pill';
+import { ProfilePhoto } from '@/components/profile-photo';
 import { Text } from '@/components/text';
 import { VerifiedTick } from '@/components/verified-tick';
 import { Spacing } from '@/constants/theme';
@@ -133,6 +134,12 @@ export function ApplicantRow({
           styles.dot,
           { backgroundColor: applicant.unreadMessages > 0 ? theme.brand : 'transparent' },
         ]}
+      />
+      <ProfilePhoto
+        photoUrl={person?.photoUrl}
+        firstName={person?.firstName}
+        lastName={person?.lastName}
+        size={40}
       />
       <View style={styles.flex}>
         <View style={styles.titleRow}>

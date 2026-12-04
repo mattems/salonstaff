@@ -153,6 +153,11 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
 - Live conversations (D-18): while a conversation is open on the website or in the app, new messages and
   "Jess is typing…" arrive at once over a WebSocket held by a Durable Object per salon and job seeker
   (`ConversationRoom`, `/v1/me/conversations/{id}/live`, `/v1/employer/salons/{salonId}/candidates/{userId}/live`). Whoever has it open isn't also pushed or emailed.
+  A message from the other side plays a soft tone instead (both sides, website and app; the same file in
+  `apps/web/src/assets/message.wav` and `apps/mobile/assets/sounds/message.wav`). The app's tone uses `expo-audio` (a new native module: needs a new dev build) and is quiet on silent.
+  A message while the app is open on another screen shows a quiet card at the top (`MessageNotice`, a light
+  tap, no sound) instead of the phone's banner (D-15). Without message pushes (off, not allowed,
+  or locally) the 15-second inbox check brings the same card when the unread count goes up.
   `bun run phone` / `ios:device` forward the socket too (restart them to pick that up). On the website the
   conversation is shadcn's chat parts (`message`, `bubble`, `message-scroller` in packages/ui): a fixed-height
   window that keeps to the newest message, with a jump-down button when reading further up. The
@@ -173,7 +178,9 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
     conversations carry `salon {id, name}`. `GET /v1/employer/salons` has each salon's `unreadMessages`.
   - **Website:** the `/employer` area is a shadcn sidebar layout (`components/salon-shell.tsx`), without the
     site's header and footer. Hiring: Overview, Jobs, Applicants, Messages. Your salons: each with Overview,
-    Team, Billing and Salon details. Your account at the bottom.
+    Team, Billing and Salon details. Your account at the bottom. Messages has a filled badge with the
+    unread count across your salons, read again on each page and every 30 seconds while the tab shows.
+    With the sidebar collapsed to icons, a dot on the Messages icon instead (the tooltip gives the count).
   - **Posting a job:** "Post a job" (`/employer/jobs/new`) starts by choosing the salon.
   - **Old links:** `/employer/{salon}/applicants`, `/messages` and `/jobs/new` redirect to the new pages.
     The reply email now links to `/employer/messages?salon=…&with=…`.
@@ -374,7 +381,14 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   in their list; salons stop seeing it anywhere and lose the access applying gave, and the job's
   applicant contacts are told. Applying again while the job is open brings the same application back as new (dated then, counted in the day's applications, and the salon is told as for any application). Salons can't set `withdrawn`.
   Not yet tried in a browser or the app (API tests cover it).
-- The privacy page says what "Write with AI" sends to Anthropic (D-26).
+- The privacy page says what "Write with AI" sends to Anthropic (D-26), and what "Catch me up" sends (D-30).
+- AI catch-up of a conversation (D-30): "Catch me up" at the top of a salon's conversation on the
+  website, and the sparkles button in the app's header, once there are 2 written messages. Claude
+  Opus 5.5 sums up where things stand in a sentence and up to 5 points, shown in the thread below
+  the newest message as "Catch-up by AI", for the person who asked only (not saved, not sent to the
+  job seeker, doesn't mark anything read). `POST /v1/employer/salons/{salonId}/candidates/{userId}/summary`,
+  20 a day per person (audit `conversation.summarised`), 7 API tests. Tried on the website locally
+  against Claude; not yet in the app (needs the dev build with `expo-audio`).
 - Locally, `TWILIO_LOCAL_REDIRECT` (one number, yours) sends every real text, call and Twilio Verify
   code to that number instead of the one asked for, so claims on real listings and sign-ups with
   made-up numbers can be tried on a phone. Texts start "[Local test, for +61…]" and calls say who
@@ -396,6 +410,16 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   /admin/v1/users/{id}/sign-in-as` makes the session (audited `user.signed_in_as`; refused for a banned
   person); `POST /v1/dev/session` sets the website's cookie. Both 404 unless `ENVIRONMENT` is local, and
   the admin route also needs no Cloudflare Access in front; the button shows only where the staff picker does.
+- Pictures for everyone (D-31): a salon's team can add, replace and remove a photo (website: Your
+  account; app: the salon side's account tab, tap the photo or "Photo"). It's stored on the account
+  (`users.photo_key`, migration 0020); a job seeker's stays their profile's photo. Same routes for both
+  (`POST`/`DELETE /v1/me/photo`), `photoUrl` on `GET /v1/me` and on team members. The salon side now
+  shows pictures where it showed names: the website's account menu, Team page, Messages (list and
+  thread) and Applicants; the app's Messages, Applicants and conversation header. Each message carries
+  its writer's picture (`senderPhotoUrl`), shown in both sides' conversations (by every message on the
+  website, by the first of a run in the app), so job seekers see the team member who wrote. A job seeker's photo shows in a
+  salon's conversations only while the salon may see their profile. 5 API tests. Tried on the
+  website locally; not yet in the app.
 
 ### Launch
 - Terms of use (`/terms`) and privacy policy (`/privacy`), finished 2026-12-03 without a lawyer's
@@ -453,6 +477,8 @@ deploy, testing on a phone, growth).
 - Security audit (2026-11-27): 34 findings in docs/security-audit.md. Most are fixed (its "Where it stands" lists them; migrations 0012 and 0013); what's left needs Matt's decision, a setting in Stripe, Twilio or R2, or is listed there as not done.
 - Not yet tried for real: SMS to the old number after a mobile change (Twilio), and the share
   page's preview card on Facebook, LinkedIn or WhatsApp (needs a deploy).
+- Not yet heard: the message tone, in a browser or on a phone (the website build emits it; the app
+  needs a dev build with `expo-audio`). Not yet seen: the app's in-app message notice (needs a real push).
 - Not yet tried: a live conversation on a real iPhone through `bun run ios:device`'s forwarder, and a
   deployed one through the website's service binding (both tried locally in the browser and simulator).
 - Not yet tried in a browser: the Team page, invite page and employer account page (API tests cover the

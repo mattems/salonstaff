@@ -10,6 +10,7 @@ import { ContactActions } from "@/components/contact-actions";
 import { Conversation } from "@/components/conversation";
 import { ConversationList } from "@/components/conversation-list";
 import { EmptyState, PageHeader } from "@/components/page";
+import { PersonAvatar } from "@/components/person-avatar";
 import { api, type Schemas, unwrap } from "@/lib/api";
 import { applicationStatusLabel } from "@/lib/format";
 import { privatePage } from "@/lib/seo";
@@ -96,6 +97,7 @@ function Messages() {
               key: `${item.salon.id}/${item.candidateId}`,
               title: item.name || "Deleted account",
               subtitle: several ? item.salon.name : undefined,
+              picture: <PersonAvatar name={item.name} photoUrl={item.photoUrl} />,
               lastMessage: item.lastMessage,
               lastMessageAt: item.lastMessageAt,
               unread: item.unreadMessages,
@@ -180,8 +182,9 @@ function Thread({
           <Link
             to="/employer/$salonId/candidates/$id"
             params={{ salonId, id: thread.candidateId }}
-            className="block font-semibold text-lg hover:underline"
+            className="flex items-center gap-2 font-semibold text-lg hover:underline"
           >
+            <PersonAvatar name={thread.name} photoUrl={thread.photoUrl} className="size-10" />
             {thread.name || "Deleted account"}
           </Link>
           {several && salon && <p className="text-muted-foreground text-sm">With {salon.name}</p>}
@@ -224,6 +227,13 @@ function Thread({
           thread.applications.length
             ? `No messages yet. ${firstName} can reply once you write.`
             : `No messages yet. Introduce your salon: ${firstName} can reply once you write. Until they reply, you can write to them once a day.`
+        }
+        catchUp={async () =>
+          unwrap(
+            await api.POST("/v1/employer/salons/{salonId}/candidates/{userId}/summary", {
+              params: { path: { salonId, userId: thread.candidateId } },
+            }),
+          )
         }
         send={async (body) => {
           unwrap(

@@ -1,17 +1,18 @@
 import * as WebBrowser from 'expo-web-browser';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Card } from '@/components/card';
 import { ListRow } from '@/components/list-row';
 import { Pill } from '@/components/pill';
+import { ProfilePhoto } from '@/components/profile-photo';
 import { Text } from '@/components/text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth, useUser } from '@/lib/auth';
 import { siteUrl } from '@/lib/config';
-import { formatAuMobile } from '@/lib/format';
+import { formatAuMobile, splitName } from '@/lib/format';
 import { useMode } from '@/lib/mode';
 
 /**
@@ -60,13 +61,22 @@ export default function SalonAccountScreen() {
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.brand} colors={[theme.brand]} />
       }>
-      <View style={styles.headerText}>
-        <Text variant="title">{user.name || 'Your account'}</Text>
-        {signedInAs ? (
-          <Text variant="small" color="textSecondary">
-            {signedInAs}
-          </Text>
-        ) : null}
+      <View style={styles.header}>
+        <Pressable
+          onPress={() => router.push('/account-photo')}
+          accessibilityRole="button"
+          accessibilityLabel={user.photoUrl ? 'Change your photo' : 'Add a photo'}
+          style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+          <ProfilePhoto photoUrl={user.photoUrl} {...splitName(user.name)} size={64} />
+        </Pressable>
+        <View style={[styles.headerText, styles.flex]}>
+          <Text variant="title">{user.name || 'Your account'}</Text>
+          {signedInAs ? (
+            <Text variant="small" color="textSecondary">
+              {signedInAs}
+            </Text>
+          ) : null}
+        </View>
       </View>
 
       <View style={styles.group}>
@@ -102,6 +112,13 @@ export default function SalonAccountScreen() {
 
       <Card style={styles.menu}>
         <ListRow
+          icon="camera"
+          title="Photo"
+          subtitle={user.photoUrl ? 'By your name and your messages' : 'Add one for your teams'}
+          onPress={() => router.push('/account-photo')}
+        />
+        <View style={[styles.divider, { backgroundColor: theme.border }]} />
+        <ListRow
           icon="lock"
           title="Sign-in and security"
           subtitle="Email, mobile, Google, Apple, devices"
@@ -133,7 +150,9 @@ export default function SalonAccountScreen() {
 const styles = StyleSheet.create({
   // Room below the last row to scroll it clear of the floating tab bar.
   content: { padding: Spacing.four, gap: Spacing.four, paddingBottom: 120 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   headerText: { gap: 2 },
+  flex: { flex: 1 },
   menu: { paddingVertical: Spacing.one, gap: 0 },
   group: { gap: Spacing.two },
   // The full width of the card, through its padding.

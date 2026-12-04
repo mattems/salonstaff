@@ -24,6 +24,7 @@ import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { selectClass } from "@/components/form";
 import { EmptyState } from "@/components/page";
+import { PersonAvatar } from "@/components/person-avatar";
 import { SalonFilter } from "@/components/salon-jobs";
 import { api, errorMessage, type Schemas, unwrap } from "@/lib/api";
 import { useFeatures } from "@/lib/features";
@@ -388,8 +389,12 @@ export function ApplicantCard({
             <Link
               to="/employer/$salonId/applications/$id"
               params={{ salonId, id: applicant.id }}
-              className="hover:underline"
+              className="flex items-center gap-2 hover:underline"
             >
+              <PersonAvatar
+                name={`${person.firstName} ${person.lastName}`}
+                photoUrl={person.photoUrl}
+              />
               {person.firstName} {person.lastName}
             </Link>
           ) : (
