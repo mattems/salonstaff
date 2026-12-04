@@ -20,7 +20,8 @@
   (`/inbox`, `/applications`, `/account/verify`, `/account/endorsements`), or the website for the rest.
 - **In the app** (2026-12-04): a push about a message that arrives while the app is open shows as a
   quiet card at the top of the screen (`MessageNotice`), with a light tap and the message tone (D-18;
-  quiet when the phone is on silent), in place of the phone's banner and sound; tapping it opens the conversation. Not on that conversation itself (it's live there,
+  quiet when the phone is on silent), in place of the phone's banner and sound. It shows the salon's logo and the sender's photo, overlapping
+  (to a job seeker the salon's logo is the bigger one, to a salon the job seeker's photo); tapping it opens the conversation. Not on that conversation itself (it's live there,
   with its tone, D-18). Other pushes still show the phone's banner while the app is open.
   When message pushes don't reach the phone (switched off, not allowed, or locally with no key),
   the inbox check that runs every 15 seconds brings the same card instead: when the unread count
