@@ -10,6 +10,7 @@ import { Text } from '@/components/text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { api } from '@/lib/api';
+import { loadMessageTone, playMessageTone } from '@/lib/message-tone';
 import { conversationOf, type Destination, pushAvailable } from '@/lib/push-notifications';
 
 /** How long a notice stays before it slides away. */
@@ -22,8 +23,8 @@ const SAME_NOTICE_WITHIN_MS = 60_000;
 
 /**
  * A message that arrives while the app is open, but not on its conversation: a quiet card at the
- * top of the screen and a light tap, in place of the phone's banner and sound (the push handler
- * holds those back). Tapping it opens the conversation; it slides away by itself after a few
+ * top of the screen, the message tone and a light tap, in place of the phone's banner and sound
+ * (the push handler holds those back). Tapping it opens the conversation; it slides away by itself after a few
  * seconds. On the conversation itself the message arrives live with its tone (D-18), and isn't
  * pushed at all.
  *
@@ -57,12 +58,18 @@ export function MessageNotice({
     here.current = pathname;
   }, [pathname]);
 
+  // Ready before the first notice, so the tone isn't late.
+  useEffect(() => {
+    loadMessageTone();
+  }, []);
+
   const show = useCallback((next: Notice) => {
     if (next.path === here.current) return;
     const last = lastShown.current;
     if (last?.path === next.path && Date.now() - last.at < SAME_NOTICE_WITHIN_MS) return;
     lastShown.current = { path: next.path, at: Date.now() };
     setNotice(next);
+    playMessageTone();
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     AccessibilityInfo.announceForAccessibility(`${next.title}: ${next.body}`);
   }, []);
