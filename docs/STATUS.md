@@ -505,6 +505,10 @@ deploy, testing on a phone, growth).
 - Identity provider for a later DVS check: research and shortlist in docs/idmatch-research.md.
 
 ### Proposed (not decided)
+- Importing jobs from elsewhere (docs/job-sourcing-research.md, research 2026-12-04): SEEK's jobs can't be had
+  (SEEK owns Jora; robots.txt and terms block everyone else). Legitimate sources are a few hundred link-out jobs:
+  chains' own careers systems, Careerjet/Talent.com/Jooble publisher feeds, JobAdder's job board partner
+  program. Suggested order: `JobPosting` markup for our own jobs first, then imports kept separate and labelled.
 - Listing checks (docs/listing-checks.md): a script run on demand that finds closed listings and fills in missing
   phones and emails from salons' own websites, reviewed before anything changes.
 
