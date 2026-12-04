@@ -23,7 +23,14 @@ import { DetailList, EmptyList, FormError, PageHeader, Section } from "@/compone
 import { api, errorMessage, unwrap } from "@/lib/api";
 import { confirmWithPasskey } from "@/lib/confirm";
 import { CHECK_KINDS, formatDate, formatRelative, humanize } from "@/lib/format";
-import { can, meQuery, refreshAll, type UserDetail, userQuery } from "@/lib/queries";
+import {
+  can,
+  localStaffQuery,
+  meQuery,
+  refreshAll,
+  type UserDetail,
+  userQuery,
+} from "@/lib/queries";
 import { AuditLog } from "./audit";
 
 const APP_URL = import.meta.env.VITE_APP_URL;
@@ -98,6 +105,86 @@ function Flags({ detail, canFlag }: { detail: UserDetail; canFlag: boolean }) {
   );
 }
 
+/**
+ * Signs the website in: a form post from this tab, so the cookie lands on the website, which then
+ * opens. In this tab: a new one is a popup, which some browsers block or open as a plain GET.
+ */
+function openWebsiteAs(url: string, token: string) {
+  const form = document.createElement("form");
+  form.method = "POST";
+  form.action = url;
+  const field = document.createElement("input");
+  field.type = "hidden";
+  field.name = "token";
+  field.value = token;
+  form.append(field);
+  document.body.append(form);
+  form.submit();
+}
+
+/**
+ * Local development only (the API's route is a 404 anywhere else): use the website, or the app,
+ * exactly as this person. Each sign-in is a new session of theirs, recorded in the audit log.
+ */
+function LogInAs({ detail }: { detail: UserDetail }) {
+  const local = useQuery(localStaffQuery);
+  const me = useQuery(meQuery).data;
+  const { user } = detail;
+  const signIn = useMutation({
+    mutationFn: async (_where: "website" | "app") =>
+      unwrap(
+        await api.POST("/admin/v1/users/{id}/sign-in-as", { params: { path: { id: user.id } } }),
+      ),
+    onSuccess: (session, where) => {
+      if (where === "website") openWebsiteAs(session.sign_in_url, session.token);
+      else void refreshAll();
+    },
+    onError: (error) => toast.error(errorMessage(error)),
+  });
+  if (!local.isSuccess || !can(me, "users:ban") || user.banned_at) return null;
+  const forApp = signIn.variables === "app" ? signIn.data : undefined;
+  const openApp = forApp ? `xcrun simctl openurl booted '${forApp.app_url}'` : null;
+
+  return (
+    <div className="flex flex-col gap-2 rounded-md border border-dashed p-3">
+      <Button
+        variant="outline"
+        disabled={signIn.isPending}
+        onClick={() => signIn.mutate("website")}
+      >
+        Log in as {user.name || user.email || "them"}
+      </Button>
+      <Button
+        variant="ghost"
+        size="sm"
+        disabled={signIn.isPending}
+        onClick={() => signIn.mutate("app")}
+      >
+        Log in as them in the app
+      </Button>
+      <p className="text-xs text-muted-foreground">
+        Local development only. The website opens here, signed in as them; for the app you get a
+        link for the simulator. Recorded in the audit log.
+      </p>
+      {openApp ? (
+        <div className="grid gap-1 text-xs">
+          <span className="text-muted-foreground">
+            With a development build open in the simulator, run:
+          </span>
+          <span className="flex items-start gap-1">
+            <code className="min-w-0 break-all font-mono">{openApp}</code>
+            <CopyButton value={openApp} label="Copy the command" />
+          </span>
+          <span className="flex items-center gap-1 text-muted-foreground">
+            Or use their bearer token
+            <CopyButton value={forApp?.token ?? ""} label="Copy their bearer token" />
+          </span>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function Actions({ detail }: { detail: UserDetail }) {
   const me = useQuery(meQuery).data;
   const navigate = useNavigate();
@@ -108,6 +195,7 @@ function Actions({ detail }: { detail: UserDetail }) {
   return (
     <Section title="Actions">
       <div className="flex flex-col gap-3 p-4">
+        <LogInAs detail={detail} />
         {can(me, "users:ban") ? (
           <>
             {user.banned_at ? (

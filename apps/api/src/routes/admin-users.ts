@@ -3,13 +3,15 @@
  * changing their role and deleting them. Each route starts with `requireStaff`.
  */
 import { createRoute, z } from "@hono/zod-openapi";
+import { signSessionToken } from "@salonstaff/auth";
 import type { AdminFlag, AdminUser, BackOffice, FilesToDelete } from "@salonstaff/db";
 import { ApiError, encodeId, jobPath, salonPath } from "@salonstaff/shared";
 import type { Context } from "hono";
 import type { AppEnv } from "../env";
+import { authConfig } from "../lib/auth-config";
 import { decodeCursor, PaginationQuery } from "../lib/pagination";
 import { Confirmation, requireConfirmation } from "../lib/staff-confirmation";
-import { requireStaff } from "../lib/staff-context";
+import { isLocal, requireStaff } from "../lib/staff-context";
 import { deleteUpload, mediaUrl } from "../lib/storage";
 import { cancelSubscriptions } from "../lib/stripe";
 import { forgetPeople } from "../lib/vericheck";
@@ -451,6 +453,72 @@ admin.openapi(
       );
     }
     return c.json({ sessions_ended: await data.users.signOutEverywhere(user, actor) }, 200);
+  },
+);
+
+const SignedInAs = z
+  .object({
+    token: z.string().openapi({
+      description:
+        "The new session, signed: the website's session cookie value, and the app's bearer token.",
+    }),
+    sign_in_url: z.string().openapi({
+      description:
+        "Post `token` here as a form, from the browser, to sign the website in as them (POST /v1/dev/session).",
+      example: "http://localhost:5300/api/v1/dev/session",
+    }),
+    app_url: z.string().openapi({
+      description:
+        "Opens the app (a development build) signed in as them, e.g. with `xcrun simctl openurl booted <url>`.",
+      example: "salonstaff://dev-sign-in?token=…",
+    }),
+  })
+  .openapi("AdminSignedInAs");
+
+admin.openapi(
+  createRoute({
+    method: "post",
+    path: `${LIST}/{id}/sign-in-as`,
+    summary: "Sign in as a person (local only)",
+    description:
+      "Local development only: starts a session as them, so you can use the website or the app exactly as they would. Recorded in the audit log. Anywhere else this route doesn't exist (404).",
+    tags: ["Admin"],
+    request: { params: IdParams },
+    responses: { 200: ok(SignedInAs, "Their new session"), ...errors, ...notFound },
+  }),
+  async (c) => {
+    if (!isLocal(c)) {
+      throw new ApiError("not_found", {
+        detail: `No route for ${c.req.method} ${c.req.path}`,
+        hint: "Signing in as someone exists only in local development.",
+      });
+    }
+    const { data, actor } = await requireStaff(c, "users:ban");
+    const user = await findUser(c, data);
+    // The same rule as a real sign-in: a banned person gets no session.
+    if (user.suspendedAt) {
+      throw new ApiError("conflict", {
+        detail: "This person is banned, so they can't sign in",
+        hint: "Lift the ban first to sign in as them.",
+      });
+    }
+    const sign_in_url = `${c.env.APP_ORIGIN}/api/v1/dev/session`;
+    if (c.get("dryRun")) {
+      return c.json({ token: "", sign_in_url, app_url: "salonstaff://dev-sign-in" }, 200);
+    }
+    const unsigned = await data.users.signInAs(user, actor, {
+      ipAddress: c.req.header("CF-Connecting-IP"),
+      userAgent: c.req.header("User-Agent"),
+    });
+    const token = await signSessionToken(await authConfig(c, await c.get("db")()), unsigned);
+    return c.json(
+      {
+        token,
+        sign_in_url,
+        app_url: `salonstaff://dev-sign-in?token=${encodeURIComponent(token)}`,
+      },
+      200,
+    );
   },
 );
 

@@ -33,6 +33,8 @@ Short rules per area. `CLAUDE.md` has the ones that apply everywhere.
 ## Auth (`packages/auth`)
 - Only this package imports Better Auth. No passwords. Rate limits come from the API's Cloudflare bindings.
 - Dev login (`POST /v1/auth/dev-login`) exists only locally.
+- So does Log in as (`POST /admin/v1/users/{id}/sign-in-as`, then `POST /v1/dev/session` for the website):
+  it makes a session row in `backOffice` and signs it with `signSessionToken`.
 - Changes to how someone signs in go through audited `/v1/me` routes (D-12). The API answers 404 for Better
   Auth's own versions (`update-user`, `change-email`, session listing and revoking, `unlink-account`);
   add any new one to `HIDDEN` in `apps/api/src/routes/auth.ts`.

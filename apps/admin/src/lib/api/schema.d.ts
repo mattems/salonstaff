@@ -1489,6 +1489,65 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/admin/v1/users/{id}/sign-in-as": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Sign in as a person (local only)
+     * @description Local development only: starts a session as them, so you can use the website or the app exactly as they would. Recorded in the audit log. Anywhere else this route doesn't exist (404).
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Their new session */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["AdminSignedInAs"];
+          };
+        };
+        /** @description Not through Cloudflare Access, not staff, the staff role does not allow this, or it needs confirming with a passkey (`confirmation_required`) */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Nothing with that ID */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/admin/v1/users/{id}/reset-verifications": {
     parameters: {
       query?: never;
@@ -5204,6 +5263,20 @@ export interface components {
       reason: string;
       created_at: string;
       resolved_at: string | null;
+    };
+    AdminSignedInAs: {
+      /** @description The new session, signed: the website's session cookie value, and the app's bearer token. */
+      token: string;
+      /**
+       * @description Post `token` here as a form, from the browser, to sign the website in as them (POST /v1/dev/session).
+       * @example http://localhost:5300/api/v1/dev/session
+       */
+      sign_in_url: string;
+      /**
+       * @description Opens the app (a development build) signed in as them, e.g. with `xcrun simctl openurl booted <url>`.
+       * @example salonstaff://dev-sign-in?token=…
+       */
+      app_url: string;
     };
     AdminSalon: {
       /** @example sln_01k6q2x8h4f7tbn3m9vz5cdr0e */

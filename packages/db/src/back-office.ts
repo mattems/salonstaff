@@ -7,11 +7,14 @@ import {
   AU_STATE_VALUES,
   type AuState,
   isValidAbn,
+  LIMITS,
   nextFreeSlug,
   PRICING,
   type ReportOutcome,
+  randomBase62,
   type SiteSettings,
   slugify,
+  uuidv7,
   type VerificationStatus,
   webAddress,
 } from "@salonstaff/shared";
@@ -668,6 +671,36 @@ export function backOffice(db: Db) {
             after: { sessions_ended: ended.length },
           });
           return ended.length;
+        });
+      },
+
+      /**
+       * Local development only (the API offers it nowhere else): a new session as this person, so
+       * staff can use the website or the app as them. Returns the session's token, unsigned.
+       */
+      async signInAs(
+        user: AdminUser,
+        actor: Actor,
+        device: { ipAddress?: string | undefined; userAgent?: string | undefined } = {},
+      ): Promise<string> {
+        const id = uuidv7();
+        const token = randomBase62(24);
+        return db.transaction(async (tx) => {
+          await tx.insert(sessions).values({
+            id,
+            userId: user.id,
+            token,
+            expiresAt: new Date(Date.now() + LIMITS.sessionDays * 24 * 60 * 60 * 1000),
+            ipAddress: device.ipAddress ?? "",
+            userAgent: device.userAgent ?? "",
+          });
+          await recordAudit(tx, actor, {
+            action: "user.signed_in_as",
+            targetType: "user",
+            targetId: user.id,
+            after: { session: id },
+          });
+          return token;
         });
       },
 

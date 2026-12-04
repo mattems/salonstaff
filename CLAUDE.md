@@ -62,7 +62,7 @@ bun run deploy  # production (docs/runbooks/first-deploy.md)
 - **Verification data:** once a check is decided keep only its verification ID (`SSV-…`), outcome and date.
   Never store ID images; delete certificates and visa numbers on decision (D-03).
 - **Public URLs** come from `packages/shared/src/urls.ts` only (D-07). Renames write a 301 redirect.
-- **Local-only stand-ins** (dev login, staff picker, mock identity check, mock checkout, SMS to Mailpit)
+- **Local-only stand-ins** (dev login, staff picker, Log in as, mock identity check, mock checkout, SMS to Mailpit)
   exist only when `ENVIRONMENT` is `local`. `ENVIRONMENT` is never set in wrangler; unset means production.
 - Migrations are forward only and must work with the code already deployed.
 - Tests share one database and run in parallel: never change rows you didn't create.

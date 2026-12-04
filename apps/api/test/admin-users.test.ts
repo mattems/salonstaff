@@ -3,6 +3,7 @@ import { schema } from "@salonstaff/db";
 import { encodeId } from "@salonstaff/shared";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import type { Env } from "../src/env";
 import { APP_ORIGIN, codeFor, createTestApp, withDb } from "./helpers";
 import {
   admin,
@@ -235,6 +236,108 @@ describe("banning", () => {
     const changed = await admin<User>(support, "PATCH", `/users/${bea.id}`, { role: "employer" });
     expect(changed.body.role).toBe("employer");
     expect(await auditFor(bea.uuid, "user.role_changed")).toHaveLength(1);
+  });
+});
+
+describe("logging in as someone (local development only)", () => {
+  // Sent as local development sends it: no Cloudflare Access, the staff picker says who you are.
+  const LOCAL = { ACCESS_AUD: "" };
+  // ENVIRONMENT unset, as deployed (wrangler never sets it).
+  const UNSET = { ENVIRONMENT: undefined } as unknown as Partial<Env>;
+  type SignedIn = { token: string; sign_in_url: string; app_url: string };
+  const toWebsite = (token: string, overrides = {}) =>
+    call(
+      "/v1/dev/session",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded", Origin: APP_ORIGIN },
+        body: new URLSearchParams({ token }),
+      },
+      overrides,
+    );
+
+  it("signs the website and the app in as them, and is audited", async () => {
+    const support = await staffMember("support");
+    const bea = await someone();
+    const done = await admin<SignedIn>(
+      support,
+      "POST",
+      `/users/${bea.id}/sign-in-as`,
+      undefined,
+      LOCAL,
+    );
+    expect(done.status).toBe(200);
+    expect(done.body.sign_in_url).toBe(`${APP_ORIGIN}/api/v1/dev/session`);
+    expect(done.body.app_url).toBe(
+      `salonstaff://dev-sign-in?token=${encodeURIComponent(done.body.token)}`,
+    );
+
+    // The app: the token is a bearer token.
+    const me = await call("/v1/me", { headers: { Authorization: `Bearer ${done.body.token}` } });
+    expect(await me.json()).toMatchObject({ email: bea.email });
+
+    // The website: the form post sets the session cookie and sends the browser on.
+    const website = await toWebsite(done.body.token);
+    expect(website.status).toBe(303);
+    expect(website.headers.get("Location")).toBe(`${APP_ORIGIN}/`);
+    const cookie = website.headers.get("Set-Cookie")?.split(";")[0] ?? "";
+    expect(await sessionOf(cookie)).toMatchObject({ user: { email: bea.email } });
+
+    const [audit] = await auditFor(bea.uuid, "user.signed_in_as");
+    expect(audit).toMatchObject({ actorType: "staff", actorId: support.id });
+  });
+
+  it("doesn't exist anywhere but local development", async () => {
+    const owner = await staffMember("owner");
+    const bea = await someone();
+    const signInAs = (bindings: Partial<Env>) =>
+      admin<Body>(owner, "POST", `/users/${bea.id}/sign-in-as`, undefined, bindings);
+    // Production, with or without Access in front.
+    expect((await signInAs({ ENVIRONMENT: "production" })).status).toBe(404);
+    expect((await signInAs({ ...LOCAL, ENVIRONMENT: "production" })).status).toBe(404);
+    // Unset counts as production.
+    expect((await signInAs({ ...LOCAL, ...UNSET })).status).toBe(404);
+    // ENVIRONMENT local, but Cloudflare Access set up.
+    expect((await signInAs({})).status).toBe(404);
+    expect(await auditFor(bea.uuid, "user.signed_in_as")).toEqual([]);
+
+    expect((await toWebsite("anything", { ENVIRONMENT: "production" })).status).toBe(404);
+    expect((await toWebsite("anything", UNSET)).status).toBe(404);
+  });
+
+  it("needs the staff role, refuses a banned person and a made-up token", async () => {
+    const readonly = await staffMember("readonly");
+    const support = await staffMember("support");
+    const bea = await someone();
+    const asReadonly = await admin(
+      readonly,
+      "POST",
+      `/users/${bea.id}/sign-in-as`,
+      undefined,
+      LOCAL,
+    );
+    expect(asReadonly.status).toBe(403);
+
+    await withDb((db) =>
+      db
+        .update(schema.users)
+        .set({ suspendedAt: new Date(), suspendedReason: "Testing" })
+        .where(eq(schema.users.id, bea.uuid)),
+    );
+    const banned = await admin<Body>(
+      support,
+      "POST",
+      `/users/${bea.id}/sign-in-as`,
+      undefined,
+      LOCAL,
+    );
+    expect(banned.status).toBe(409);
+    expect(banned.body.hint).toBeTruthy();
+    expect(await auditFor(bea.uuid, "user.signed_in_as")).toEqual([]);
+
+    const madeUp = await toWebsite("not-a-session.token");
+    expect(madeUp.status).toBe(401);
+    expect(madeUp.headers.get("Set-Cookie")).toBeNull();
   });
 });
 

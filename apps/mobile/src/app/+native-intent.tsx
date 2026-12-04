@@ -12,6 +12,8 @@ export const redirectSystemPath: NonNullable<NativeIntent['redirectSystemPath']>
 }) => {
   try {
     if (path.includes('verify-complete')) return initial ? '/verification' : null;
+    // The admin portal's Log in as (development builds): the auth provider takes the token. No screen.
+    if (path.includes('dev-sign-in')) return initial ? '/' : null;
     // A link from outside can't open a screen that acts on what the link says: the apply screen
     // shows the job title it's given, and the code screen signs in to the address it's given.
     if (/^(?:[a-z][a-z0-9+.-]*:\/\/)?\/*(?:apply|verify-code)(?:[/?#]|$)/i.test(path)) return '/';

@@ -7824,6 +7824,58 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/dev/session": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Sign the website in with a session token (local only)
+     * @description The admin portal's Log in as: the portal posts the token from POST /admin/v1/users/{id}/sign-in-as here as a form, from the browser, and this sets the website's session cookie and sends the browser to the website.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/x-www-form-urlencoded": {
+            token: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Signed in: on to the website */
+        303: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description No open session with that token */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/dev/checkout/{ref}": {
     parameters: {
       query?: never;

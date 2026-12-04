@@ -4662,6 +4662,26 @@
         },
         "required": ["id", "reason", "created_at", "resolved_at"]
       },
+      "AdminSignedInAs": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "The new session, signed: the website's session cookie value, and the app's bearer token."
+          },
+          "sign_in_url": {
+            "type": "string",
+            "description": "Post `token` here as a form, from the browser, to sign the website in as them (POST /v1/dev/session).",
+            "example": "http://localhost:5300/api/v1/dev/session"
+          },
+          "app_url": {
+            "type": "string",
+            "description": "Opens the app (a development build) signed in as them, e.g. with `xcrun simctl openurl booted <url>`.",
+            "example": "salonstaff://dev-sign-in?token=…"
+          }
+        },
+        "required": ["token", "sign_in_url", "app_url"]
+      },
       "AdminSalon": {
         "type": "object",
         "properties": {
@@ -7193,6 +7213,55 @@
                     }
                   },
                   "required": ["sessions_ended"]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not through Cloudflare Access, not staff, the staff role does not allow this, or it needs confirming with a passkey (`confirmation_required`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing with that ID",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/v1/users/{id}/sign-in-as": {
+      "post": {
+        "summary": "Sign in as a person (local only)",
+        "description": "Local development only: starts a session as them, so you can use the website or the app exactly as they would. Recorded in the audit log. Anywhere else this route doesn't exist (404).",
+        "tags": ["Admin"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Their new session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSignedInAs"
                 }
               }
             }

@@ -7,6 +7,7 @@ import {
   useState,
   type PropsWithChildren,
 } from 'react';
+import { Linking } from 'react-native';
 
 import {
   api,
@@ -62,6 +63,16 @@ export function useUser(): Me {
   return user;
 }
 
+/**
+ * Development builds only: the session token in `salonstaff://dev-sign-in?token=…`, the link the
+ * admin portal's Log in as gives (it exists only in local development). Null for anything else.
+ */
+function devSignInToken(url: string | null | undefined): string | null {
+  if (!__DEV__ || !url) return null;
+  const match = /^salonstaff:\/\/\/?dev-sign-in\?(?:[^#]*&)?token=([^&#]+)/.exec(url);
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
 async function clearStoredToken() {
   setApiToken(null);
   try {
@@ -96,7 +107,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
     (async () => {
       let token: string | null = null;
       try {
-        token = await tokenStore.get(TOKEN_KEY);
+        // Opened by the admin portal's Log in as (development builds only): that session wins.
+        const linked = devSignInToken(await Linking.getInitialURL());
+        if (linked) await tokenStore.set(TOKEN_KEY, linked);
+        token = linked ?? (await tokenStore.get(TOKEN_KEY));
       } catch {
         token = null;
       }
@@ -128,6 +142,16 @@ export function AuthProvider({ children }: PropsWithChildren) {
     setState({ status: 'signedIn', token, user });
     return user;
   }, []);
+
+  // Development builds only: the admin portal's Log in as, while the app is already open.
+  useEffect(() => {
+    if (!__DEV__) return;
+    const subscription = Linking.addEventListener('url', ({ url }) => {
+      const token = devSignInToken(url);
+      if (token) startSession(token).catch(() => {});
+    });
+    return () => subscription.remove();
+  }, [startSession]);
 
   const verifyCode = useCallback(
     async (target: CodeTarget, code: string) => startSession(await api.verifyCode(target, code)),
