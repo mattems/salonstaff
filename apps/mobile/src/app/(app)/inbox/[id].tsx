@@ -36,9 +36,10 @@ export default function ConversationScreen() {
   });
 
   // Opening it read the salon's messages: bring the Inbox badge up to date.
+  const threadId = data?.id;
   useEffect(() => {
-    if (data) void refreshMe();
-  }, [data?.id, refreshMe]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (threadId) void refreshMe();
+  }, [threadId, refreshMe]);
 
   if (loading && !data) return <LoadingView />;
   if (error && !data) return <ErrorView message={error} onRetry={reload} />;

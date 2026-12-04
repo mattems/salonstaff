@@ -574,7 +574,7 @@ export function checks(db: Db) {
             ),
           )
           .for("update");
-        for (const row of stale) {
+        if (stale.length > 0) {
           await tx
             .update(seekerChecks)
             .set({
@@ -584,7 +584,14 @@ export function checks(db: Db) {
               reviewNote: "Expired without review",
               decidedAt: new Date(),
             })
-            .where(eq(seekerChecks.id, row.id));
+            .where(
+              inArray(
+                seekerChecks.id,
+                stale.map((row) => row.id),
+              ),
+            );
+        }
+        for (const row of stale) {
           await recordAudit(
             tx,
             { type: "system" },

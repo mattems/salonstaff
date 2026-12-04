@@ -38,9 +38,10 @@ export default function SalonConversationScreen() {
   const [newest, setNewest] = useState<string | null>(null);
 
   // Opening it read their messages: bring the Messages badge up to date.
+  const candidateId = data?.candidateId;
   useEffect(() => {
-    if (data) void refreshSalons();
-  }, [data?.candidateId, refreshSalons]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (candidateId) void refreshSalons();
+  }, [candidateId, refreshSalons]);
 
   const setCatchUps = (update: (catchUps: CatchUp[]) => CatchUp[]) =>
     setData((prev) => (prev ? { ...prev, catchUps: update(prev.catchUps) } : prev));

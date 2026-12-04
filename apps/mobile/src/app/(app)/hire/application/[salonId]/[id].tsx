@@ -19,7 +19,7 @@ import { ErrorView, LoadingView } from '@/components/state-views';
 import { Text } from '@/components/text';
 import { Spacing } from '@/constants/theme';
 import { useRequest } from '@/hooks/use-request';
-import { type ApplicationStatus, api, errorMessage } from '@/lib/api';
+import { api, errorMessage } from '@/lib/api';
 import { formatAuMobile, formatDate } from '@/lib/format';
 import { useMode } from '@/lib/mode';
 

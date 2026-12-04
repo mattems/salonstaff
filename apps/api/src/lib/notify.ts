@@ -38,6 +38,17 @@ const tidy = (notice: Notice): Notice => ({
   title: plainLine(notice.title),
 });
 
+/** Which channels someone wants this topic by, in one read. No topic: both, always. */
+async function wantedBy(
+  c: Context<AppEnv>,
+  userId: string,
+  topic: NotificationTopic | undefined,
+): Promise<{ push: boolean; email: boolean }> {
+  if (!topic) return { push: true, email: true };
+  const choices = await notificationSettings(await c.get("db")(), userId).get();
+  return { push: choices[topic].push, email: choices[topic].email };
+}
+
 /** Whether someone wants this topic by this channel. No topic: always. */
 async function wanted(
   c: Context<AppEnv>,
@@ -45,8 +56,7 @@ async function wanted(
   topic: NotificationTopic | undefined,
   channel: "push" | "email",
 ): Promise<boolean> {
-  if (!topic) return true;
-  return notificationSettings(await c.get("db")(), userId).allows(topic, channel);
+  return (await wantedBy(c, userId, topic))[channel];
 }
 
 /**
@@ -59,12 +69,21 @@ async function wanted(
 export function notify(c: Context<AppEnv>, contact: Contact | null, notice: Notice): void {
   if (!contact) return;
   const { topic, ...message } = tidy(notice);
-  push(c, contact.userId, { title: message.title, body: notice.body, url: notice.url }, topic);
+  const sender = pushSenderFromEnv(c.env, c.get("email"));
   const email = realEmail(contact.email);
   const phone = contact.phoneNumber;
-  if (!email && !phone) return;
+  if (!sender && !email && !phone) return;
   const task = (async () => {
-    if (!(await wanted(c, contact.userId, topic, "email"))) return;
+    // Their settings are read once for both the push and the email.
+    const wants = await wantedBy(c, contact.userId, topic);
+    if (sender && wants.push) {
+      await pushTo(c, sender, contact.userId, {
+        title: message.title,
+        body: notice.body,
+        url: notice.url,
+      }).catch((error: unknown) => logFailure(c, error));
+    }
+    if (!wants.email) return;
     if (email) {
       await c
         .get("email")()
@@ -96,22 +115,32 @@ export function push(
 ): void {
   const sender = pushSenderFromEnv(c.env, c.get("email"));
   if (!sender) return;
-  const body =
-    message.body.length > 180 ? `${message.body.slice(0, 179).trimEnd()}…` : message.body;
   const task = (async () => {
-    if (!(await wanted(c, userId, topic, "push"))) return;
-    const devices = pushDevicesOf(await c.get("db")());
-    for (const device of await devices.forUser(userId)) {
-      const delivered = await sender
-        .send(device, { userId, title: message.title, body, url: message.url })
-        .catch((error: unknown) => {
-          logFailure(c, error);
-          return true;
-        });
-      if (!delivered) await devices.forget(device.token);
-    }
+    if (!(await wantedBy(c, userId, topic)).push) return;
+    await pushTo(c, sender, userId, message);
   })().catch((error: unknown) => logFailure(c, error));
   c.get("background")(task);
+}
+
+/** The push itself, to each of their phones, once it's decided they want it. */
+async function pushTo(
+  c: Context<AppEnv>,
+  sender: NonNullable<ReturnType<typeof pushSenderFromEnv>>,
+  userId: string,
+  message: { title: string; body: string; url: string },
+): Promise<void> {
+  const body =
+    message.body.length > 180 ? `${message.body.slice(0, 179).trimEnd()}…` : message.body;
+  const devices = pushDevicesOf(await c.get("db")());
+  for (const device of await devices.forUser(userId)) {
+    const delivered = await sender
+      .send(device, { userId, title: message.title, body, url: message.url })
+      .catch((error: unknown) => {
+        logFailure(c, error);
+        return true;
+      });
+    if (!delivered) await devices.forget(device.token);
+  }
 }
 
 /**

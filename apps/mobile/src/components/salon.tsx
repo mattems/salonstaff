@@ -1,6 +1,6 @@
 /**
  * Pieces of the salon side (D-20): statuses, the salon filter when you're on several, and the rows
- * of its lists.
+ * of its lists (in a card, with a `RowDivider` between them, like the job seeker's lists).
  */
 import {
   APPLICATION_STATUSES,
@@ -56,6 +56,7 @@ export function SalonChips({
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
+      style={styles.chipBar}
       contentContainerStyle={styles.chips}>
       <Chip label="All salons" selected={!value} onPress={() => onChange(undefined)} />
       {salons.map((salon) => (
@@ -70,13 +71,16 @@ export function SalonChips({
   );
 }
 
+/** `showStatus` off leaves out the status pill, for a list that is all one status. */
 export function JobRow({
   job,
   showSalon,
+  showStatus = true,
   onPress,
 }: {
   job: SalonJob;
   showSalon: boolean;
+  showStatus?: boolean;
   onPress: () => void;
 }) {
   const status = JOB_STATUS[job.status];
@@ -91,7 +95,7 @@ export function JobRow({
           <Text variant="bodyStrong" numberOfLines={1} style={styles.flex}>
             {job.title}
           </Text>
-          <Pill label={status.label} tone={status.tone} />
+          {showStatus ? <Pill label={status.label} tone={status.tone} /> : null}
         </View>
         <Text variant="small" color="textSecondary" numberOfLines={1}>
           {showSalon ? `${job.salon.name} · ` : ''}
@@ -170,17 +174,19 @@ export function ApplicantRow({
   );
 }
 
-export function Separator() {
-  const theme = useTheme();
-  return <View style={[styles.separator, { backgroundColor: theme.border }]} />;
-}
-
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   shrink: { flexShrink: 1 },
-  chips: { gap: Spacing.two, paddingBottom: Spacing.three },
-  row: { flexDirection: 'row', gap: Spacing.three, paddingVertical: Spacing.three },
+  // The chips scroll to the screen's edges.
+  chipBar: { marginHorizontal: -Spacing.four },
+  chips: { gap: Spacing.two, paddingHorizontal: Spacing.four },
+  // Rows run edge to edge in their card; each row has its own padding.
+  row: {
+    flexDirection: 'row',
+    gap: Spacing.three,
+    paddingHorizontal: Spacing.four,
+    paddingVertical: Spacing.three,
+  },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   dot: { width: 8, height: 8, borderRadius: 4, marginTop: 7 },
-  separator: { height: StyleSheet.hairlineWidth },
 });

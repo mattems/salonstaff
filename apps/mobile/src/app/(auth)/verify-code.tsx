@@ -82,7 +82,7 @@ export default function VerifyCodeScreen() {
     <SafeAreaView style={[styles.flex, { backgroundColor: theme.background }]} edges={['bottom']}>
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        behavior="padding">
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.header}>
             <Text variant="title" accessibilityRole="header">
@@ -102,6 +102,8 @@ export default function VerifyCodeScreen() {
             textContentType="oneTimeCode"
             autoComplete={Platform.select({ ios: 'one-time-code', default: 'sms-otp' })}
             maxLength={6}
+            placeholder="••••••"
+            placeholderTextColor={theme.textMuted}
             selectionColor={theme.brand}
             accessibilityLabel="6-digit code"
             style={[

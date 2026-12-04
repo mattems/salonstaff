@@ -1,7 +1,8 @@
 import type { PropsWithChildren } from 'react';
-import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet } from 'react-native';
+import { KeyboardAvoidingView, RefreshControl, ScrollView, StyleSheet } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
+import { useKeyboardOffset } from '@/hooks/use-keyboard-offset';
 import { useTheme } from '@/hooks/use-theme';
 
 /** A scrolling screen of cards and forms that stays clear of the keyboard. */
@@ -11,11 +12,12 @@ export function Screen({
   onRefresh,
 }: PropsWithChildren<{ refreshing?: boolean; onRefresh?: () => void }>) {
   const theme = useTheme();
+  const keyboardOffset = useKeyboardOffset();
   return (
     <KeyboardAvoidingView
       style={styles.flex}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}>
+      behavior="padding"
+      keyboardVerticalOffset={keyboardOffset}>
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"

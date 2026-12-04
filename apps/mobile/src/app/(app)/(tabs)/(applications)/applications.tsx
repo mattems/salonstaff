@@ -25,12 +25,13 @@ const FILTERS: { key: string; label: string; fits: (a: MyApplication) => boolean
   {
     key: 'active',
     label: 'Active',
-    fits: (a) => a.status !== 'hired' && a.status !== 'declined',
+    fits: (a) => a.status !== 'hired' && a.status !== 'declined' && a.status !== 'withdrawn',
   },
   { key: 'messages', label: 'New messages', fits: (a) => a.unreadMessages > 0 },
   { key: 'interview', label: 'Interview', fits: (a) => a.status === 'interview' },
   { key: 'hired', label: 'Hired', fits: (a) => a.status === 'hired' },
   { key: 'declined', label: 'Not progressing', fits: (a) => a.status === 'declined' },
+  { key: 'withdrawn', label: 'Withdrawn', fits: (a) => a.status === 'withdrawn' },
 ];
 
 /** Your applications: the job, where each is up to, and any new messages. */
@@ -113,7 +114,7 @@ function ApplicationRow({ item }: { item: MyApplication }) {
       accessibilityLabel={`${job.title} at ${job.salon.name}, ${status}${unreadLabel}`}
       style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}>
       <View style={styles.text}>
-        <Text variant="bodyStrong" numberOfLines={1}>
+        <Text variant="bodyStrong" numberOfLines={2}>
           {job.title}
         </Text>
         <View style={styles.salon}>

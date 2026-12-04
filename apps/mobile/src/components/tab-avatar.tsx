@@ -50,6 +50,8 @@ export function TabAvatar({
       <Image
         source={{ uri }}
         style={styles.photo}
+        // Android fades a loaded image in over 300ms; a capture during the fade is a dim photo.
+        fadeDuration={0}
         onLoad={() => setLoaded(uri)}
         onError={() => report.current(null)}
       />

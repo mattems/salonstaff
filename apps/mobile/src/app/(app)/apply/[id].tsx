@@ -1,7 +1,7 @@
 import { applySchema } from '@salonstaff/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
@@ -15,6 +15,7 @@ import { TextField } from '@/components/text-field';
 import { ProfileNudge } from '@/components/profile-strength';
 import { VerificationBadge } from '@/components/verification-badge';
 import { Spacing } from '@/constants/theme';
+import { useKeyboardOffset } from '@/hooks/use-keyboard-offset';
 import { useTheme } from '@/hooks/use-theme';
 import { ApiProblem, api, errorMessage } from '@/lib/api';
 import { useUser } from '@/lib/auth';
@@ -23,6 +24,7 @@ const MAX_NOTE = 1500;
 
 export default function ApplyScreen() {
   const theme = useTheme();
+  const keyboardOffset = useKeyboardOffset();
   const router = useRouter();
   const user = useUser();
   const { id, title, salon, cover, logo } = useLocalSearchParams<{
@@ -82,6 +84,13 @@ export default function ApplyScreen() {
   }
 
   return (
+    // iOS keeps the note clear of the keyboard with the scroll view's own inset; Android (edge to
+    // edge, so the window doesn't shrink) needs the padding.
+    <KeyboardAvoidingView
+      style={styles.flex}
+      behavior="padding"
+      keyboardVerticalOffset={keyboardOffset}
+      enabled={Platform.OS === 'android'}>
     <CoverScrollView
       cover={cover}
       height={220}
@@ -139,6 +148,7 @@ export default function ApplyScreen() {
         <Button title="Send application" onPress={submit} loading={submitting} />
       </View>
     </CoverScrollView>
+    </KeyboardAvoidingView>
   );
 }
 

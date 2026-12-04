@@ -47,7 +47,11 @@ export function SalonLogo({
   );
 }
 
-export function JobCard({ job }: { job: JobSummary }) {
+/**
+ * A job in a list. `showSalon` off leaves out the salon's logo and name, for a list that is all
+ * one salon's jobs (its page, "More jobs at…").
+ */
+export function JobCard({ job, showSalon = true }: { job: JobSummary; showSalon?: boolean }) {
   const theme = useTheme();
   const router = useRouter();
   // Salons pay to feature a job (D-32): it gets a brand border, a faint brand background and a
@@ -77,17 +81,19 @@ export function JobCard({ job }: { job: JobSummary }) {
         </View>
       ) : null}
       <View style={styles.header}>
-        <SalonLogo uri={job.salon.logoUrl} />
+        {showSalon ? <SalonLogo uri={job.salon.logoUrl} name={job.salon.name} /> : null}
         <View style={styles.headerText}>
           <Text variant="subheading" numberOfLines={2}>
             {job.title}
           </Text>
-          <View style={styles.salonRow}>
-            <Text variant="small" color="textSecondary" numberOfLines={1} style={styles.shrink}>
-              {job.salon.name}
-            </Text>
-            {job.salon.verified ? <VerifiedTick /> : null}
-          </View>
+          {showSalon ? (
+            <View style={styles.salonRow}>
+              <Text variant="small" color="textSecondary" numberOfLines={1} style={styles.shrink}>
+                {job.salon.name}
+              </Text>
+              {job.salon.verified ? <VerifiedTick /> : null}
+            </View>
+          ) : null}
         </View>
       </View>
 

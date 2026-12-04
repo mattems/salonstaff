@@ -6,7 +6,6 @@ import {
   Keyboard,
   KeyboardAvoidingView,
   LayoutAnimation,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -56,9 +55,9 @@ export default function SignInScreen() {
   const [emailError, setEmailError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState<'phone' | 'email' | null>(null);
-  const [busyProvider, setBusyProvider] = useState<OAuthProvider | 'dev' | 'dev-salon' | null>(
-    null,
-  );
+  const [busyProvider, setBusyProvider] = useState<
+    OAuthProvider | 'dev' | 'dev-salon' | 'dev-new' | null
+  >(null);
   const [otherWays, setOtherWays] = useState(other === '1');
   const [appleNative, setAppleNative] = useState(false);
 
@@ -138,11 +137,12 @@ export default function SignInScreen() {
     }
   }
 
-  async function onDevLogin(role: 'seeker' | 'employer') {
+  async function onDevLogin(role: 'seeker' | 'employer', fresh = false) {
     setError(null);
-    setBusyProvider(role === 'employer' ? 'dev-salon' : 'dev');
+    setBusyProvider(fresh ? 'dev-new' : role === 'employer' ? 'dev-salon' : 'dev');
     try {
-      await devLogin(role);
+      // A brand-new job seeker each time, to walk the setup without a text.
+      await devLogin(role, fresh ? `new-${Date.now().toString(36)}@salonstaff.test` : undefined);
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -161,7 +161,7 @@ export default function SignInScreen() {
     <SafeAreaView style={[styles.flex, { backgroundColor: theme.background }]} edges={['bottom']}>
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        behavior="padding">
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.intro}>
             <Text variant="title" accessibilityRole="header">
@@ -308,6 +308,13 @@ export default function SignInScreen() {
                 size="sm"
                 loading={busyProvider === 'dev-salon'}
                 onPress={() => onDevLogin('employer')}
+              />
+              <Button
+                title="New job seeker (setup)"
+                variant="outline"
+                size="sm"
+                loading={busyProvider === 'dev-new'}
+                onPress={() => onDevLogin('seeker', true)}
               />
             </View>
           ) : null}

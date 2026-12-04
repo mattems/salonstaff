@@ -124,7 +124,36 @@ export default function JobsScreen() {
     setType(undefined);
   }
 
-  const showFullError = error && items.length === 0;
+  // The filters, at the top of the list (iOS's large header and search bar sit over anything
+  // pinned above it): they scroll away with the jobs, as on the Applications tab.
+  const filterBar = (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={styles.filterBar}
+      contentContainerStyle={styles.chips}
+      keyboardShouldPersistTaps="handled">
+      <Chip
+        label={role ? labelFor(JOB_ROLES, role) : 'Role'}
+        selected={!!role}
+        trailingIcon="chevronDown"
+        onPress={() => setSheet('role')}
+      />
+      <Chip
+        label={state ?? 'State'}
+        selected={!!state}
+        trailingIcon="chevronDown"
+        onPress={() => setSheet('state')}
+      />
+      <Chip
+        label={type ? labelFor(EMPLOYMENT_TYPES, type) : 'Job type'}
+        selected={!!type}
+        trailingIcon="chevronDown"
+        onPress={() => setSheet('type')}
+      />
+      {activeCount > 0 ? <Chip label="Clear" icon="close" onPress={clearFilters} /> : null}
+    </ScrollView>
+  );
 
   return (
     <View style={styles.flex}>
@@ -140,70 +169,44 @@ export default function JobsScreen() {
           onPress={() => router.push('/saved')}
         />
       </Stack.Toolbar>
-      <View style={[styles.top, { borderBottomColor: theme.border }]}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.chips}
-          keyboardShouldPersistTaps="handled">
-          <Chip
-            label={role ? labelFor(JOB_ROLES, role) : 'Role'}
-            selected={!!role}
-            trailingIcon="chevronDown"
-            onPress={() => setSheet('role')}
+      <FlatList
+        data={items}
+        keyExtractor={(job) => job.id}
+        renderItem={({ item }) => <JobCard job={item} />}
+        contentContainerStyle={styles.list}
+        contentInsetAdjustmentBehavior="automatic"
+        ItemSeparatorComponent={Separator}
+        keyboardDismissMode="on-drag"
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.5}
+        refreshControl={
+          <RefreshControl
+            refreshing={loading === 'refresh'}
+            onRefresh={() => reloadFirstPage('refresh')}
+            tintColor={theme.brand}
+            colors={[theme.brand]}
           />
-          <Chip
-            label={state ?? 'State'}
-            selected={!!state}
-            trailingIcon="chevronDown"
-            onPress={() => setSheet('state')}
-          />
-          <Chip
-            label={type ? labelFor(EMPLOYMENT_TYPES, type) : 'Job type'}
-            selected={!!type}
-            trailingIcon="chevronDown"
-            onPress={() => setSheet('type')}
-          />
-          {activeCount > 0 ? <Chip label="Clear" icon="close" onPress={clearFilters} /> : null}
-        </ScrollView>
-      </View>
-
-      {loading === 'initial' && items.length === 0 ? (
-        <LoadingView />
-      ) : showFullError ? (
-        <ErrorView message={error} onRetry={() => reloadFirstPage(null)} />
-      ) : (
-        <FlatList
-          data={items}
-          keyExtractor={(job) => job.id}
-          renderItem={({ item }) => <JobCard job={item} />}
-          contentContainerStyle={styles.list}
-          contentInsetAdjustmentBehavior="automatic"
-          ItemSeparatorComponent={Separator}
-          keyboardDismissMode="on-drag"
-          onEndReached={loadMore}
-          onEndReachedThreshold={0.5}
-          refreshControl={
-            <RefreshControl
-              refreshing={loading === 'refresh'}
-              onRefresh={() => reloadFirstPage('refresh')}
-              tintColor={theme.brand}
-              colors={[theme.brand]}
-            />
-          }
-          ListHeaderComponent={
-            <View style={styles.header}>
-              {/* Finishing their profile comes first (D-24). */}
-              <ProfileNudge where="jobs" />
-              {items.length > 0 ? (
-                <Text variant="small" color="textMuted" style={styles.count}>
-                  {total.toLocaleString('en-AU')} {total === 1 ? 'job' : 'jobs'}
-                  {loading === 'initial' ? ' · updating…' : ''}
-                </Text>
-              ) : null}
-            </View>
-          }
-          ListEmptyComponent={
+        }
+        ListHeaderComponent={
+          <View style={styles.header}>
+            {filterBar}
+            {/* Finishing their profile comes first (D-24). */}
+            <ProfileNudge where="jobs" />
+            {items.length > 0 ? (
+              <Text variant="small" color="textMuted" style={styles.count}>
+                {total.toLocaleString('en-AU')} {total === 1 ? 'job' : 'jobs'}
+                {loading === 'initial' ? ' · updating…' : ''}
+              </Text>
+            ) : null}
+          </View>
+        }
+        // Nothing to show yet: still loading, failed, or nothing matched.
+        ListEmptyComponent={
+          loading === 'initial' ? (
+            <LoadingView />
+          ) : error ? (
+            <ErrorView message={error} onRetry={() => reloadFirstPage(null)} />
+          ) : (
             <EmptyView
               icon="search"
               title="No jobs found"
@@ -211,19 +214,19 @@ export default function JobsScreen() {
               actionLabel={activeCount ? 'Clear filters' : undefined}
               onAction={activeCount ? clearFilters : undefined}
             />
-          }
-          ListFooterComponent={
-            loading === 'more' ? (
-              <ActivityIndicator color={theme.brand} style={styles.footer} />
-            ) : error ? (
-              <View style={styles.footer}>
-                <ErrorBanner message={error} />
-                <Button title="Try again" variant="ghost" size="sm" onPress={retryMore} />
-              </View>
-            ) : undefined
-          }
-        />
-      )}
+          )
+        }
+        ListFooterComponent={
+          loading === 'more' ? (
+            <ActivityIndicator color={theme.brand} style={styles.footer} />
+          ) : error ? (
+            <View style={styles.footer}>
+              <ErrorBanner message={error} />
+              <Button title="Try again" variant="ghost" size="sm" onPress={retryMore} />
+            </View>
+          ) : undefined
+        }
+      />
 
       <SelectSheet
         visible={sheet === 'role'}
@@ -263,13 +266,9 @@ function Separator() {
 const styles = StyleSheet.create({
   header: { gap: Spacing.three },
   flex: { flex: 1 },
-  top: {
-    paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.two,
-    paddingBottom: Spacing.three,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  chips: { gap: Spacing.two },
+  // The chips scroll to the screen's edges.
+  filterBar: { marginHorizontal: -Spacing.four },
+  chips: { gap: Spacing.two, paddingHorizontal: Spacing.four },
   list: { padding: Spacing.four, paddingBottom: Spacing.seven, flexGrow: 1 },
   count: { marginBottom: Spacing.three },
   footer: { paddingVertical: Spacing.five, gap: Spacing.two },

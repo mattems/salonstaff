@@ -24,6 +24,7 @@ export default function SavedScreen() {
       keyExtractor={(job) => job.id}
       renderItem={({ item }) => <JobCard job={item} />}
       contentContainerStyle={styles.list}
+      contentInsetAdjustmentBehavior="automatic"
       ItemSeparatorComponent={Separator}
       refreshControl={
         <RefreshControl

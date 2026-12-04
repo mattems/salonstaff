@@ -275,9 +275,12 @@ export const api = {
       await authCall('sign-in/social', { provider, idToken: { token: idToken, user } }),
     );
   },
-  /** Local development only (404 anywhere else): the demo job seeker, without a code. */
-  devLogin: async (role: 'seeker' | 'employer' = 'seeker') => {
-    const response = await authCall('dev-login', { role });
+  /**
+   * Local development only (404 anywhere else): a demo account, without a code. With `email`, that
+   * account instead, made on the spot if it's new (a fresh job seeker to walk the setup with).
+   */
+  devLogin: async (role: 'seeker' | 'employer' = 'seeker', email?: string) => {
+    const response = await authCall('dev-login', email ? { role, email } : { role });
     return sessionToken(response);
   },
   signOut: async () => {

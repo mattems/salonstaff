@@ -98,10 +98,12 @@ export default function ApplicationScreen() {
           icon="chat"
           onPress={() => router.push({ pathname: '/inbox/[id]', params: { id: conversationId } })}
         />
-      ) : (
-        <Text variant="small" color="textSecondary" style={styles.centred}>
-          No messages yet.
-        </Text>
+      ) : data.status === 'withdrawn' ? null : (
+        <Card>
+          <Text variant="small" color="textSecondary">
+            No messages yet. When {job.salon.name} writes to you, the conversation shows here.
+          </Text>
+        </Card>
       )}
       {WITHDRAWABLE_STATUSES.includes(data.status) ? (
         <Button
@@ -119,5 +121,4 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   job: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   note: { gap: Spacing.half },
-  centred: { textAlign: 'center' },
 });
