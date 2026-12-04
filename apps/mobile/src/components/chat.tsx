@@ -301,8 +301,8 @@ function startsGroup(message: Message, previous: Message | undefined) {
   );
 }
 
-/** The writers' pictures by their messages. */
-const AVATAR = 28;
+/** The writer's picture, on the line with their name and the time (as tall as it, near enough). */
+const AVATAR = 18;
 
 function Bubble({
   me,
@@ -316,38 +316,34 @@ function Bubble({
   const theme = useTheme();
   const mine = message.from === me;
   return (
-    <View style={[styles.messageRow, mine ? styles.mineRow : styles.left]}>
-      {/* The writer's picture (D-31) by the first of a run; the same room by the rest. */}
+    <View style={[styles.messageRow, mine ? styles.mine : styles.left]}>
+      {/* Over the first of a run: the writer's picture (D-31), their name and the time, on one line. */}
       {showSender ? (
-        <ProfilePhoto
-          photoUrl={message.senderPhotoUrl}
-          {...splitName(message.senderName ?? '')}
-          size={AVATAR}
-        />
-      ) : (
-        <View style={styles.avatarSpace} />
-      )}
-      <View style={styles.bubbleRow}>
-        {showSender ? (
-          <Text variant="caption" color="textMuted" style={mine ? styles.rightText : undefined}>
+        <View style={[styles.senderLine, mine ? styles.mineSenderLine : null]}>
+          <ProfilePhoto
+            photoUrl={message.senderPhotoUrl}
+            {...splitName(message.senderName ?? '')}
+            size={AVATAR}
+          />
+          <Text variant="caption" color="textMuted" style={styles.shrink} numberOfLines={1}>
             {mine && me === 'seeker'
               ? 'You'
               : (message.senderName ?? (me === 'seeker' ? 'The salon' : 'Them'))}{' '}
             · {timeAgo(message.createdAt)}
           </Text>
-        ) : null}
-        <View
-          style={[
-            styles.bubble,
-            {
-              backgroundColor: mine ? theme.brand : theme.surface,
-              borderColor: mine ? theme.brand : theme.border,
-            },
-          ]}>
-          <Text style={{ color: mine ? theme.onBrand : theme.text }} selectable>
-            {message.body}
-          </Text>
         </View>
+      ) : null}
+      <View
+        style={[
+          styles.bubble,
+          {
+            backgroundColor: mine ? theme.brand : theme.surface,
+            borderColor: mine ? theme.brand : theme.border,
+          },
+        ]}>
+        <Text style={{ color: mine ? theme.onBrand : theme.text }} selectable>
+          {message.body}
+        </Text>
       </View>
     </View>
   );
@@ -394,17 +390,13 @@ const styles = StyleSheet.create({
   emptyHeader: { paddingHorizontal: Spacing.four, paddingTop: Spacing.four },
   emptyWrap: { justifyContent: 'center', padding: Spacing.five },
   empty: { textAlign: 'center' },
-  messageRow: {
-    maxWidth: '85%',
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: Spacing.two,
-  },
-  mineRow: { alignSelf: 'flex-end', flexDirection: 'row-reverse' },
-  avatarSpace: { width: AVATAR },
-  bubbleRow: { flexShrink: 1, gap: Spacing.half },
-  left: { alignSelf: 'flex-start' },
-  rightText: { textAlign: 'right' },
+  messageRow: { maxWidth: '85%', gap: Spacing.one },
+  // Yours on the right: the bubble and its line (the picture on the outside edge).
+  mine: { alignSelf: 'flex-end', alignItems: 'flex-end' },
+  left: { alignSelf: 'flex-start', alignItems: 'flex-start' },
+  senderLine: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one + Spacing.half },
+  mineSenderLine: { flexDirection: 'row-reverse' },
+  shrink: { flexShrink: 1 },
   bubble: {
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,
