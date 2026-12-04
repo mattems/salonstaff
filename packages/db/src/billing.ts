@@ -2,13 +2,11 @@
  * Payments across salons, for the Stripe webhook and the local mock checkout. A salon's own view
  * of its billing is in `salonScope`.
  */
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, gt, sql } from "drizzle-orm";
 import { type Actor, recordAudit } from "./audit";
 import type { Db } from "./index";
 import type { Payment } from "./salon";
-import { payments, salons } from "./schema";
-
-const DAY_MS = 24 * 60 * 60 * 1000;
+import { jobs, payments, salons } from "./schema";
 
 export function billing(db: Db) {
   return {
@@ -18,14 +16,12 @@ export function billing(db: Db) {
     },
 
     /**
-     * Marks a checkout paid and grants what was bought: a listing credit, or the Salon Plan.
-     * Safe to call more than once (Stripe retries webhooks): only a pending payment is fulfilled.
+     * Marks a checkout paid and grants what was bought: a listing credit, or its job featured
+     * (D-32). Safe to call more than once (Stripe retries webhooks): only a pending payment is
+     * fulfilled. A job that went while its checkout was open stays as it is; the payment is
+     * marked paid, and its audit entry says the job wasn't featured, for staff to refund.
      */
-    async fulfil(
-      checkoutRef: string,
-      extra: { subscriptionId?: string | null | undefined; periodEnd?: Date | undefined } = {},
-      actor: Actor = { type: "system" },
-    ): Promise<Payment | null> {
+    async fulfil(checkoutRef: string, actor: Actor = { type: "system" }): Promise<Payment | null> {
       return db.transaction(async (tx) => {
         const [payment] = await tx
           .select()
@@ -39,21 +35,43 @@ export function billing(db: Db) {
             .update(salons)
             .set({ listingCredits: sql`${salons.listingCredits} + 1` })
             .where(eq(salons.id, payment.salonId));
-        } else {
-          await tx
-            .update(salons)
-            .set({
-              subscriptionStatus: "active",
-              stripeSubscriptionId: extra.subscriptionId ?? null,
-              subscriptionCurrentPeriodEnd: extra.periodEnd ?? new Date(Date.now() + 31 * DAY_MS),
-            })
-            .where(eq(salons.id, payment.salonId));
+        }
+        let featured: boolean | undefined;
+        if (payment.kind === "featured") {
+          const done = payment.jobId
+            ? await tx
+                .update(jobs)
+                .set({ featured: true })
+                .where(
+                  and(
+                    eq(jobs.id, payment.jobId),
+                    eq(jobs.salonId, payment.salonId),
+                    eq(jobs.status, "published"),
+                    gt(jobs.expiresAt, sql`now()`),
+                  ),
+                )
+                .returning({ id: jobs.id })
+            : [];
+          featured = done.length > 0;
+          if (featured && payment.jobId) {
+            await recordAudit(tx, actor, {
+              action: "job.featured",
+              targetType: "job",
+              targetId: payment.jobId,
+              after: { featured: true, paymentId: payment.id },
+            });
+          }
         }
         await recordAudit(tx, actor, {
           action: "payment.paid",
           targetType: "payment",
           targetId: payment.id,
-          after: { kind: payment.kind, amountCents: payment.amountCents, salonId: payment.salonId },
+          after: {
+            kind: payment.kind,
+            amountCents: payment.amountCents,
+            salonId: payment.salonId,
+            ...(payment.kind === "featured" ? { jobId: payment.jobId, featured } : {}),
+          },
         });
         return { ...payment, status: "paid" as const };
       });
@@ -75,30 +93,6 @@ export function billing(db: Db) {
           });
         }
         return row ?? null;
-      });
-    },
-
-    /** Keeps a salon's plan in step with its Stripe subscription. */
-    async syncSubscription(
-      subscriptionId: string,
-      status: string,
-      periodEnd: Date | null,
-      actor: Actor = { type: "system" },
-    ): Promise<void> {
-      await db.transaction(async (tx) => {
-        const changed = await tx
-          .update(salons)
-          .set({ subscriptionStatus: status, subscriptionCurrentPeriodEnd: periodEnd })
-          .where(eq(salons.stripeSubscriptionId, subscriptionId))
-          .returning({ id: salons.id });
-        for (const { id } of changed) {
-          await recordAudit(tx, actor, {
-            action: "salon.subscription_changed",
-            targetType: "salon",
-            targetId: id,
-            after: { status },
-          });
-        }
       });
     },
   };

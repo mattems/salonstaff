@@ -1,4 +1,4 @@
-import { BRAND, PRICING } from "@salonstaff/shared";
+import { BRAND, PRICING, SITE_SETTING_DEFAULTS } from "@salonstaff/shared";
 import { Button } from "@salonstaff/ui/components/button";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { JobSearch } from "@/components/job-search";
@@ -8,12 +8,18 @@ import { api, unwrap } from "@/lib/api";
 import { absolute, seo } from "@/lib/seo";
 
 export const Route = createFileRoute("/")({
-  loader: async () => unwrap(await api.GET("/v1/jobs", { params: { query: { page: 1 } } })),
+  loader: async () => {
+    const [jobs, features] = await Promise.all([
+      api.GET("/v1/jobs", { params: { query: { page: 1 } } }),
+      api.GET("/v1/site/features"),
+    ]);
+    return { jobs: unwrap(jobs), features: features.data ?? SITE_SETTING_DEFAULTS };
+  },
   head: () =>
     seo({
       title: `${BRAND.name}: hair and beauty jobs in Australia`,
       description:
-        "Find hair and beauty jobs across Australia: stylists, colourists, barbers, beauty therapists, nail and lash technicians. One profile to apply; salons post jobs free during launch.",
+        "Find hair and beauty jobs across Australia: stylists, colourists, barbers, beauty therapists, nail and lash technicians. One profile to apply.",
       path: "/",
       jsonLd: [
         {
@@ -28,7 +34,7 @@ export const Route = createFileRoute("/")({
 });
 
 function Home() {
-  const jobs = Route.useLoaderData();
+  const { jobs, features } = Route.useLoaderData();
   return (
     <Page width="wide" className="space-y-10">
       <section className="space-y-4">
@@ -56,7 +62,11 @@ function Home() {
 
       <Section
         title="Hiring?"
-        description={`Salons list jobs free for their first ${PRICING.freePeriodDays} days. After that it's $${PRICING.singleListingCents / 100} a listing, or unlimited with the Salon Plan.`}
+        description={
+          features.freeListings
+            ? `Salons post jobs free for now. Later it's $${PRICING.singleListingCents / 100} a listing.`
+            : `$${PRICING.singleListingCents / 100} a listing for ${PRICING.listingDurationDays} days. Busy salons and groups can ask us about volume pricing.`
+        }
       >
         <div className="flex flex-wrap gap-2">
           <Button asChild>

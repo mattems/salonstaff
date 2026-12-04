@@ -362,9 +362,13 @@
           "idCheck": {
             "type": "boolean",
             "description": "Whether the optional ID check (Vericheck, D-25) is offered. When false, don't show it or ask for it, and leave it out of profile strength (`idCheckOffered`)."
+          },
+          "freeListings": {
+            "type": "boolean",
+            "description": "Whether every salon publishes jobs free right now (D-32). When false, a job needs a listing credit."
           }
         },
-        "required": ["idCheck"]
+        "required": ["idCheck", "freeListings"]
       },
       "Problem": {
         "type": "object",
@@ -1892,9 +1896,6 @@
             "type": "string",
             "enum": ["owner", "directory"]
           },
-          "founding": {
-            "type": "boolean"
-          },
           "freeUntil": {
             "type": ["string", "null"],
             "format": "date-time",
@@ -1945,7 +1946,6 @@
           "status",
           "statusReason",
           "source",
-          "founding",
           "freeUntil",
           "listingCredits",
           "claimedAt",
@@ -1963,7 +1963,8 @@
           },
           "via": {
             "type": ["string", "null"],
-            "enum": ["free_period", "subscription", "credit", null]
+            "enum": ["free", "free_period", "credit", null],
+            "description": "`free`: every salon publishes free for now. `free_period`: a free period we gave your salon (`freeUntil`). `credit`: a listing credit is used."
           },
           "reason": {
             "type": ["string", "null"],
@@ -2905,6 +2906,13 @@
               "$ref": "#/components/schemas/Message"
             }
           },
+          "catchUps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatchUp"
+            },
+            "description": "Catch-ups written with AI for your team, oldest first (D-30)."
+          },
           "canSend": {
             "type": "boolean",
             "description": "Whether you can write in it now."
@@ -2920,6 +2928,7 @@
           "photoUrl",
           "applications",
           "messages",
+          "catchUps",
           "canSend",
           "sendHint"
         ]
@@ -2957,9 +2966,13 @@
         },
         "required": ["id", "jobId", "jobTitle", "status", "createdAt"]
       },
-      "ConversationSummary": {
+      "CatchUp": {
         "type": "object",
         "properties": {
+          "id": {
+            "type": "string",
+            "example": "cup_01k6q2x8h4f7tbn3m9vz5cdr0e"
+          },
           "summary": {
             "type": "string",
             "description": "Where things stand, in a sentence or two.",
@@ -2978,18 +2991,49 @@
           },
           "messagesSummarised": {
             "type": "integer",
-            "description": "How many messages it covers."
+            "description": "How many messages it covers: show it after that many messages in `messages` (oldest first)."
+          },
+          "askedBy": {
+            "type": ["string", "null"],
+            "description": "The name of who asked for it; null once their account is gone."
+          },
+          "hidden": {
+            "type": "boolean",
+            "description": "You folded it away: show it as one line. Only for you; the team still sees it."
           },
           "createdAt": {
             "type": "string",
             "format": "date-time"
-          },
-          "remainingToday": {
-            "type": "integer",
-            "description": "How many more you can have written in the next 24 hours."
           }
         },
-        "required": ["summary", "points", "messagesSummarised", "createdAt", "remainingToday"]
+        "required": [
+          "id",
+          "summary",
+          "points",
+          "messagesSummarised",
+          "askedBy",
+          "hidden",
+          "createdAt"
+        ],
+        "description": "A catch-up of the conversation written with AI (D-30). The salon's team sees it in the thread; the job seeker never does."
+      },
+      "ConversationSummary": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CatchUp"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "remainingToday": {
+                "type": "integer",
+                "description": "How many more you can have written in the next 24 hours."
+              }
+            },
+            "required": ["remainingToday"]
+          }
+        ],
+        "description": "A catch-up of the conversation written with AI (D-30). The salon's team sees it in the thread; the job seeker never does."
       },
       "MyConversations": {
         "type": "object",
@@ -4023,14 +4067,16 @@
           "entitlement": {
             "$ref": "#/components/schemas/Entitlement"
           },
+          "freeListings": {
+            "type": "boolean",
+            "description": "Every salon publishes jobs free right now."
+          },
           "freeUntil": {
-            "type": ["string", "null"]
+            "type": ["string", "null"],
+            "description": "The end of a free period we gave your salon."
           },
           "listingCredits": {
             "type": "integer"
-          },
-          "founding": {
-            "type": "boolean"
           },
           "prices": {
             "type": "object",
@@ -4038,30 +4084,15 @@
               "singleListingCents": {
                 "type": "integer"
               },
-              "planMonthlyCents": {
+              "featuredCents": {
                 "type": "integer",
-                "description": "Your plan price (founding salons pay less)."
+                "description": "Featuring a live job for the rest of its listing."
               },
               "listingDays": {
                 "type": "integer"
               }
             },
-            "required": ["singleListingCents", "planMonthlyCents", "listingDays"]
-          },
-          "subscription": {
-            "type": ["object", "null"],
-            "properties": {
-              "status": {
-                "type": "string"
-              },
-              "currentPeriodEnd": {
-                "type": ["string", "null"]
-              },
-              "active": {
-                "type": "boolean"
-              }
-            },
-            "required": ["status", "currentPeriodEnd", "active"]
+            "required": ["singleListingCents", "featuredCents", "listingDays"]
           },
           "payments": {
             "type": "array",
@@ -4073,7 +4104,11 @@
                 },
                 "kind": {
                   "type": "string",
-                  "enum": ["single_listing", "salon_plan", "founding_plan"]
+                  "enum": ["single_listing", "featured", "salon_plan", "founding_plan"]
+                },
+                "jobId": {
+                  "type": ["string", "null"],
+                  "description": "The job a `featured` payment features."
                 },
                 "amountCents": {
                   "type": "integer"
@@ -4086,18 +4121,17 @@
                   "type": "string"
                 }
               },
-              "required": ["id", "kind", "amountCents", "status", "createdAt"]
+              "required": ["id", "kind", "jobId", "amountCents", "status", "createdAt"]
             }
           }
         },
         "required": [
           "billingOn",
           "entitlement",
+          "freeListings",
           "freeUntil",
           "listingCredits",
-          "founding",
           "prices",
-          "subscription",
           "payments"
         ]
       },
@@ -4116,7 +4150,12 @@
         "properties": {
           "kind": {
             "type": "string",
-            "enum": ["single_listing", "salon_plan"]
+            "enum": ["single_listing", "featured"]
+          },
+          "jobId": {
+            "type": "string",
+            "description": "With `featured`: the live job to feature.",
+            "example": "job_01k6q2x8h4f7tbn3m9vz5cdr0e"
           }
         },
         "required": ["kind"]
@@ -4275,7 +4314,7 @@
       },
       "delete": {
         "summary": "Delete your account",
-        "description": "Permanently deletes your account, profile, pictures, applications and checks, and signs you out everywhere. Vericheck forgets your ID check (your face template there is deleted). A salon you created is deleted with its jobs; a directory listing you claimed goes back to being unclaimed. Either way its Salon Plan is cancelled. This can't be undone.",
+        "description": "Permanently deletes your account, profile, pictures, applications and checks, and signs you out everywhere. Vericheck forgets your ID check (your face template there is deleted). A salon you created is deleted with its jobs; a directory listing you claimed goes back to being unclaimed. This can't be undone.",
         "tags": ["Me"],
         "responses": {
           "200": {
@@ -7756,7 +7795,7 @@
     "/v1/employer/salons": {
       "post": {
         "summary": "Add a salon",
-        "description": "You become its owner; an account can have any number of salons (a group's locations). The ABN is checksum-checked, then looked up on the Australian Business Register. If the business is already in the directory (an unclaimed listing with that ABN), claim it instead: the 409's `hint` names its claim page. New salons list jobs free for 90 days, and the first 200 keep founding pricing. Your account becomes an employer account.",
+        "description": "You become its owner; an account can have any number of salons (a group's locations). The ABN is checksum-checked, then looked up on the Australian Business Register. If the business is already in the directory (an unclaimed listing with that ABN), claim it instead: the 409's `hint` names its claim page. Your account becomes an employer account.",
         "tags": ["Salon"],
         "requestBody": {
           "required": true,
@@ -7888,7 +7927,7 @@
     "/v1/employer/salons/{salonId}": {
       "get": {
         "summary": "One of your salons",
-        "description": "Its details, public `path`, launch terms, whether it can publish a job now (`entitlement`) and your `role`.",
+        "description": "Its details, public `path`, listing credits, whether it can publish a job now (`entitlement`) and your `role`.",
         "tags": ["Salon"],
         "parameters": [
           {
@@ -8441,7 +8480,7 @@
       },
       "post": {
         "summary": "Post a job",
-        "description": "Saved as a draft, or published for 30 days with `publish: true`. Publishing uses the free period, then the Salon Plan, then a listing credit; with none of those it's refused (`listing_needed`) and nothing is saved.",
+        "description": "Saved as a draft, or published for 30 days with `publish: true`. Publishing is free while listings are free; otherwise it uses a free period we gave the salon, then a listing credit. With none of those it's refused (`listing_needed`) and nothing is saved.",
         "tags": ["Salon"],
         "parameters": [
           {
@@ -8496,7 +8535,7 @@
             }
           },
           "402": {
-            "description": "A listing credit or the Salon Plan is needed to publish",
+            "description": "A listing credit is needed to publish",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8666,7 +8705,7 @@
     "/v1/employer/salons/{salonId}/jobs/{id}/publish": {
       "post": {
         "summary": "Publish or relist a job",
-        "description": "Live for 30 days from now. Uses the free period, then the Salon Plan, then a listing credit (taken in the same step). A job that's already live is left alone and nothing is charged.",
+        "description": "Live for 30 days from now. Free while listings are free; otherwise uses a free period we gave the salon, then a listing credit (taken in the same step). A job that's already live is left alone and nothing is charged. Relisting starts it unfeatured.",
         "tags": ["Salon"],
         "parameters": [
           {
@@ -8710,7 +8749,7 @@
             }
           },
           "402": {
-            "description": "A listing credit or the Salon Plan is needed",
+            "description": "A listing credit is needed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9347,7 +9386,7 @@
     "/v1/employer/salons/{salonId}/candidates/{userId}/conversation": {
       "get": {
         "summary": "Your conversation with someone",
-        "description": "Every message between your salon and this person, oldest first, and their applications to you. It may have no messages yet. Opening it marks their messages read.",
+        "description": "Every message between your salon and this person, oldest first, their applications to you, and your team's catch-ups written with AI. It may have no messages yet. Opening it marks their messages read.",
         "tags": ["Messages"],
         "parameters": [
           {
@@ -9599,7 +9638,7 @@
     "/v1/employer/salons/{salonId}/candidates/{userId}/summary": {
       "post": {
         "summary": "Catch up on a conversation with AI",
-        "description": "Claude reads your conversation with this person and says where things stand: what's agreed, what's still open and the next step. Only you see it, and nothing is saved; it doesn't mark their messages read. Needs at least 2 messages. 20 a day per person. Only the conversation goes to Anthropic: the salon's name, first names, the jobs it's about and the messages, never anyone's last name or verification details.",
+        "description": "Claude reads your conversation with this person and says where things stand: what's agreed, what's still open and the next step. It's kept in the conversation for your salon's team (`catchUps`), after the messages it covers; the job seeker never sees it. It doesn't mark their messages read. Needs at least 2 messages. 20 a day per person. Only the conversation goes to Anthropic: the salon's name, first names, the jobs it's about and the messages, never anyone's last name or verification details.",
         "tags": ["Messages"],
         "parameters": [
           {
@@ -9684,6 +9723,160 @@
           },
           "503": {
             "description": "Not set up on this server",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/employer/salons/{salonId}/candidates/{userId}/catch-ups/{id}": {
+      "patch": {
+        "summary": "Fold a catch-up away, or open it",
+        "description": "`hidden: true` folds the catch-up to one line for you only; the rest of your team still sees it open. `false` opens it again.",
+        "tags": ["Messages"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "sln_01k6q2x8h4f7tbn3m9vz5cdr0e"
+            },
+            "required": true,
+            "name": "salonId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "usr_01k6q2x8h4f7tbn3m9vz5cdr0e"
+            },
+            "required": true,
+            "name": "userId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "cup_01k6q2x8h4f7tbn3m9vz5cdr0e"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "hidden": {
+                    "type": "boolean",
+                    "description": "Fold it away for you."
+                  }
+                },
+                "required": ["hidden"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The catch-up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatchUp"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete a catch-up",
+        "description": "Deletes the catch-up for your whole team. It can't be undone.",
+        "tags": ["Messages"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "sln_01k6q2x8h4f7tbn3m9vz5cdr0e"
+            },
+            "required": true,
+            "name": "salonId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "usr_01k6q2x8h4f7tbn3m9vz5cdr0e"
+            },
+            "required": true,
+            "name": "userId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "cup_01k6q2x8h4f7tbn3m9vz5cdr0e"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11212,7 +11405,7 @@
     "/v1/salons/{id}/claims": {
       "post": {
         "summary": "Claim a directory listing",
-        "description": "An ABN is optional when a code proves the claim, and needed for a staff check; when given, it must match the listing's (or, when it has none, be active on the Australian Business Register). Prove you run the business (D-22): with `method: email` we send a six-digit code and a link to the listing's own email; with `method: phone`, a code by SMS to the listing's own mobile; with `method: call`, a phone call to its own landline or mobile that reads out the code (8am to 8pm, the salon's time). Type the code with POST /v1/claims/{id}/code (or open the emailed link) while signed in as you; it lasts 48 hours and takes 5 wrong tries. `sentTo` shows where it went, masked. Without a listing email, or with `method: review`, staff check it. Starting again sends a new code (not within 5 minutes) and counts towards the day's claims. An approved claim makes you an owner of the listing: an unclaimed one gets the free period and founding pricing of a new salon. A listing that already has owners can be claimed too (when someone has left the business); its owners are emailed. You can claim any number of listings.",
+        "description": "An ABN is optional when a code proves the claim, and needed for a staff check; when given, it must match the listing's (or, when it has none, be active on the Australian Business Register). Prove you run the business (D-22): with `method: email` we send a six-digit code and a link to the listing's own email; with `method: phone`, a code by SMS to the listing's own mobile; with `method: call`, a phone call to its own landline or mobile that reads out the code (8am to 8pm, the salon's time). Type the code with POST /v1/claims/{id}/code (or open the emailed link) while signed in as you; it lasts 48 hours and takes 5 wrong tries. `sentTo` shows where it went, masked. Without a listing email, or with `method: review`, staff check it. Starting again sends a new code (not within 5 minutes) and counts towards the day's claims. An approved claim makes you an owner of the listing. A listing that already has owners can be claimed too (when someone has left the business); its owners are emailed. You can claim any number of listings.",
         "tags": ["Directory"],
         "parameters": [
           {
@@ -11785,7 +11978,7 @@
     "/v1/employer/salons/{salonId}/billing": {
       "get": {
         "summary": "Your salon's billing",
-        "description": "Owners only. Whether you can publish now and how (free period, Salon Plan or credits), your prices, plan, and recent payments.",
+        "description": "Owners only. Whether you can publish now and how (free for everyone, a free period we gave you, or credits), your prices and recent payments.",
         "tags": ["Billing"],
         "parameters": [
           {
@@ -11844,8 +12037,8 @@
     },
     "/v1/employer/salons/{salonId}/billing/checkout": {
       "post": {
-        "summary": "Buy a listing or start the Salon Plan",
-        "description": "Owners only. Returns a checkout `url` (Stripe Checkout; locally a mock page). A single listing ($49, GST included) adds one credit that publishes a job for 30 days. The Salon Plan is monthly with unlimited listings. What you bought arrives once the payment is confirmed.",
+        "summary": "Buy a listing or feature a job",
+        "description": "Owners only. Returns a checkout `url` (Stripe Checkout; locally a mock page). A listing ($49, GST included) adds one credit that publishes a job for 30 days. Featured ($29, GST included, `jobId` needed) shows a live job first for the rest of its listing; relisting it starts it unfeatured. What you bought arrives once the payment is confirmed.",
         "tags": ["Billing"],
         "parameters": [
           {
@@ -11910,7 +12103,7 @@
             }
           },
           "404": {
-            "description": "Not one of your salons, or billing is off",
+            "description": "Not one of your salons or jobs, or billing is off",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11920,7 +12113,7 @@
             }
           },
           "409": {
-            "description": "Already on the Salon Plan",
+            "description": "The job isn't live, or is already featured",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11934,8 +12127,8 @@
     },
     "/v1/employer/salons/{salonId}/billing/portal": {
       "post": {
-        "summary": "Manage your plan and invoices",
-        "description": "Owners only. Returns a Stripe billing portal `url`: change or cancel the Salon Plan, see invoices.",
+        "summary": "Your invoices",
+        "description": "Owners only. Returns a Stripe billing portal `url`: invoices and receipts.",
         "tags": ["Billing"],
         "parameters": [
           {
@@ -12005,7 +12198,7 @@
     "/v1/webhooks/stripe": {
       "post": {
         "summary": "Stripe webhooks",
-        "description": "Checkout payments and subscription changes, signed with the webhook secret (`Stripe-Signature`). For Stripe only.",
+        "description": "Checkout payments, signed with the webhook secret (`Stripe-Signature`). For Stripe only.",
         "tags": ["Webhooks"],
         "responses": {
           "200": {

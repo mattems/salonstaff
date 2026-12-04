@@ -142,8 +142,7 @@ devRoutes.openapi(
     }
     if (c.get("dryRun")) return c.json({ status: outcome }, 200);
     const actor = { type: "system" as const, requestId: c.get("requestId") };
-    const done =
-      outcome === "paid" ? await data.fulfil(ref, {}, actor) : await data.fail(ref, actor);
+    const done = outcome === "paid" ? await data.fulfil(ref, actor) : await data.fail(ref, actor);
     return c.json({ status: done?.status ?? payment.status }, 200);
   },
 );

@@ -1,19 +1,24 @@
-/** A catch-up of a conversation, written with AI for someone on the salon's team. */
+/** A catch-up of a conversation, written with AI for the salon's team (D-30). */
 import { env } from "cloudflare:test";
 import { CONTACT_LIMITS } from "@salonstaff/shared";
 import { describe, expect, it } from "vitest";
 import type { Env } from "../src/env";
 import { summariserFromEnv } from "../src/lib/conversation-summariser";
-import { APPLY, postJob, readySeeker, salonOwner, uid } from "./fixtures";
+import { APPLY, asSalon, postJob, readySeeker, salonOwner, uid } from "./fixtures";
 import { createTestApp } from "./helpers";
 
 type App = ReturnType<typeof createTestApp>;
 
-interface Summary {
+interface CatchUp {
+  id: string;
   summary: string;
   points: string[];
   messagesSummarised: number;
+  askedBy: string | null;
+  hidden: boolean;
   createdAt: string;
+}
+interface Summary extends CatchUp {
   remainingToday: number;
 }
 
@@ -97,7 +102,7 @@ describe("catching up on a conversation with AI", () => {
     expect(fake.requests).toHaveLength(0);
   });
 
-  it("sends only the conversation, saves nothing and leaves their messages unread", async () => {
+  it("sends only the conversation and leaves their messages unread", async () => {
     const fake = fakeAnthropic();
     const app = createTestApp({ env: KEY, anthropicFetch: fake.send });
     const { owner, salon, job, seeker, write, reply, summarise } = await setup(app);
@@ -115,8 +120,10 @@ describe("catching up on a conversation with AI", () => {
     expect(caughtUp.body).toMatchObject({
       ...WRITTEN,
       messagesSummarised: 2,
+      hidden: false,
       remainingToday: CONTACT_LIMITS.conversationSummariesPerDay - 1,
     });
+    expect(caughtUp.body.id).toMatch(/^cup_/);
     // Reading a catch-up isn't reading the conversation.
     expect(await unread()).toBe(1);
 
@@ -209,5 +216,70 @@ describe("catching up on a conversation with AI", () => {
     // Someone not on a salon's team can't ask at all.
     expect((await seeker.api("POST", path(other.salon.id))).status).toBe(404);
     expect(fake.requests).toHaveLength(0);
+  });
+});
+
+describe("catch-ups kept for the salon's team", () => {
+  /** Someone the owner invited onto the salon's team, who accepted. */
+  async function teammate(app: App, owner: Awaited<ReturnType<typeof setup>>["owner"]) {
+    const person = await app.person("Mate");
+    await owner.api("POST", owner.at("/team/invites"), { email: person.email, role: "manager" });
+    const mail = [...app.sent].reverse().find((m) => m.to === person.email);
+    const token = new URL(mail?.text.match(/https?:\/\/\S+/)?.[0] as string).searchParams.get(
+      "token",
+    );
+    expect((await person.api("POST", `/v1/invites/${token}/accept`)).status).toBe(200);
+    return asSalon(person, owner.salonId);
+  }
+
+  it("shows the team each catch-up in the thread; hide is per person, delete is for all", async () => {
+    const app = createTestApp({ env: KEY, anthropicFetch: fakeAnthropic().send });
+    const { owner, seeker, candidateId, write, reply, summarise } = await setup(app);
+    const mate = await teammate(app, owner);
+    await write("Could you come in on Saturday?");
+    await reply(`Yes, see you then ${uid()}`);
+    const saved = (await summarise()).body;
+    const thread = (who: typeof owner) =>
+      who.api<{ catchUps: CatchUp[] }>("GET", who.at(`/candidates/${candidateId}/conversation`));
+
+    // The whole team sees it, with who asked.
+    for (const who of [owner, mate]) {
+      expect((await thread(who)).body.catchUps).toEqual([
+        expect.objectContaining({ id: saved.id, ...WRITTEN, messagesSummarised: 2, hidden: false }),
+      ]);
+    }
+    expect((await thread(mate)).body.catchUps[0]?.askedBy).toBe(saved.askedBy);
+
+    // The job seeker never does.
+    const mine = await seeker.api<{ items: { id: string }[] }>("GET", "/v1/me/conversations");
+    const theirs = await seeker.api("GET", `/v1/me/conversations/${mine.body.items[0]?.id}`);
+    expect(JSON.stringify(theirs.body)).not.toContain(WRITTEN.summary);
+
+    // Folding it away is for the person who did it only.
+    const at = (who: typeof owner) => who.at(`/candidates/${candidateId}/catch-ups/${saved.id}`);
+    const folded = await mate.api<CatchUp>("PATCH", at(mate), { hidden: true });
+    expect(folded.body).toMatchObject({ id: saved.id, hidden: true });
+    expect((await thread(mate)).body.catchUps[0]?.hidden).toBe(true);
+    expect((await thread(owner)).body.catchUps[0]?.hidden).toBe(false);
+    expect((await mate.api<CatchUp>("PATCH", at(mate), { hidden: false })).body.hidden).toBe(false);
+
+    // Deleting it is for everyone.
+    expect((await owner.api("DELETE", `${at(owner)}?dry_run=true`)).status).toBe(204);
+    expect((await thread(mate)).body.catchUps).toHaveLength(1);
+    expect((await owner.api("DELETE", at(owner))).status).toBe(204);
+    expect((await thread(mate)).body.catchUps).toEqual([]);
+    expect((await mate.api("DELETE", at(mate))).status).toBe(404);
+  });
+
+  it("is only another salon's to see, hide or delete if it's theirs", async () => {
+    const app = createTestApp({ env: KEY, anthropicFetch: fakeAnthropic().send });
+    const { candidateId, write, reply, summarise } = await setup(app);
+    await write("Hi there");
+    await reply("Hello!");
+    const saved = (await summarise()).body;
+    const other = await salonOwner(app);
+    const at = other.owner.at(`/candidates/${candidateId}/catch-ups/${saved.id}`);
+    expect((await other.owner.api("PATCH", at, { hidden: true })).status).toBe(404);
+    expect((await other.owner.api("DELETE", at)).status).toBe(404);
   });
 });

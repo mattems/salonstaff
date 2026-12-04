@@ -80,8 +80,6 @@ export interface FilesToDelete {
   media: string[];
   /** Keys in the PRIVATE bucket. */
   private: string[];
-  /** Stripe subscriptions of salons that went with it, to cancel so nobody keeps being billed. */
-  subscriptions?: string[];
 }
 
 /** Statuses a job can be filtered on in the admin portal. */
@@ -380,7 +378,7 @@ export function backOffice(db: Db) {
         applicationsAll,
         applicationsWeek,
         signupsWeek,
-        activePlans,
+        featuredJobs,
         revenueCents,
         waiting,
         newest,
@@ -402,16 +400,8 @@ export function backOffice(db: Db) {
         one(
           db
             .select({ n: count() })
-            .from(salons)
-            .where(
-              and(
-                inArray(salons.subscriptionStatus, ["active", "trialing"]),
-                or(
-                  isNull(salons.subscriptionCurrentPeriodEnd),
-                  gt(salons.subscriptionCurrentPeriodEnd, sql`now()`),
-                ),
-              ),
-            ),
+            .from(jobs)
+            .where(and(live(), eq(jobs.featured, true))),
         ),
         one(
           db
@@ -444,7 +434,7 @@ export function backOffice(db: Db) {
         liveJobs,
         applications: { week: applicationsWeek, all: applicationsAll },
         signupsWeek,
-        activePlans,
+        featuredJobs,
         revenueCents,
         ...waiting,
         newest,
@@ -804,9 +794,6 @@ export function backOffice(db: Db) {
               ...made.flatMap((s) => [s.logoKey, s.heroKey]),
             ].filter((key): key is string => Boolean(key)),
             private: evidence.map((e) => e.key).filter((key): key is string => Boolean(key)),
-            subscriptions: [...made, ...claimedListings]
-              .map((s) => s.stripeSubscriptionId)
-              .filter((id): id is string => Boolean(id)),
           };
         });
       },
@@ -952,7 +939,6 @@ export function backOffice(db: Db) {
         return {
           media: [salon.logoKey, salon.heroKey].filter((key): key is string => Boolean(key)),
           private: [],
-          subscriptions: salon.stripeSubscriptionId ? [salon.stripeSubscriptionId] : [],
         };
       },
 
@@ -1027,23 +1013,6 @@ export function backOffice(db: Db) {
             before: { credits: salon.listingCredits },
             after: { credits: row?.listingCredits, delta },
             reason,
-          });
-          return row as AdminSalon;
-        });
-      },
-
-      async setFounding(salon: AdminSalon, founding: boolean, actor: Actor): Promise<AdminSalon> {
-        if (salon.founding === founding) return salon;
-        return db.transaction(async (tx) => {
-          const [row] = await tx
-            .update(salons)
-            .set({ founding })
-            .where(eq(salons.id, salon.id))
-            .returning();
-          await recordAudit(tx, actor, {
-            action: founding ? "salon.founding_on" : "salon.founding_off",
-            targetType: "salon",
-            targetId: salon.id,
           });
           return row as AdminSalon;
         });
@@ -1281,7 +1250,13 @@ export function backOffice(db: Db) {
         return db.transaction(async (tx) => {
           const [row] = await tx
             .update(jobs)
-            .set({ status: "published", paidVia: "staff", publishedAt: now, expiresAt })
+            .set({
+              status: "published",
+              paidVia: "staff",
+              featured: false,
+              publishedAt: now,
+              expiresAt,
+            })
             .where(eq(jobs.id, job.id))
             .returning();
           await recordAudit(tx, actor, {

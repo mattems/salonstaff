@@ -55,7 +55,14 @@ import {
 } from "../lib/schemas";
 import { idFrom, requireSalon, requireUser } from "../lib/session";
 import { deleteUploads, inspectUpload, requireUploadAllowance, storeUpload } from "../lib/storage";
-import { applicantJson, candidateJson, messageJson, mySalonJson, salonJobJson } from "../lib/views";
+import {
+  applicantJson,
+  candidateJson,
+  freeListingsOf,
+  messageJson,
+  mySalonJson,
+  salonJobJson,
+} from "../lib/views";
 
 /**
  * A salon team's pages (D-11): your salons, a salon's settings, jobs and publishing, applicants and
@@ -71,7 +78,6 @@ const MySalonWithInboxSchema = MySalonSchema.extend({
 
 const TAGS = ["Salon"];
 const NIL_UUID = "00000000-0000-0000-0000-000000000000";
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 const abnProblem = () =>
   new ApiError("validation_failed", {
@@ -140,7 +146,7 @@ function previewSalon(input: SalonInput): Salon {
     logoKey: null,
     heroKey: null,
     founding: false,
-    freeUntil: new Date(now.getTime() + PRICING.freePeriodDays * DAY_MS),
+    freeUntil: null,
     listingCredits: 0,
     stripeCustomerId: null,
     stripeSubscriptionId: null,
@@ -166,7 +172,7 @@ employerRoutes.openapi(
     method: "post",
     path: "/v1/employer/salons",
     summary: "Add a salon",
-    description: `You become its owner; an account can have any number of salons (a group's locations). The ABN is checksum-checked, then looked up on the Australian Business Register. If the business is already in the directory (an unclaimed listing with that ABN), claim it instead: the 409's \`hint\` names its claim page. New salons list jobs free for ${PRICING.freePeriodDays} days, and the first ${PRICING.foundingSalonLimit} keep founding pricing. Your account becomes an employer account.`,
+    description: `You become its owner; an account can have any number of salons (a group's locations). The ABN is checksum-checked, then looked up on the Australian Business Register. If the business is already in the directory (an unclaimed listing with that ABN), claim it instead: the 409's \`hint\` names its claim page. Your account becomes an employer account.`,
     tags: TAGS,
     request: jsonBody(salonSchema),
     responses: {
@@ -188,10 +194,11 @@ employerRoutes.openapi(
         hint: `Claim the listing instead of creating a new one: ${salonPath(listing)}/claim`,
       });
     }
-    if (c.get("dryRun")) return c.json(mySalonJson(c.env, previewSalon(input), "owner"), 201);
+    if (c.get("dryRun"))
+      return c.json(mySalonJson(c.env, await freeListingsOf(c), previewSalon(input), "owner"), 201);
     const abn = await abnFor(c, input.abn, input.name, session.user.id);
     const salon = await salons.create(session.user.id, input, abn, userActor(c, session.user.id));
-    return c.json(mySalonJson(c.env, salon, "owner"), 201);
+    return c.json(mySalonJson(c.env, await freeListingsOf(c), salon, "owner"), 201);
   },
 );
 
@@ -215,10 +222,11 @@ employerRoutes.openapi(
     const session = await requireUser(c);
     const desk = await employerDesk(await c.get("db")(), session.user.id);
     const unread = await desk.unreadBySalon();
+    const freeListings = await freeListingsOf(c);
     return c.json(
       {
         items: desk.salons.map(({ salon, role }) => ({
-          ...mySalonJson(c.env, salon, role),
+          ...mySalonJson(c.env, freeListings, salon, role),
           unreadMessages: unread.get(salon.id) ?? 0,
         })),
       },
@@ -233,7 +241,7 @@ employerRoutes.openapi(
     path: "/v1/employer/salons/{salonId}",
     summary: "One of your salons",
     description:
-      "Its details, public `path`, launch terms, whether it can publish a job now (`entitlement`) and your `role`.",
+      "Its details, public `path`, listing credits, whether it can publish a job now (`entitlement`) and your `role`.",
     tags: TAGS,
     request: { params: SalonParams },
     responses: {
@@ -245,7 +253,10 @@ employerRoutes.openapi(
   async (c) => {
     const { salon, role } = await requireSalon(c, c.req.valid("param").salonId);
     const unreadMessages = await salonConversations(await c.get("db")(), salon.id).unreadCount();
-    return c.json({ ...mySalonJson(c.env, salon, role), unreadMessages }, 200);
+    return c.json(
+      { ...mySalonJson(c.env, await freeListingsOf(c), salon, role), unreadMessages },
+      200,
+    );
   },
 );
 
@@ -283,7 +294,7 @@ employerRoutes.openapi(
       for (const [key, value] of Object.entries(changes)) {
         (preview as Record<string, unknown>)[key] = value ?? null;
       }
-      return c.json(mySalonJson(c.env, preview, role), 200);
+      return c.json(mySalonJson(c.env, await freeListingsOf(c), preview, role), 200);
     }
     // A new name is checked against the ABN again, like a new ABN: a verified salon can't
     // rename itself into someone else's.
@@ -301,7 +312,7 @@ employerRoutes.openapi(
           )
         : null;
     const updated = await scope.update(changes, abn, actor);
-    return c.json(mySalonJson(c.env, updated, role), 200);
+    return c.json(mySalonJson(c.env, await freeListingsOf(c), updated, role), 200);
   },
 );
 
@@ -352,13 +363,13 @@ for (const kind of ["logo", "hero"] as const) {
       await requireUploadAllowance(c.env, session.user.id);
       if (c.get("dryRun")) {
         await inspectUpload(file, ["image"]);
-        return c.json(mySalonJson(c.env, salon, role), 200);
+        return c.json(mySalonJson(c.env, await freeListingsOf(c), salon, role), 200);
       }
       const { key } = await storeUpload(c.env, file, { bucket: "public", allow: ["image"] });
       try {
         const { salon: updated, previousKey } = await scope.setPicture(kind, key, actor);
         await deleteUploads(c.env, "public", [previousKey]);
-        return c.json(mySalonJson(c.env, updated, role), 200);
+        return c.json(mySalonJson(c.env, await freeListingsOf(c), updated, role), 200);
       } catch (error) {
         await deleteUploads(c.env, "public", [key]);
         throw error;
@@ -389,13 +400,18 @@ for (const kind of ["logo", "hero"] as const) {
       );
       if (c.get("dryRun")) {
         return c.json(
-          mySalonJson(c.env, { ...salon, [kind === "logo" ? "logoKey" : "heroKey"]: null }, role),
+          mySalonJson(
+            c.env,
+            await freeListingsOf(c),
+            { ...salon, [kind === "logo" ? "logoKey" : "heroKey"]: null },
+            role,
+          ),
           200,
         );
       }
       const { salon: updated, previousKey } = await scope.setPicture(kind, null, actor);
       await deleteUploads(c.env, "public", [previousKey]);
-      return c.json(mySalonJson(c.env, updated, role), 200);
+      return c.json(mySalonJson(c.env, await freeListingsOf(c), updated, role), 200);
     },
   );
 }
@@ -409,8 +425,8 @@ const JOB_HINT =
   "List the salon's jobs with GET /v1/employer/salons/{salonId}/jobs and use an `id` from there.";
 const jobIdFrom = (value: string) => idFrom("job", value, "job at your salon", JOB_HINT);
 
-const listingNeeded = (salon: Salon) => {
-  const entitlement = entitlementOf(salon);
+const listingNeeded = (salon: Salon, freeListings: boolean) => {
+  const entitlement = entitlementOf(salon, freeListings);
   if (entitlement.ok) return null;
   return entitlement.reason === "suspended"
     ? new ApiError("salon_suspended", {
@@ -418,8 +434,8 @@ const listingNeeded = (salon: Salon) => {
         hint: "Contact support@salonstaff.com.au to sort it out.",
       })
     : new ApiError("listing_needed", {
-        detail: "Your free period has ended and there's no listing credit or Salon Plan",
-        hint: "An owner can buy a single listing or start the Salon Plan with POST /v1/employer/salons/{salonId}/billing/checkout; then publish.",
+        detail: "Publishing a job needs a listing credit",
+        hint: "An owner can buy a listing with POST /v1/employer/salons/{salonId}/billing/checkout; then publish.",
       });
 };
 
@@ -486,14 +502,14 @@ employerRoutes.openapi(
     method: "post",
     path: "/v1/employer/salons/{salonId}/jobs",
     summary: "Post a job",
-    description: `Saved as a draft, or published for ${PRICING.listingDurationDays} days with \`publish: true\`. Publishing uses the free period, then the Salon Plan, then a listing credit; with none of those it's refused (\`listing_needed\`) and nothing is saved.`,
+    description: `Saved as a draft, or published for ${PRICING.listingDurationDays} days with \`publish: true\`. Publishing is free while listings are free; otherwise it uses a free period we gave the salon, then a listing credit. With none of those it's refused (\`listing_needed\`) and nothing is saved.`,
     tags: TAGS,
     request: { params: SalonParams, ...jsonBody(NewJobBody) },
     responses: {
       201: json(SalonJobSchema, "The job"),
       400: errors[400],
       401: errors[401],
-      402: problemResponse("A listing credit or the Salon Plan is needed to publish"),
+      402: problemResponse("A listing credit is needed to publish"),
       403: problemResponse("The salon is suspended"),
       404: problemResponse("Not one of your salons"),
     },
@@ -503,7 +519,7 @@ employerRoutes.openapi(
     const { publish, notifyUserIds: notifyParam, ...input } = c.req.valid("json");
     const notifyUserIds = (await notifyFrom(team, notifyParam)) ?? null;
     if (publish) {
-      const problem = listingNeeded(salon);
+      const problem = listingNeeded(salon, await freeListingsOf(c));
       if (problem) throw problem;
     }
     if (c.get("dryRun")) {
@@ -531,7 +547,7 @@ employerRoutes.openapi(
       return c.json(salonJobJson(c.env, salon, withCounts(preview)), 201);
     }
     let job = await scope.createJob(input, actor, notifyUserIds);
-    if (publish) job = (await scope.publish(job.id, actor)).job;
+    if (publish) job = (await scope.publish(job.id, await freeListingsOf(c), actor)).job;
     return c.json(salonJobJson(c.env, salon, withCounts(job)), 201);
   },
 );
@@ -631,13 +647,13 @@ employerRoutes.openapi(
     method: "post",
     path: "/v1/employer/salons/{salonId}/jobs/{id}/publish",
     summary: "Publish or relist a job",
-    description: `Live for ${PRICING.listingDurationDays} days from now. Uses the free period, then the Salon Plan, then a listing credit (taken in the same step). A job that's already live is left alone and nothing is charged.`,
+    description: `Live for ${PRICING.listingDurationDays} days from now. Free while listings are free; otherwise uses a free period we gave the salon, then a listing credit (taken in the same step). A job that's already live is left alone and nothing is charged. Relisting starts it unfeatured.`,
     tags: TAGS,
     request: { params: JobParams },
     responses: {
       200: json(SalonJobSchema, "The job"),
       401: errors[401],
-      402: problemResponse("A listing credit or the Salon Plan is needed"),
+      402: problemResponse("A listing credit is needed"),
       403: problemResponse("The salon is suspended"),
       404: errors[404],
     },
@@ -647,11 +663,11 @@ employerRoutes.openapi(
     const jobId = jobIdFrom(c.req.valid("param").id);
     if (c.get("dryRun")) {
       const job = await scope.job(jobId);
-      const problem = listingNeeded(salon);
+      const problem = listingNeeded(salon, await freeListingsOf(c));
       if (problem && job.status !== "published") throw problem;
       return c.json(salonJobJson(c.env, salon, job), 200);
     }
-    await scope.publish(jobId, actor);
+    await scope.publish(jobId, await freeListingsOf(c), actor);
     return c.json(salonJobJson(c.env, await scope.get(), await scope.job(jobId)), 200);
   },
 );

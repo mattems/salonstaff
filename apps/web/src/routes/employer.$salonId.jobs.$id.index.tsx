@@ -1,3 +1,4 @@
+import { PRICING } from "@salonstaff/shared";
 import { Badge } from "@salonstaff/ui/components/badge";
 import { Button } from "@salonstaff/ui/components/button";
 import { createFileRoute, Link, notFound, useRouter } from "@tanstack/react-router";
@@ -11,7 +12,7 @@ import {
 } from "@/components/applicants";
 import { Notice, PageHeader, Section } from "@/components/page";
 import { ApiProblem, api, errorMessage, type Schemas, unwrap } from "@/lib/api";
-import { employmentLabel, formatDate, roleLabel } from "@/lib/format";
+import { dollars, employmentLabel, formatDate, roleLabel } from "@/lib/format";
 import { privatePage } from "@/lib/seo";
 
 export const Route = createFileRoute("/employer/$salonId/jobs/$id/")({
@@ -47,6 +48,11 @@ function JobPage() {
             <Badge variant={job.status === "published" ? "default" : "outline"}>
               {STATUS[job.status]}
             </Badge>{" "}
+            {job.featured && job.status === "published" && (
+              <>
+                <Badge variant="secondary">Featured</Badge>{" "}
+              </>
+            )}
             {roleLabel(job.role)} · {employmentLabel(job.employmentType)} · {job.suburb} {job.state}
             {job.pay && ` · ${job.pay}`}
           </>
@@ -80,6 +86,24 @@ function JobActions({ job }: { job: Schemas["SalonJob"] }) {
   const { salonId } = Route.useParams();
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<ApiProblem | null>(null);
+  const { salon } = Route.useRouteContext();
+  async function feature() {
+    setPending(true);
+    setProblem(null);
+    try {
+      const { url } = unwrap(
+        await api.POST("/v1/employer/salons/{salonId}/billing/checkout", {
+          params: { path: { salonId } },
+          body: { kind: "featured", jobId: job.id },
+        }),
+      );
+      window.location.href = url;
+    } catch (error) {
+      if (error instanceof ApiProblem) setProblem(error);
+      else toast.error(errorMessage(error));
+      setPending(false);
+    }
+  }
   async function act(kind: "publish" | "close") {
     setPending(true);
     setProblem(null);
@@ -117,12 +141,23 @@ function JobActions({ job }: { job: Schemas["SalonJob"] }) {
             Edit
           </Link>
         </Button>
+        {live && !job.featured && salon.role === "owner" && (
+          <Button variant="outline" disabled={pending} onClick={feature}>
+            Feature for {dollars(PRICING.featuredCents)}
+          </Button>
+        )}
         {job.status !== "draft" && (
           <Button asChild variant="ghost">
             <AppLink href={job.path}>View ad</AppLink>
           </Button>
         )}
       </div>
+      {live && !job.featured && salon.role === "owner" && (
+        <p className="text-muted-foreground text-sm">
+          Featured jobs show first in search until the listing ends
+          {job.expiresAt && ` (${formatDate(job.expiresAt)})`}.
+        </p>
+      )}
       {problem && (
         <Notice tone="destructive">
           {problem.message}

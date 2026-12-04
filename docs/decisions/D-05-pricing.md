@@ -1,6 +1,6 @@
 # D-05 Pricing and the launch free period
 
-**Status:** Accepted (2026-11-25)
+**Status:** Replaced by D-32 (2026-12-04). Accepted 2026-11-25.
 
 **Decision.** Every new or claimed salon lists jobs free for 90 days. The first 200 salons are founding salons and
 keep the Salon Plan at $69/month (normally $99) for life. After the free period a job needs a $49 single listing

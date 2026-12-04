@@ -10,7 +10,6 @@ import {
   type ClaimRejectReason,
   CONTACT_LIMITS,
   type ContactBy,
-  PRICING,
   type ProfileVisibility,
   type ReviewedCheckKind,
   type VerificationStatus,
@@ -40,40 +39,30 @@ export function formatAbn(abn: string | null | undefined): string {
 
 export interface EntitlementInput {
   status: "active" | "suspended" | "removed";
+  /** A free period staff gave this salon. */
   freeUntil: Date | null;
-  subscriptionStatus: string | null;
-  subscriptionCurrentPeriodEnd: Date | null;
   listingCredits: number;
 }
 
 export type Entitlement =
-  | { ok: true; via: "free_period" | "subscription" | "credit" }
+  | { ok: true; via: "free" | "free_period" | "credit" }
   | { ok: false; reason: "suspended" | "needs_listing" };
 
-/** How a salon may publish a job right now: free period, then the plan, then a credit. */
-export function entitlementOf(salon: EntitlementInput, now = new Date()): Entitlement {
+/**
+ * How a salon may publish a job right now (D-32): free while `freeListings` is on, then a free period
+ * staff gave it, then a listing credit.
+ */
+export function entitlementOf(
+  salon: EntitlementInput,
+  freeListings: boolean,
+  now = new Date(),
+): Entitlement {
   if (salon.status !== "active") return { ok: false, reason: "suspended" };
+  if (freeListings) return { ok: true, via: "free" };
   if (salon.freeUntil && salon.freeUntil > now) return { ok: true, via: "free_period" };
-  if (isSubscribed(salon, now)) return { ok: true, via: "subscription" };
   if (salon.listingCredits > 0) return { ok: true, via: "credit" };
   return { ok: false, reason: "needs_listing" };
 }
-
-export function isSubscribed(
-  salon: Pick<EntitlementInput, "subscriptionStatus" | "subscriptionCurrentPeriodEnd">,
-  now = new Date(),
-): boolean {
-  return (
-    (salon.subscriptionStatus === "active" || salon.subscriptionStatus === "trialing") &&
-    (!salon.subscriptionCurrentPeriodEnd || salon.subscriptionCurrentPeriodEnd > now)
-  );
-}
-
-export const planPriceCents = (founding: boolean) =>
-  founding ? PRICING.foundingPlanMonthlyCents : PRICING.salonPlanMonthlyCents;
-
-/** New salons are founding salons until the founding limit is reached. */
-export const isFoundingSlot = (foundingSoFar: number) => foundingSoFar < PRICING.foundingSalonLimit;
 
 // ---------- Verification ----------
 

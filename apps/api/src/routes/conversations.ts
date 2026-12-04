@@ -26,6 +26,7 @@ import { problemResponse } from "../lib/openapi";
 import { createRouter } from "../lib/router";
 import {
   CandidateConversationSchema,
+  CatchUpSchema,
   errors,
   json,
   jsonBody,
@@ -42,6 +43,7 @@ import {
 import { idFrom, requireSalon, requireSeeker } from "../lib/session";
 import {
   candidateConversationJson,
+  catchUpJson,
   conversationApplicationJson,
   messageJson,
   myApplicationJson,
@@ -246,7 +248,7 @@ conversationRoutes.openapi(
     path: "/v1/employer/salons/{salonId}/candidates/{userId}/conversation",
     summary: "Your conversation with someone",
     description:
-      "Every message between your salon and this person, oldest first, and their applications to you. It may have no messages yet. Opening it marks their messages read.",
+      "Every message between your salon and this person, oldest first, their applications to you, and your team's catch-ups written with AI. It may have no messages yet. Opening it marks their messages read.",
     tags: SALON_TAGS,
     request: { params: CandidateParams },
     responses: {
@@ -257,9 +259,12 @@ conversationRoutes.openapi(
   }),
   async (c) => {
     const { salonId, userId } = c.req.valid("param");
-    const { salon } = await requireSalon(c, salonId);
+    const { salon, session } = await requireSalon(c, salonId);
     const seekerId = idFrom("user", userId, "candidate", candidateHint);
-    const thread = await salonConversations(await c.get("db")(), salon.id).thread(seekerId);
+    const thread = await salonConversations(await c.get("db")(), salon.id).thread(
+      seekerId,
+      session.user.id,
+    );
     return c.json(candidateConversationJson(c.env, thread), 200);
   },
 );
@@ -336,35 +341,26 @@ conversationRoutes.openapi(
 
 // ---------- A catch-up written with AI, for the salon's team ----------
 
-const ConversationSummarySchema = z
-  .object({
-    summary: z.string().openapi({
-      description: "Where things stand, in a sentence or two.",
-      example: "Jess is keen on the senior colourist role and is coming in for a trial.",
-    }),
-    points: z.array(z.string()).openapi({
-      description:
-        "Up to 5 short points: what's agreed, what's still open, who's waiting on whom, the next step.",
-      example: [
-        "Trial agreed for Saturday at 10am.",
-        "Jess asked about weekend hours: not answered yet.",
-      ],
-    }),
-    messagesSummarised: z.number().int().openapi({ description: "How many messages it covers." }),
-    createdAt: z.string().openapi({ format: "date-time" }),
-    remainingToday: z
-      .number()
-      .int()
-      .openapi({ description: "How many more you can have written in the next 24 hours." }),
-  })
-  .openapi("ConversationSummary");
+const ConversationSummarySchema = CatchUpSchema.extend({
+  remainingToday: z
+    .number()
+    .int()
+    .openapi({ description: "How many more you can have written in the next 24 hours." }),
+}).openapi("ConversationSummary");
+
+const CatchUpParams = CandidateParams.extend({
+  id: pathParam("id", "cup_01k6q2x8h4f7tbn3m9vz5cdr0e"),
+});
+
+const catchUpIdFrom = (id: string) =>
+  idFrom("catchUp", id, "catch-up", "Use an `id` from the conversation's `catchUps`.");
 
 conversationRoutes.openapi(
   createRoute({
     method: "post",
     path: "/v1/employer/salons/{salonId}/candidates/{userId}/summary",
     summary: "Catch up on a conversation with AI",
-    description: `Claude reads your conversation with this person and says where things stand: what's agreed, what's still open and the next step. Only you see it, and nothing is saved; it doesn't mark their messages read. Needs at least 2 messages. ${CONTACT_LIMITS.conversationSummariesPerDay} a day per person. Only the conversation goes to Anthropic: the salon's name, first names, the jobs it's about and the messages, never anyone's last name or verification details.`,
+    description: `Claude reads your conversation with this person and says where things stand: what's agreed, what's still open and the next step. It's kept in the conversation for your salon's team (\`catchUps\`), after the messages it covers; the job seeker never sees it. It doesn't mark their messages read. Needs at least 2 messages. ${CONTACT_LIMITS.conversationSummariesPerDay} a day per person. Only the conversation goes to Anthropic: the salon's name, first names, the jobs it's about and the messages, never anyone's last name or verification details.`,
     tags: SALON_TAGS,
     request: { params: CandidateParams },
     responses: {
@@ -405,18 +401,106 @@ conversationRoutes.openapi(
         hint: "Read the conversation instead. (Set ANTHROPIC_API_KEY to turn it on.)",
       });
     }
-    const covered = {
-      messagesSummarised: source.messages.length,
-      createdAt: new Date().toISOString(),
-    };
     // A dry run checks it could be written, without writing (or counting) one.
     if (c.get("dryRun")) {
-      return c.json({ summary: "", points: [], ...covered, remainingToday: limit - used }, 200);
+      return c.json(
+        {
+          id: encodeId("catchUp", "00000000-0000-7000-8000-000000000000"),
+          summary: "",
+          points: [],
+          messagesSummarised: source.messages.length,
+          askedBy: session.user.name,
+          hidden: false,
+          createdAt: new Date().toISOString(),
+          remainingToday: limit - used,
+        },
+        200,
+      );
     }
     const written = await summariser.summarise(source);
-    await conversations.recordSummary(actor, source.conversationId, seekerId, summariser.model);
+    const saved = await conversations.saveCatchUp(actor, {
+      conversationId: source.conversationId,
+      seekerId,
+      askedBy: session.user.id,
+      summary: written.summary,
+      points: written.points,
+      messagesSummarised: source.messages.length,
+      model: summariser.model,
+    });
     c.header("Cache-Control", "private, no-store");
-    return c.json({ ...written, ...covered, remainingToday: limit - used - 1 }, 200);
+    return c.json({ ...catchUpJson(saved), remainingToday: limit - used - 1 }, 200);
+  },
+);
+
+conversationRoutes.openapi(
+  createRoute({
+    method: "patch",
+    path: "/v1/employer/salons/{salonId}/candidates/{userId}/catch-ups/{id}",
+    summary: "Fold a catch-up away, or open it",
+    description:
+      "`hidden: true` folds the catch-up to one line for you only; the rest of your team still sees it open. `false` opens it again.",
+    tags: SALON_TAGS,
+    request: {
+      params: CatchUpParams,
+      ...jsonBody(
+        z.object({ hidden: z.boolean().openapi({ description: "Fold it away for you." }) }),
+      ),
+    },
+    responses: {
+      200: json(CatchUpSchema, "The catch-up"),
+      400: errors[400],
+      401: errors[401],
+      404: errors[404],
+    },
+  }),
+  async (c) => {
+    const { salonId, userId, id } = c.req.valid("param");
+    const { salon, session, actor } = await requireSalon(c, salonId);
+    const seekerId = idFrom("user", userId, "candidate", candidateHint);
+    const catchUpId = catchUpIdFrom(id);
+    const { hidden } = c.req.valid("json");
+    const conversations = salonConversations(await c.get("db")(), salon.id);
+    if (c.get("dryRun")) {
+      const found = await conversations.catchUp(seekerId, catchUpId, session.user.id);
+      return c.json(catchUpJson({ ...found, hidden }), 200);
+    }
+    const updated = await conversations.setCatchUpHidden(
+      seekerId,
+      catchUpId,
+      hidden,
+      session.user.id,
+      actor,
+    );
+    return c.json(catchUpJson(updated), 200);
+  },
+);
+
+conversationRoutes.openapi(
+  createRoute({
+    method: "delete",
+    path: "/v1/employer/salons/{salonId}/candidates/{userId}/catch-ups/{id}",
+    summary: "Delete a catch-up",
+    description: "Deletes the catch-up for your whole team. It can't be undone.",
+    tags: SALON_TAGS,
+    request: { params: CatchUpParams },
+    responses: {
+      204: { description: "Deleted" },
+      401: errors[401],
+      404: errors[404],
+    },
+  }),
+  async (c) => {
+    const { salonId, userId, id } = c.req.valid("param");
+    const { salon, session, actor } = await requireSalon(c, salonId);
+    const seekerId = idFrom("user", userId, "candidate", candidateHint);
+    const catchUpId = catchUpIdFrom(id);
+    const conversations = salonConversations(await c.get("db")(), salon.id);
+    if (c.get("dryRun")) {
+      await conversations.catchUp(seekerId, catchUpId, session.user.id);
+      return c.body(null, 204);
+    }
+    await conversations.deleteCatchUp(seekerId, catchUpId, session.user.id, actor);
+    return c.body(null, 204);
   },
 );
 

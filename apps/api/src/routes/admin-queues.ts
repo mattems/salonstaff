@@ -405,7 +405,7 @@ admin.openapi(
     path: `${CLAIMS}/{id}/approve`,
     summary: "Approve a claim",
     description:
-      "The claimant becomes an owner of the listing. On an unclaimed listing it gets the launch free period (and founding pricing while places last) and other open claims on it are rejected; on a listing that already has owners, they're emailed (D-11). An ABN is public, so confirm the person first: call the salon on its listed number, or check the ABR, its website or Instagram. `note` says how. Confirmed with a passkey (action `claim.approve`, target the claim's ID).",
+      "The claimant becomes an owner of the listing. On an unclaimed listing, other open claims on it are rejected; on a listing that already has owners, they're emailed (D-11). An ABN is public, so confirm the person first: call the salon on its listed number, or check the ABR, its website or Instagram. `note` says how. Confirmed with a passkey (action `claim.approve`, target the claim's ID).",
     tags: ["Admin"],
     request: {
       params: IdParams,

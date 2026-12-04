@@ -35,8 +35,8 @@ import { AbnBadge } from "./salons";
 
 const APP_URL = import.meta.env.VITE_APP_URL;
 const VIA: Record<string, string> = {
+  free: "Free listings (site-wide)",
   free_period: "Free period",
-  subscription: "Salon Plan",
   credit: "Listing credits",
 };
 
@@ -412,24 +412,6 @@ function Actions({ d }: { d: SalonDetail }) {
               />
             </ActionDialog>
           </Panel>
-          <Panel
-            title="Founding salon"
-            description="Founding salons pay the lower Salon Plan price for life."
-          >
-            <ActionDialog
-              label={d.founding ? "Remove founding price" : "Give founding price"}
-              title={d.founding ? "Remove the founding price" : "Give the founding price"}
-              run={async () =>
-                unwrap(
-                  await api.POST("/admin/v1/salons/{id}/founding", {
-                    ...path,
-                    body: { founding: !d.founding },
-                  }),
-                )
-              }
-              done={d.founding ? "Founding price removed" : "Founding price given"}
-            />
-          </Panel>
         </>
       ) : null}
 
@@ -484,7 +466,6 @@ export function SalonPage() {
         description={`${salon.suburb}, ${salon.state} ${salon.postcode} · added ${formatDate(salon.created_at)}`}
       >
         {salon.source === "directory" ? <Badge variant="outline">Directory listing</Badge> : null}
-        {d.founding ? <Badge variant="secondary">Founding</Badge> : null}
       </PageHeader>
       {salon.status !== "active" ? (
         <Alert variant="destructive">
@@ -576,12 +557,6 @@ export function SalonPage() {
                 ["Publishing", entitlementText(d)],
                 ["Free until", formatDate(d.free_until)],
                 ["Listing credits", d.listing_credits],
-                [
-                  "Salon Plan",
-                  d.subscription.active
-                    ? `Active, renews ${formatDate(d.subscription.current_period_end)}`
-                    : humanize(d.subscription.status ?? "none"),
-                ],
               ]}
             />
           </Section>

@@ -45,6 +45,11 @@ export interface Env {
   ACCESS_AUD?: string;
   /** `on` turns billing on (Stripe Checkout). Off: locally a mock checkout, deployed no purchases. */
   BILLING?: string;
+  /**
+   * Local only: `on` or `off` overrides the "Free job listings" site setting (D-32), so tests can
+   * try paid publishing without changing the setting every other test shares. Ignored deployed.
+   */
+  FREE_LISTINGS?: string;
 
   // Secrets. Locally from .dev.vars; deployed, set by Matt with `wrangler secret put`.
   AUTH_SECRET?: string;

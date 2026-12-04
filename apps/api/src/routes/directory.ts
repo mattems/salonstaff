@@ -47,7 +47,14 @@ import {
 } from "../lib/schemas";
 import { idFrom, requireUser } from "../lib/session";
 import { mayReach, VERIFY_CODE_MINUTES } from "../lib/verify";
-import { claimJson, directorySalonJson, jobSummaryJson, mySalonJson, pageJson } from "../lib/views";
+import {
+  claimJson,
+  directorySalonJson,
+  freeListingsOf,
+  jobSummaryJson,
+  mySalonJson,
+  pageJson,
+} from "../lib/views";
 
 /** The public salon directory, salon pages, and claiming a listing (D-04). */
 export const directoryRoutes = createRouter();
@@ -420,7 +427,7 @@ directoryRoutes.openapi(
     method: "post",
     path: "/v1/salons/{id}/claims",
     summary: "Claim a directory listing",
-    description: `An ABN is optional when a code proves the claim, and needed for a staff check; when given, it must match the listing's (or, when it has none, be active on the Australian Business Register). Prove you run the business (D-22): with \`method: email\` we send a six-digit code and a link to the listing's own email; with \`method: phone\`, a code by SMS to the listing's own mobile; with \`method: call\`, a phone call to its own landline or mobile that reads out the code (8am to 8pm, the salon's time). Type the code with POST /v1/claims/{id}/code (or open the emailed link) while signed in as you; it lasts ${LINK_HOURS} hours and takes ${CLAIM_CODE_ATTEMPTS} wrong tries. \`sentTo\` shows where it went, masked. Without a listing email, or with \`method: review\`, staff check it. Starting again sends a new code (not within 5 minutes) and counts towards the day's claims. An approved claim makes you an owner of the listing: an unclaimed one gets the free period and founding pricing of a new salon. A listing that already has owners can be claimed too (when someone has left the business); its owners are emailed. You can claim any number of listings.`,
+    description: `An ABN is optional when a code proves the claim, and needed for a staff check; when given, it must match the listing's (or, when it has none, be active on the Australian Business Register). Prove you run the business (D-22): with \`method: email\` we send a six-digit code and a link to the listing's own email; with \`method: phone\`, a code by SMS to the listing's own mobile; with \`method: call\`, a phone call to its own landline or mobile that reads out the code (8am to 8pm, the salon's time). Type the code with POST /v1/claims/{id}/code (or open the emailed link) while signed in as you; it lasts ${LINK_HOURS} hours and takes ${CLAIM_CODE_ATTEMPTS} wrong tries. \`sentTo\` shows where it went, masked. Without a listing email, or with \`method: review\`, staff check it. Starting again sends a new code (not within 5 minutes) and counts towards the day's claims. An approved claim makes you an owner of the listing. A listing that already has owners can be claimed too (when someone has left the business); its owners are emailed. You can claim any number of listings.`,
     tags: TAGS,
     request: { params: SalonParams, ...jsonBody(StartClaimBody) },
     responses: {
@@ -555,7 +562,7 @@ directoryRoutes.openapi(
     return c.json(
       {
         claim: claimJson(decision.claim, decision.salon),
-        salon: mySalonJson(c.env, decision.salon, "owner"),
+        salon: mySalonJson(c.env, await freeListingsOf(c), decision.salon, "owner"),
       },
       200,
     );
@@ -617,7 +624,7 @@ directoryRoutes.openapi(
     return c.json(
       {
         claim: claimJson(decision.claim, decision.salon),
-        salon: mySalonJson(c.env, decision.salon, "owner"),
+        salon: mySalonJson(c.env, await freeListingsOf(c), decision.salon, "owner"),
       },
       200,
     );

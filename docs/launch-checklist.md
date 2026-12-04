@@ -119,7 +119,7 @@ Ordered by what most likely grows sign-ups:
 - [ ] **The post image in the app** (Instagram and TikTok), as the website draws it. Every shared profile
       is an ad for the app.
 - [ ] Endorsement emails already bring referees in: make sure the endorse page ends with "Get the app".
-- [ ] Jobs to look at: the directory imported, and the first salons posting (founding launch terms, D-05).
+- [ ] Jobs to look at: the directory imported, and the first salons posting (free while "Free job listings" is on, D-32).
 
 ## 7. Short links (not for launch)
 

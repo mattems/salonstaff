@@ -49,7 +49,7 @@ export function SalonStatusBanner({ salon }: { salon: Pick<Salon, "status" | "st
   );
 }
 
-/** How the salon can publish right now (D-05). */
+/** How the salon can publish right now (D-32). */
 export function EntitlementSummary({
   salonId,
   entitlement,
@@ -61,19 +61,19 @@ export function EntitlementSummary({
   freeUntil: string | null;
   listingCredits: number;
 }): ReactNode {
+  if (entitlement.via === "free") return "Posting jobs is free for now.";
   if (entitlement.via === "free_period") {
     return `Free listings until ${formatDate(freeUntil)}.`;
   }
-  if (entitlement.via === "subscription") return "Unlimited listings on the Salon Plan.";
   if (entitlement.via === "credit") {
     return `${listingCredits} listing credit${listingCredits === 1 ? "" : "s"} left.`;
   }
   if (entitlement.reason === "suspended") return "You can't publish while the salon is suspended.";
   return (
     <>
-      Your free period has ended. To publish a job,{" "}
+      To publish a job,{" "}
       <AppLink href={`/employer/${salonId}/billing`} className="underline">
-        buy a listing or start the Salon Plan
+        buy a listing
       </AppLink>
       .
     </>

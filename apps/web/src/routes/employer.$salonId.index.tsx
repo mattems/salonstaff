@@ -80,7 +80,6 @@ function Dashboard() {
             <CardTitle>Business</CardTitle>
             <CardDescription className="space-y-1">
               <AbnBadge salon={salon} />
-              {salon.founding && <p>Founding salon: your Salon Plan price is locked in.</p>}
             </CardDescription>
           </CardHeader>
         </Card>

@@ -43,39 +43,38 @@ const day = 86_400_000;
 const salon = {
   status: "active" as const,
   freeUntil: null as Date | null,
-  subscriptionStatus: null as string | null,
-  subscriptionCurrentPeriodEnd: null as Date | null,
   listingCredits: 0,
 };
 
 describe("entitlementOf", () => {
   it.each([
+    [salon, true, { ok: true, via: "free" }],
+    [{ ...salon, listingCredits: 1 }, true, { ok: true, via: "free" }],
     [
       { ...salon, freeUntil: new Date(now.getTime() + day) },
+      false,
       { ok: true, via: "free_period" },
     ],
     [
-      { ...salon, freeUntil: new Date(now.getTime() - day), subscriptionStatus: "active" },
-      { ok: true, via: "subscription" },
-    ],
-    [
-      {
-        ...salon,
-        subscriptionStatus: "active",
-        subscriptionCurrentPeriodEnd: new Date(now.getTime() - day),
-        listingCredits: 1,
-      },
+      { ...salon, freeUntil: new Date(now.getTime() - day), listingCredits: 1 },
+      false,
       { ok: true, via: "credit" },
     ],
     [
-      { ...salon, subscriptionStatus: "canceled" },
+      { ...salon, freeUntil: new Date(now.getTime() - day) },
+      false,
       { ok: false, reason: "needs_listing" },
     ],
+    [salon, false, { ok: false, reason: "needs_listing" }],
+    [{ ...salon, status: "suspended" as const }, true, { ok: false, reason: "suspended" }],
     [
       { ...salon, status: "suspended" as const, listingCredits: 5 },
+      false,
       { ok: false, reason: "suspended" },
     ],
-  ])("%#", (input, expected) => expect(entitlementOf(input, now)).toEqual(expected));
+  ])("%#", (input, freeListings, expected) =>
+    expect(entitlementOf(input, freeListings, now)).toEqual(expected),
+  );
 });
 
 describe("eligibilityOf", () => {

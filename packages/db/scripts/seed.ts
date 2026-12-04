@@ -336,7 +336,7 @@ async function seedSalons(db: Db): Promise<number> {
         }),
         actor,
       );
-      await scope.publish(draft.id, actor);
+      await scope.publish(draft.id, true, actor);
       // Spread the dates out, so the feed has an order to show.
       const publishedAt = new Date(Date.now() - (i * 2 + j) * DAY_MS * 0.7);
       await db

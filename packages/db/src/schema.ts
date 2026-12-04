@@ -44,6 +44,7 @@ const id = () =>
     .$defaultFn(() => uuidv7());
 
 /**
+ * No longer read or written (D-32, which ended the launch free period); drop later.
  * The launch terms an ABN was given (D-05), kept apart from the salon so they're given once: a
  * salon made again with the same ABN, or another one with it, gets the same free period, not a
  * new one.
@@ -549,10 +550,13 @@ export const salons = pgTable(
     logoKey: text("logo_key"),
     /** The wide picture across the top of the salon's page. */
     heroKey: text("hero_key"),
+    /** No longer read or written (D-32); drop later. */
     founding: boolean("founding").notNull().default(false),
+    /** A free period staff gave the salon (D-32). */
     freeUntil: ts("free_until"),
     listingCredits: integer("listing_credits").notNull().default(0),
     stripeCustomerId: text("stripe_customer_id"),
+    /** The three subscription columns are no longer read or written (D-32); drop later. */
     stripeSubscriptionId: text("stripe_subscription_id"),
     subscriptionStatus: text("subscription_status"),
     subscriptionCurrentPeriodEnd: ts("subscription_current_period_end"),
@@ -709,8 +713,9 @@ export const jobs = pgTable(
     notifyUserIds: uuid("notify_user_ids").array(),
     /** A published job is live until `expiresAt`, then shows as closed. */
     status: text("status").$type<JobStatus>().notNull().default("draft"),
+    /** Shown first while live: bought ($29, D-32) or given by staff. Relisting clears it. */
     featured: boolean("featured").notNull().default(false),
-    /** free_period | subscription | credit | staff */
+    /** free | free_period | credit | staff (subscription: before D-32) */
     paidVia: text("paid_via"),
     publishedAt: ts("published_at"),
     expiresAt: ts("expires_at"),
@@ -877,6 +882,45 @@ export const conversationMessages = pgTable(
   ],
 );
 
+/**
+ * A catch-up of a conversation written with AI for the salon's team (D-30): in the thread for
+ * everyone on the team, never shown to the job seeker. Deleted by anyone on the team, or with the
+ * conversation.
+ */
+export const conversationCatchUps = pgTable(
+  "conversation_catch_ups",
+  {
+    id: id(),
+    conversationId: uuid("conversation_id")
+      .notNull()
+      .references(() => conversations.id, { onDelete: "cascade" }),
+    /** Who asked for it. Null once their account is gone. */
+    askedBy: uuid("asked_by").references(() => users.id, { onDelete: "set null" }),
+    summary: text("summary").notNull(),
+    points: jsonb("points").$type<string[]>().notNull(),
+    /** How many messages it covers: it sits after the last of them. */
+    messagesSummarised: integer("messages_summarised").notNull(),
+    model: text("model").notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [index("conversation_catch_ups_conversation_idx").on(table.conversationId)],
+);
+
+/** A catch-up someone on the team has folded away, for them only (D-30). */
+export const conversationCatchUpHides = pgTable(
+  "conversation_catch_up_hides",
+  {
+    catchUpId: uuid("catch_up_id")
+      .notNull()
+      .references(() => conversationCatchUps.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: createdAt(),
+  },
+  (table) => [primaryKey({ columns: [table.catchUpId, table.userId] })],
+);
+
 /** One message in a report's copy of the conversation (D-28). */
 export interface ReportedMessage {
   from: "salon" | "seeker";
@@ -942,7 +986,12 @@ export const payments = pgTable("payments", {
   salonId: uuid("salon_id")
     .notNull()
     .references(() => salons.id, { onDelete: "cascade" }),
-  kind: text("kind").$type<"single_listing" | "salon_plan" | "founding_plan">().notNull(),
+  // salon_plan and founding_plan: Salon Plan payments from before D-32, kept as records.
+  kind: text("kind")
+    .$type<"single_listing" | "featured" | "salon_plan" | "founding_plan">()
+    .notNull(),
+  /** The job a `featured` payment features. */
+  jobId: uuid("job_id").references(() => jobs.id, { onDelete: "set null" }),
   amountCents: integer("amount_cents").notNull(),
   /** `stripe`, or `mock` locally. */
   provider: text("provider").notNull(),

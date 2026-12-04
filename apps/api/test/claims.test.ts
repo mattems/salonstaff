@@ -76,12 +76,12 @@ describe("claiming a directory listing", () => {
 
     const confirmed = await claimant.api<{
       claim: Claim;
-      salon: { id: string; founding: boolean; entitlement: { via: string } };
+      salon: { id: string; entitlement: { via: string } };
     }>("POST", `/v1/claims/verify/${token}`);
     expect(confirmed.status).toBe(200);
     expect(confirmed.body.claim.status).toBe("approved");
     expect(confirmed.body.salon.id).toBe(salonId);
-    expect(confirmed.body.salon.entitlement.via).toBe("free_period");
+    expect(confirmed.body.salon.entitlement.via).toBe("free");
     const me = await claimant.api<{ role: string; salons: { id: string; role: string }[] }>(
       "GET",
       "/v1/me",
@@ -206,7 +206,6 @@ describe("claiming a directory listing", () => {
     const firstDecision = await withDb((db) =>
       claims(db).approve(decodeId("claim", first.body.id) as string, uuidv7()),
     );
-    const freeUntil = firstDecision.salon.freeUntil;
 
     const successor = await app.person("Successor");
     const second = await successor.api<Claim>(
@@ -218,11 +217,10 @@ describe("claiming a directory listing", () => {
     const decision = await withDb((db) =>
       claims(db).approve(decodeId("claim", second.body.id) as string, uuidv7()),
     );
-    // Both are owners now; the listing keeps the terms it had.
+    // Both are owners now.
     expect(decision.otherOwners).toEqual([
       { userId: expect.any(String), email: original.email, phoneNumber: null },
     ]);
-    expect(decision.salon.freeUntil).toEqual(freeUntil);
     const team = await successor.api<{ members: { role: string; you: boolean }[] }>(
       "GET",
       `/v1/employer/salons/${salonId}/team`,

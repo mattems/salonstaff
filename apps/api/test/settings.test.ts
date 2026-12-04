@@ -6,11 +6,12 @@ import { profileInput } from "./fixtures";
 import { APP_ORIGIN, createTestApp, withDb } from "./helpers";
 import { admin, staffMember } from "./staff";
 
-type Settings = { id_check: boolean };
-type Me = { features: { idCheck: boolean } };
+type Settings = { id_check: boolean; free_listings: boolean };
+type Me = { features: { idCheck: boolean; freeListings: boolean } };
 
 // The switch is one row for the whole site. Only this file changes it, and it's left off, as
-// it starts.
+// it starts. "Free job listings" (D-32) is only ever tried as a dry run: every test that posts a
+// job relies on it being on.
 afterAll(async () => {
   const owner = await staffMember("owner");
   await admin(owner, "PATCH", "/settings", { id_check: false });
@@ -27,14 +28,23 @@ describe("site settings", () => {
     });
 
     const off = await admin<Settings>(owner, "PATCH", "/settings", { id_check: false });
-    expect(off.body).toEqual({ id_check: false });
-    expect(await features()).toEqual({ me: { idCheck: false }, site: { idCheck: false } });
+    expect(off.body).toEqual({ id_check: false, free_listings: true });
+    expect(await features()).toEqual({
+      me: { idCheck: false, freeListings: true },
+      site: { idCheck: false, freeListings: true },
+    });
 
     const on = await admin<Settings>(owner, "PATCH", "/settings", { id_check: true });
     expect(on.status).toBe(200);
-    expect(on.body).toEqual({ id_check: true });
-    expect((await admin<Settings>(owner, "GET", "/settings")).body).toEqual({ id_check: true });
-    expect(await features()).toEqual({ me: { idCheck: true }, site: { idCheck: true } });
+    expect(on.body).toEqual({ id_check: true, free_listings: true });
+    expect((await admin<Settings>(owner, "GET", "/settings")).body).toEqual({
+      id_check: true,
+      free_listings: true,
+    });
+    expect(await features()).toEqual({
+      me: { idCheck: true, freeListings: true },
+      site: { idCheck: true, freeListings: true },
+    });
 
     const audited = await withDb((db) =>
       db
@@ -47,19 +57,25 @@ describe("site settings", () => {
           ),
         ),
     );
-    expect(audited.map((row) => row.after)).toContainEqual({ idCheck: true });
+    expect(audited.map((row) => row.after)).toContainEqual({ idCheck: true, freeListings: true });
 
     // A dry run changes nothing; an empty change changes nothing either.
     const dry = await admin<Settings>(owner, "PATCH", "/settings?dry_run=true", {
       id_check: false,
     });
-    expect(dry.body).toEqual({ id_check: false });
+    expect(dry.body).toEqual({ id_check: false, free_listings: true });
     expect((await admin<Settings>(owner, "PATCH", "/settings", {})).body).toEqual({
       id_check: true,
+      free_listings: true,
     });
+    const paid = await admin<Settings>(owner, "PATCH", "/settings?dry_run=true", {
+      free_listings: false,
+    });
+    expect(paid.body).toEqual({ id_check: true, free_listings: false });
+    expect((await features()).site.freeListings).toBe(true);
 
     await admin(owner, "PATCH", "/settings", { id_check: false });
-    expect((await features()).me).toEqual({ idCheck: false });
+    expect((await features()).me).toEqual({ idCheck: false, freeListings: true });
   });
 
   it("refuses to start an ID check deployed while it's off, but not locally", async () => {

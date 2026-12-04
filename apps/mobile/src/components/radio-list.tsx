@@ -17,7 +17,11 @@ export type RadioOption<T extends string> = {
   disabled?: boolean;
 };
 
-/** One choice from a short list, each with a line of explanation. A tick marks the chosen one. */
+/**
+ * One choice from a short list, each with a line of explanation. The chosen one stands out: a
+ * faint brand background, its icon in the brand colour, and a filled circle with a tick where the
+ * others have an empty one.
+ */
 export function RadioList<T extends string>({
   options,
   value,
@@ -43,25 +47,37 @@ export function RadioList<T extends string>({
               accessibilityState={{ selected, disabled: option.disabled }}
               style={({ pressed }) => [
                 styles.row,
-                { opacity: option.disabled ? 0.5 : pressed ? 0.6 : 1 },
+                {
+                  backgroundColor: selected ? theme.brandTint : 'transparent',
+                  opacity: option.disabled ? 0.5 : pressed ? 0.6 : 1,
+                },
               ]}>
               {option.icon ? (
                 // Level with the label, not the middle of the row.
                 <View style={styles.icon}>
-                  <Icon name={option.icon} size={22} color={theme.textSecondary} />
+                  <Icon
+                    name={option.icon}
+                    size={22}
+                    color={selected ? theme.brand : theme.textSecondary}
+                  />
                 </View>
               ) : null}
               <View style={styles.text}>
-                <Text variant="bodyStrong">{option.label}</Text>
+                <Text variant="bodyStrong" style={selected ? { color: theme.brand } : null}>
+                  {option.label}
+                </Text>
                 {option.description ? (
                   <Text variant="small" color="textSecondary">
                     {option.description}
                   </Text>
                 ) : null}
               </View>
-              {/* The tick's space is always there, so choosing doesn't move the text. */}
               <View style={styles.tick}>
-                {selected ? <Icon name="check" size={18} color={theme.brand} /> : null}
+                <Icon
+                  name={selected ? 'done' : 'circle'}
+                  size={22}
+                  color={selected ? theme.brand : theme.textMuted}
+                />
               </View>
             </Pressable>
           </Fragment>
@@ -81,7 +97,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.three,
   },
   text: { flex: 1, gap: 2 },
-  tick: { width: 18, alignItems: 'center' },
+  tick: { width: 24, alignItems: 'center' },
   // The label's line height (bodyStrong).
   icon: { alignSelf: 'flex-start', height: 23, justifyContent: 'center' },
 });

@@ -37,7 +37,7 @@ const Job = z
     paid_via: z
       .string()
       .nullable()
-      .openapi({ description: "free_period, subscription, credit or staff." }),
+      .openapi({ description: "free, free_period, credit or staff (subscription before D-32)." }),
     suburb: z.string(),
     state: z.string(),
     salon: z.object({
@@ -209,7 +209,7 @@ admin.openapi(
     method: "get",
     path: "/admin/v1/payments",
     summary: "Payments",
-    description: "Every payment, newest first: listing credits and Salon Plans.",
+    description: "Every payment, newest first: listings and featured jobs.",
     tags: ["Admin"],
     request: { query: PaginationQuery },
     responses: { 200: ok(Page(Payment), "A page of payments"), ...errors },

@@ -1,4 +1,4 @@
-import { Badge } from "@salonstaff/ui/components/badge";
+import { BRAND } from "@salonstaff/shared";
 import { Button } from "@salonstaff/ui/components/button";
 import {
   Card,
@@ -48,9 +48,11 @@ export const Route = createFileRoute("/employer/$salonId/billing")({
 });
 
 const KIND = {
-  single_listing: "Single listing",
+  single_listing: "Job listing",
+  featured: "Featured job",
+  // Before D-32.
   salon_plan: "Salon Plan",
-  founding_plan: "Salon Plan (founding price)",
+  founding_plan: "Salon Plan",
 } as const;
 
 const PAYMENT = { pending: "Pending", paid: "Paid", failed: "Failed" } as const;
@@ -61,19 +63,19 @@ function Billing() {
   const path = { params: { path: { salonId } } };
   const { status } = Route.useSearch();
   const action = useAction();
-  const subscribed = billing.subscription?.active ?? false;
+  const staffFree = billing.freeUntil !== null && new Date(billing.freeUntil) > new Date();
 
   const go = (call: () => Promise<{ url: string }>) =>
     action.run(async () => {
       const { url } = await call();
       window.location.href = url;
     });
-  const checkout = (kind: "single_listing" | "salon_plan") =>
+  const buyListing = () =>
     go(async () =>
       unwrap(
         await api.POST("/v1/employer/salons/{salonId}/billing/checkout", {
           ...path,
-          body: { kind },
+          body: { kind: "single_listing" },
         }),
       ),
     );
@@ -101,75 +103,74 @@ function Billing() {
       {status === "cancelled" && <Notice title="Payment cancelled">Nothing was charged.</Notice>}
       {!billing.billingOn && (
         <Notice title="Payments aren't switched on yet">
-          Publishing is free during the launch period. Contact support@salonstaff.com.au to buy
-          listings.
+          Contact {BRAND.supportEmail} to buy listings or feature a job.
         </Notice>
       )}
       <FormMessage message={action.message} />
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader>
-            <CardTitle>Free period</CardTitle>
+            <CardTitle>Job listings</CardTitle>
             <CardDescription>
-              {billing.freeUntil
-                ? new Date(billing.freeUntil) > new Date()
-                  ? `Unlimited free listings until ${formatDate(billing.freeUntil)}.`
-                  : `Ended ${formatDate(billing.freeUntil)}.`
-                : "None."}
+              {billing.freeListings
+                ? `Free for now. Later ${dollars(billing.prices.singleListingCents)} a job, live for ${billing.prices.listingDays} days.`
+                : `${dollars(billing.prices.singleListingCents)} a job, live for ${billing.prices.listingDays} days.`}
+              {!billing.freeListings &&
+                staffFree &&
+                ` Free for your salon until ${formatDate(billing.freeUntil)}.`}
+              {(!billing.freeListings || billing.listingCredits > 0) &&
+                ` You have ${billing.listingCredits} credit${billing.listingCredits === 1 ? "" : "s"}.`}
             </CardDescription>
           </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Single listing</CardTitle>
-            <CardDescription>
-              {dollars(billing.prices.singleListingCents)} for one job, live for{" "}
-              {billing.prices.listingDays} days. You have {billing.listingCredits} credit
-              {billing.listingCredits === 1 ? "" : "s"}.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button
-              variant="outline"
-              disabled={!billing.billingOn || action.pending}
-              onClick={() => checkout("single_listing")}
-            >
-              Buy a listing
-            </Button>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              Salon Plan {subscribed && <Badge>Active</Badge>}
-            </CardTitle>
-            <CardDescription>
-              Unlimited listings for {dollars(billing.prices.planMonthlyCents)} a month
-              {billing.founding && " (your founding salon price)"}.
-              {billing.subscription?.currentPeriodEnd &&
-                ` Renews ${formatDate(billing.subscription.currentPeriodEnd)}.`}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-wrap gap-2">
-            {subscribed ? (
-              <Button variant="outline" disabled={action.pending} onClick={portal}>
-                Manage plan and invoices
-              </Button>
-            ) : (
+          {!billing.freeListings && (
+            <CardContent>
               <Button
+                variant="outline"
                 disabled={!billing.billingOn || action.pending}
-                onClick={() => checkout("salon_plan")}
+                onClick={buyListing}
               >
-                Start the Salon Plan
+                Buy a listing
               </Button>
-            )}
-          </CardContent>
+            </CardContent>
+          )}
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Featured</CardTitle>
+            <CardDescription>
+              {dollars(billing.prices.featuredCents)} to show a live job first in search for the
+              rest of its listing. Feature a job from its page.
+            </CardDescription>
+          </CardHeader>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Hiring a lot?</CardTitle>
+            <CardDescription>
+              Groups and busy salons can ask us about volume pricing:{" "}
+              <a href={`mailto:${BRAND.supportEmail}`} className="underline">
+                {BRAND.supportEmail}
+              </a>
+            </CardDescription>
+          </CardHeader>
         </Card>
       </div>
       {billing.payments.length > 0 && (
         <Card>
           <CardHeader>
             <CardTitle>Payments</CardTitle>
+            {billing.billingOn && (
+              <CardDescription>
+                <Button
+                  variant="link"
+                  className="h-auto p-0"
+                  disabled={action.pending}
+                  onClick={portal}
+                >
+                  Invoices and receipts
+                </Button>
+              </CardDescription>
+            )}
           </CardHeader>
           <CardContent>
             <Table>

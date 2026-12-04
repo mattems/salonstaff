@@ -386,11 +386,13 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
 - The privacy page says what "Write with AI" sends to Anthropic (D-26), and what "Catch me up" sends (D-30).
 - AI catch-up of a conversation (D-30): "Catch me up" at the top of a salon's conversation on the
   website, and the sparkles button in the app's header, once there are 2 written messages. Claude
-  Opus 5.5 sums up where things stand in a sentence and up to 5 points, shown in the thread below
-  the newest message as "Catch-up by AI", for the person who asked only (not saved, not sent to the
-  job seeker, doesn't mark anything read). `POST /v1/employer/salons/{salonId}/candidates/{userId}/summary`,
-  20 a day per person (audit `conversation.summarised`), 7 API tests. Tried on the website locally
-  against Claude; not yet in the app (needs the dev build with `expo-audio`).
+  Opus 5.5 sums up where things stand in a sentence and up to 5 points. It's kept in the thread as
+  a note from the AI assistant, after the last message it covers, for the salon's whole team; the
+  job seeker never sees it. Each person can fold one away (stays folded for them), and anyone on
+  the team can delete one for everyone (migration 0022, `catchUps` on the conversation,
+  `PATCH`/`DELETE …/catch-ups/{id}`). `POST /v1/employer/salons/{salonId}/candidates/{userId}/summary`,
+  20 a day per person (audit `conversation.summarised`), 9 API tests. Kept catch-ups not yet tried
+  in a browser or the app (the app needs the dev build with `expo-audio`).
 - Locally, `TWILIO_LOCAL_REDIRECT` (one number, yours) sends every real text, call and Twilio Verify
   code to that number instead of the one asked for, so claims on real listings and sign-ups with
   made-up numbers can be tried on a phone. Texts start "[Local test, for +61…]" and calls say who
@@ -422,6 +424,16 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   website, by the first of a run in the app), so job seekers see the team member who wrote. A job seeker's photo shows in a
   salon's conversations only while the salon may see their profile. 5 API tests. Tried on the
   website locally; not yet in the app.
+- Pay per job (D-32, replaces D-05's Salon Plan and founding terms): posting is free while the admin
+  Settings switch "Free job listings" is on (`site_settings.freeListings`, on by default; Matt turns it
+  off). Then a job needs a $49 listing credit (30 days), or a free period staff give. A live job can be
+  featured for $29 from its page (owners), for the rest of that listing; relisting clears it. Volume
+  pricing by email, with staff giving credits. `payments.job_id` (migration 0021) ties a featured
+  payment to its job. Subscriptions and plan cancelling are gone from the API, website and admin.
+  Locally `FREE_LISTINGS=on|off` overrides the switch (tests use it). Tried locally: pricing page,
+  billing page, featuring a job through the mock checkout. Fixed on the way: the website never
+  forwarded `/api/v1` itself, so the mock checkout, mock ID check and dev login thought the API
+  wasn't local.
 
 ### Launch
 - Terms of use (`/terms`) and privacy policy (`/privacy`), finished 2026-12-03 without a lawyer's
@@ -505,6 +517,14 @@ deploy, testing on a phone, growth).
 - Identity provider for a later DVS check: research and shortlist in docs/idmatch-research.md.
 
 ### Proposed (not decided)
+- Revenue plan (docs/revenue-plan.md, 2026-12-04, redone for D-32): Matt's target is $10k a month, about
+  200 paid jobs a month, or fewer with volume deals. That's a big share of the ~980 hair and beauty ads posted
+  a month, so the plan is cheap enough to win SEEK's posters and bring in salons that only post on Facebook,
+  and volume deals with chains. Free listings stay on until salons get applicants.
+- Marketing plan (docs/marketing-plan.md, 2026-12-04): A$500 a month to start (Meta, one creator, Apple
+  Search Ads), Facebook groups joined openly as Matt, 3–5 short videos a week, the AHC and colleges. To build
+  first: record where each sign-up came from. Decision for Matt: Meta's pixel or Conversions API (the launch
+  checklist says no tracking SDK).
 - Importing jobs from elsewhere (docs/job-sourcing-research.md, research 2026-12-04): SEEK's jobs can't be had
   (SEEK owns Jora; robots.txt and terms block everyone else). Legitimate sources are a few hundred link-out jobs:
   chains' own careers systems, Careerjet/Talent.com/Jooble publisher feeds, JobAdder's job board partner
@@ -513,12 +533,15 @@ deploy, testing on a phone, growth).
   phones and emails from salons' own websites, reviewed before anything changes.
 
 ### Not done yet
+- Drop the Salon Plan's leftovers in a later migration (D-32): `salons.founding`,
+  `stripe_subscription_id`, `subscription_status`, `subscription_current_period_end` and the
+  `launch_terms` table.
 - Drop `salons.owner_id` in a later migration, once deployed code no longer reads it (D-11). Likewise
   `seeker_profiles.phone`, `pay_expectation` and `qualifications` (D-13), and `application_messages`,
   `applications.last_message_at`/`salon_read_at`/`seeker_read_at` and `profile_contacts.message`/`read_at`
   (copied into conversations by migration 0011, D-19).
-- Salons searching and browsing job seeker profiles (by role, place, pay, availability): next, maybe a
-  Salon Plan feature (D-13). Salons reporting job seekers (job seekers can report salons, D-28).
+- Salons searching and browsing job seeker profiles (by role, place, pay, availability): next (D-13); whether
+  it's paid is open since D-32. Salons reporting job seekers (job seekers can report salons, D-28).
 - Nothing runs on GitHub while developing locally: CI only runs when a deploy calls it (none yet). Run
   `bun run ci` before merging. To check pull requests on GitHub again, add `pull_request:` to `.github/workflows/ci.yml`.
 - No Cloudflare account, PlanetScale database or deploy yet (docs/runbooks/first-deploy.md).

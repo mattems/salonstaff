@@ -3,6 +3,7 @@ import { isStandInEmail } from "@salonstaff/auth";
 import type {
   Applicant,
   Candidate,
+  CatchUp,
   CheckSummary,
   Claim,
   ConversationApplication,
@@ -29,7 +30,7 @@ import type {
   ShownEndorsement,
   TeamMember,
 } from "@salonstaff/db";
-import { isClaimed } from "@salonstaff/db";
+import { isClaimed, siteSettings } from "@salonstaff/db";
 import {
   encodeId,
   entitlementOf,
@@ -44,7 +45,8 @@ import {
   salonPath,
   shareLinkWorks,
 } from "@salonstaff/shared";
-import type { Env } from "../env";
+import type { Context } from "hono";
+import type { AppEnv, Env } from "../env";
 import { roundedKm } from "./near";
 import { mediaUrl } from "./storage";
 
@@ -296,14 +298,24 @@ export const salonJobJson = (env: Env, salon: Salon, job: SalonJob) => ({
   updatedAt: job.updatedAt.toISOString(),
 });
 
-export function entitlementJson(salon: Salon) {
-  const entitlement = entitlementOf(salon);
+/**
+ * Whether every salon publishes free right now (`SiteSettings.freeListings`, D-32). Locally,
+ * `FREE_LISTINGS` overrides it (for tests).
+ */
+export async function freeListingsOf(c: Context<AppEnv>): Promise<boolean> {
+  const override = c.env.ENVIRONMENT === "local" ? c.env.FREE_LISTINGS : undefined;
+  if (override === "on" || override === "off") return override === "on";
+  return (await siteSettings(await c.get("db")()).get()).freeListings;
+}
+
+export function entitlementJson(salon: Salon, freeListings: boolean) {
+  const entitlement = entitlementOf(salon, freeListings);
   return entitlement.ok
     ? { ok: true, via: entitlement.via, reason: null }
     : { ok: false, via: null, reason: entitlement.reason };
 }
 
-export const mySalonJson = (env: Env, salon: Salon, role: SalonRole) => ({
+export const mySalonJson = (env: Env, freeListings: boolean, salon: Salon, role: SalonRole) => ({
   id: encodeId("salon", salon.id),
   name: salon.name,
   slug: salon.slug,
@@ -326,12 +338,11 @@ export const mySalonJson = (env: Env, salon: Salon, role: SalonRole) => ({
   status: salon.status,
   statusReason: salon.statusReason,
   source: salon.source,
-  founding: salon.founding,
   freeUntil: iso(salon.freeUntil),
   listingCredits: salon.listingCredits,
   claimedAt: iso(salon.claimedAt),
   createdAt: salon.createdAt.toISOString(),
-  entitlement: entitlementJson(salon),
+  entitlement: entitlementJson(salon, freeListings),
   role,
 });
 
@@ -495,12 +506,23 @@ export const salonConversationSummaryJson = (env: Env, row: SalonConversationSum
   unreadMessages: row.unread,
 });
 
+export const catchUpJson = (c: CatchUp) => ({
+  id: encodeId("catchUp", c.id),
+  summary: c.summary,
+  points: c.points,
+  messagesSummarised: c.messagesSummarised,
+  askedBy: c.askedByName,
+  hidden: c.hidden,
+  createdAt: c.createdAt.toISOString(),
+});
+
 export const candidateConversationJson = (env: Env, thread: SalonThread) => ({
   candidateId: encodeId("user", thread.seekerId),
   name: thread.name,
   photoUrl: mediaUrl(env, thread.photoKey),
   applications: thread.applications.map(conversationApplicationJson),
   messages: thread.messages.map((m) => messageJson(env, m)),
+  catchUps: thread.catchUps.map(catchUpJson),
   ...sendStateJson(thread.blocker),
 });
 

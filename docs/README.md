@@ -10,6 +10,8 @@
 | [applicant-trust.md](applicant-trust.md) | Keeping bots, spam and ineligible applicants away (D-08, deferred) |
 | [listing-checks.md](listing-checks.md) | Proposal: checking listings are still open and filling in phones and emails, run on demand |
 | [idmatch-research.md](idmatch-research.md) | Research: identity providers with Australian DVS checks |
+| [revenue-plan.md](revenue-plan.md) | The $10k-a-month target: the arithmetic, the salon funnel, what to build and sell |
+| [marketing-plan.md](marketing-plan.md) | Getting professionals in: A$500 a month of ads, Facebook groups, short videos, colleges; notes in [marketing-research/](marketing-research/) |
 | [job-sourcing-research.md](job-sourcing-research.md) | Research: where to get Australian hair & beauty jobs (aggregators, feeds, the law); notes in [job-sourcing-research/](job-sourcing-research/) |
 | [identity-check.md](identity-check.md) | The ID check (Vericheck, D-25): the endpoints the website and app call |
 | [security-audit.md](security-audit.md) | Security audit (2026-11-27): findings to fix, by severity |

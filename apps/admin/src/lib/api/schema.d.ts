@@ -1690,7 +1690,7 @@ export interface paths {
     };
     /**
      * A salon's page
-     * @description Its owner, contact details, ABN, what lets it publish (free period, plan or credits), its jobs with applicant counts, payments and claims.
+     * @description Its owner, contact details, ABN, what lets it publish (free listings, a free period or credits), its jobs with applicant counts, payments and claims.
      */
     get: {
       parameters: {
@@ -2107,73 +2107,6 @@ export interface paths {
           content: {
             "application/json": {
               listing_credits: number;
-            };
-          };
-        };
-        /** @description Not through Cloudflare Access, not staff, the staff role does not allow this, or it needs confirming with a passkey (`confirmation_required`) */
-        403: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description Nothing with that ID */
-        404: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-      };
-    };
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/admin/v1/salons/{id}/founding": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Switch founding pricing on or off
-     * @description Founding salons pay the lower Salon Plan price for life.
-     */
-    post: {
-      parameters: {
-        query?: never;
-        header?: never;
-        path: {
-          id: string;
-        };
-        cookie?: never;
-      };
-      requestBody: {
-        content: {
-          "application/json": {
-            founding: boolean;
-          };
-        };
-      };
-      responses: {
-        /** @description Whether it's a founding salon */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": {
-              founding: boolean;
             };
           };
         };
@@ -2683,7 +2616,7 @@ export interface paths {
     };
     /**
      * Payments
-     * @description Every payment, newest first: listing credits and Salon Plans.
+     * @description Every payment, newest first: listings and featured jobs.
      */
     get: {
       parameters: {
@@ -3002,7 +2935,7 @@ export interface paths {
     put?: never;
     /**
      * Approve a claim
-     * @description The claimant becomes an owner of the listing. On an unclaimed listing it gets the launch free period (and founding pricing while places last) and other open claims on it are rejected; on a listing that already has owners, they're emailed (D-11). An ABN is public, so confirm the person first: call the salon on its listed number, or check the ABR, its website or Instagram. `note` says how. Confirmed with a passkey (action `claim.approve`, target the claim's ID).
+     * @description The claimant becomes an owner of the listing. On an unclaimed listing, other open claims on it are rejected; on a listing that already has owners, they're emailed (D-11). An ABN is public, so confirm the person first: call the salon on its listed number, or check the ABR, its website or Instagram. `note` says how. Confirmed with a passkey (action `claim.approve`, target the claim's ID).
      */
     post: {
       parameters: {
@@ -3350,6 +3283,8 @@ export interface paths {
           "application/json": {
             /** @description The optional ID check through Vericheck (D-25). Off: the website and app don't offer it, and the privacy policy leaves Vericheck out. */
             id_check?: boolean;
+            /** @description Every salon publishes jobs free (D-32). Off: a job needs a listing credit ($49), or a free period staff gave the salon. */
+            free_listings?: boolean;
           };
         };
       };
@@ -3536,6 +3471,8 @@ export interface components {
     Features: {
       /** @description Whether the optional ID check (Vericheck, D-25) is offered. When false, don't show it or ask for it, and leave it out of profile strength (`idCheckOffered`). */
       idCheck: boolean;
+      /** @description Whether every salon publishes jobs free right now (D-32). When false, a job needs a listing credit. */
+      freeListings: boolean;
     };
     Problem: {
       type: string;
@@ -4192,7 +4129,6 @@ export interface components {
       statusReason: string | null;
       /** @enum {string} */
       source: "owner" | "directory";
-      founding: boolean;
       /**
        * Format: date-time
        * @example 2026-11-25T03:00:00.000Z
@@ -4219,8 +4155,11 @@ export interface components {
     Entitlement: {
       /** @description Whether a job can be published right now. */
       ok: boolean;
-      /** @enum {string|null} */
-      via: "free_period" | "subscription" | "credit" | null;
+      /**
+       * @description `free`: every salon publishes free for now. `free_period`: a free period we gave your salon (`freeUntil`). `credit`: a listing credit is used.
+       * @enum {string|null}
+       */
+      via: "free" | "free_period" | "credit" | null;
       /** @enum {string|null} */
       reason: "suspended" | "needs_listing" | null;
     };
@@ -4618,6 +4557,8 @@ export interface components {
       /** @description Their applications to your salon, newest first. */
       applications: components["schemas"]["ConversationApplication"][];
       messages: components["schemas"]["Message"][];
+      /** @description Catch-ups written with AI for your team, oldest first (D-30). */
+      catchUps: components["schemas"]["CatchUp"][];
       /** @description Whether you can write in it now. */
       canSend: boolean;
       /** @description Why not, when you can't (the salon hasn't written yet, they don't take messages). */
@@ -4643,7 +4584,10 @@ export interface components {
        */
       createdAt: string;
     };
-    ConversationSummary: {
+    /** @description A catch-up of the conversation written with AI (D-30). The salon's team sees it in the thread; the job seeker never does. */
+    CatchUp: {
+      /** @example cup_01k6q2x8h4f7tbn3m9vz5cdr0e */
+      id: string;
       /**
        * @description Where things stand, in a sentence or two.
        * @example Jess is keen on the senior colourist role and is coming in for a trial.
@@ -4657,10 +4601,17 @@ export interface components {
        *     ]
        */
       points: string[];
-      /** @description How many messages it covers. */
+      /** @description How many messages it covers: show it after that many messages in `messages` (oldest first). */
       messagesSummarised: number;
+      /** @description The name of who asked for it; null once their account is gone. */
+      askedBy: string | null;
+      /** @description You folded it away: show it as one line. Only for you; the team still sees it. */
+      hidden: boolean;
       /** Format: date-time */
       createdAt: string;
+    };
+    /** @description A catch-up of the conversation written with AI (D-30). The salon's team sees it in the thread; the job seeker never does. */
+    ConversationSummary: components["schemas"]["CatchUp"] & {
       /** @description How many more you can have written in the next 24 hours. */
       remainingToday: number;
     };
@@ -5071,24 +5022,23 @@ export interface components {
       /** @description Real payments are switched on here. */
       billingOn: boolean;
       entitlement: components["schemas"]["Entitlement"];
+      /** @description Every salon publishes jobs free right now. */
+      freeListings: boolean;
+      /** @description The end of a free period we gave your salon. */
       freeUntil: string | null;
       listingCredits: number;
-      founding: boolean;
       prices: {
         singleListingCents: number;
-        /** @description Your plan price (founding salons pay less). */
-        planMonthlyCents: number;
+        /** @description Featuring a live job for the rest of its listing. */
+        featuredCents: number;
         listingDays: number;
       };
-      subscription: {
-        status: string;
-        currentPeriodEnd: string | null;
-        active: boolean;
-      } | null;
       payments: {
         id: string;
         /** @enum {string} */
-        kind: "single_listing" | "salon_plan" | "founding_plan";
+        kind: "single_listing" | "featured" | "salon_plan" | "founding_plan";
+        /** @description The job a `featured` payment features. */
+        jobId: string | null;
         amountCents: number;
         /** @enum {string} */
         status: "pending" | "paid" | "failed";
@@ -5101,7 +5051,12 @@ export interface components {
     };
     Checkout: {
       /** @enum {string} */
-      kind: "single_listing" | "salon_plan";
+      kind: "single_listing" | "featured";
+      /**
+       * @description With `featured`: the live job to feature.
+       * @example job_01k6q2x8h4f7tbn3m9vz5cdr0e
+       */
+      jobId?: string;
     };
     WebhookReceived: {
       /** @enum {boolean} */
@@ -5143,7 +5098,8 @@ export interface components {
         all: number;
       };
       signups_week: number;
-      active_plans: number;
+      /** @description Live jobs that are featured. */
+      featured_jobs: number;
       /** @description Paid payments, all time, in Australian cents. */
       revenue_cents: number;
       queues: components["schemas"]["AdminQueues"];
@@ -5349,18 +5305,12 @@ export interface components {
       hero_url: string | null;
       /** @description The registered name the ABR gave. */
       abn_entity_name: string | null;
-      founding: boolean;
       free_until: string | null;
       listing_credits: number;
-      subscription: {
-        status: string | null;
-        current_period_end: string | null;
-        active: boolean;
-      };
       entitlement: {
         ok: boolean;
         /** @enum {string|null} */
-        via: "free_period" | "subscription" | "credit" | null;
+        via: "free" | "free_period" | "credit" | null;
         /** @enum {string|null} */
         reason: "suspended" | "needs_listing" | null;
       };
@@ -5416,7 +5366,9 @@ export interface components {
         name: string;
       };
       /** @enum {string} */
-      kind: "single_listing" | "salon_plan" | "founding_plan";
+      kind: "single_listing" | "featured" | "salon_plan" | "founding_plan";
+      /** @description The job a `featured` payment features. */
+      job_id: string | null;
       amount_cents: number;
       provider: string;
       /** @enum {string} */
@@ -5475,7 +5427,7 @@ export interface components {
       /** @enum {string} */
       status: "draft" | "live" | "expired" | "closed";
       featured: boolean;
-      /** @description free_period, subscription, credit or staff. */
+      /** @description free, free_period, credit or staff (subscription before D-32). */
       paid_via: string | null;
       suburb: string;
       state: string;
@@ -5598,6 +5550,8 @@ export interface components {
     AdminSettings: {
       /** @description The optional ID check through Vericheck (D-25). Off: the website and app don't offer it, and the privacy policy leaves Vericheck out. */
       id_check: boolean;
+      /** @description Every salon publishes jobs free (D-32). Off: a job needs a listing credit ($49), or a free period staff gave the salon. */
+      free_listings: boolean;
     };
   };
   responses: never;

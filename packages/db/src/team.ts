@@ -145,17 +145,9 @@ export async function unclaimSalon(tx: Executor, salonId: string): Promise<Salon
   await tx.delete(salonInvites).where(eq(salonInvites.salonId, salonId));
   const [row] = await tx
     .update(salons)
-    // The next owner mustn't inherit the last one's plan, credits or Stripe customer (its
-    // invoices and card). The caller cancels the subscription at Stripe first.
-    .set({
-      claimedAt: null,
-      source: "directory",
-      listingCredits: 0,
-      stripeCustomerId: null,
-      stripeSubscriptionId: null,
-      subscriptionStatus: null,
-      subscriptionCurrentPeriodEnd: null,
-    })
+    // The next owner mustn't inherit the last one's credits or Stripe customer (its invoices
+    // and card).
+    .set({ claimedAt: null, source: "directory", listingCredits: 0, stripeCustomerId: null })
     .where(eq(salons.id, salonId))
     .returning();
   return row as Salon;

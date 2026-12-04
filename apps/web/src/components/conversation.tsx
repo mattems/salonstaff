@@ -10,6 +10,17 @@ import {
   withMessage,
 } from "@salonstaff/shared";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@salonstaff/ui/components/alert";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@salonstaff/ui/components/alert-dialog";
 import { Bubble, BubbleContent } from "@salonstaff/ui/components/bubble";
 import { Button } from "@salonstaff/ui/components/button";
 import { Card } from "@salonstaff/ui/components/card";
@@ -31,7 +42,7 @@ import {
 import { Spinner } from "@salonstaff/ui/components/spinner";
 import { Textarea } from "@salonstaff/ui/components/textarea";
 import { useMatch, useRouter } from "@tanstack/react-router";
-import { SparklesIcon, XIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronRightIcon, SparklesIcon, Trash2Icon } from "lucide-react";
 import {
   type FormEvent,
   type RefObject,
@@ -47,7 +58,7 @@ import type { Schemas } from "@/lib/api";
 import { ago } from "@/lib/format";
 
 type ChatMessage = Schemas["Message"];
-type CatchUp = Schemas["ConversationSummary"];
+type CatchUp = Schemas["CatchUp"];
 
 let tone: HTMLAudioElement | undefined;
 
@@ -143,7 +154,7 @@ export function Conversation({
   placeholder,
   emptyMessage,
   livePath,
-  catchUp,
+  catchUps,
 }: {
   messages: ChatMessage[];
   /** Which side is reading: their messages sit on the right. */
@@ -156,8 +167,16 @@ export function Conversation({
   emptyMessage: string;
   /** The conversation's live socket on this site, `/api/v1/.../live`. */
   livePath?: string;
-  /** The salon's side: a catch-up of the conversation written with AI, for this person only. */
-  catchUp?: () => Promise<CatchUp>;
+  /**
+   * The salon's side: the team's catch-ups written with AI (D-30), each after the last message it
+   * covers, and asking for, folding and deleting them. The page reloads after each.
+   */
+  catchUps?: {
+    items: CatchUp[];
+    ask: () => Promise<CatchUp>;
+    setHidden: (id: string, hidden: boolean) => Promise<unknown>;
+    remove: (id: string) => Promise<unknown>;
+  };
 }) {
   const router = useRouter();
   const action = useAction();
@@ -166,15 +185,31 @@ export function Conversation({
   const messages = arrived.reduce(withMessage, loaded);
   // Whether you were reading the newest message when the view last moved.
   const atEnd = useRef(true);
-  // The latest catch-up, shown after the message that was newest when it was asked for.
-  const [summary, setSummary] = useState<{ afterId: string; catchUp: CatchUp } | null>(null);
+  // The catch-up asked for here last, to scroll down to it once it's in the thread.
+  const [asked, setAsked] = useState<string | null>(null);
   const catching = useAction();
   const written = messages.filter((m) => m.kind === "text").length;
+  // Each catch-up goes after the last message it covers (messages are never taken back).
+  const catchUpsAfter = new Map<string, CatchUp[]>();
+  for (const item of catchUps?.items ?? []) {
+    const id = messages[Math.min(item.messagesSummarised, messages.length) - 1]?.id;
+    if (id) catchUpsAfter.set(id, [...(catchUpsAfter.get(id) ?? []), item]);
+  }
 
   function askForCatchUp() {
-    const afterId = messages.at(-1)?.id;
-    if (!catchUp || !afterId) return;
-    void catching.run(async () => setSummary({ afterId, catchUp: await catchUp() }));
+    if (!catchUps || !messages.length) return;
+    void catching.run(async () => {
+      const saved = await catchUps.ask();
+      await router.invalidate();
+      setAsked(saved.id);
+    });
+  }
+
+  function changeCatchUp(change: Promise<unknown>) {
+    void catching.run(async () => {
+      await change;
+      await router.invalidate();
+    });
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -191,7 +226,7 @@ export function Conversation({
 
   return (
     <Card className="h-[min(40rem,75vh)] gap-0 py-0">
-      {catchUp && written >= CATCH_UP_FROM && (
+      {catchUps && written >= CATCH_UP_FROM && (
         <div className="flex items-center justify-end gap-3 border-b px-4 py-2">
           <FormMessage message={catching.message} />
           <Button
@@ -264,9 +299,19 @@ export function Conversation({
                         </MessageContent>
                       </Message>
                     )}
-                    {summary?.afterId === message.id && (
-                      <CatchUpCard catchUp={summary.catchUp} onClose={() => setSummary(null)} />
-                    )}
+                    {catchUps &&
+                      catchUpsAfter
+                        .get(message.id)
+                        ?.map((item) => (
+                          <CatchUpCard
+                            key={item.id}
+                            catchUp={item}
+                            onToggle={() =>
+                              changeCatchUp(catchUps.setHidden(item.id, !item.hidden))
+                            }
+                            onDelete={() => changeCatchUp(catchUps.remove(item.id))}
+                          />
+                        ))}
                   </MessageScrollerItem>
                 );
               })}
@@ -283,7 +328,7 @@ export function Conversation({
             typing={typing}
             me={me}
             atEnd={atEnd}
-            catchUp={summary?.catchUp.createdAt ?? null}
+            catchUp={asked}
           />
         </MessageScroller>
       </MessageScrollerProvider>
@@ -336,34 +381,80 @@ const CATCH_UP_FROM = 2;
  * A catch-up written with AI, in the thread where it was asked for. Only the person who asked
  * sees it, and it's gone when they leave: it isn't saved or sent to the job seeker.
  */
-function CatchUpCard({ catchUp, onClose }: { catchUp: CatchUp; onClose: () => void }) {
+/**
+ * A catch-up written with AI, as a note from the AI assistant in the thread (D-30). The salon's
+ * whole team sees it, never the job seeker. Its title folds it to one line for you only; Delete
+ * removes it for the team.
+ */
+function CatchUpCard({
+  catchUp,
+  onToggle,
+  onDelete,
+}: {
+  catchUp: CatchUp;
+  onToggle: () => void;
+  onDelete: () => void;
+}) {
+  const open = !catchUp.hidden;
+  const asker = catchUp.askedBy ? `Asked by ${catchUp.askedBy.split(" ")[0]}, ` : "";
   return (
-    <Alert className="mt-4" aria-live="polite">
+    <Alert className="mt-4 border-dashed" aria-live="polite">
       <SparklesIcon />
-      <AlertTitle>Catch-up by AI</AlertTitle>
-      <AlertDescription>
-        <p>{catchUp.summary}</p>
-        {catchUp.points.length > 0 && (
-          <ul className="list-disc space-y-1 pl-4">
-            {catchUp.points.map((point) => (
-              <li key={point}>{point}</li>
-            ))}
-          </ul>
-        )}
-        <p className="text-xs">
-          Only you can see this. AI can get things wrong: check the messages before you rely on it.
-        </p>
-      </AlertDescription>
-      <AlertAction>
-        <Button
+      <AlertTitle>
+        <button
           type="button"
-          size="icon-sm"
-          variant="ghost"
-          onClick={onClose}
-          aria-label="Close the catch-up"
+          onClick={onToggle}
+          aria-expanded={open}
+          className="flex items-center gap-1 text-left"
         >
-          <XIcon />
-        </Button>
+          AI catch-up
+          {open ? (
+            <ChevronDownIcon className="size-4 text-muted-foreground" />
+          ) : (
+            <ChevronRightIcon className="size-4 text-muted-foreground" />
+          )}
+          <span className="font-normal text-muted-foreground text-xs">
+            {asker}
+            {ago(catchUp.createdAt)}
+          </span>
+        </button>
+      </AlertTitle>
+      {open && (
+        <AlertDescription>
+          <p>{catchUp.summary}</p>
+          {catchUp.points.length > 0 && (
+            <ul className="list-disc space-y-1 pl-4">
+              {catchUp.points.map((point) => (
+                <li key={point}>{point}</li>
+              ))}
+            </ul>
+          )}
+          <p className="text-xs">
+            Only your salon's team sees this, not the job seeker. AI can get things wrong: check the
+            messages before you rely on it.
+          </p>
+        </AlertDescription>
+      )}
+      <AlertAction>
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button type="button" size="icon-sm" variant="ghost" aria-label="Delete the catch-up">
+              <Trash2Icon />
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete this catch-up?</AlertDialogTitle>
+              <AlertDialogDescription>
+                It's deleted for everyone on your salon's team.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={onDelete}>Delete</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </AlertAction>
     </Alert>
   );
@@ -404,7 +495,7 @@ function FollowNewest({
   typing: string | null;
   me: ChatMessage["from"];
   atEnd: RefObject<boolean>;
-  /** When the catch-up on show was written: a new one is scrolled to, as you asked for it. */
+  /** The catch-up asked for here last: a new one is scrolled to, as you asked for it. */
   catchUp: string | null;
 }) {
   const { scrollToEnd } = useMessageScroller();

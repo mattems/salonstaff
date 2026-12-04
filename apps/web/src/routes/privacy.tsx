@@ -192,8 +192,9 @@ function Privacy() {
             and a job seeker. We then send that conversation to Anthropic, whose Claude model sums
             it up for them: the salon's name, the first names of the people writing, the jobs it's
             about, and the messages. Never anyone's last name, profile, contact details on file or
-            checks. Only the person who pressed it sees the summary; we don't keep it, and Anthropic
-            doesn't use it to train its models.
+            checks. The summary is kept in the conversation for the salon's team (owners and
+            managers) until one of them deletes it, or the conversation is deleted with your
+            account. You never see it, and Anthropic doesn't use it to train its models.
           </p>
         </Section>
 

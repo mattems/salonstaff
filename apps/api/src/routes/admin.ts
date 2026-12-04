@@ -197,7 +197,7 @@ const Overview = z
     live_jobs: z.number().int(),
     applications: z.object({ week: z.number().int(), all: z.number().int() }),
     signups_week: z.number().int(),
-    active_plans: z.number().int(),
+    featured_jobs: z.number().int().openapi({ description: "Live jobs that are featured." }),
     revenue_cents: z
       .number()
       .int()
@@ -251,7 +251,7 @@ admin.openapi(
         live_jobs: o.liveJobs,
         applications: o.applications,
         signups_week: o.signupsWeek,
-        active_plans: o.activePlans,
+        featured_jobs: o.featuredJobs,
         revenue_cents: o.revenueCents,
         queues: queuesJson(o),
         newest: o.newest.map((u) => ({

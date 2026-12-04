@@ -38,7 +38,7 @@ describe("salon onboarding", () => {
       (await person.api<{ items: unknown[] }>("GET", "/v1/employer/salons")).body.items,
     ).toEqual([]);
 
-    const created = await person.api<MySalon & { founding: boolean; abnStatus: string }>(
+    const created = await person.api<MySalon & { abnStatus: string }>(
       "POST",
       "/v1/employer/salons",
       salonInput({ abn: randomAbn().replace(/^(\d{2})(\d{3})(\d{3})(\d{3})$/, "$1 $2 $3 $4") }),
@@ -49,9 +49,9 @@ describe("salon onboarding", () => {
     expect(created.body.path).toMatch(/^\/salons\/nsw\/testvale-[a-z0-9]+\/test-salon-[a-z0-9]+$/);
     // No ABR_GUID in tests: the ABN waits for staff.
     expect(created.body.abnStatus).toBe("pending");
-    expect(created.body.entitlement).toEqual({ ok: true, via: "free_period", reason: null });
-    const freeDays = (new Date(created.body.freeUntil as string).getTime() - Date.now()) / 86400000;
-    expect(Math.round(freeDays)).toBe(90);
+    // Listings are free for every salon for now (D-32); no free period of its own.
+    expect(created.body.entitlement).toEqual({ ok: true, via: "free", reason: null });
+    expect(created.body.freeUntil).toBeNull();
 
     const me = await person.api<{ role: string; salons: { id: string; role: string }[] }>(
       "GET",
@@ -63,14 +63,14 @@ describe("salon onboarding", () => {
     ]);
   });
 
-  it("lets one account run several salons, each with its own jobs and launch terms", async () => {
+  it("lets one account run several salons, each with its own jobs", async () => {
     const app = createTestApp();
     const { owner, salon: first } = await salonOwner(app);
     const second = await owner.api<MySalon>("POST", "/v1/employer/salons", salonInput());
     expect(second.status).toBe(201);
     const mine = await owner.api<{ items: MySalon[] }>("GET", "/v1/employer/salons");
     expect(mine.body.items.map((s) => s.id)).toEqual([first.id, second.body.id]);
-    expect(second.body.entitlement.via).toBe("free_period");
+    expect(second.body.entitlement.via).toBe("free");
 
     const atFirst = await postJob(owner, { title: "First location stylist" });
     const atSecond = await owner.api<SalonJob>(
@@ -157,9 +157,9 @@ describe("salon onboarding", () => {
 });
 
 describe("posting and publishing", () => {
-  it("publishes in the free period, then with credits, then needs a listing", async () => {
+  it("publishes free while listings are free", async () => {
     const app = createTestApp();
-    const { owner, salon } = await salonOwner(app);
+    const { owner } = await salonOwner(app);
     const draft = await postJob(owner, {}, false);
     expect(draft.status).toBe("draft");
     expect(draft.id).toMatch(/^job_/);
@@ -168,9 +168,28 @@ describe("posting and publishing", () => {
       "POST",
       owner.at(`/jobs/${draft.id}/publish`),
     );
-    expect(published.body).toMatchObject({ status: "published", paidVia: "free_period" });
+    expect(published.body).toMatchObject({ status: "published", paidVia: "free" });
     const days = (new Date(published.body.expiresAt).getTime() - Date.now()) / 86400000;
     expect(Math.round(days)).toBe(30);
+    expect((await owner.api<MySalon>("GET", owner.at())).body.listingCredits).toBe(0);
+  });
+
+  it("with listings paid: a free period staff gave, then credits, then needs a listing", async () => {
+    // As if staff had turned "Free job listings" off (local-only override, D-32).
+    const app = createTestApp({ env: { FREE_LISTINGS: "off" } });
+    const { owner, salon } = await salonOwner(app);
+    expect((await owner.api<MySalon>("GET", owner.at())).body.entitlement).toEqual({
+      ok: false,
+      via: null,
+      reason: "needs_listing",
+    });
+
+    // A free period staff gave the salon.
+    await query(
+      sql`update salons set free_until = now() + interval '1 day' where name = ${salon.name}`,
+    );
+    const first = await postJob(owner, {}, true);
+    expect(first.paidVia).toBe("free_period");
 
     // The free period is over, with one credit left.
     await query(

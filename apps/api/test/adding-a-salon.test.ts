@@ -314,7 +314,7 @@ describe("claiming with a code", () => {
     expect(done.body.salon).toMatchObject({
       abn: salon.abn,
       abnStatus: "not_started",
-      entitlement: { via: "free_period" },
+      entitlement: { via: "free" },
     });
   });
 

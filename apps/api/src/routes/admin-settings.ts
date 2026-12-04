@@ -1,5 +1,6 @@
 /**
- * Site-wide switches (D-29), such as whether the optional ID check (Vericheck) is offered. Owners
+ * Site-wide switches (D-29), such as whether the optional ID check (Vericheck) is offered and whether
+ * job listings are free (D-32). Owners
  * change them in the admin portal's Settings; every change is audited.
  */
 import { createRoute, z } from "@hono/zod-openapi";
@@ -15,10 +16,14 @@ const Settings = z
       description:
         "The optional ID check through Vericheck (D-25). Off: the website and app don't offer it, and the privacy policy leaves Vericheck out.",
     }),
+    free_listings: z.boolean().openapi({
+      description:
+        "Every salon publishes jobs free (D-32). Off: a job needs a listing credit ($49), or a free period staff gave the salon.",
+    }),
   })
   .openapi("AdminSettings");
 
-const settingsJson = (s: { idCheck: boolean }) => ({ id_check: s.idCheck });
+const settingsJson = (s: SiteSettings) => ({ id_check: s.idCheck, free_listings: s.freeListings });
 
 admin.openapi(
   createRoute({
@@ -48,8 +53,11 @@ admin.openapi(
   }),
   async (c) => {
     const { data, staff, actor } = await requireStaff(c, "settings:manage");
-    const { id_check } = c.req.valid("json");
-    const changes: Partial<SiteSettings> = id_check === undefined ? {} : { idCheck: id_check };
+    const { id_check, free_listings } = c.req.valid("json");
+    const changes: Partial<SiteSettings> = {
+      ...(id_check === undefined ? {} : { idCheck: id_check }),
+      ...(free_listings === undefined ? {} : { freeListings: free_listings }),
+    };
     if (c.get("dryRun")) {
       return c.json(settingsJson({ ...(await data.settings.get()), ...changes }), 200);
     }

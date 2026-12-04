@@ -287,6 +287,10 @@ export const FeaturesSchema = z
       description:
         "Whether the optional ID check (Vericheck, D-25) is offered. When false, don't show it or ask for it, and leave it out of profile strength (`idCheckOffered`).",
     }),
+    freeListings: z.boolean().openapi({
+      description:
+        "Whether every salon publishes jobs free right now (D-32). When false, a job needs a listing credit.",
+    }),
   })
   .openapi("Features");
 
@@ -515,7 +519,10 @@ export const MyApplicationDetailSchema = MyApplicationSchema.extend({
 export const EntitlementSchema = z
   .object({
     ok: z.boolean().openapi({ description: "Whether a job can be published right now." }),
-    via: z.enum(["free_period", "subscription", "credit"]).nullable(),
+    via: z.enum(["free", "free_period", "credit"]).nullable().openapi({
+      description:
+        "`free`: every salon publishes free for now. `free_period`: a free period we gave your salon (`freeUntil`). `credit`: a listing credit is used.",
+    }),
     reason: z.enum(["suspended", "needs_listing"]).nullable(),
   })
   .openapi("Entitlement");
@@ -546,7 +553,6 @@ export const MySalonSchema = z
     status: z.enum(["active", "suspended", "removed"]),
     statusReason: z.string().nullable(),
     source: z.enum(["owner", "directory"]),
-    founding: z.boolean(),
     freeUntil: Timestamp.nullable(),
     listingCredits: z.number().int(),
     claimedAt: Timestamp.nullable(),
@@ -691,6 +697,39 @@ export const SalonConversationSummarySchema = z
   })
   .openapi("SalonConversationSummary");
 
+export const CatchUpSchema = z
+  .object({
+    id: z.string().openapi({ example: "cup_01k6q2x8h4f7tbn3m9vz5cdr0e" }),
+    summary: z.string().openapi({
+      description: "Where things stand, in a sentence or two.",
+      example: "Jess is keen on the senior colourist role and is coming in for a trial.",
+    }),
+    points: z.array(z.string()).openapi({
+      description:
+        "Up to 5 short points: what's agreed, what's still open, who's waiting on whom, the next step.",
+      example: [
+        "Trial agreed for Saturday at 10am.",
+        "Jess asked about weekend hours: not answered yet.",
+      ],
+    }),
+    messagesSummarised: z.number().int().openapi({
+      description:
+        "How many messages it covers: show it after that many messages in `messages` (oldest first).",
+    }),
+    askedBy: z
+      .string()
+      .nullable()
+      .openapi({ description: "The name of who asked for it; null once their account is gone." }),
+    hidden: z.boolean().openapi({
+      description: "You folded it away: show it as one line. Only for you; the team still sees it.",
+    }),
+    createdAt: z.string().openapi({ format: "date-time" }),
+  })
+  .openapi("CatchUp", {
+    description:
+      "A catch-up of the conversation written with AI (D-30). The salon's team sees it in the thread; the job seeker never does.",
+  });
+
 export const CandidateConversationSchema = z
   .object({
     candidateId: z.string().openapi({ example: "usr_01k6q2x8h4f7tbn3m9vz5cdr0e" }),
@@ -703,6 +742,9 @@ export const CandidateConversationSchema = z
       .array(ConversationApplicationSchema)
       .openapi({ description: "Their applications to your salon, newest first." }),
     messages: z.array(MessageSchema),
+    catchUps: z.array(CatchUpSchema).openapi({
+      description: "Catch-ups written with AI for your team, oldest first (D-30).",
+    }),
     ...SendStateSchema,
   })
   .openapi("CandidateConversation");

@@ -66,10 +66,10 @@ export function Chat({
   /** Above the messages, e.g. the job; it scrolls away with them. */
   header?: ReactNode;
   /**
-   * Shown below one message (`id`), like the salon's AI catch-up below the newest message when it
-   * was asked for. A new `key` scrolls to the bottom, to show it.
+   * Shown below messages, by message ID: the team's AI catch-ups, each after the last message it
+   * covers. `key` changes whenever any of them does; a new `scrollKey` scrolls to the bottom.
    */
-  after?: { id: string; key: string; node: ReactNode } | null;
+  after?: { nodes: Record<string, ReactNode>; key: string; scrollKey: string | null };
 }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -81,8 +81,8 @@ export function Chat({
   const [readTo, setReadTo] = useState<string | null>(null);
   const them = me === 'seeker' ? 'salon' : 'seeker';
   useEffect(() => {
-    if (after?.key) list.current?.scrollToOffset({ offset: 0, animated: true });
-  }, [after?.key]);
+    if (after?.scrollKey) list.current?.scrollToOffset({ offset: 0, animated: true });
+  }, [after?.scrollKey]);
   const { typing, live } = useLiveConversation(livePath, me, {
     onMessage(message) {
       setMessages((prev) => withMessage(prev, message));
@@ -160,7 +160,7 @@ export function Chat({
                   before={newestFirst.slice(index + 1).find((m) => m.kind === 'text')}
                   previous={newestFirst[index + 1]}
                 />
-                {after?.id === item.id ? after.node : null}
+                {after?.nodes[item.id] ?? null}
               </>
             )}
             // Inverted, so the footer sits above the oldest message.

@@ -1,4 +1,4 @@
-import { PRICING } from "@salonstaff/shared";
+import { BRAND, PRICING, SITE_SETTING_DEFAULTS } from "@salonstaff/shared";
 import { Button } from "@salonstaff/ui/components/button";
 import {
   Card,
@@ -9,20 +9,25 @@ import {
 } from "@salonstaff/ui/components/card";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Page, PageHeader, Section } from "@/components/page";
+import { api } from "@/lib/api";
 import { dollars } from "@/lib/format";
 import { seo } from "@/lib/seo";
 
 export const Route = createFileRoute("/for-salons")({
-  head: () =>
+  loader: async () => (await api.GET("/v1/site/features")).data ?? SITE_SETTING_DEFAULTS,
+  head: ({ loaderData }) =>
     seo({
       title: "For salons: post hair and beauty jobs",
-      description: `Post hair and beauty jobs free for your first ${PRICING.freePeriodDays} days. Then ${dollars(PRICING.singleListingCents)} a listing, or unlimited listings with the Salon Plan.`,
+      description: loaderData?.freeListings
+        ? "Post hair and beauty jobs free. Later it's $49 a listing for 30 days, with featured jobs for $29."
+        : `Post hair and beauty jobs for ${dollars(PRICING.singleListingCents)} a listing (${PRICING.listingDurationDays} days). Feature a job for ${dollars(PRICING.featuredCents)}.`,
       path: "/for-salons",
     }),
   component: ForSalons,
 });
 
 function ForSalons() {
+  const { freeListings } = Route.useLoaderData();
   return (
     <Page className="space-y-10">
       <PageHeader
@@ -39,42 +44,51 @@ function ForSalons() {
       </Section>
 
       <Section title="Pricing" description="All prices in Australian dollars, GST included.">
+        {freeListings && (
+          <p className="mb-4">
+            <strong>Posting jobs is free for now.</strong> We'll give you plenty of notice before
+            that changes.
+          </p>
+        )}
         <div className="grid gap-4 md:grid-cols-3">
           <Card>
             <CardHeader>
-              <CardTitle>Launch offer</CardTitle>
-              <CardDescription>For every new or claimed salon</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <p className="font-semibold text-2xl">Free</p>
-              <p className="text-muted-foreground">
-                Unlimited listings for {PRICING.freePeriodDays} days
-              </p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardTitle>Single listing</CardTitle>
+              <CardTitle>Job listing</CardTitle>
               <CardDescription>One job</CardDescription>
             </CardHeader>
             <CardContent>
-              <p className="font-semibold text-2xl">{dollars(PRICING.singleListingCents)}</p>
-              <p className="text-muted-foreground">Live for {PRICING.listingDurationDays} days</p>
+              <p className="font-semibold text-2xl">
+                {freeListings ? "Free" : dollars(PRICING.singleListingCents)}
+              </p>
+              <p className="text-muted-foreground">
+                Live for {PRICING.listingDurationDays} days.
+                {freeListings && ` Later ${dollars(PRICING.singleListingCents)} a listing.`}
+              </p>
             </CardContent>
           </Card>
           <Card>
             <CardHeader>
-              <CardTitle>Salon Plan</CardTitle>
-              <CardDescription>Unlimited listings</CardDescription>
+              <CardTitle>Featured</CardTitle>
+              <CardDescription>Add to a live job</CardDescription>
             </CardHeader>
             <CardContent>
-              <p className="font-semibold text-2xl">
-                {dollars(PRICING.salonPlanMonthlyCents)}
-                <span className="font-normal text-base text-muted-foreground"> a month</span>
-              </p>
+              <p className="font-semibold text-2xl">{dollars(PRICING.featuredCents)}</p>
               <p className="text-muted-foreground">
-                The first {PRICING.foundingSalonLimit} salons keep a founding price of{" "}
-                {dollars(PRICING.foundingPlanMonthlyCents)} a month.
+                Shown first in search for the rest of its listing
+              </p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Hiring a lot?</CardTitle>
+              <CardDescription>Groups and busy salons</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <p className="text-muted-foreground">
+                Contact us for volume pricing:{" "}
+                <a href={`mailto:${BRAND.supportEmail}`} className="underline">
+                  {BRAND.supportEmail}
+                </a>
               </p>
             </CardContent>
           </Card>
@@ -84,7 +98,7 @@ function ForSalons() {
       <div className="flex flex-wrap gap-2">
         <Button asChild>
           <Link to="/sign-in" search={{ as: "employer", next: "/employer" }}>
-            Post your first job free
+            {freeListings ? "Post a job free" : "Post a job"}
           </Link>
         </Button>
         <Button asChild variant="outline">
