@@ -4,6 +4,7 @@ import type { EmailSender } from "@salonstaff/email";
 import type { TimingVariables } from "hono/timing";
 import type { JWTVerifyGetKey } from "jose";
 import type { AboutWriter } from "./lib/about-writer";
+import type { ConversationSummariser } from "./lib/conversation-summariser";
 import type { SmsSender } from "./lib/sms";
 import type { Vericheck } from "./lib/vericheck";
 import type { PhoneVerify } from "./lib/verify";
@@ -132,6 +133,8 @@ export interface Variables extends TimingVariables {
   vericheck: () => Vericheck | null;
   /** Writes headlines and abouts (D-26): Claude, or locally a template. */
   aboutWriter: () => AboutWriter | null;
+  /** Catches a salon's team up on a conversation: Claude, or locally a template. */
+  summariser: () => ConversationSummariser | null;
   auth: () => Promise<Auth>;
   /** The signed-in person (cookie or bearer token), or null. Looked up once, on first use. */
   session: () => Promise<CurrentSession | null>;

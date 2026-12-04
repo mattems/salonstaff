@@ -41,6 +41,12 @@ export const VERIFICATION_STATUS_LABELS: Record<VerificationStatus, string> = {
   expired: 'Verify again',
 };
 
+/** "Jane Mary Citizen" → first "Jane", last "Citizen": for initials from a whole name. */
+export function splitName(name: string): { firstName: string; lastName: string } {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return { firstName: parts[0] ?? '', lastName: parts.length > 1 ? (parts.at(-1) ?? '') : '' };
+}
+
 export function initials(first?: string | null, last?: string | null, fallback = '?') {
   const s = `${first?.[0] ?? ''}${last?.[0] ?? ''}`.toUpperCase();
   return s || fallback.slice(0, 1).toUpperCase();

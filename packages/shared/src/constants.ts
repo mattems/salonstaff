@@ -530,6 +530,8 @@ export const CONTACT_LIMITS = {
   endorsementLinkDays: 30,
   /** Headlines and abouts a job seeker can have written with AI a day: each one costs (D-26). */
   aboutDraftsPerDay: 10,
+  /** Catch-ups of a conversation someone on a salon's team can have written with AI a day: each one costs. */
+  conversationSummariesPerDay: 20,
 } as const;
 
 /**

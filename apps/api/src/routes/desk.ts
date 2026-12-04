@@ -123,6 +123,6 @@ deskRoutes.openapi(
   async (c) => {
     const { desk, salonId } = await deskFor(c, c.req.valid("query").salonId);
     const rows = await desk.conversations(salonId);
-    return c.json({ items: rows.map(salonConversationSummaryJson) }, 200);
+    return c.json({ items: rows.map((row) => salonConversationSummaryJson(c.env, row)) }, 200);
   },
 );

@@ -13,6 +13,8 @@ export interface ConversationRow {
   title: string;
   /** A line under the title, e.g. which salon, when they're from several. */
   subtitle?: string | undefined;
+  /** Their picture, drawn before the title (D-31). */
+  picture?: ReactNode;
   lastMessage: Schemas["Message"] | null;
   lastMessageAt: string;
   unread: number;
@@ -59,6 +61,7 @@ export function ConversationList({
                     )}
                     aria-hidden
                   />
+                  {row.picture}
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline justify-between gap-2">
                       <span className={cn("truncate", row.unread > 0 && "font-semibold")}>

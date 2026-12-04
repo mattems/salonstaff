@@ -29,9 +29,16 @@ const POLL_MS = 15_000;
  * (turned off in Settings or on the phone, or the API can't send them, as locally), it also
  * re-checks every 15 seconds while the app is open.
  *
- * `pushReachesPhone` is what registering this phone for pushes said, or null before it has.
+ * `pushReachesPhone` is what registering this phone for pushes said, or null before it has. `side`
+ * says which switch covers messages: the job seeker's "messages", or the salon side's "replies".
+ *
+ * Returns whether pushes about messages reach this phone (false until that's known).
  */
-export function useFreshInbox(refresh: () => Promise<unknown>, pushReachesPhone: boolean | null) {
+export function useFreshInbox(
+  refresh: () => Promise<unknown>,
+  pushReachesPhone: boolean | null,
+  side: 'seeker' | 'salon',
+): boolean {
   const pathname = usePathname();
   const [active, setActive] = useState(AppState.currentState === 'active');
   const [messagePushes, setMessagePushes] = useState<boolean | null>(null);
@@ -48,8 +55,8 @@ export function useFreshInbox(refresh: () => Promise<unknown>, pushReachesPhone:
 
   // Do message pushes reach this phone? Their setting (in the app) and the phone's permission.
   const readSettings = useCallback(() => {
-    void messagePushesOn().then(setMessagePushes);
-  }, []);
+    void messagePushesOn(side).then(setMessagePushes);
+  }, [side]);
 
   // Back in the app: re-check, and read the settings again (they may have changed in the phone's settings).
   useEffect(() => {
@@ -84,12 +91,13 @@ export function useFreshInbox(refresh: () => Promise<unknown>, pushReachesPhone:
     const timer = setInterval(check, POLL_MS);
     return () => clearInterval(timer);
   }, [active, pushes, check]);
+  return pushes;
 }
 
-async function messagePushesOn(): Promise<boolean> {
+async function messagePushesOn(side: 'seeker' | 'salon'): Promise<boolean> {
   try {
     const [prefs, allowed] = await Promise.all([api.notificationPreferences(), pushesAllowed()]);
-    return prefs.messages.push && allowed;
+    return (side === 'salon' ? prefs.replies : prefs.messages).push && allowed;
   } catch {
     return false;
   }

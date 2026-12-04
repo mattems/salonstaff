@@ -3,6 +3,7 @@ import type { MiddlewareHandler } from "hono";
 import type { AppEnv } from "../env";
 import { aboutWriterFromEnv } from "../lib/about-writer";
 import { authFor, emailSenderFromEnv } from "../lib/auth-config";
+import { summariserFromEnv } from "../lib/conversation-summariser";
 import { smsSenderFromEnv } from "../lib/sms";
 import { vericheckFromEnv } from "../lib/vericheck";
 import { type PhoneVerify, phoneVerifyFromEnv } from "../lib/verify";
@@ -30,6 +31,7 @@ export function authContext(options: AuthOptions = {}): MiddlewareHandler<AppEnv
     c.set("phoneVerify", () => options.phoneVerify ?? phoneVerifyFromEnv(c.env));
     c.set("vericheck", () => vericheckFromEnv(c.env, options.vericheckFetch));
     c.set("aboutWriter", () => aboutWriterFromEnv(c.env, options.anthropicFetch));
+    c.set("summariser", () => summariserFromEnv(c.env, options.anthropicFetch));
     let auth: ReturnType<typeof authFor> | undefined;
     c.set("auth", () => {
       auth ??= authFor(c);

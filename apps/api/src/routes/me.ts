@@ -71,6 +71,7 @@ export function meJson(c: Context<AppEnv>, account: Account) {
     email: realEmail(user.email),
     phoneNumber: user.phoneNumber,
     role: user.role,
+    photoUrl: mediaUrl(c.env, profile ? profile.photoKey : user.photoKey),
     createdAt: user.createdAt.toISOString(),
     profile: profile ? profileJson(c.env, profile) : null,
     verification: verificationJson(checks),
@@ -304,9 +305,9 @@ meRoutes.openapi(
   createRoute({
     method: "post",
     path: "/v1/me/photo",
-    summary: "Set your profile photo",
+    summary: "Set your picture",
     description:
-      "A JPG, PNG, WebP or HEIC image of 8MB or less, as the `file` field of a multipart form. Replaces (and deletes) any earlier photo.",
+      "A JPG, PNG, WebP or HEIC image of 8MB or less, as the `file` field of a multipart form. Replaces (and deletes) any earlier one. A job seeker's picture is their profile's photo, so they make a profile first; a salon's team member without a profile sets their account's picture (D-31).",
     tags: TAGS,
     request: formBody(z.object({ file: FileField })),
     responses: {
@@ -320,10 +321,10 @@ meRoutes.openapi(
     },
   }),
   async (c) => {
-    const session = await requireSeeker(c);
+    const session = await requireUser(c);
     const { file } = c.req.valid("form");
     const scope = seeker(await c.get("db")(), session.user.id);
-    await scope.requireProfile();
+    if (session.user.role === "seeker") await scope.requireProfile();
     // Before the dry run too: it reads the whole file like the real thing.
     await requireUploadAllowance(c.env, session.user.id);
     if (c.get("dryRun")) {
@@ -346,7 +347,7 @@ meRoutes.openapi(
   createRoute({
     method: "get",
     path: "/v1/me/photo/image",
-    summary: "Your profile photo's file",
+    summary: "Your picture's file",
     description:
       "The picture itself, from this address rather than the media CDN, so the website can draw it into a post image to share (D-13).",
     tags: TAGS,
@@ -361,12 +362,12 @@ meRoutes.openapi(
     },
   }),
   async (c) => {
-    const session = await requireSeeker(c);
-    const profile = await seeker(await c.get("db")(), session.user.id).profile();
-    const object = profile?.photoKey ? await c.env.MEDIA.get(profile.photoKey) : null;
+    const session = await requireUser(c);
+    const key = await seeker(await c.get("db")(), session.user.id).photoKey();
+    const object = key ? await c.env.MEDIA.get(key) : null;
     if (!object) {
       throw new ApiError("not_found", {
-        detail: "You have no profile photo",
+        detail: "You have no picture",
         hint: "Add one with POST /v1/me/photo.",
       });
     }
@@ -384,7 +385,8 @@ meRoutes.openapi(
   createRoute({
     method: "delete",
     path: "/v1/me/photo",
-    summary: "Remove your profile photo",
+    summary: "Remove your picture",
+    description: "Removes (and deletes) your picture (see POST /v1/me/photo).",
     tags: TAGS,
     responses: {
       200: json(PhotoSchema, "No photo"),
@@ -394,10 +396,10 @@ meRoutes.openapi(
     },
   }),
   async (c) => {
-    const session = await requireSeeker(c);
+    const session = await requireUser(c);
     const scope = seeker(await c.get("db")(), session.user.id);
     if (c.get("dryRun")) {
-      await scope.requireProfile();
+      if (session.user.role === "seeker") await scope.requireProfile();
       return c.json({ photoUrl: null }, 200);
     }
     const { previousKey } = await scope.setPhoto(null, userActor(c, session.user.id));

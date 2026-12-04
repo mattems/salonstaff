@@ -848,7 +848,7 @@ employerRoutes.openapi(
     if (added) {
       await broadcast(c, roomOf(salon.id, userId), {
         type: "message",
-        message: messageJson(added),
+        message: messageJson(c.env, added),
       });
     }
     return c.json({ phone: contact.phoneNumber ?? "" }, 200);

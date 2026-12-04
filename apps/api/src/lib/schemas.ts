@@ -300,6 +300,10 @@ export const MeSchema = z
       .openapi({ description: "Null for an account made with a mobile number and no email yet." }),
     phoneNumber: z.string().nullable(),
     role: z.enum(["seeker", "employer"]),
+    photoUrl: z.string().nullable().openapi({
+      description:
+        "Your picture (D-31): your job seeker profile's photo if you have a profile, otherwise your account's. Null: show your initials. Set it with POST /v1/me/photo.",
+    }),
     createdAt: Timestamp,
     profile: orNull(SeekerProfileSchema),
     verification: VerificationSchema,
@@ -440,6 +444,10 @@ export const MessageSchema = z
       .string()
       .nullable()
       .openapi({ description: "The writer's first name; null once their account is gone." }),
+    senderPhotoUrl: z.string().nullable().openapi({
+      description:
+        "The writer's picture (D-31): a job seeker's profile photo, or a team member's own. Null: show their initials.",
+    }),
     body: z.string(),
     about: z
       .object({ applicationId: z.string(), jobTitle: z.string() })
@@ -558,6 +566,10 @@ export const TeamMemberSchema = z
     userId: z.string().openapi({ example: "usr_01k6q2x8h4f7tbn3m9vz5cdr0e" }),
     name: z.string(),
     email: z.string().nullable(),
+    photoUrl: z
+      .string()
+      .nullable()
+      .openapi({ description: "Their picture (D-31), or null: show their initials." }),
     role: SalonRoleSchema,
     joinedAt: Timestamp,
     you: z.boolean(),
@@ -666,6 +678,10 @@ export const SalonConversationSummarySchema = z
     salon: SalonRefSchema,
     candidateId: z.string().openapi({ example: "usr_01k6q2x8h4f7tbn3m9vz5cdr0e" }),
     name: z.string(),
+    photoUrl: z
+      .string()
+      .nullable()
+      .openapi({ description: "Their profile photo, or null: show their initials (D-31)." }),
     lastMessage: orNull(MessageSchema),
     lastMessageAt: Timestamp,
     unreadMessages: z
@@ -679,6 +695,10 @@ export const CandidateConversationSchema = z
   .object({
     candidateId: z.string().openapi({ example: "usr_01k6q2x8h4f7tbn3m9vz5cdr0e" }),
     name: z.string(),
+    photoUrl: z
+      .string()
+      .nullable()
+      .openapi({ description: "Their profile photo, or null: show their initials (D-31)." }),
     applications: z
       .array(ConversationApplicationSchema)
       .openapi({ description: "Their applications to your salon, newest first." }),

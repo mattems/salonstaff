@@ -26,14 +26,18 @@ const ANDROID_CHANNEL = 'default';
 const LATER_KEY = 'salonstaff.push-later';
 
 if (pushAvailable) {
-  // Show a push that arrives while the app is open, too.
+  // Show a push that arrives while the app is open, too, except a message: the app shows its own
+  // quieter notice for that (MessageNotice), with no sound.
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldShowBanner: true,
-      shouldShowList: true,
-      shouldPlaySound: true,
-      shouldSetBadge: false,
-    }),
+    handleNotification: async (notification) => {
+      const loud = !conversationOf(notification);
+      return {
+        shouldShowBanner: loud,
+        shouldShowList: loud,
+        shouldPlaySound: loud,
+        shouldSetBadge: false,
+      };
+    },
   });
 }
 
@@ -110,10 +114,33 @@ const SCREENS: Record<string, Href> = {
  * Where a tapped push goes: the app's own screen for the website link it carries, or the website
  * itself for anything the app doesn't have (a salon's pages, say).
  */
-export function destinationOf(
-  response: Notifications.NotificationResponse,
-): { screen: Href; side?: 'salon' } | { web: string } | null {
-  const url = response.notification.request.content.data?.url;
+export function destinationOf(response: Notifications.NotificationResponse): Destination | null {
+  return destinationOfNotice(response.notification);
+}
+
+export type Destination = { screen: Href; side?: 'salon' } | { web: string };
+
+/** A conversation's screen (D-19), with its path, when the push is about a new message. */
+export function conversationOf(
+  notification: Notifications.Notification,
+): { destination: Destination; path: string } | null {
+  const destination = destinationOfNotice(notification);
+  if (!destination || !('screen' in destination) || typeof destination.screen === 'string') {
+    return null;
+  }
+  const { pathname, params = {} } = destination.screen as {
+    pathname: string;
+    params?: Record<string, string>;
+  };
+  if (pathname !== '/inbox/[id]' && pathname !== '/hire/conversation/[salonId]/[userId]') {
+    return null;
+  }
+  const path = pathname.replace(/\[(\w+)\]/g, (_, name: string) => params[name] ?? '');
+  return { destination, path };
+}
+
+function destinationOfNotice(notification: Notifications.Notification): Destination | null {
+  const url = notification.request.content.data?.url;
   if (typeof url !== 'string') return null;
   try {
     const { pathname, search, searchParams } = new URL(url);

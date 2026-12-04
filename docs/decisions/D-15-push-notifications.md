@@ -18,6 +18,14 @@
   pushes. A token Apple calls gone is forgotten; a token another account registers moves to it.
 - **Opening one:** a push carries the website link its email has. The app opens its own screen for it
   (`/inbox`, `/applications`, `/account/verify`, `/account/endorsements`), or the website for the rest.
+- **In the app** (2026-12-04): a push about a message that arrives while the app is open shows as a
+  quiet card at the top of the screen (`MessageNotice`), with a light tap and no sound, in place of the
+  phone's banner; tapping it opens the conversation. Not on that conversation itself (it's live there,
+  with its tone, D-18). Other pushes still show the phone's banner while the app is open.
+  When message pushes don't reach the phone (switched off, not allowed, or locally with no key),
+  the inbox check that runs every 15 seconds brings the same card instead: when the unread count
+  goes up, it shows the newest unread conversation. The salon side's check follows its "replies"
+  switch, not the job seeker's "messages" one.
 - **Choosing:** for each topic (messages from salons, your applications, verification and
   endorsements) a push switch and an email switch, saved on the account (`notification_preferences`,
   `GET`/`PUT /v1/me/notifications`; no row means on). Email covers the text sent instead when there's no

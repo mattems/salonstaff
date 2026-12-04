@@ -68,6 +68,7 @@ export type SalonJob = Schemas['SalonJob'];
 export type SalonApplicant = Schemas['SalonApplicant'];
 export type SalonConversation = Schemas['SalonConversationSummary'];
 export type CandidateConversation = Schemas['CandidateConversation'];
+export type ConversationSummary = Schemas['ConversationSummary'];
 export type Candidate = Schemas['Candidate'];
 export type ApplicationStatus = SalonApplicant['status'];
 export type SalonApplicantsQuery = NonNullable<
@@ -525,6 +526,13 @@ export const api = {
         await client.POST('/v1/employer/salons/{salonId}/candidates/{userId}/messages', {
           params: { path: { salonId, userId } },
           body: { body, ...(applicationId ? { applicationId } : {}) },
+        }),
+      ),
+    /** A catch-up of the conversation written with AI, for you only (nothing is saved). */
+    summary: async (salonId: string, userId: string) =>
+      unwrap(
+        await client.POST('/v1/employer/salons/{salonId}/candidates/{userId}/summary', {
+          params: { path: { salonId, userId } },
         }),
       ),
   },

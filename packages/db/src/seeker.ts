@@ -627,21 +627,47 @@ export function seeker(db: Db, userId: string) {
       return requireProfile(db);
     },
 
-    /** Sets the photo; returns the old picture's key for the caller to delete. */
+    /**
+     * Sets (or, with null, removes) the person's picture; returns the old one's key for the caller
+     * to delete. It's their profile's photo when they have a profile, and the account's otherwise
+     * (a salon's team, D-31). A job seeker makes their profile first.
+     */
     async setPhoto(key: string | null, actor: Actor): Promise<{ previousKey: string | null }> {
       return db.transaction(async (tx) => {
-        const row = await requireProfile(tx);
-        await tx
-          .update(seekerProfiles)
-          .set({ photoKey: key })
-          .where(eq(seekerProfiles.userId, userId));
+        const [user] = await tx.select().from(users).where(eq(users.id, userId)).for("update");
+        if (!user) throw new ApiError("unauthenticated", { hint: "Sign in again." });
+        const profile = await profileRow(tx);
+        if (!profile && user.role === "seeker") throw noProfile();
+        if (profile) {
+          await tx
+            .update(seekerProfiles)
+            .set({ photoKey: key })
+            .where(eq(seekerProfiles.userId, userId));
+        } else {
+          await tx.update(users).set({ photoKey: key }).where(eq(users.id, userId));
+        }
         await recordAudit(tx, actor, {
           action: key ? "profile.photo_set" : "profile.photo_removed",
           targetType: "user",
           targetId: userId,
         });
-        return { previousKey: row.photoKey };
+        return { previousKey: profile ? profile.photoKey : user.photoKey };
       });
+    },
+
+    /** The key of the person's picture (see `setPhoto`), or null. */
+    async photoKey(): Promise<string | null> {
+      const [row] = await db
+        .select({
+          account: users.photoKey,
+          profile: seekerProfiles.photoKey,
+          hasProfile: seekerProfiles.userId,
+        })
+        .from(users)
+        .leftJoin(seekerProfiles, eq(seekerProfiles.userId, users.id))
+        .where(eq(users.id, userId));
+      if (!row) return null;
+      return row.hasProfile ? row.profile : row.account;
     },
 
     async portfolioCount(): Promise<number> {
@@ -1028,6 +1054,7 @@ export function seeker(db: Db, userId: string) {
         });
         const mediaKeys = [
           profile?.photoKey,
+          user.photoKey,
           ...portfolio.map((p) => p.imageKey),
           ...created.flatMap((s) => [s.logoKey, s.heroKey]),
         ].filter((key): key is string => Boolean(key));

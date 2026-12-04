@@ -52,6 +52,10 @@
             "type": "string",
             "enum": ["seeker", "employer"]
           },
+          "photoUrl": {
+            "type": ["string", "null"],
+            "description": "Your picture (D-31): your job seeker profile's photo if you have a profile, otherwise your account's. Null: show your initials. Set it with POST /v1/me/photo."
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -91,6 +95,7 @@
           "email",
           "phoneNumber",
           "role",
+          "photoUrl",
           "createdAt",
           "profile",
           "verification",
@@ -2781,6 +2786,10 @@
           "name": {
             "type": "string"
           },
+          "photoUrl": {
+            "type": ["string", "null"],
+            "description": "Their profile photo, or null: show their initials (D-31)."
+          },
           "lastMessage": {
             "anyOf": [
               {
@@ -2805,6 +2814,7 @@
           "salon",
           "candidateId",
           "name",
+          "photoUrl",
           "lastMessage",
           "lastMessageAt",
           "unreadMessages"
@@ -2831,6 +2841,10 @@
             "type": ["string", "null"],
             "description": "The writer's first name; null once their account is gone."
           },
+          "senderPhotoUrl": {
+            "type": ["string", "null"],
+            "description": "The writer's picture (D-31): a job seeker's profile photo, or a team member's own. Null: show their initials."
+          },
           "body": {
             "type": "string"
           },
@@ -2853,7 +2867,16 @@
             "example": "2026-11-25T03:00:00.000Z"
           }
         },
-        "required": ["id", "from", "kind", "senderName", "body", "about", "createdAt"]
+        "required": [
+          "id",
+          "from",
+          "kind",
+          "senderName",
+          "senderPhotoUrl",
+          "body",
+          "about",
+          "createdAt"
+        ]
       },
       "CandidateConversation": {
         "type": "object",
@@ -2864,6 +2887,10 @@
           },
           "name": {
             "type": "string"
+          },
+          "photoUrl": {
+            "type": ["string", "null"],
+            "description": "Their profile photo, or null: show their initials (D-31)."
           },
           "applications": {
             "type": "array",
@@ -2887,7 +2914,15 @@
             "description": "Why not, when you can't (the salon hasn't written yet, they don't take messages)."
           }
         },
-        "required": ["candidateId", "name", "applications", "messages", "canSend", "sendHint"]
+        "required": [
+          "candidateId",
+          "name",
+          "photoUrl",
+          "applications",
+          "messages",
+          "canSend",
+          "sendHint"
+        ]
       },
       "ConversationApplication": {
         "type": "object",
@@ -2921,6 +2956,40 @@
           }
         },
         "required": ["id", "jobId", "jobTitle", "status", "createdAt"]
+      },
+      "ConversationSummary": {
+        "type": "object",
+        "properties": {
+          "summary": {
+            "type": "string",
+            "description": "Where things stand, in a sentence or two.",
+            "example": "Jess is keen on the senior colourist role and is coming in for a trial."
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Up to 5 short points: what's agreed, what's still open, who's waiting on whom, the next step.",
+            "example": [
+              "Trial agreed for Saturday at 10am.",
+              "Jess asked about weekend hours: not answered yet."
+            ]
+          },
+          "messagesSummarised": {
+            "type": "integer",
+            "description": "How many messages it covers."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "remainingToday": {
+            "type": "integer",
+            "description": "How many more you can have written in the next 24 hours."
+          }
+        },
+        "required": ["summary", "points", "messagesSummarised", "createdAt", "remainingToday"]
       },
       "MyConversations": {
         "type": "object",
@@ -3126,6 +3195,10 @@
           "email": {
             "type": ["string", "null"]
           },
+          "photoUrl": {
+            "type": ["string", "null"],
+            "description": "Their picture (D-31), or null: show their initials."
+          },
           "role": {
             "$ref": "#/components/schemas/SalonRole"
           },
@@ -3138,7 +3211,7 @@
             "type": "boolean"
           }
         },
-        "required": ["userId", "name", "email", "role", "joinedAt", "you"]
+        "required": ["userId", "name", "email", "photoUrl", "role", "joinedAt", "you"]
       },
       "SalonRole": {
         "type": "string",
@@ -4622,8 +4695,8 @@
     },
     "/v1/me/photo": {
       "post": {
-        "summary": "Set your profile photo",
-        "description": "A JPG, PNG, WebP or HEIC image of 8MB or less, as the `file` field of a multipart form. Replaces (and deletes) any earlier photo.",
+        "summary": "Set your picture",
+        "description": "A JPG, PNG, WebP or HEIC image of 8MB or less, as the `file` field of a multipart form. Replaces (and deletes) any earlier one. A job seeker's picture is their profile's photo, so they make a profile first; a salon's team member without a profile sets their account's picture (D-31).",
         "tags": ["Me"],
         "requestBody": {
           "required": true,
@@ -4717,7 +4790,8 @@
         }
       },
       "delete": {
-        "summary": "Remove your profile photo",
+        "summary": "Remove your picture",
+        "description": "Removes (and deletes) your picture (see POST /v1/me/photo).",
         "tags": ["Me"],
         "responses": {
           "200": {
@@ -4765,7 +4839,7 @@
     },
     "/v1/me/photo/image": {
       "get": {
-        "summary": "Your profile photo's file",
+        "summary": "Your picture's file",
         "description": "The picture itself, from this address rather than the media CDN, so the website can draw it into a post image to share (D-13).",
         "tags": ["Me"],
         "responses": {
@@ -9511,6 +9585,105 @@
           },
           "429": {
             "description": "Today's limit for people who haven't applied or replied",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/employer/salons/{salonId}/candidates/{userId}/summary": {
+      "post": {
+        "summary": "Catch up on a conversation with AI",
+        "description": "Claude reads your conversation with this person and says where things stand: what's agreed, what's still open and the next step. Only you see it, and nothing is saved; it doesn't mark their messages read. Needs at least 2 messages. 20 a day per person. Only the conversation goes to Anthropic: the salon's name, first names, the jobs it's about and the messages, never anyone's last name or verification details.",
+        "tags": ["Messages"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "sln_01k6q2x8h4f7tbn3m9vz5cdr0e"
+            },
+            "required": true,
+            "name": "salonId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "usr_01k6q2x8h4f7tbn3m9vz5cdr0e"
+            },
+            "required": true,
+            "name": "userId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The catch-up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationSummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not enough to catch up on yet",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Today's catch-ups are used up",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The writer didn't answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Not set up on this server",
             "content": {
               "application/problem+json": {
                 "schema": {

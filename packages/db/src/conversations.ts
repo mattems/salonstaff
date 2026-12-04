@@ -15,9 +15,10 @@ import {
   SALON_APPLICATION_STATUS_VALUES,
   type SalonApplicationStatus,
   STAFF_ROLES,
+  salonAccessTo,
   staffCan,
 } from "@salonstaff/shared";
-import { and, asc, desc, eq, inArray, isNull, ne, type SQL, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, inArray, isNull, ne, type SQL, sql } from "drizzle-orm";
 import { type Actor, type Executor, recordAudit } from "./audit";
 import { type CheckSummary, summariesFor } from "./checks";
 import {
@@ -26,6 +27,8 @@ import {
   conversationFor,
   findConversation,
   lastMessageForApplication,
+  messageColumns,
+  messageJoins,
   messagesOf,
   roomOf,
   salonHasWritten,
@@ -47,6 +50,7 @@ import {
 } from "./salon";
 import {
   applications,
+  auditLog,
   conversationMessages,
   conversationReports,
   conversations,
@@ -134,15 +138,12 @@ async function lastMessages(
 ): Promise<Map<string, ConversationMessage>> {
   if (!ids.length) return new Map();
   const rows = await tx
-    .selectDistinctOn([conversationMessages.conversationId], {
-      message: conversationMessages,
-      name: users.name,
-      job: jobs.title,
-    })
+    .selectDistinctOn([conversationMessages.conversationId], messageColumns)
     .from(conversationMessages)
-    .leftJoin(users, eq(users.id, conversationMessages.senderId))
-    .leftJoin(applications, eq(applications.id, conversationMessages.applicationId))
-    .leftJoin(jobs, eq(jobs.id, applications.jobId))
+    .leftJoin(users, messageJoins.users)
+    .leftJoin(seekerProfiles, messageJoins.seekerProfiles)
+    .leftJoin(applications, messageJoins.applications)
+    .leftJoin(jobs, messageJoins.jobs)
     .where(inArray(conversationMessages.conversationId, ids))
     .orderBy(conversationMessages.conversationId, desc(conversationMessages.createdAt));
   return new Map(rows.map((r) => [r.message.conversationId, toMessage(r)]));
@@ -204,6 +205,8 @@ export interface SalonConversationSummary {
   salon: { id: string; name: string };
   seekerId: string;
   name: string;
+  /** Their profile photo, while the salon may see their profile (D-13, D-31). */
+  photoKey: string | null;
   lastMessage: ConversationMessage | null;
   lastMessageAt: Date;
   /** Their messages the team hasn't read. */
@@ -213,6 +216,8 @@ export interface SalonConversationSummary {
 export interface SalonThread {
   seekerId: string;
   name: string;
+  /** Their profile photo. */
+  photoKey: string | null;
   applications: ConversationApplication[];
   messages: ConversationMessage[];
   blocker: MessageBlocker | null;
@@ -399,12 +404,27 @@ async function conversationsOf(db: Db, salonIds: string[]): Promise<SalonConvers
       salonName: salons.name,
       firstName: seekerProfiles.firstName,
       lastName: seekerProfiles.lastName,
+      photoKey: seekerProfiles.photoKey,
+      visibility: seekerProfiles.visibility,
+      contactBy: seekerProfiles.contactBy,
+      hidden: seekerHiddenSalons.salonId,
+      blockedAt: seekerHiddenSalons.blockedAt,
+      applied: sql<boolean>`exists (select 1 from ${applications} a join ${jobs} j on j.id = a.job_id
+        where a.seeker_id = ${conversations.seekerId} and j.salon_id = ${conversations.salonId}
+        and a.status <> 'withdrawn')`,
       unread: unreadIn("seeker"),
     })
     .from(conversations)
     .innerJoin(salons, eq(salons.id, conversations.salonId))
     .innerJoin(users, eq(users.id, conversations.seekerId))
     .leftJoin(seekerProfiles, eq(seekerProfiles.userId, conversations.seekerId))
+    .leftJoin(
+      seekerHiddenSalons,
+      and(
+        eq(seekerHiddenSalons.userId, conversations.seekerId),
+        eq(seekerHiddenSalons.salonId, conversations.salonId),
+      ),
+    )
     .where(and(inArray(conversations.salonId, salonIds), isNull(users.suspendedAt)))
     .orderBy(desc(conversations.lastMessageAt))
     .limit(200);
@@ -412,15 +432,35 @@ async function conversationsOf(db: Db, salonIds: string[]): Promise<SalonConvers
     db,
     rows.map((r) => r.conversation.id),
   );
-  return rows.map((r) => ({
-    conversationId: r.conversation.id,
-    salon: { id: r.conversation.salonId, name: r.salonName },
-    seekerId: r.conversation.seekerId,
-    name: `${r.firstName ?? ""} ${r.lastName ?? ""}`.trim(),
-    lastMessage: last.get(r.conversation.id) ?? null,
-    lastMessageAt: r.conversation.lastMessageAt,
-    unread: r.unread,
-  }));
+  return rows.map((r) => {
+    // Their photo only while the salon may open their profile, like the profile itself.
+    const seen = Boolean(
+      r.visibility &&
+        r.contactBy &&
+        salonAccessTo({
+          visibility: r.visibility,
+          applied: r.applied,
+          hiddenFromSalon: r.hidden !== null,
+          blockedSalon: r.blockedAt !== null,
+          contactBy: r.contactBy,
+          hasMobile: false,
+        }).view,
+    );
+    const lastMessage = last.get(r.conversation.id) ?? null;
+    return {
+      conversationId: r.conversation.id,
+      salon: { id: r.conversation.salonId, name: r.salonName },
+      seekerId: r.conversation.seekerId,
+      name: `${r.firstName ?? ""} ${r.lastName ?? ""}`.trim(),
+      photoKey: seen ? r.photoKey : null,
+      lastMessage:
+        lastMessage && lastMessage.from === "seeker" && !seen
+          ? { ...lastMessage, senderPhotoKey: null }
+          : lastMessage,
+      lastMessageAt: r.conversation.lastMessageAt,
+      unread: r.unread,
+    };
+  });
 }
 
 /** How many conversations of each salon have messages the team hasn't read. */
@@ -492,11 +532,16 @@ export function salonConversations(db: Db, salonId: string) {
     const found = await salonAccessOf(tx, salonId, seekerId);
     if (!found?.access.view) throw notFoundCandidate();
     const [profile] = await tx
-      .select({ firstName: seekerProfiles.firstName, lastName: seekerProfiles.lastName })
+      .select({
+        firstName: seekerProfiles.firstName,
+        lastName: seekerProfiles.lastName,
+        photoKey: seekerProfiles.photoKey,
+      })
       .from(seekerProfiles)
       .where(eq(seekerProfiles.userId, seekerId));
     return {
       ...found,
+      photoKey: profile?.photoKey ?? null,
       firstName: profile?.firstName ?? "",
       name: profile ? `${profile.firstName} ${profile.lastName}`.trim() : "",
     };
@@ -529,6 +574,7 @@ export function salonConversations(db: Db, salonId: string) {
       return {
         seekerId,
         name: person.name,
+        photoKey: person.photoKey,
         applications: applied,
         messages: found ? await messagesOf(db, found.id) : [],
         blocker: messageBlockerOf({
@@ -538,6 +584,54 @@ export function salonConversations(db: Db, salonId: string) {
           takesMessages: person.access.message,
         }),
       };
+    },
+
+    /**
+     * What a catch-up written with AI is made from: the salon's name, the person's first name,
+     * their applications to the salon and every message. Unlike `thread`, it marks nothing read.
+     */
+    async forSummary(seekerId: string) {
+      const person = await personOf(seekerId);
+      const [salon, found, applied] = await Promise.all([
+        salonRow(),
+        findConversation(db, salonId, seekerId),
+        applicationsBetween(db, salonId, seekerId, "salon"),
+      ]);
+      return {
+        salonName: salon.name,
+        firstName: person.firstName,
+        conversationId: found?.id ?? null,
+        applications: applied,
+        messages: found ? await messagesOf(db, found.id) : [],
+      };
+    },
+
+    /** Catch-ups someone has had written with AI in the last 24 hours, at any of their salons. */
+    async summariesToday(userId: string): Promise<number> {
+      const [row] = await db
+        .select({ n: count() })
+        .from(auditLog)
+        .where(
+          and(
+            eq(auditLog.actorId, userId),
+            eq(auditLog.action, "conversation.summarised"),
+            gt(auditLog.occurredAt, new Date(Date.now() - 24 * 60 * 60_000)),
+          ),
+        );
+      return row?.n ?? 0;
+    },
+
+    /**
+     * Records that AI wrote someone a catch-up of a conversation: it counts towards their day's
+     * limit. What it wrote isn't kept.
+     */
+    async recordSummary(actor: Actor, conversationId: string, seekerId: string, model: string) {
+      await recordAudit(db, actor, {
+        action: "conversation.summarised",
+        targetType: "conversation",
+        targetId: conversationId,
+        after: { salonId, seekerId, model },
+      });
     },
 
     /**

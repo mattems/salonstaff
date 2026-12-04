@@ -12,6 +12,7 @@ import { AccountSecurity, loadAccountSecurity } from "@/components/account-secur
 import { DeleteAccountButton } from "@/components/delete-account";
 import { FormMessage, formText, SubmitButton, TextField, useAction } from "@/components/form";
 import { PageHeader } from "@/components/page";
+import { PhotoPicker } from "@/components/photo-picker";
 import { api, unwrap } from "@/lib/api";
 import { privatePage } from "@/lib/seo";
 import { forgetMe } from "@/lib/session";
@@ -69,6 +70,18 @@ function Account() {
             <FormMessage message={action.message} />
             <SubmitButton pending={action.pending}>Save</SubmitButton>
           </form>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Your photo</CardTitle>
+          <CardDescription>
+            Shown next to your name to your salons' teams, and to job seekers by your messages. JPG,
+            PNG, WebP or HEIC, up to 8MB.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <PhotoPicker photoUrl={me.photoUrl} name={me.name} />
         </CardContent>
       </Card>
       <AccountSecurity {...security} />

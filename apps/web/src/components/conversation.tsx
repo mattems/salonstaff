@@ -9,10 +9,16 @@ import {
   openLive,
   withMessage,
 } from "@salonstaff/shared";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "@salonstaff/ui/components/alert";
 import { Bubble, BubbleContent } from "@salonstaff/ui/components/bubble";
 import { Button } from "@salonstaff/ui/components/button";
 import { Card } from "@salonstaff/ui/components/card";
-import { Message, MessageContent, MessageHeader } from "@salonstaff/ui/components/message";
+import {
+  Message,
+  MessageAvatar,
+  MessageContent,
+  MessageHeader,
+} from "@salonstaff/ui/components/message";
 import {
   MessageScroller,
   MessageScrollerButton,
@@ -22,8 +28,10 @@ import {
   MessageScrollerViewport,
   useMessageScroller,
 } from "@salonstaff/ui/components/message-scroller";
+import { Spinner } from "@salonstaff/ui/components/spinner";
 import { Textarea } from "@salonstaff/ui/components/textarea";
 import { useMatch, useRouter } from "@tanstack/react-router";
+import { SparklesIcon, XIcon } from "lucide-react";
 import {
   type FormEvent,
   type RefObject,
@@ -32,11 +40,27 @@ import {
   useRef,
   useState,
 } from "react";
+import messageTone from "@/assets/message.wav";
 import { FormMessage, useAction } from "@/components/form";
+import { PersonAvatar } from "@/components/person-avatar";
 import type { Schemas } from "@/lib/api";
 import { ago } from "@/lib/format";
 
 type ChatMessage = Schemas["Message"];
+type CatchUp = Schemas["ConversationSummary"];
+
+let tone: HTMLAudioElement | undefined;
+
+/**
+ * A soft pop for a message from the other side while you're looking at the conversation (its
+ * push and email are skipped then, D-18). The browser may refuse until you've clicked or typed on
+ * the page; then it's silently skipped.
+ */
+function playMessageTone() {
+  tone ??= new Audio(messageTone);
+  tone.currentTime = 0;
+  tone.play().catch(() => {});
+}
 
 /** The socket for `path` on this site (`/api/...`): the website forwards it to the API. */
 function socketFor(path: string): LiveSocket {
@@ -74,6 +98,7 @@ function useLive(path: string | undefined, me: ChatMessage["from"]) {
           setArrived((prev) => withMessage(prev, message));
           if (message.from !== me) {
             setTyping(null);
+            if (message.kind === "text") playMessageTone();
             void reread();
           }
         },
@@ -118,6 +143,7 @@ export function Conversation({
   placeholder,
   emptyMessage,
   livePath,
+  catchUp,
 }: {
   messages: ChatMessage[];
   /** Which side is reading: their messages sit on the right. */
@@ -130,6 +156,8 @@ export function Conversation({
   emptyMessage: string;
   /** The conversation's live socket on this site, `/api/v1/.../live`. */
   livePath?: string;
+  /** The salon's side: a catch-up of the conversation written with AI, for this person only. */
+  catchUp?: () => Promise<CatchUp>;
 }) {
   const router = useRouter();
   const action = useAction();
@@ -138,6 +166,16 @@ export function Conversation({
   const messages = arrived.reduce(withMessage, loaded);
   // Whether you were reading the newest message when the view last moved.
   const atEnd = useRef(true);
+  // The latest catch-up, shown after the message that was newest when it was asked for.
+  const [summary, setSummary] = useState<{ afterId: string; catchUp: CatchUp } | null>(null);
+  const catching = useAction();
+  const written = messages.filter((m) => m.kind === "text").length;
+
+  function askForCatchUp() {
+    const afterId = messages.at(-1)?.id;
+    if (!catchUp || !afterId) return;
+    void catching.run(async () => setSummary({ afterId, catchUp: await catchUp() }));
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -153,6 +191,21 @@ export function Conversation({
 
   return (
     <Card className="h-[min(40rem,75vh)] gap-0 py-0">
+      {catchUp && written >= CATCH_UP_FROM && (
+        <div className="flex items-center justify-end gap-3 border-b px-4 py-2">
+          <FormMessage message={catching.message} />
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={askForCatchUp}
+            disabled={catching.pending}
+          >
+            {catching.pending ? <Spinner /> : <SparklesIcon />}
+            {catching.pending ? "Catching you up…" : "Catch me up"}
+          </Button>
+        </div>
+      )}
       <MessageScrollerProvider autoScroll defaultScrollPosition="end">
         <MessageScroller className="flex-1">
           <MessageScrollerViewport
@@ -191,6 +244,12 @@ export function Conversation({
                       </p>
                     ) : (
                       <Message align={align}>
+                        <MessageAvatar>
+                          <PersonAvatar
+                            name={message.senderName ?? ""}
+                            photoUrl={message.senderPhotoUrl}
+                          />
+                        </MessageAvatar>
                         <MessageContent>
                           <MessageHeader>
                             {message.senderName ??
@@ -205,6 +264,9 @@ export function Conversation({
                         </MessageContent>
                       </Message>
                     )}
+                    {summary?.afterId === message.id && (
+                      <CatchUpCard catchUp={summary.catchUp} onClose={() => setSummary(null)} />
+                    )}
                   </MessageScrollerItem>
                 );
               })}
@@ -216,7 +278,13 @@ export function Conversation({
             </MessageScrollerContent>
           </MessageScrollerViewport>
           <MessageScrollerButton />
-          <FollowNewest newest={messages.at(-1)} typing={typing} me={me} atEnd={atEnd} />
+          <FollowNewest
+            newest={messages.at(-1)}
+            typing={typing}
+            me={me}
+            atEnd={atEnd}
+            catchUp={summary?.catchUp.createdAt ?? null}
+          />
         </MessageScroller>
       </MessageScrollerProvider>
       {canSend ? (
@@ -261,6 +329,46 @@ export function Conversation({
   );
 }
 
+/** A catch-up needs this many written messages (the API's minimum). */
+const CATCH_UP_FROM = 2;
+
+/**
+ * A catch-up written with AI, in the thread where it was asked for. Only the person who asked
+ * sees it, and it's gone when they leave: it isn't saved or sent to the job seeker.
+ */
+function CatchUpCard({ catchUp, onClose }: { catchUp: CatchUp; onClose: () => void }) {
+  return (
+    <Alert className="mt-4" aria-live="polite">
+      <SparklesIcon />
+      <AlertTitle>Catch-up by AI</AlertTitle>
+      <AlertDescription>
+        <p>{catchUp.summary}</p>
+        {catchUp.points.length > 0 && (
+          <ul className="list-disc space-y-1 pl-4">
+            {catchUp.points.map((point) => (
+              <li key={point}>{point}</li>
+            ))}
+          </ul>
+        )}
+        <p className="text-xs">
+          Only you can see this. AI can get things wrong: check the messages before you rely on it.
+        </p>
+      </AlertDescription>
+      <AlertAction>
+        <Button
+          type="button"
+          size="icon-sm"
+          variant="ghost"
+          onClick={onClose}
+          aria-label="Close the catch-up"
+        >
+          <XIcon />
+        </Button>
+      </AlertAction>
+    </Alert>
+  );
+}
+
 /** What the last real message before `index` was about (number looks aren't about anything). */
 function aboutBefore(messages: ChatMessage[], index: number) {
   for (let i = index - 1; i >= 0; i--) {
@@ -290,19 +398,23 @@ function FollowNewest({
   typing,
   me,
   atEnd,
+  catchUp,
 }: {
   newest: ChatMessage | undefined;
   typing: string | null;
   me: ChatMessage["from"];
   atEnd: RefObject<boolean>;
+  /** When the catch-up on show was written: a new one is scrolled to, as you asked for it. */
+  catchUp: string | null;
 }) {
   const { scrollToEnd } = useMessageScroller();
-  const shown = useRef({ id: newest?.id, typing });
+  const shown = useRef({ id: newest?.id, typing, catchUp });
   useLayoutEffect(() => {
     const arrived = newest?.id !== shown.current.id;
     const changed = arrived || typing !== shown.current.typing;
-    shown.current = { id: newest?.id, typing };
-    if ((arrived && newest?.from === me) || (changed && atEnd.current)) scrollToEnd();
-  }, [newest, typing, me, atEnd, scrollToEnd]);
+    const caughtUp = catchUp !== null && catchUp !== shown.current.catchUp;
+    shown.current = { id: newest?.id, typing, catchUp };
+    if ((arrived && newest?.from === me) || (changed && atEnd.current) || caughtUp) scrollToEnd();
+  }, [newest, typing, me, atEnd, catchUp, scrollToEnd]);
   return null;
 }

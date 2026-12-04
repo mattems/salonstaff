@@ -9,6 +9,7 @@ import {
 import {
   APPLICANT_SORT_VALUES,
   ApiError,
+  CONTACT_LIMITS,
   conversationMessageSchema,
   encodeId,
   publicName,
@@ -199,6 +200,7 @@ const dryRunMessage = (from: "salon" | "seeker", senderName: string, body: strin
   from,
   kind: "text" as const,
   senderName: senderName.split(" ")[0] ?? null,
+  senderPhotoUrl: null,
   body,
   about: null,
   createdAt: new Date().toISOString(),
@@ -206,7 +208,7 @@ const dryRunMessage = (from: "salon" | "seeker", senderName: string, body: strin
 
 /** Tells the room, and returns the message's JSON with who has the conversation open. */
 async function deliver(c: Context<AppEnv>, room: string, sent: ConversationMessage) {
-  const message = messageJson(sent);
+  const message = messageJson(c.env, sent);
   const present = await broadcast(c, room, { type: "message", message });
   return { message, present };
 }
@@ -234,7 +236,7 @@ conversationRoutes.openapi(
   async (c) => {
     const { salon } = await requireSalon(c, c.req.valid("param").salonId);
     const rows = await salonConversations(await c.get("db")(), salon.id).list();
-    return c.json({ items: rows.map(salonConversationSummaryJson) }, 200);
+    return c.json({ items: rows.map((row) => salonConversationSummaryJson(c.env, row)) }, 200);
   },
 );
 
@@ -258,7 +260,7 @@ conversationRoutes.openapi(
     const { salon } = await requireSalon(c, salonId);
     const seekerId = idFrom("user", userId, "candidate", candidateHint);
     const thread = await salonConversations(await c.get("db")(), salon.id).thread(seekerId);
-    return c.json(candidateConversationJson(thread), 200);
+    return c.json(candidateConversationJson(c.env, thread), 200);
   },
 );
 
@@ -329,6 +331,92 @@ conversationRoutes.openapi(
       });
     }
     return c.json(message, 201);
+  },
+);
+
+// ---------- A catch-up written with AI, for the salon's team ----------
+
+const ConversationSummarySchema = z
+  .object({
+    summary: z.string().openapi({
+      description: "Where things stand, in a sentence or two.",
+      example: "Jess is keen on the senior colourist role and is coming in for a trial.",
+    }),
+    points: z.array(z.string()).openapi({
+      description:
+        "Up to 5 short points: what's agreed, what's still open, who's waiting on whom, the next step.",
+      example: [
+        "Trial agreed for Saturday at 10am.",
+        "Jess asked about weekend hours: not answered yet.",
+      ],
+    }),
+    messagesSummarised: z.number().int().openapi({ description: "How many messages it covers." }),
+    createdAt: z.string().openapi({ format: "date-time" }),
+    remainingToday: z
+      .number()
+      .int()
+      .openapi({ description: "How many more you can have written in the next 24 hours." }),
+  })
+  .openapi("ConversationSummary");
+
+conversationRoutes.openapi(
+  createRoute({
+    method: "post",
+    path: "/v1/employer/salons/{salonId}/candidates/{userId}/summary",
+    summary: "Catch up on a conversation with AI",
+    description: `Claude reads your conversation with this person and says where things stand: what's agreed, what's still open and the next step. Only you see it, and nothing is saved; it doesn't mark their messages read. Needs at least 2 messages. ${CONTACT_LIMITS.conversationSummariesPerDay} a day per person. Only the conversation goes to Anthropic: the salon's name, first names, the jobs it's about and the messages, never anyone's last name or verification details.`,
+    tags: SALON_TAGS,
+    request: { params: CandidateParams },
+    responses: {
+      200: json(ConversationSummarySchema, "The catch-up"),
+      401: errors[401],
+      404: errors[404],
+      409: problemResponse("Not enough to catch up on yet"),
+      429: problemResponse("Today's catch-ups are used up"),
+      502: problemResponse("The writer didn't answer"),
+      503: problemResponse("Not set up on this server"),
+    },
+  }),
+  async (c) => {
+    const { salonId, userId } = c.req.valid("param");
+    const { salon, session, actor } = await requireSalon(c, salonId);
+    const seekerId = idFrom("user", userId, "candidate", candidateHint);
+    const conversations = salonConversations(await c.get("db")(), salon.id);
+    const source = await conversations.forSummary(seekerId);
+    const texts = source.messages.filter((m) => m.kind === "text");
+    if (!source.conversationId || texts.length < 2) {
+      throw new ApiError("conflict", {
+        detail: "There isn't enough to catch up on yet",
+        hint: "A catch-up needs at least 2 messages. Read the conversation instead.",
+      });
+    }
+    const used = await conversations.summariesToday(session.user.id);
+    const limit = CONTACT_LIMITS.conversationSummariesPerDay;
+    if (used >= limit) {
+      throw new ApiError("rate_limited", {
+        detail: `AI can catch you up on conversations ${limit} times a day`,
+        hint: "Try again tomorrow, or read the conversation.",
+      });
+    }
+    const summariser = c.get("summariser")();
+    if (!summariser) {
+      throw new ApiError("not_configured", {
+        detail: "Catching up with AI isn't set up on this server",
+        hint: "Read the conversation instead. (Set ANTHROPIC_API_KEY to turn it on.)",
+      });
+    }
+    const covered = {
+      messagesSummarised: source.messages.length,
+      createdAt: new Date().toISOString(),
+    };
+    // A dry run checks it could be written, without writing (or counting) one.
+    if (c.get("dryRun")) {
+      return c.json({ summary: "", points: [], ...covered, remainingToday: limit - used }, 200);
+    }
+    const written = await summariser.summarise(source);
+    await conversations.recordSummary(actor, source.conversationId, seekerId, summariser.model);
+    c.header("Cache-Control", "private, no-store");
+    return c.json({ ...written, ...covered, remainingToday: limit - used - 1 }, 200);
   },
 );
 
@@ -409,7 +497,7 @@ conversationRoutes.openapi(
       {
         ...myConversationJson(c.env, thread),
         applications: thread.applications.map(conversationApplicationJson),
-        messages: thread.messages.map(messageJson),
+        messages: thread.messages.map((m) => messageJson(c.env, m)),
         ...sendStateJson(thread.blocker),
       },
       200,

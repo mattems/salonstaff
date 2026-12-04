@@ -335,10 +335,11 @@ export const mySalonJson = (env: Env, salon: Salon, role: SalonRole) => ({
   role,
 });
 
-export const teamMemberJson = (member: TeamMember, you: string) => ({
+export const teamMemberJson = (env: Env, member: TeamMember, you: string) => ({
   userId: encodeId("user", member.userId),
   name: member.name,
   email: realEmail(member.email),
+  photoUrl: mediaUrl(env, member.photoKey),
   role: member.role,
   joinedAt: member.joinedAt.toISOString(),
   you: member.userId === you,
@@ -433,11 +434,12 @@ export function claimJson(claim: Claim, salon: Pick<Salon, "email" | "phone">) {
 
 // ---------- Conversations (D-17, D-19) ----------
 
-export const messageJson = (m: ConversationMessage) => ({
+export const messageJson = (env: Env, m: ConversationMessage) => ({
   id: encodeId("message", m.id),
   from: m.from,
   kind: m.kind,
   senderName: m.senderName,
+  senderPhotoUrl: mediaUrl(env, m.senderPhotoKey),
   body: m.body,
   about:
     m.applicationId && m.aboutJob
@@ -471,7 +473,7 @@ export const conversationApplicationJson = (a: ConversationApplication) => ({
 export const myConversationJson = (env: Env, row: SeekerConversationSummary) => ({
   id: encodeId("conversation", row.conversationId),
   salon: salonSummaryJson(env, row.salon),
-  lastMessage: row.lastMessage ? messageJson(row.lastMessage) : null,
+  lastMessage: row.lastMessage ? messageJson(env, row.lastMessage) : null,
   lastMessageAt: row.lastMessageAt.toISOString(),
   unreadMessages: row.unread,
   hidden: row.hidden,
@@ -483,20 +485,22 @@ const salonRefJson = (salon: { id: string; name: string }) => ({
   name: salon.name,
 });
 
-export const salonConversationSummaryJson = (row: SalonConversationSummary) => ({
+export const salonConversationSummaryJson = (env: Env, row: SalonConversationSummary) => ({
   salon: salonRefJson(row.salon),
   candidateId: encodeId("user", row.seekerId),
   name: row.name,
-  lastMessage: row.lastMessage ? messageJson(row.lastMessage) : null,
+  photoUrl: mediaUrl(env, row.photoKey),
+  lastMessage: row.lastMessage ? messageJson(env, row.lastMessage) : null,
   lastMessageAt: row.lastMessageAt.toISOString(),
   unreadMessages: row.unread,
 });
 
-export const candidateConversationJson = (thread: SalonThread) => ({
+export const candidateConversationJson = (env: Env, thread: SalonThread) => ({
   candidateId: encodeId("user", thread.seekerId),
   name: thread.name,
+  photoUrl: mediaUrl(env, thread.photoKey),
   applications: thread.applications.map(conversationApplicationJson),
-  messages: thread.messages.map(messageJson),
+  messages: thread.messages.map((m) => messageJson(env, m)),
   ...sendStateJson(thread.blocker),
 });
 

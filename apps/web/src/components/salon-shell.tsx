@@ -4,7 +4,7 @@
  * current page on the right. On a phone the sidebar is a sheet behind the menu button.
  */
 import { BRAND } from "@salonstaff/shared";
-import { Avatar, AvatarFallback } from "@salonstaff/ui/components/avatar";
+import { Badge } from "@salonstaff/ui/components/badge";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -66,6 +66,7 @@ import {
   Users,
 } from "lucide-react";
 import { Fragment, type ReactNode, useEffect } from "react";
+import { PersonAvatar } from "@/components/person-avatar";
 import { useSignOut } from "@/components/site-chrome";
 import type { Schemas } from "@/lib/api";
 import type { Me } from "@/lib/session";
@@ -178,7 +179,11 @@ export function SalonShell({
                 <SidebarMenuItem key={item.section}>
                   <SidebarMenuButton
                     asChild
-                    tooltip={item.label}
+                    tooltip={
+                      item.section === "messages" && unread > 0
+                        ? `${item.label} (${unread} unread)`
+                        : item.label
+                    }
                     isActive={place.section === item.section}
                   >
                     <Link to={item.to}>
@@ -187,9 +192,16 @@ export function SalonShell({
                     </Link>
                   </SidebarMenuButton>
                   {item.section === "messages" && unread > 0 && (
-                    <SidebarMenuBadge aria-label={`${unread} with unread messages`}>
-                      {unread}
-                    </SidebarMenuBadge>
+                    <>
+                      <SidebarMenuBadge aria-label={`${unread} unread`}>
+                        <Badge className="h-5 min-w-5 px-1 tabular-nums">{unread}</Badge>
+                      </SidebarMenuBadge>
+                      {/* Collapsed to icons, the count hides: a dot on the icon instead. */}
+                      <span
+                        aria-hidden
+                        className="pointer-events-none absolute top-1 left-6 hidden size-2 rounded-full bg-primary ring-2 ring-sidebar group-data-[collapsible=icon]:block"
+                      />
+                    </>
                   )}
                 </SidebarMenuItem>
               ))}
@@ -298,14 +310,6 @@ function SalonItem({
   );
 }
 
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join("") || "?";
-
 function AccountMenu({ me }: { me: Me }) {
   const signOut = useSignOut();
   const name = me.name || me.email || "Your account";
@@ -315,9 +319,7 @@ function AccountMenu({ me }: { me: Me }) {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton size="lg" tooltip={name}>
-              <Avatar className="size-8">
-                <AvatarFallback className="text-xs">{initials(name)}</AvatarFallback>
-              </Avatar>
+              <PersonAvatar name={name} photoUrl={me.photoUrl} />
               <span className="grid flex-1 text-left leading-tight">
                 <span className="truncate font-medium">{name}</span>
                 {me.email && me.email !== name && (
