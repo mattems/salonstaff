@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
@@ -9,38 +10,52 @@ import type { ConversationSummary } from '@/lib/api';
 /**
  * The salon's catch-up of a conversation, written with AI, in the thread below the message that
  * was newest when they asked. Only they see it, and it's gone when they leave: it isn't saved or
- * sent to the job seeker. While it's being written (`summary` null), it says so.
+ * sent to the job seeker. While it's being written (`summary` null), it says so. Tapping its title
+ * folds it away to one line and back; Delete takes it out of the thread.
  */
 export function CatchUpCard({
   summary,
-  onClose,
+  onDelete,
 }: {
   summary: ConversationSummary | null;
-  onClose: () => void;
+  onDelete: () => void;
 }) {
   const theme = useTheme();
+  const [open, setOpen] = useState(true);
   return (
     <View
       accessibilityLiveRegion="polite"
       style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
       <View style={styles.title}>
-        <Icon name="sparkles" size={16} color={theme.brand} />
-        <Text variant="smallStrong" style={styles.flex}>
-          {summary ? 'Catch-up by AI' : 'Catching you up…'}
-        </Text>
+        <Pressable
+          onPress={() => setOpen((now) => !now)}
+          disabled={!summary}
+          hitSlop={6}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: open }}
+          accessibilityLabel={open ? 'Fold the catch-up away' : 'Show the catch-up'}
+          style={styles.toggle}>
+          <Icon name="sparkles" size={16} color={theme.brand} />
+          <Text variant="smallStrong" style={styles.flex} numberOfLines={1}>
+            {summary ? 'Catch-up by AI' : 'Catching you up…'}
+          </Text>
+          {summary ? (
+            <Icon name={open ? 'chevronDown' : 'chevronRight'} size={14} color={theme.textMuted} />
+          ) : null}
+        </Pressable>
         {summary ? (
           <Pressable
-            onPress={onClose}
+            onPress={onDelete}
             hitSlop={10}
             accessibilityRole="button"
-            accessibilityLabel="Close the catch-up">
-            <Icon name="close" size={14} color={theme.textMuted} />
+            accessibilityLabel="Delete the catch-up">
+            <Icon name="trash" size={15} color={theme.textMuted} />
           </Pressable>
         ) : (
           <ActivityIndicator size="small" color={theme.textMuted} />
         )}
       </View>
-      {summary ? (
+      {summary && open ? (
         <>
           <Text variant="small">{summary.summary}</Text>
           {summary.points.map((point) => (
@@ -71,6 +86,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth * 2,
   },
-  title: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  title: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  toggle: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   point: { flexDirection: 'row', gap: Spacing.two, paddingLeft: Spacing.one },
 });

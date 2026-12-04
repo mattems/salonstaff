@@ -6,6 +6,8 @@ export const Colors = {
     brand: '#9d174d',
     brandPressed: '#831843',
     brandSoft: '#fce7f3',
+    /** A faint wash of the brand, for a card that should stand out quietly (a featured job). */
+    brandTint: '#fdf4f8',
     onBrand: '#ffffff',
     background: '#faf7f5',
     surface: '#ffffff',
@@ -27,6 +29,7 @@ export const Colors = {
     brand: '#f472b6',
     brandPressed: '#ec4899',
     brandSoft: '#3b1326',
+    brandTint: '#25161c',
     onBrand: '#1c1917',
     background: '#141110',
     surface: '#1f1b19',

@@ -116,7 +116,7 @@ export default function SalonConversationScreen() {
           catchUp && {
             id: catchUp.afterId,
             key: catchUp.asked,
-            node: <CatchUpCard summary={catchUp.summary} onClose={() => setCatchUp(null)} />,
+            node: <CatchUpCard summary={catchUp.summary} onDelete={() => setCatchUp(null)} />,
           }
         }
       />

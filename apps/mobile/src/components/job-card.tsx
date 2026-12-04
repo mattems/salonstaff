@@ -50,20 +50,32 @@ export function SalonLogo({
 export function JobCard({ job }: { job: JobSummary }) {
   const theme = useTheme();
   const router = useRouter();
+  // Salons pay to feature a job (D-32): it gets a brand border, a faint brand background and a
+  // label above it all.
+  const featured = job.featured && !job.closed;
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${job.title} at ${job.salon.name}`}
+      accessibilityLabel={`${featured ? 'Featured: ' : ''}${job.title} at ${job.salon.name}`}
       onPress={() => router.push({ pathname: '/jobs/[id]', params: { id: job.id, path: job.path } })}
       style={({ pressed }) => [
         styles.card,
+        featured && styles.featuredCard,
         {
-          backgroundColor: theme.surface,
-          borderColor: theme.border,
+          backgroundColor: featured ? theme.brandTint : theme.surface,
+          borderColor: featured ? theme.brand : theme.border,
           opacity: pressed ? 0.85 : 1,
         },
       ]}>
+      {featured ? (
+        <View style={[styles.featuredLabel, { backgroundColor: theme.brand }]}>
+          <Icon name="star" size={12} color={theme.onBrand} />
+          <Text variant="caption" style={[styles.featuredText, { color: theme.onBrand }]}>
+            Featured
+          </Text>
+        </View>
+      ) : null}
       <View style={styles.header}>
         <SalonLogo uri={job.salon.logoUrl} />
         <View style={styles.headerText}>
@@ -87,7 +99,6 @@ export function JobCard({ job }: { job: JobSummary }) {
       <View style={styles.footerRow}>
         <View style={styles.pills}>
           {job.closed ? <Pill label="Closed" /> : null}
-          {job.featured ? <Pill label="Featured" tone="brand" /> : null}
           <Pill label={labelFor(EMPLOYMENT_TYPES, job.employmentType)} />
         </View>
         {!job.closed && job.publishedAt ? (
@@ -120,6 +131,17 @@ const styles = StyleSheet.create({
     padding: Spacing.four,
     gap: Spacing.three,
   },
+  featuredCard: { borderWidth: 2 },
+  featuredLabel: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: Spacing.one,
+    paddingHorizontal: Spacing.two + 2,
+    paddingVertical: 3,
+    borderRadius: Radius.pill,
+  },
+  featuredText: { fontWeight: '700' },
   header: { flexDirection: 'row', gap: Spacing.three, alignItems: 'flex-start' },
   headerText: { flex: 1, gap: 2 },
   salonRow: { flexDirection: 'row', alignItems: 'center' },
