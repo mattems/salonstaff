@@ -11,18 +11,39 @@ import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { JobSummary } from '@/lib/api';
 import { mediaUrl } from '@/lib/config';
-import { timeAgo } from '@/lib/format';
+import { initials, timeAgo } from '@/lib/format';
 
-/** The salon's logo; nothing at all when it has none (no letter stand-in). */
-export function SalonLogo({ uri, size = 44 }: { uri: string | null; size?: number }) {
+/**
+ * The salon's logo. Without one: nothing at all, or, given `name`, its initials in the same shape
+ * (for lists, where every row needs one to line up).
+ */
+export function SalonLogo({
+  uri,
+  name,
+  size = 44,
+}: {
+  uri: string | null;
+  name?: string;
+  size?: number;
+}) {
   const theme = useTheme();
-  if (!uri) return null;
+  const shape = { width: size, height: size, borderRadius: size / 4, backgroundColor: theme.surfaceMuted };
+  if (uri) return <Image source={{ uri: mediaUrl(uri) }} style={shape} contentFit="cover" />;
+  if (!name) return null;
+  // "Bella Rosa Hair" → "BR".
+  const [first, second] = name.replace(/&/g, ' ').split(/\s+/).filter((w) => /[a-z0-9]/i.test(w));
   return (
-    <Image
-      source={{ uri: mediaUrl(uri) }}
-      style={{ width: size, height: size, borderRadius: size / 4, backgroundColor: theme.surfaceMuted }}
-      contentFit="cover"
-    />
+    <View style={[shape, styles.logoFallback]} accessibilityElementsHidden importantForAccessibility="no">
+      <Text
+        style={{
+          color: theme.textSecondary,
+          fontSize: size * 0.34,
+          lineHeight: size * 0.42,
+          fontWeight: '600',
+        }}>
+        {initials(first, second)}
+      </Text>
+    </View>
   );
 }
 
@@ -92,6 +113,7 @@ function Meta({ icon, text }: { icon: 'location' | 'pay'; text: string }) {
 }
 
 const styles = StyleSheet.create({
+  logoFallback: { alignItems: 'center', justifyContent: 'center' },
   card: {
     borderRadius: Radius.lg,
     borderWidth: StyleSheet.hairlineWidth * 2,

@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Card } from '@/components/card';
 import { Icon } from '@/components/icon';
+import { SalonLogo } from '@/components/job-card';
 import { Screen } from '@/components/screen';
 import { EmptyView, ErrorView, LoadingView } from '@/components/state-views';
 import { RowDivider } from '@/components/swipe-row';
@@ -71,7 +72,7 @@ function Row({ item, onPress }: { item: MyConversation; onPress: () => void }) {
       accessibilityRole="button"
       accessibilityLabel={`${item.salon.name}${unread ? ', unread' : ''}`}
       style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}>
-      <View style={[styles.dot, { backgroundColor: unread ? theme.brand : 'transparent' }]} />
+      <SalonLogo uri={item.salon.logoUrl} name={item.salon.name} size={40} />
       <View style={styles.flex}>
         <View style={styles.titleRow}>
           <Text variant={unread ? 'bodyStrong' : 'body'} numberOfLines={1} style={styles.flex}>
@@ -80,6 +81,7 @@ function Row({ item, onPress }: { item: MyConversation; onPress: () => void }) {
           <Text variant="caption" color={unread ? 'brand' : 'textMuted'}>
             {timeAgo(item.lastMessageAt)}
           </Text>
+          {unread ? <View style={[styles.dot, { backgroundColor: theme.brand }]} /> : null}
         </View>
         <Text variant="small" color={unread ? 'text' : 'textSecondary'} numberOfLines={1}>
           {preview(item)}
@@ -101,6 +103,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.four,
     paddingVertical: Spacing.three,
   },
-  dot: { width: 8, height: 8, borderRadius: 4, alignSelf: 'flex-start', marginTop: 7 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
 });

@@ -21,6 +21,7 @@ export function initialsOf(name: string): string {
 }
 
 const LOGO_SIZES = {
+  xs: "size-8 rounded-md text-xs",
   sm: "size-10 rounded-md text-sm",
   md: "size-14 rounded-lg text-base",
   lg: "size-24 rounded-xl text-2xl sm:size-28 sm:text-3xl",

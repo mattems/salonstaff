@@ -96,16 +96,16 @@ function Row({
       accessibilityRole="button"
       accessibilityLabel={`${name}${showSalon ? `, ${item.salon.name}` : ''}${unread ? ', unread' : ''}`}
       style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}>
-      <View style={[styles.dot, { backgroundColor: unread ? theme.brand : 'transparent' }]} />
       <ProfilePhoto photoUrl={item.photoUrl} {...splitName(item.name)} size={40} />
       <View style={styles.flex}>
         <View style={styles.titleRow}>
           <Text variant={unread ? 'bodyStrong' : 'body'} numberOfLines={1} style={styles.flex}>
             {name}
           </Text>
-          <Text variant="caption" color="textMuted">
+          <Text variant="caption" color={unread ? 'brand' : 'textMuted'}>
             {timeAgo(item.lastMessageAt)}
           </Text>
+          {unread ? <View style={[styles.dot, { backgroundColor: theme.brand }]} /> : null}
         </View>
         {showSalon ? (
           <Text variant="caption" color="textMuted" numberOfLines={1}>
@@ -123,8 +123,9 @@ function Row({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   list: { padding: Spacing.four, paddingBottom: Spacing.seven, flexGrow: 1 },
-  separator: { height: StyleSheet.hairlineWidth, marginLeft: Spacing.five },
+  // Starts under the name, past the 40pt photo.
+  separator: { height: StyleSheet.hairlineWidth, marginLeft: 40 + Spacing.three },
   row: { flexDirection: 'row', gap: Spacing.three, paddingVertical: Spacing.three },
-  dot: { width: 8, height: 8, borderRadius: 4, marginTop: 7 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
 });

@@ -143,7 +143,8 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   (with quick replies), from the person's profile ("Message {name}", when they take messages) or from its new
   Messages page (`/employer/{salon}/messages?with={usr}`, unread count on its tab); each message can say
   which application it's about. "Show number" also puts a line in the conversation. The job seeker replies
-  once the salon has written, in one Inbox (`/inbox?c={cnv}`, and the app's Inbox tab). Conversations are
+  once the salon has written, in one Inbox (`/inbox?c={cnv}`, and the app's Inbox tab; each row shows the
+  salon's logo, or its initials when it has none). Conversations are
   read and written only there and on the salon's Messages page; applications link to them.
   Push and email under "Messages from salons"; nobody's email is shown, and emailed profile messages with
   reply-to are gone. Limits only while cold (not applied, not replied): 25 new people a day per salon, one
