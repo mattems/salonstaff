@@ -1,12 +1,13 @@
 import { applySchema } from '@salonstaff/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { HeaderTextButton } from '@/components/header-items';
 import { Icon } from '@/components/icon';
+import { CoverScrollView, SalonCover } from '@/components/salon-cover';
 import { ErrorBanner } from '@/components/state-views';
 import { Switch } from '@/components/switch';
 import { Text } from '@/components/text';
@@ -24,10 +25,13 @@ export default function ApplyScreen() {
   const theme = useTheme();
   const router = useRouter();
   const user = useUser();
-  const { id, title, salon } = useLocalSearchParams<{
+  const { id, title, salon, cover, logo } = useLocalSearchParams<{
     id: string;
     title?: string;
     salon?: string;
+    /** The salon's cover picture (`heroUrl`) and logo, from the job's page. */
+    cover?: string;
+    logo?: string;
   }>();
   const [coverNote, setCoverNote] = useState('');
   const [confirmsWorkRights, setConfirmsWorkRights] = useState(false);
@@ -78,9 +82,11 @@ export default function ApplyScreen() {
   }
 
   return (
-    <ScrollView
+    <CoverScrollView
+      cover={cover}
+      height={220}
       style={styles.flex}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={styles.scroll}
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets>
       <HeaderTextButton
@@ -89,52 +95,56 @@ export default function ApplyScreen() {
         onPress={() => router.back()}
         disabled={submitting}
       />
-      <View style={styles.header}>
-        <Text variant="heading">{title ?? 'This job'}</Text>
-        {salon ? (
+      {/* On a cover, the header's title would sit on the picture: the job's title says it below. */}
+      {cover ? <Stack.Screen options={{ title: '' }} /> : null}
+      {salon ? <SalonCover cover={cover} logo={logo} name={salon} /> : null}
+      <View style={styles.content}>
+        <View style={styles.header}>
           <Text variant="small" color="textSecondary">
-            {salon}
+            Applying for
           </Text>
-        ) : null}
-      </View>
-
-      <VerificationBadge level={user.verification.level} compact />
-      <ProfileNudge where="apply" />
-
-      <TextField
-        label="Cover note (optional)"
-        value={coverNote}
-        onChangeText={setCoverNote}
-        placeholder="Say hello and when you can start."
-        multiline
-        maxLength={MAX_NOTE}
-        error={fieldError}
-        hint={`${coverNote.length}/${MAX_NOTE}`}
-      />
-
-      <Card style={styles.toggleCard}>
-        <View style={styles.toggle}>
-          <Text style={styles.flex}>I live in Australia and have the right to work here</Text>
-          <Switch
-            value={confirmsWorkRights}
-            onValueChange={(value) => {
-              setConfirmsWorkRights(value);
-              if (value) setError(null);
-            }}
-            accessibilityLabel="I live in Australia and have the right to work here"
-          />
+          <Text variant="heading">{title ?? 'This job'}</Text>
         </View>
-      </Card>
 
-      <ErrorBanner message={error} />
+        <VerificationBadge level={user.verification.level} compact />
+        <ProfileNudge where="apply" />
 
-      <Button title="Send application" onPress={submit} loading={submitting} />
-    </ScrollView>
+        <TextField
+          label="Cover note (optional)"
+          value={coverNote}
+          onChangeText={setCoverNote}
+          placeholder="Say hello and when you can start."
+          multiline
+          maxLength={MAX_NOTE}
+          error={fieldError}
+          hint={`${coverNote.length}/${MAX_NOTE}`}
+        />
+
+        <Card style={styles.toggleCard}>
+          <View style={styles.toggle}>
+            <Text style={styles.flex}>I live in Australia and have the right to work here</Text>
+            <Switch
+              value={confirmsWorkRights}
+              onValueChange={(value) => {
+                setConfirmsWorkRights(value);
+                if (value) setError(null);
+              }}
+              accessibilityLabel="I live in Australia and have the right to work here"
+            />
+          </View>
+        </Card>
+
+        <ErrorBanner message={error} />
+
+        <Button title="Send application" onPress={submit} loading={submitting} />
+      </View>
+    </CoverScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  scroll: { paddingBottom: Spacing.five },
   content: { padding: Spacing.four, gap: Spacing.four },
   header: { gap: Spacing.half },
   toggleCard: { padding: 0 },

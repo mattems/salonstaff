@@ -360,6 +360,7 @@ export const salonSchema = z.object({
     .refine((v) => !v || webAddress(v) !== null, NOT_A_WEBSITE)
     .transform((v) => (v ? (webAddress(v) ?? undefined) : v)),
   instagram: optionalText(60),
+  tiktok: optionalText(60),
   suburb: trimmed(80).min(1, "Required"),
   state: z.enum(AU_STATE_VALUES),
   postcode: postcodeSchema,
@@ -374,12 +375,13 @@ const clearableText = (max: number) =>
     .optional()
     .transform((v) => (v === undefined ? undefined : v || null));
 
-/** Changing a salon: send only what changes. A blank website, Instagram or about clears it. */
+/** Changing a salon: send only what changes. A blank website, Instagram, TikTok or about clears it. */
 export const salonUpdateSchema = salonSchema.partial().extend({
   website: clearableText(200)
     .refine((v) => !v || webAddress(v) !== null, NOT_A_WEBSITE)
     .transform((v) => (v ? webAddress(v) : v)),
   instagram: clearableText(60),
+  tiktok: clearableText(60),
   about: clearableText(2000),
 });
 export type SalonUpdate = z.infer<typeof salonUpdateSchema>;
@@ -392,6 +394,11 @@ export const jobInputSchema = z
     payMin: optionalNumber(z.coerce.number().min(0).max(500000)),
     payMax: optionalNumber(z.coerce.number().min(0).max(500000)),
     payPeriod: z.enum(PAY_PERIOD_VALUES).default("hour"),
+    /** Keep the pay from job seekers (D-33): the salon still sees it. */
+    hidePay: z.boolean().default(false),
+    /** The ad links to the salon's page, and lists its other live jobs (D-34). */
+    showSalonLink: z.boolean().default(true),
+    showOtherJobs: z.boolean().default(true),
     suburb: trimmed(80).min(1, "Required"),
     state: z.enum(AU_STATE_VALUES),
     postcode: postcodeSchema,

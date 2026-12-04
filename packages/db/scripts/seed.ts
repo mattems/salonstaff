@@ -61,6 +61,7 @@ interface SeedJob {
   requirements?: string;
   featured?: boolean;
   requireQualification?: boolean;
+  hidePay?: boolean;
 }
 
 interface SeedSalon {
@@ -146,6 +147,7 @@ const SALONS: SeedSalon[] = [
         role: "skin_therapist",
         type: "full_time",
         pay: [75000, 85000, "year"],
+        hidePay: true,
         requireQualification: true,
         description:
           "Join our clinic as a dermal therapist performing skin needling, peels and LED treatments. Full product training provided.\n\nMonday to Friday plus one Saturday a month.",
@@ -333,6 +335,7 @@ async function seedSalons(db: Db): Promise<number> {
           description: job.description,
           requirements: job.requirements,
           requireQualification: job.requireQualification ?? false,
+          hidePay: job.hidePay ?? false,
         }),
         actor,
       );

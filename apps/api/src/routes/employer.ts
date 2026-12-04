@@ -138,6 +138,7 @@ function previewSalon(input: SalonInput): Salon {
     email: null,
     website: input.website ?? null,
     instagram: input.instagram ?? null,
+    tiktok: input.tiktok ?? null,
     address: null,
     suburb: input.suburb,
     state: input.state,
@@ -568,9 +569,20 @@ employerRoutes.openapi(
   },
 );
 
-/** Every field of a job, each optional: what a PATCH may send. */
+/**
+ * Every field of a job, each optional: what a PATCH may send. Defaults are dropped first: zod
+ * would otherwise fill them in, and a PATCH of only the pay would reset `hidePay` and the rest.
+ */
 const JobChanges = z
-  .object({ ...jobInputSchema.shape, notifyUserIds: notifyField })
+  .object({
+    ...Object.fromEntries(
+      Object.entries(jobInputSchema.shape).map(([key, field]) => [
+        key,
+        field instanceof z.ZodDefault ? field.unwrap() : field,
+      ]),
+    ),
+    notifyUserIds: notifyField,
+  })
   .partial()
   .openapi("JobChanges");
 
@@ -581,6 +593,9 @@ const asInput = (job: Job): JobInput => ({
   payMin: job.payMin ?? undefined,
   payMax: job.payMax ?? undefined,
   payPeriod: job.payPeriod,
+  hidePay: job.hidePay,
+  showSalonLink: job.showSalonLink,
+  showOtherJobs: job.showOtherJobs,
   suburb: job.suburb,
   state: job.state,
   postcode: job.postcode,

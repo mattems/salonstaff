@@ -89,6 +89,7 @@ const DETAIL_FIELDS = [
   { key: "email", label: "Business email", hint: "Claim links for an unclaimed listing go here." },
   { key: "website", label: "Website" },
   { key: "instagram", label: "Instagram" },
+  { key: "tiktok", label: "TikTok" },
 ] as const;
 type DetailKey = (typeof DETAIL_FIELDS)[number]["key"] | "state" | "about";
 
@@ -104,6 +105,7 @@ function detailsOf(d: SalonDetail): Record<DetailKey, string> {
     email: d.email ?? "",
     website: d.website ?? "",
     instagram: d.instagram ?? "",
+    tiktok: d.tiktok ?? "",
     about: d.about ?? "",
   };
 }
@@ -540,6 +542,7 @@ export function SalonPage() {
                 ["Address", d.address],
                 ["Website", d.website],
                 ["Instagram", d.instagram ? `@${d.instagram}` : null],
+                ["TikTok", d.tiktok ? `@${d.tiktok}` : null],
                 ["ABN", <AbnBadge key="abn" salon={salon} />],
                 ["Registered name", d.abn_entity_name],
                 [

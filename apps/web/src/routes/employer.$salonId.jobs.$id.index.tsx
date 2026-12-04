@@ -54,7 +54,7 @@ function JobPage() {
               </>
             )}
             {roleLabel(job.role)} · {employmentLabel(job.employmentType)} · {job.suburb} {job.state}
-            {job.pay && ` · ${job.pay}`}
+            {job.pay && ` · ${job.pay}${job.hidePay ? " (hidden from job seekers)" : ""}`}
           </>
         }
         actions={<JobActions job={job} />}

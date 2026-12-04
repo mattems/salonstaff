@@ -249,10 +249,20 @@ export const salonSummaryJson = (env: Env, salon: Salon) => ({
   suburb: salon.suburb,
   state: salon.state,
   logoUrl: mediaUrl(env, salon.logoKey),
+  heroUrl: mediaUrl(env, salon.heroKey),
   verified: isClaimed(salon) && salon.abnStatus === "verified",
   claimed: isClaimed(salon),
 });
 
+/** A job's pay as its salon set it, whether or not it's hidden. */
+const payJson = (job: Job) => ({
+  payMin: job.payMin,
+  payMax: job.payMax,
+  payPeriod: job.payPeriod,
+  pay: formatPay(job.payMin, job.payMax, job.payPeriod),
+});
+
+/** A job as job seekers and the public see it: hidden pay is left out (D-33). */
 export const jobSummaryJson = (env: Env, { job, salon }: JobWithSalon) => ({
   id: encodeId("job", job.id),
   slug: job.slug,
@@ -260,10 +270,7 @@ export const jobSummaryJson = (env: Env, { job, salon }: JobWithSalon) => ({
   title: job.title,
   role: job.role,
   employmentType: job.employmentType,
-  payMin: job.payMin,
-  payMax: job.payMax,
-  payPeriod: job.payPeriod,
-  pay: formatPay(job.payMin, job.payMax, job.payPeriod),
+  ...(job.hidePay ? { ...payJson(job), payMin: null, payMax: null, pay: null } : payJson(job)),
   suburb: job.suburb,
   suburbSlug: job.suburbSlug,
   state: job.state,
@@ -280,6 +287,7 @@ export const jobDetailJson = (env: Env, row: JobWithSalon) => ({
   description: row.job.description,
   requirements: row.job.requirements,
   requireQualification: row.job.requireQualification,
+  showSalonLink: row.job.showSalonLink,
 });
 
 export function effectiveStatus(job: Job): "draft" | "published" | "expired" | "closed" {
@@ -289,6 +297,9 @@ export function effectiveStatus(job: Job): "draft" | "published" | "expired" | "
 
 export const salonJobJson = (env: Env, salon: Salon, job: SalonJob) => ({
   ...jobDetailJson(env, { job, salon }),
+  ...payJson(job),
+  hidePay: job.hidePay,
+  showOtherJobs: job.showOtherJobs,
   status: effectiveStatus(job),
   paidVia: job.paidVia,
   applicants: job.applicants,
@@ -328,6 +339,7 @@ export const mySalonJson = (env: Env, freeListings: boolean, salon: Salon, role:
   email: salon.email,
   website: salon.website,
   instagram: salon.instagram,
+  tiktok: salon.tiktok,
   address: salon.address,
   suburb: salon.suburb,
   state: salon.state,
@@ -368,7 +380,6 @@ export const directorySalonJson = (env: Env, { salon, liveJobs, distanceKm }: Di
   ...salonSummaryJson(env, salon),
   suburbSlug: salon.suburbSlug,
   about: salon.about,
-  heroUrl: mediaUrl(env, salon.heroKey),
   liveJobs,
   distanceKm: roundedKm(distanceKm),
 });

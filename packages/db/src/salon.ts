@@ -40,7 +40,13 @@ import {
   seekerProfiles,
   users,
 } from "./schema";
-import { type Application, type FullProfile, fullProfileOf, type SeekerProfile } from "./seeker";
+import {
+  type Application,
+  type FullProfile,
+  fullProfileOf,
+  handle,
+  type SeekerProfile,
+} from "./seeker";
 import { placeSlug, retryOnSlugClash, samePlace, writeRedirect } from "./slugs";
 import { addMember } from "./team";
 import { isLive, type Job, type Salon, unclaimed } from "./visibility";
@@ -166,7 +172,8 @@ const salonValues = (input: SalonInput) => ({
   contactName: input.contactName,
   phone: input.phone,
   website: input.website ?? null,
-  instagram: input.instagram?.replace(/^@+/, "") || null,
+  instagram: handle(input.instagram),
+  tiktok: handle(input.tiktok),
   suburb: input.suburb,
   state: input.state,
   postcode: input.postcode,
@@ -180,6 +187,9 @@ const jobValues = (input: JobInput) => ({
   payMin: input.payMin ?? null,
   payMax: input.payMax ?? null,
   payPeriod: input.payPeriod,
+  hidePay: input.hidePay,
+  showSalonLink: input.showSalonLink,
+  showOtherJobs: input.showOtherJobs,
   suburb: input.suburb,
   state: input.state,
   postcode: input.postcode,
@@ -478,8 +488,8 @@ export function salonScope(db: Db, salonId: string) {
           for (const [key, value] of Object.entries(input)) {
             if (value === undefined) continue;
             (changes as Record<string, unknown>)[key] =
-              key === "instagram" && value !== null
-                ? String(value).replace(/^@+/, "") || null
+              (key === "instagram" || key === "tiktok") && value !== null
+                ? handle(String(value))
                 : value;
           }
           if (abn) {

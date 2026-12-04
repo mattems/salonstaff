@@ -1798,7 +1798,7 @@ export interface paths {
     head?: never;
     /**
      * Change a salon's details
-     * @description Send only what changes; for address, phone, email, website, Instagram and about, blank or `null` clears it. A new name, suburb or state gives the salon a new public address, and the old one redirects (as when its owner changes it). The email and phone are where claim codes go (D-22), so changing either is confirmed with a passkey (action `salon.change_email`, or `salon.change_phone` when only the phone changes; target the salon's ID).
+     * @description Send only what changes; for address, phone, email, website, Instagram, TikTok and about, blank or `null` clears it. A new name, suburb or state gives the salon a new public address, and the old one redirects (as when its owner changes it). The email and phone are where claim codes go (D-22), so changing either is confirmed with a passkey (action `salon.change_email`, or `salon.change_phone` when only the phone changes; target the salon's ID).
      */
     patch: {
       parameters: {
@@ -3647,7 +3647,10 @@ export interface components {
       payMax: number | null;
       /** @enum {string} */
       payPeriod: "hour" | "week" | "year";
-      /** @example $38–$45 per hour */
+      /**
+       * @description Null when there's no pay, or the salon hides it (D-33).
+       * @example $38–$45 per hour
+       */
       pay: string | null;
       suburb: string;
       suburbSlug: string;
@@ -3685,6 +3688,8 @@ export interface components {
        */
       state: "NSW" | "VIC" | "QLD" | "WA" | "SA" | "TAS" | "ACT" | "NT";
       logoUrl: string | null;
+      /** @description The salon's cover: the wide picture across the top of its page. */
+      heroUrl: string | null;
       /** @description Claimed, with its ABN checked on the ABR. */
       verified: boolean;
       claimed: boolean;
@@ -4046,6 +4051,8 @@ export interface components {
       breadcrumbs: components["schemas"]["Breadcrumb"][];
       /** @description Up to 5 live jobs like it, for a closed ad. */
       similar: components["schemas"]["JobSummary"][];
+      /** @description Up to 10 of the salon's other live jobs. Empty when it has none, or chose not to list them on this ad (D-34). */
+      otherJobs: components["schemas"]["JobSummary"][];
       /** @description Set when signed in. */
       viewer: components["schemas"]["JobViewer"] | null;
     };
@@ -4053,6 +4060,8 @@ export interface components {
       description: string;
       requirements: string | null;
       requireQualification: boolean;
+      /** @description Link the salon's name to its page (`salon.path`). The salon chooses, per job (D-34). */
+      showSalonLink: boolean;
     };
     JobViewer: {
       applied: boolean;
@@ -4112,6 +4121,7 @@ export interface components {
       email: string | null;
       website: string | null;
       instagram: string | null;
+      tiktok: string | null;
       address: string | null;
       suburb: string;
       /**
@@ -4174,6 +4184,10 @@ export interface components {
       items: components["schemas"]["SalonJob"][];
     };
     SalonJob: components["schemas"]["JobDetail"] & {
+      /** @description The ad lists the salon's other live jobs (`otherJobs` on the ad, D-34). */
+      showOtherJobs: boolean;
+      /** @description Job seekers don't see the pay (D-33). The salon still does: `pay`, `payMin` and `payMax` are always filled in here. */
+      hidePay: boolean;
       /**
        * @description `expired`: published, but its 30 days are up.
        * @enum {string}
@@ -4230,6 +4244,12 @@ export interface components {
        * @enum {string}
        */
       payPeriod: "hour" | "week" | "year";
+      /** @default false */
+      hidePay: boolean;
+      /** @default true */
+      showSalonLink: boolean;
+      /** @default true */
+      showOtherJobs: boolean;
       suburb: string;
       /** @enum {string} */
       state: "NSW" | "VIC" | "QLD" | "WA" | "SA" | "TAS" | "ACT" | "NT";
@@ -4277,19 +4297,18 @@ export interface components {
         | "chair_rental";
       payMin?: number | null;
       payMax?: number | null;
-      /**
-       * @default hour
-       * @enum {string}
-       */
-      payPeriod: "hour" | "week" | "year";
+      /** @enum {string} */
+      payPeriod?: "hour" | "week" | "year";
+      hidePay?: boolean;
+      showSalonLink?: boolean;
+      showOtherJobs?: boolean;
       suburb?: string;
       /** @enum {string} */
       state?: "NSW" | "VIC" | "QLD" | "WA" | "SA" | "TAS" | "ACT" | "NT";
       postcode?: string;
       description?: string;
       requirements?: string;
-      /** @default false */
-      requireQualification: boolean;
+      requireQualification?: boolean;
       /** @description Who on the team is emailed about new applications: their `userId`s from GET /v1/employer/salons/{salonId}/team. Null (the default) is everyone, including people who join later. */
       notifyUserIds?: string[] | null;
     };
@@ -4753,8 +4772,6 @@ export interface components {
     DirectorySalon: components["schemas"]["SalonSummary"] & {
       suburbSlug: string;
       about: string | null;
-      /** @description The wide picture across the top of the salon's page. */
-      heroUrl: string | null;
       liveJobs: number;
       /** @description Kilometres from the point searched near (between suburb centres), or null. */
       distanceKm: number | null;
@@ -4794,6 +4811,7 @@ export interface components {
       postcode: string;
       website: string | null;
       instagram: string | null;
+      tiktok: string | null;
       /** @description Shown only to signed-in visitors. */
       contact: {
         phone: string | null;
@@ -5299,6 +5317,7 @@ export interface components {
       email: string | null;
       website: string | null;
       instagram: string | null;
+      tiktok: string | null;
       address: string | null;
       about: string | null;
       logo_url: string | null;
@@ -5386,6 +5405,7 @@ export interface components {
       email?: string | null;
       website?: string | null;
       instagram?: string | null;
+      tiktok?: string | null;
       about?: string | null;
       /** @description `id` and `response`: from `POST /admin/v1/confirmations` for this action and target, answered by your passkey. Not needed for a dry run. `skip: true` is accepted only in local development. */
       confirmation?: {

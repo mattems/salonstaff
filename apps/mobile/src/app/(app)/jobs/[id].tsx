@@ -1,17 +1,17 @@
 import { EMPLOYMENT_TYPES, labelFor } from '@salonstaff/shared';
 import { Stack, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { useToolbarIcon } from '@/components/header-items';
 import { Icon, type IconName } from '@/components/icon';
-import { JobCard, SalonLogo } from '@/components/job-card';
+import { JobCard } from '@/components/job-card';
+import { CoverScrollView, SalonCover } from '@/components/salon-cover';
 import { ErrorView, LoadingView } from '@/components/state-views';
 import { Text } from '@/components/text';
-import { VerifiedTick } from '@/components/verified-tick';
 import { Spacing } from '@/constants/theme';
 import { useRequest } from '@/hooks/use-request';
 import { useTheme } from '@/hooks/use-theme';
@@ -99,69 +99,81 @@ function JobDetailView({ ad, onSavedChange }: { ad: JobAd; onSavedChange: (saved
           onPress={toggleSave}
         />
       </Stack.Toolbar>
-      <ScrollView contentContainerStyle={styles.content} contentInsetAdjustmentBehavior="automatic">
-        <View style={styles.salon}>
-          <SalonLogo uri={job.salon.logoUrl} size={52} />
-          <View style={styles.flex}>
-            <View style={styles.salonName}>
-              <Text variant="bodyStrong" style={styles.shrink} numberOfLines={1}>
-                {job.salon.name}
-              </Text>
-              {job.salon.verified ? <VerifiedTick /> : null}
-            </View>
-            <Text variant="small" color="textSecondary">
-              {job.salon.suburb}, {job.salon.state}
-            </Text>
-          </View>
-        </View>
+      <CoverScrollView cover={job.salon.heroUrl} statusBar contentContainerStyle={styles.scroll}>
+        <SalonCover
+          cover={job.salon.heroUrl}
+          logo={job.salon.logoUrl}
+          name={job.salon.name}
+          verified={job.salon.verified}
+          place={`${job.salon.suburb}, ${job.salon.state}`}
+          // The salon's page, when it chose to link it from this ad (D-34).
+          onPress={
+            job.showSalonLink
+              ? () =>
+                  router.push({
+                    pathname: '/salons/[id]',
+                    params: { id: job.salon.id, path: job.salon.path },
+                  })
+              : undefined
+          }
+        />
+        <View style={styles.content}>
+          <Text variant="title">{job.title}</Text>
 
-        <Text variant="title">{job.title}</Text>
+          <Card style={styles.facts}>
+            {pay ? <Fact icon="pay" label="Pay" value={pay} /> : null}
+            <Fact icon="location" label="Location" value={`${job.suburb}, ${job.state}`} />
+            <Fact
+              icon="jobs"
+              label="Job type"
+              value={labelFor(EMPLOYMENT_TYPES, job.employmentType)}
+            />
+            <Fact
+              icon="time"
+              label="Posted"
+              value={
+                ad.closed
+                  ? 'Closed'
+                  : [
+                      job.publishedAt ? timeAgo(job.publishedAt) : null,
+                      job.expiresAt ? `closes ${formatDate(job.expiresAt)}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')
+              }
+            />
+            {job.requireQualification ? (
+              <Fact icon="qualification" label="Qualification" value="Required" />
+            ) : null}
+          </Card>
 
-        <Card style={styles.facts}>
-          {pay ? <Fact icon="pay" label="Pay" value={pay} /> : null}
-          <Fact icon="location" label="Location" value={`${job.suburb}, ${job.state}`} />
-          <Fact
-            icon="jobs"
-            label="Job type"
-            value={labelFor(EMPLOYMENT_TYPES, job.employmentType)}
-          />
-          <Fact
-            icon="time"
-            label="Posted"
-            value={
-              ad.closed
-                ? 'Closed'
-                : [
-                    job.publishedAt ? timeAgo(job.publishedAt) : null,
-                    job.expiresAt ? `closes ${formatDate(job.expiresAt)}` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')
-            }
-          />
-          {job.requireQualification ? (
-            <Fact icon="qualification" label="Qualification" value="Required" />
+          <Section title="About the role">
+            <Text color="textSecondary">{job.description}</Text>
+          </Section>
+
+          {job.requirements ? (
+            <Section title="Requirements">
+              <Text color="textSecondary">{job.requirements}</Text>
+            </Section>
           ) : null}
-        </Card>
 
-        <Section title="About the role">
-          <Text color="textSecondary">{job.description}</Text>
-        </Section>
+          {ad.otherJobs.length ? (
+            <Section title={`More jobs at ${job.salon.name}`}>
+              {ad.otherJobs.map((other) => (
+                <JobCard key={other.id} job={other} />
+              ))}
+            </Section>
+          ) : null}
 
-        {job.requirements ? (
-          <Section title="Requirements">
-            <Text color="textSecondary">{job.requirements}</Text>
-          </Section>
-        ) : null}
-
-        {ad.closed && ad.similar.length ? (
-          <Section title="Similar jobs">
-            {ad.similar.map((similar) => (
-              <JobCard key={similar.id} job={similar} />
-            ))}
-          </Section>
-        ) : null}
-      </ScrollView>
+          {ad.closed && ad.similar.length ? (
+            <Section title="Similar jobs">
+              {ad.similar.map((similar) => (
+                <JobCard key={similar.id} job={similar} />
+              ))}
+            </Section>
+          ) : null}
+        </View>
+      </CoverScrollView>
 
       <View
         style={[
@@ -188,7 +200,13 @@ function JobDetailView({ ad, onSavedChange }: { ad: JobAd; onSavedChange: (saved
             onPress={() =>
               router.push({
                 pathname: '/apply/[id]',
-                params: { id: job.id, title: job.title, salon: job.salon.name },
+                params: {
+                  id: job.id,
+                  title: job.title,
+                  salon: job.salon.name,
+                  cover: job.salon.heroUrl ?? undefined,
+                  logo: job.salon.logoUrl ?? undefined,
+                },
               })
             }
           />
@@ -228,10 +246,8 @@ function Fact({ icon, label, value }: { icon: IconName; label: string; value: st
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  shrink: { flexShrink: 1 },
-  content: { padding: Spacing.four, gap: Spacing.four, paddingBottom: Spacing.seven },
-  salon: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  salonName: { flexDirection: 'row', alignItems: 'center' },
+  scroll: { paddingBottom: Spacing.seven },
+  content: { padding: Spacing.four, gap: Spacing.four },
   facts: { gap: Spacing.four },
   fact: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   section: { gap: Spacing.two, marginTop: Spacing.two },

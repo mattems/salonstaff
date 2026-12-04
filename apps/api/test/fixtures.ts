@@ -160,6 +160,8 @@ export interface SalonJob {
   title: string;
   status: string;
   paidVia: string | null;
+  pay: string | null;
+  hidePay: boolean;
   applicants: number;
   newApplicants: number;
 }

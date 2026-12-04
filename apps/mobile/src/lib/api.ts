@@ -26,6 +26,7 @@ export type JobSummary = Schemas['JobSummary'];
 export type JobDetail = Schemas['JobDetail'];
 export type JobViewer = Schemas['JobViewer'];
 export type JobAd = Schemas['JobAd'];
+export type SalonPage = Schemas['SalonPage'];
 export type MyApplication = Schemas['MyApplication'];
 /** A job seeker's whole profile: yours (MyProfile), or a candidate's. */
 export type FullProfile = Schemas['FullProfile'];
@@ -383,6 +384,25 @@ export const api = {
     ),
   searchSalons: async (q: string) =>
     unwrap(await client.GET('/v1/salons', { params: { query: { q } } })),
+  /**
+   * A salon's page by its public path (`/salons/nsw/surry-hills/…`), with its live jobs. A renamed
+   * salon answers with its new path, which is followed.
+   */
+  salonPage: async (salonPath: string): Promise<SalonPage> => {
+    let current = salonPath;
+    for (let hop = 0; hop < 3; hop++) {
+      const found = unwrap(
+        await client.GET('/v1/salons/by-path', { params: { query: { path: current } } }),
+      );
+      if (found.kind === 'salon') return found;
+      if (found.kind !== 'redirect') break;
+      current = found.redirect;
+    }
+    throw new ApiProblem(404, {
+      detail: 'This salon is no longer on Salon Staff.',
+      code: 'not_found',
+    });
+  },
 
   // Sign-in and security
   changeEmail: async (email: string) =>
@@ -486,6 +506,14 @@ export const api = {
       unwrap(
         await client.POST('/v1/employer/salons/{salonId}/jobs/{id}/close', {
           params: { path: { salonId, id } },
+        }),
+      ),
+    /** Change some of a job: only what's sent changes. */
+    updateJob: async (salonId: string, id: string, body: Schemas['JobChanges']) =>
+      unwrap(
+        await client.PATCH('/v1/employer/salons/{salonId}/jobs/{id}', {
+          params: { path: { salonId, id } },
+          body,
         }),
       ),
     applicants: async (query: SalonApplicantsQuery) =>
