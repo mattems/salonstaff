@@ -157,8 +157,9 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   A message from the other side plays a soft tone instead (both sides, website and app; the same file in
   `apps/web/src/assets/message.wav` and `apps/mobile/assets/sounds/message.wav`). The app's tone uses `expo-audio` (a new native module: needs a new dev build) and is quiet on silent.
   A message while the app is open on another screen shows a quiet card at the top (`MessageNotice`, a light
-  tap and the message tone) instead of the phone's banner (D-15). Without message pushes (off, not allowed,
-  or locally) the 15-second inbox check brings the same card when the unread count goes up.
+  tap and the message tone, with the salon's logo and the sender's photo overlapping) instead of the
+  phone's banner (D-15). Without message pushes (off, not allowed, or locally) the 15-second inbox check
+  brings the same card when the unread count goes up.
   `bun run phone` / `ios:device` forward the socket too (restart them to pick that up). On the website the
   conversation is shadcn's chat parts (`message`, `bubble`, `message-scroller` in packages/ui): a fixed-height
   window that keeps to the newest message, with a jump-down button when reading further up. The

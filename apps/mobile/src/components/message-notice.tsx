@@ -6,17 +6,38 @@ import { AccessibilityInfo, Animated, Pressable, StyleSheet, View } from 'react-
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
+import { SalonLogo } from '@/components/job-card';
+import { ProfilePhoto } from '@/components/profile-photo';
 import { Text } from '@/components/text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { api } from '@/lib/api';
+import { splitName } from '@/lib/format';
 import { loadMessageTone, playMessageTone } from '@/lib/message-tone';
+import { useMode } from '@/lib/mode';
 import { conversationOf, type Destination, pushAvailable } from '@/lib/push-notifications';
 
 /** How long a notice stays before it slides away. */
 const SHOWN_FOR_MS = 5_000;
 
-type Notice = { title: string; body: string; path: string; destination: Destination };
+type Notice = {
+  title: string;
+  body: string;
+  path: string;
+  destination: Destination;
+  /** The salon's logo and the sender's photo, overlapping; the chat icon when they couldn't be found. */
+  pictures?: Pictures;
+};
+
+type Pictures = {
+  side: 'seeker' | 'salon';
+  salon: { name: string; logoUrl: string | null };
+  /** Who wrote: someone on the salon's team (when it says), or the job seeker. */
+  person: { name: string; photoUrl: string | null } | null;
+};
+
+/** Your salons' logos, by salon ID (the salon side's conversations name the salon, not its logo). */
+type LogoOf = (salonId: string) => string | null;
 
 /** A push and the inbox check can both find the same message: one notice is enough. */
 const SAME_NOTICE_WITHIN_MS = 60_000;
@@ -53,6 +74,12 @@ export function MessageNotice({
   const lastShown = useRef<{ path: string; at: number } | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [shown] = useState(() => new Animated.Value(0));
+  const { salons } = useMode();
+  const logos = useRef<LogoOf>(() => null);
+
+  useEffect(() => {
+    logos.current = (id) => salons.find((salon) => salon.id === id)?.logoUrl ?? null;
+  }, [salons]);
 
   useEffect(() => {
     here.current = pathname;
@@ -80,7 +107,12 @@ export function MessageNotice({
       const conversation = conversationOf(notification);
       if (!conversation) return;
       const { title, body } = notification.request.content;
-      show({ title: title ?? 'New message', body: body ?? '', ...conversation });
+      const fromPush = { title: title ?? 'New message', body: body ?? '', ...conversation };
+      // The push has no pictures: find them in the conversation list, and show it anyway if not.
+      const sideOf = conversation.path.startsWith('/inbox/') ? 'seeker' : 'salon';
+      findNotice(sideOf, logos.current, conversation.path)
+        .catch(() => null)
+        .then((found) => show({ ...fromPush, pictures: found?.pictures }));
     });
     return () => subscription.remove();
   }, [show]);
@@ -93,7 +125,7 @@ export function MessageNotice({
     counted.current = { side, unread };
     if (pushes || !before || before.side !== side || unread <= before.unread) return;
     let live = true;
-    newestUnread(side)
+    findNotice(side, logos.current)
       .then((found) => live && found && show(found))
       .catch(() => {});
     return () => {
@@ -149,7 +181,11 @@ export function MessageNotice({
             borderColor: theme.border,
           },
         ]}>
-        <Icon name="chat" size={18} color={theme.brand} />
+        {notice.pictures ? (
+          <NoticePictures pictures={notice.pictures} />
+        ) : (
+          <Icon name="chat" size={18} color={theme.brand} />
+        )}
         <View style={styles.text}>
           <Text variant="smallStrong" numberOfLines={1}>
             {notice.title}
@@ -165,31 +201,45 @@ export function MessageNotice({
   );
 }
 
-/** The newest conversation with an unread message from the other side, as a notice. */
-async function newestUnread(side: 'seeker' | 'salon'): Promise<Notice | null> {
+/**
+ * A conversation as a notice, with its pictures: the one at `path` (a push named it), or else the
+ * newest with an unread message from the other side.
+ */
+async function findNotice(
+  side: 'seeker' | 'salon',
+  logoOf: LogoOf,
+  path?: string,
+): Promise<Notice | null> {
   if (side === 'seeker') {
     const { items } = await api.conversations();
-    const found = items.find(
-      (c) =>
-        c.unreadMessages > 0 &&
-        !c.hidden &&
-        !c.blocked &&
-        c.lastMessage?.from === 'salon' &&
-        c.lastMessage.kind === 'text',
+    const found = items.find((c) =>
+      path
+        ? `/inbox/${c.id}` === path
+        : c.unreadMessages > 0 &&
+          !c.hidden &&
+          !c.blocked &&
+          c.lastMessage?.from === 'salon' &&
+          c.lastMessage.kind === 'text',
     );
     if (!found?.lastMessage) return null;
-    const sender = found.lastMessage.senderName;
+    const { senderName, senderPhotoUrl } = found.lastMessage;
     return {
-      title: sender ? `${sender} from ${found.salon.name}` : found.salon.name,
+      title: senderName ? `${senderName} from ${found.salon.name}` : found.salon.name,
       body: found.lastMessage.body,
       path: `/inbox/${found.id}`,
       destination: { screen: { pathname: '/inbox/[id]', params: { id: found.id } } },
+      pictures: {
+        side,
+        salon: found.salon,
+        person: senderName ? { name: senderName, photoUrl: senderPhotoUrl } : null,
+      },
     };
   }
   const { items } = await api.salon.conversations();
-  const found = items.find(
-    (c) =>
-      c.unreadMessages > 0 && c.lastMessage?.from === 'seeker' && c.lastMessage.kind === 'text',
+  const found = items.find((c) =>
+    path
+      ? `/hire/conversation/${c.salon.id}/${c.candidateId}` === path
+      : c.unreadMessages > 0 && c.lastMessage?.from === 'seeker' && c.lastMessage.kind === 'text',
   );
   if (!found?.lastMessage) return null;
   const params = { salonId: found.salon.id, userId: found.candidateId };
@@ -201,7 +251,49 @@ async function newestUnread(side: 'seeker' | 'salon'): Promise<Notice | null> {
       side: 'salon',
       screen: { pathname: '/hire/conversation/[salonId]/[userId]', params },
     },
+    pictures: {
+      side,
+      salon: { name: found.salon.name, logoUrl: logoOf(found.salon.id) },
+      person: { name: found.name, photoUrl: found.photoUrl },
+    },
   };
+}
+
+const PICTURE = 40;
+const BADGE = 22;
+/** The ring around the smaller picture, in the card's colour, so it stands off the bigger one. */
+const RING = 2;
+
+/**
+ * The salon's logo and the person's photo, the smaller one over the bigger one's corner: to a job
+ * seeker the salon is bigger (with whoever on its team wrote), to a salon the job seeker is.
+ */
+function NoticePictures({ pictures }: { pictures: Pictures }) {
+  const theme = useTheme();
+  const { side, salon, person } = pictures;
+  const logo = (size: number) => <SalonLogo uri={salon.logoUrl} name={salon.name} size={size} />;
+  const photo = (size: number) =>
+    person ? (
+      <ProfilePhoto photoUrl={person.photoUrl} {...splitName(person.name)} size={size} />
+    ) : null;
+  const [big, small, smallRadius] =
+    side === 'seeker'
+      ? [logo(PICTURE), photo(BADGE), BADGE / 2 + RING]
+      : [photo(PICTURE), logo(BADGE), BADGE / 4 + RING];
+  return (
+    <View style={styles.pictures} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {big}
+      {small ? (
+        <View
+          style={[
+            styles.badge,
+            { borderRadius: smallRadius, borderColor: theme.surface, backgroundColor: theme.surface },
+          ]}>
+          {small}
+        </View>
+      ) : null}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -220,4 +312,7 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   text: { flex: 1, gap: Spacing.half },
+  // Room for the small picture to hang off the big one's bottom right corner.
+  pictures: { width: PICTURE + 6, height: PICTURE + 6 },
+  badge: { position: 'absolute', right: 0, bottom: 0, borderWidth: RING },
 });
