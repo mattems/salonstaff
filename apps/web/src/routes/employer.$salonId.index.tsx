@@ -8,6 +8,7 @@ import {
 } from "@salonstaff/ui/components/card";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppLink } from "@/components/app-link";
+import { CardTable } from "@/components/card-table";
 import { AbnBadge, EntitlementSummary, SalonStatusBanner } from "@/components/employer";
 import { EmptyState, PageHeader } from "@/components/page";
 import { JobsTable } from "@/components/salon-jobs";
@@ -118,9 +119,9 @@ function Dashboard() {
               </Link>
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardTable>
             <JobsTable jobs={jobs} showSalon={false} />
-          </CardContent>
+          </CardTable>
         </Card>
       )}
     </div>

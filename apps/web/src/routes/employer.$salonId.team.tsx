@@ -18,6 +18,7 @@ import {
 import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
+import { CardTable } from "@/components/card-table";
 import {
   FormMessage,
   formText,
@@ -64,7 +65,7 @@ function Team() {
         <CardHeader>
           <CardTitle>People</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardTable>
           <Table>
             <TableHeader>
               <TableRow>
@@ -81,7 +82,7 @@ function Team() {
               ))}
             </TableBody>
           </Table>
-        </CardContent>
+        </CardTable>
       </Card>
       {owner && <InviteCard />}
       {team.invites.length > 0 && (
@@ -89,7 +90,7 @@ function Team() {
           <CardHeader>
             <CardTitle>Invites waiting</CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardTable>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -105,7 +106,7 @@ function Team() {
                 ))}
               </TableBody>
             </Table>
-          </CardContent>
+          </CardTable>
         </Card>
       )}
     </div>
@@ -176,22 +177,25 @@ function MemberRow({ member, canManage }: { member: Schemas["TeamMember"]; canMa
       <TableCell>{member.email ?? "Mobile only"}</TableCell>
       <TableCell>{ROLE[member.role]}</TableCell>
       <TableCell>{formatDate(member.joinedAt)}</TableCell>
-      <TableCell className="space-x-2 text-right">
-        {canManage && (
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={pending}
-            onClick={() => setRole(member.role === "owner" ? "manager" : "owner")}
-          >
-            {member.role === "owner" ? "Make manager" : "Make owner"}
-          </Button>
-        )}
-        {(canManage || member.you) && (
-          <Button size="sm" variant="ghost" disabled={pending} onClick={remove}>
-            {member.you ? "Leave" : "Remove"}
-          </Button>
-        )}
+      <TableCell>
+        {/* Side by side when there's room, one above the other when the card is narrow. */}
+        <div className="flex flex-wrap justify-end gap-2">
+          {canManage && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={pending}
+              onClick={() => setRole(member.role === "owner" ? "manager" : "owner")}
+            >
+              {member.role === "owner" ? "Make manager" : "Make owner"}
+            </Button>
+          )}
+          {(canManage || member.you) && (
+            <Button size="sm" variant="ghost" disabled={pending} onClick={remove}>
+              {member.you ? "Leave" : "Remove"}
+            </Button>
+          )}
+        </div>
       </TableCell>
     </TableRow>
   );

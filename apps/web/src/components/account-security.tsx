@@ -30,6 +30,7 @@ import {
 import { useRouter } from "@tanstack/react-router";
 import { Fragment, type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { CardTable } from "@/components/card-table";
 import { FormMessage, parse, SubmitButton, TextField, useAction } from "@/components/form";
 import { ApiProblem, api, authCall, errorMessage, type Schemas, unwrap } from "@/lib/api";
 import { ago, formatDate } from "@/lib/format";
@@ -466,7 +467,7 @@ function Sessions({ sessions }: { sessions: Session[] }) {
           </Button>
         )}
       </CardHeader>
-      <CardContent>
+      <CardTable>
         <Table>
           <TableHeader>
             <TableRow>
@@ -501,7 +502,7 @@ function Sessions({ sessions }: { sessions: Session[] }) {
             ))}
           </TableBody>
         </Table>
-      </CardContent>
+      </CardTable>
     </Card>
   );
 }

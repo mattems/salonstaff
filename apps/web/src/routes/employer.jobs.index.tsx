@@ -1,7 +1,8 @@
 import { Button } from "@salonstaff/ui/components/button";
-import { Card, CardContent } from "@salonstaff/ui/components/card";
+import { Card } from "@salonstaff/ui/components/card";
 import { Tabs, TabsList, TabsTrigger } from "@salonstaff/ui/components/tabs";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { CardTable } from "@/components/card-table";
 import { EmptyState, PageHeader } from "@/components/page";
 import { JobsTable, SalonFilter } from "@/components/salon-jobs";
 import { api, unwrap } from "@/lib/api";
@@ -99,9 +100,9 @@ function Jobs() {
         />
       ) : (
         <Card>
-          <CardContent>
+          <CardTable>
             <JobsTable jobs={shown} showSalon={salons.length > 1 && !search.salon} />
-          </CardContent>
+          </CardTable>
         </Card>
       )}
     </div>

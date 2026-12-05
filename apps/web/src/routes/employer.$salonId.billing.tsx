@@ -16,6 +16,7 @@ import {
   TableRow,
 } from "@salonstaff/ui/components/table";
 import { createFileRoute, redirect } from "@tanstack/react-router";
+import { CardTable } from "@/components/card-table";
 import { EntitlementSummary } from "@/components/employer";
 import { FormMessage, useAction } from "@/components/form";
 import { Notice, PageHeader } from "@/components/page";
@@ -172,7 +173,7 @@ function Billing() {
               </CardDescription>
             )}
           </CardHeader>
-          <CardContent>
+          <CardTable>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -193,7 +194,7 @@ function Billing() {
                 ))}
               </TableBody>
             </Table>
-          </CardContent>
+          </CardTable>
         </Card>
       )}
     </div>
