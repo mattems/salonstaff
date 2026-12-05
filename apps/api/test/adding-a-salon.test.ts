@@ -39,11 +39,16 @@ async function listing(
   );
 }
 
-const claimBody = (abn: string, method: "email" | "phone" | "call" | "review") => ({
-  abn,
+/** A claim on `salon`, typing its number in full for a text or a call (D-36). */
+const claimBody = (
+  salon: { abn: string | null; phone: string | null },
+  method: "email" | "phone" | "call" | "review",
+) => ({
+  abn: salon.abn as string,
   contactName: "Clare Claimant",
   phone: "0412000111",
   method,
+  ...(method === "phone" || method === "call" ? { listingPhone: salon.phone } : {}),
 });
 
 interface Claim {
@@ -136,7 +141,7 @@ describe("claiming with a code", () => {
     const refused = await person.api(
       "POST",
       `/v1/salons/${encodeId("salon", landline.id)}/claims`,
-      claimBody(landline.abn as string, "phone"),
+      claimBody(landline, "phone"),
     );
     expect(refused.status).toBe(400);
   });
@@ -147,10 +152,36 @@ describe("claiming with a code", () => {
     const salon = await listing({ phone: mobile });
     const salonId = encodeId("salon", salon.id);
     const claimant = await app.person("Texter");
+    // The number is only shown masked: the claimant types it in full (D-36).
+    const missing = await claimant.api<{ errors: { path: string }[] }>(
+      "POST",
+      `/v1/salons/${salonId}/claims`,
+      { ...claimBody(salon, "phone"), listingPhone: null },
+    );
+    expect(missing.status).toBe(400);
+    expect(missing.body.errors).toEqual([expect.objectContaining({ path: "listingPhone" })]);
+    const wrongNumber = `${mobile.slice(0, -1)}${mobile.endsWith("9") ? "8" : "9"}`;
+    const wrong = await claimant.api<{ errors: { path: string }[] }>(
+      "POST",
+      `/v1/salons/${salonId}/claims`,
+      { ...claimBody(salon, "phone"), listingPhone: wrongNumber },
+    );
+    expect(wrong.status).toBe(400);
+    expect(wrong.body.errors).toEqual([expect.objectContaining({ path: "listingPhone" })]);
+    expect(app.sent.some((m) => m.to === smsTo(mobile) || m.to === smsTo(wrongNumber))).toBe(false);
+    expect(
+      await query(sql`select status, decision_note from salon_claims where salon_id = ${salon.id}`),
+    ).toEqual([{ status: "rejected", decision_note: "Wrong number" }]);
+    expect((await claimant.api("GET", `/v1/salons/${salonId}/claims/mine`)).status).toBe(404);
+
     const started = await claimant.api<Claim>(
       "POST",
       `/v1/salons/${salonId}/claims`,
-      claimBody(salon.abn as string, "phone"),
+      // Typed the way people write it.
+      {
+        ...claimBody(salon, "phone"),
+        listingPhone: `${mobile.slice(0, 4)} ${mobile.slice(4, 7)} ${mobile.slice(7)}`,
+      },
     );
     expect(started.status).toBe(201);
     expect(started.body).toMatchObject({
@@ -197,7 +228,7 @@ describe("claiming with a code", () => {
     const started = await claimant.api<Claim>(
       "POST",
       `/v1/salons/${encodeId("salon", salon.id)}/claims`,
-      { ...claimBody(salon.abn as string, "email"), email },
+      { ...claimBody(salon, "email"), email },
     );
     expect(started.body).toMatchObject({ status: "pending_email", via: "email" });
     const message = app.sent.find((m) => m.to === email);
@@ -220,7 +251,7 @@ describe("claiming with a code", () => {
     const started = await claimant.api<Claim>(
       "POST",
       `/v1/salons/${salonId}/claims`,
-      claimBody(salon.abn as string, "phone"),
+      claimBody(salon, "phone"),
     );
     const code = codeFor(app.sent, smsTo(mobile));
     const wrong = code === "000000" ? "111111" : "000000";
@@ -245,7 +276,7 @@ describe("claiming with a code", () => {
     const tooSoon = await claimant.api(
       "POST",
       `/v1/salons/${salonId}/claims`,
-      claimBody(salon.abn as string, "phone"),
+      claimBody(salon, "phone"),
     );
     expect(tooSoon.status).toBe(429);
     // …but staff can still check it.
@@ -259,7 +290,7 @@ describe("claiming with a code", () => {
     const again = await claimant.api<Claim>(
       "POST",
       `/v1/salons/${salonId}/claims`,
-      claimBody(salon.abn as string, "phone"),
+      claimBody(salon, "phone"),
     );
     expect(again.status).toBe(201);
     const rows = await query<{ status: string; decision_note: string | null }>(
@@ -282,7 +313,7 @@ describe("claiming with a code", () => {
     const salon = await listing({ phone: mobile });
     const salonId = encodeId("salon", salon.id);
     const claimant = await app.person("NoAbn");
-    const { abn: _abn, ...withoutAbn } = claimBody(salon.abn as string, "phone");
+    const { abn: _abn, ...withoutAbn } = claimBody(salon, "phone");
 
     // A staff check has only the ABN to go on.
     const review = await claimant.api<{ errors: { path: string }[] }>(
@@ -327,7 +358,7 @@ describe("claiming with a code", () => {
     const first = await original.api<Claim>(
       "POST",
       `/v1/salons/${salonId}/claims`,
-      claimBody(salon.abn as string, "review"),
+      claimBody(salon, "review"),
     );
     await withDb((db) => claims(db).approve(decodeId("claim", first.body.id) as string, uuidv7()));
 
@@ -335,7 +366,7 @@ describe("claiming with a code", () => {
     const started = await successor.api<Claim>(
       "POST",
       `/v1/salons/${salonId}/claims`,
-      claimBody(salon.abn as string, "phone"),
+      claimBody(salon, "phone"),
     );
     const code = codeFor(app.sent, smsTo(mobile));
     await successor.api("POST", `/v1/claims/${started.body.id}/code`, { code });
@@ -380,7 +411,7 @@ describe("claiming with a call to the listing's landline", () => {
     const late = await claimant.api(
       "POST",
       `/v1/salons/${salonId}/claims`,
-      claimBody(salon.abn as string, "call"),
+      claimBody(salon, "call"),
     );
     expect(late.status).toBe(400);
     expect(app.sent.some((m) => m.to === callTo(landline))).toBe(false);
@@ -390,7 +421,7 @@ describe("claiming with a call to the listing's landline", () => {
     const started = await claimant.api<Claim>(
       "POST",
       `/v1/salons/${salonId}/claims`,
-      claimBody(salon.abn as string, "call"),
+      claimBody(salon, "call"),
     );
     expect(started.status).toBe(201);
     expect(started.body).toMatchObject({

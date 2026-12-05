@@ -9,9 +9,10 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
 - Claiming a salon (D-36): the business is told who asked by your account's name (the form asks only
-  for a name or phone your account lacks); a code by email needs the listing's email typed in full
-  (it's shown only as `e•••@t•••.com.au`, and wrong guesses count towards the day's claims); the "I run this business"
-  checkbox is one line and opens a dialog explaining it, with a link to the terms.
+  for a name or phone your account lacks); a code needs the listing's email or number typed in full
+  (they're shown only as `e•••@t•••.com.au` and `04•• ••• 678`, and wrong guesses count towards the
+  day's claims); the "I run this business" checkbox is one line and opens a dialog explaining it,
+  with a link to the terms.
 - Hover preloading is off except for browsing public jobs and salons (the header's Find jobs and
   Salons, job and salon cards, landing-page links). Before, every `<Link>` re-fetched its page on each
   hover (39 API calls for one sweep of the salon sidebar), and hovering an applicant marked it viewed.

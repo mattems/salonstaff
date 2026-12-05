@@ -359,6 +359,10 @@ const StartClaimBody = z
       description:
         "With `method: email`: the listing's business email, typed in full. It's only ever shown masked, so knowing it is part of the proof (D-36). A wrong one counts towards the day's claims.",
     }),
+    listingPhone: z.string().trim().max(20).nullish().openapi({
+      description:
+        "With `method: phone` or `call`: the listing's number, typed in full (a landline with its area code). Shown only masked, like the email (D-36); a wrong one counts towards the day's claims.",
+    }),
     method: z.enum(["email", "phone", "call", "review"]).default("email").openapi({
       description:
         "`email`: a code (and a link) to the listing's own business email, when it has one. `phone`: a code by SMS to the listing's own mobile, when its number is one. `call`: a phone call to the listing's own landline or mobile that reads out a code, between 8am and 8pm the salon's time. `review`: staff check it. See GET /v1/salons/{id}/claim-options.",
@@ -463,7 +467,7 @@ directoryRoutes.openapi(
     method: "post",
     path: "/v1/salons/{id}/claims",
     summary: "Claim a directory listing",
-    description: `An ABN is optional when a code proves the claim, and needed for a staff check; when given, it must match the listing's (or, when it has none, be active on the Australian Business Register). Prove you run the business (D-22): with \`method: email\` you type the listing's email in full (it's only shown masked) and we send a six-digit code and a link there; with \`method: phone\`, a code by SMS to the listing's own mobile; with \`method: call\`, a phone call to its own landline or mobile that reads out the code (8am to 8pm, the salon's time). Type the code with POST /v1/claims/{id}/code (or open the emailed link) while signed in as you; it lasts ${LINK_HOURS} hours and takes ${CLAIM_CODE_ATTEMPTS} wrong tries. \`sentTo\` shows where it went, masked. Without a listing email, or with \`method: review\`, staff check it. Starting again sends a new code (not within 5 minutes) and counts towards the day's claims. An approved claim makes you an owner of the listing. A listing that already has owners can be claimed too (when someone has left the business); its owners are emailed. You can claim any number of listings. The business is told who asked by your account's name (D-36); \`contactName\` and \`phone\` are only needed when your account has none.`,
+    description: `An ABN is optional when a code proves the claim, and needed for a staff check; when given, it must match the listing's (or, when it has none, be active on the Australian Business Register). Prove you run the business (D-22): with \`method: email\` you type the listing's email in full (it's only shown masked) and we send a six-digit code and a link there; with \`method: phone\`, a code by SMS to the listing's own mobile; with \`method: call\`, a phone call to its own landline or mobile that reads out the code (8am to 8pm, the salon's time). For those you type the listing's number in full (\`listingPhone\`). Type the code with POST /v1/claims/{id}/code (or open the emailed link) while signed in as you; it lasts ${LINK_HOURS} hours and takes ${CLAIM_CODE_ATTEMPTS} wrong tries. \`sentTo\` shows where it went, masked. Without a listing email, or with \`method: review\`, staff check it. Starting again sends a new code (not within 5 minutes) and counts towards the day's claims. An approved claim makes you an owner of the listing. A listing that already has owners can be claimed too (when someone has left the business); its owners are emailed. You can claim any number of listings. The business is told who asked by your account's name (D-36); \`contactName\` and \`phone\` are only needed when your account has none.`,
     tags: TAGS,
     request: { params: SalonParams, ...jsonBody(StartClaimBody) },
     responses: {

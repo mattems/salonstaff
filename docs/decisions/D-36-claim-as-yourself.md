@@ -12,11 +12,15 @@
   of the domain, always three dots, the ending kept), so knowing it is part of the proof. The
   match ignores case and surrounding spaces (`sameEmail` in `rules.ts`). A wrong one sends nothing
   and is kept as a declined claim ("Wrong email"), so guesses count towards the 5 claims a day; it's
-  never shown as the person's claim. Texts and calls are unchanged.
+  never shown as the person's claim.
+- **So does a code by text or call: the listing's number, typed in full** (`StartClaim.listingPhone`,
+  added the same day at Matt's request). It's shown as `04•• ••• 678`; the match compares numbers
+  as we'd dial them (`samePhone`), so spaces and `+61` don't matter but a landline needs its area
+  code. A wrong one is kept as "Wrong number", the same as a wrong email.
 - **The checkbox is short** ("I own or manage this business, or act for it"). Ticking it opens a
   dialog with what it means and a link to the terms for salons (`/terms#hiring`); it's ticked only
   once they press I agree.
 
 **Why.** Matt found it odd to confirm a claim under a different name or phone from the account's,
-wanted the business email kept from claimants, and wanted the declaration shorter with its terms
+wanted the business's email and number kept from claimants, and wanted the declaration shorter with its terms
 explained.

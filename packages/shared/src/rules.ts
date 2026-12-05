@@ -434,6 +434,15 @@ export function sameEmail(typed: string | null | undefined, listing: string): bo
   return (typed ?? "").trim().toLowerCase() === listing.trim().toLowerCase();
 }
 
+/**
+ * Whether the number a claimant typed is the listing's own (D-36), compared as we'd dial them, so
+ * "0412 345 678" and "+61412345678" match. A landline needs its area code.
+ */
+export function samePhone(typed: string | null | undefined, listing: string): boolean {
+  const number = callableNumber(typed);
+  return number !== null && number === callableNumber(listing);
+}
+
 /** "+61412345678" → "04•• ••• 678", for showing where a claim code went. */
 export function maskPhone(phone: string): string {
   const digits = phone.replace(/\D/g, "").replace(/^61/, "0");

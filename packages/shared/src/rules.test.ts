@@ -32,6 +32,7 @@ import {
   salonAbnStatus,
   salonAccessTo,
   sameEmail,
+  samePhone,
   shareLinkWorks,
   spokenCode,
   verificationLevel,
@@ -158,6 +159,14 @@ it("claims", () => {
   expect(sameEmail("hello@salon.com.au", "hello@salon.com")).toBe(false);
   expect(sameEmail("", "hello@salon.com")).toBe(false);
   expect(sameEmail(undefined, "hello@salon.com")).toBe(false);
+  // And the number, as we'd dial it.
+  expect(samePhone("0412 345 678", "+61412345678")).toBe(true);
+  expect(samePhone("+61 412 345 678", "0412345678")).toBe(true);
+  expect(samePhone("(02) 6553 7181", "+61265537181")).toBe(true);
+  expect(samePhone("6553 7181", "+61265537181")).toBe(false);
+  expect(samePhone("0412 345 679", "+61412345678")).toBe(false);
+  expect(samePhone("", "+61412345678")).toBe(false);
+  expect(samePhone(undefined, "+61412345678")).toBe(false);
   expect(claimMethods({ email: "a@b.co", phone: null })).toEqual(["email", "review"]);
   expect(claimMethods({ email: null, phone: null })).toEqual(["review"]);
   // A mobile takes an SMS; a landline doesn't.

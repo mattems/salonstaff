@@ -4904,6 +4904,8 @@ export interface components {
       phone?: string | null;
       /** @description With `method: email`: the listing's business email, typed in full. It's only ever shown masked, so knowing it is part of the proof (D-36). A wrong one counts towards the day's claims. */
       email?: string | null;
+      /** @description With `method: phone` or `call`: the listing's number, typed in full (a landline with its area code). Shown only masked, like the email (D-36); a wrong one counts towards the day's claims. */
+      listingPhone?: string | null;
       /**
        * @description `email`: a code (and a link) to the listing's own business email, when it has one. `phone`: a code by SMS to the listing's own mobile, when its number is one. `call`: a phone call to the listing's own landline or mobile that reads out a code, between 8am and 8pm the salon's time. `review`: staff check it. See GET /v1/salons/{id}/claim-options.
        * @default email

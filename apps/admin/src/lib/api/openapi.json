@@ -3807,6 +3807,11 @@
             "maxLength": 254,
             "description": "With `method: email`: the listing's business email, typed in full. It's only ever shown masked, so knowing it is part of the proof (D-36). A wrong one counts towards the day's claims."
           },
+          "listingPhone": {
+            "type": ["string", "null"],
+            "maxLength": 20,
+            "description": "With `method: phone` or `call`: the listing's number, typed in full (a landline with its area code). Shown only masked, like the email (D-36); a wrong one counts towards the day's claims."
+          },
           "method": {
             "type": "string",
             "enum": ["email", "phone", "call", "review"],
