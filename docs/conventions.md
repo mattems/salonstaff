@@ -49,6 +49,8 @@ Short rules per area. `CLAUDE.md` has the ones that apply everywhere.
 - The salon area (`/employer`, D-20) has its own frame, `components/salon-shell.tsx`: shadcn's sidebar
   (Radix, like every component in `packages/ui`) instead of the site's header and footer. New salon pages
   go in its sidebar: across all salons under Hiring, or one salon's under its name.
+- A table in a card goes in `<CardTable>` (`components/card-table.tsx`), not `<CardContent>`: its rows
+  run the card's full width and the card ends one row's padding after the last row.
 - Public pages are server-rendered with canonical tags, titles, descriptions and JSON-LD (D-07).
 - Links to public pages come from `packages/shared/src/urls.ts`.
 - Nothing preloads on hover by default (`router.tsx`): some page reads have effects (opening an

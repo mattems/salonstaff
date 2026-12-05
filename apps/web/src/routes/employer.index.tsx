@@ -9,6 +9,7 @@ import {
   CardTitle,
 } from "@salonstaff/ui/components/card";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { CardTable } from "@/components/card-table";
 import { EntitlementSummary } from "@/components/employer";
 import { EmptyState, Notice, PageHeader } from "@/components/page";
 import { JobsTable } from "@/components/salon-jobs";
@@ -160,8 +161,8 @@ function Overview() {
             </Button>
           </CardAction>
         </CardHeader>
-        <CardContent>
-          {live.length === 0 ? (
+        {live.length === 0 ? (
+          <CardContent>
             <EmptyState
               title="No live jobs"
               description="Post a job: it goes live straight away."
@@ -171,10 +172,12 @@ function Overview() {
                 </Button>
               }
             />
-          ) : (
+          </CardContent>
+        ) : (
+          <CardTable>
             <JobsTable jobs={live} showSalon={several} />
-          )}
-        </CardContent>
+          </CardTable>
+        )}
       </Card>
 
       {several && (
