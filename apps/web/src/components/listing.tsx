@@ -39,7 +39,9 @@ export function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
                 <BreadcrumbPage>{crumb.name}</BreadcrumbPage>
               ) : (
                 <BreadcrumbLink asChild>
-                  <AppLink href={crumb.path}>{crumb.name}</AppLink>
+                  <AppLink preload href={crumb.path}>
+                    {crumb.name}
+                  </AppLink>
                 </BreadcrumbLink>
               )}
             </BreadcrumbItem>
@@ -58,12 +60,12 @@ export function JobCard({ job, action }: { job: ListedJob; action?: React.ReactN
     <Card size="sm">
       <CardHeader>
         <CardTitle>
-          <AppLink href={job.path} className="hover:underline">
+          <AppLink preload href={job.path} className="hover:underline">
             {job.title}
           </AppLink>
         </CardTitle>
         <CardDescription>
-          <AppLink href={job.salon.path} className="hover:underline">
+          <AppLink preload href={job.salon.path} className="hover:underline">
             {job.salon.name}
           </AppLink>{" "}
           · {job.suburb} {job.state}
@@ -102,7 +104,7 @@ export function SalonCard({ salon }: { salon: Schemas["DirectorySalon"] }) {
         <div className="min-w-0 space-y-1">
           <CardTitle className="truncate">
             {/* The whole card is the link. */}
-            <AppLink href={salon.path} className="after:absolute after:inset-0">
+            <AppLink preload href={salon.path} className="after:absolute after:inset-0">
               {salon.name}
             </AppLink>
           </CardTitle>

@@ -140,7 +140,11 @@ function LandingView({ landing }: { landing: JobsLanding }) {
         <EmptyState
           title="No jobs here yet"
           description="Try a wider search, or check back soon."
-          action={<AppLink href={jobsLandingPath({})}>See all jobs</AppLink>}
+          action={
+            <AppLink preload href={jobsLandingPath({})}>
+              See all jobs
+            </AppLink>
+          }
         />
       )}
       <Pagination path={landing.path} page={jobs.page} pageCount={jobs.pageCount} />
@@ -157,7 +161,11 @@ function Browse() {
         <ul className="grid gap-1 text-sm">
           {JOB_ROLES.map((role) => (
             <li key={role.value}>
-              <AppLink href={jobsLandingPath({ role: role.value })} className="hover:underline">
+              <AppLink
+                preload
+                href={jobsLandingPath({ role: role.value })}
+                className="hover:underline"
+              >
                 {role.label} jobs
               </AppLink>
             </li>
@@ -168,7 +176,11 @@ function Browse() {
         <ul className="grid gap-1 text-sm">
           {AU_STATES.map((state) => (
             <li key={state.value}>
-              <AppLink href={jobsLandingPath({ state: state.value })} className="hover:underline">
+              <AppLink
+                preload
+                href={jobsLandingPath({ state: state.value })}
+                className="hover:underline"
+              >
                 Jobs in {state.label}
               </AppLink>
             </li>
@@ -227,7 +239,7 @@ function JobAdView({ ad }: { ad: JobAd }) {
             <h1 className="font-semibold text-2xl tracking-tight">{job.title}</h1>
             <p>
               {job.showSalonLink ? (
-                <AppLink href={job.salon.path} className="font-medium hover:underline">
+                <AppLink preload href={job.salon.path} className="font-medium hover:underline">
                   {job.salon.name}
                 </AppLink>
               ) : (
@@ -268,6 +280,7 @@ function JobAdView({ ad }: { ad: JobAd }) {
                 <p className="text-muted-foreground text-sm">
                   No similar jobs right now.{" "}
                   <AppLink
+                    preload
                     href={jobsLandingPath({ role: job.role as JobRole })}
                     className="underline"
                   >

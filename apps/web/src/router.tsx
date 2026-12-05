@@ -15,9 +15,14 @@ export function getRouter() {
       shownHref = location.href;
       return moved;
     },
-    defaultPreload: "intent",
-    // Loaders re-run on every visit: pages show who is signed in, and what they've done.
-    defaultPreloadStaleTime: 0,
+    // Pages load their data when they're opened, not when a link is hovered: the account and
+    // salon pages don't need to be instant, and some reads have effects (opening an application
+    // marks it viewed). Only browsing public jobs and salons preloads: their links opt in
+    // (`<Link preload="intent">`, `<AppLink preload>`).
+    defaultPreload: false,
+    // A page preloaded in the last 30 seconds opens with that data instead of fetching again.
+    // Loaders still re-run on every other visit: pages show who is signed in, and what they've done.
+    defaultPreloadStaleTime: 30_000,
     defaultErrorComponent: PageError,
     defaultNotFoundComponent: NotFound,
     // The framework's inline scripts carry this response's nonce (src/server.ts sets the CSP).
