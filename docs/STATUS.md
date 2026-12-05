@@ -67,11 +67,16 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
     added.
   - Salons can now open any profile that's open to salons (`/v1/employer/salons/{salonId}/candidates/{userId}`),
     not only applicants'.
+  - Roles in Experience can be changed as well as added and removed (`PUT /v1/me/experience/{id}`,
+    the whole role; audited as `profile.experience_updated`): Edit on the website, tap the role in
+    the app.
   - Qualifications are one list (education entries); the Basics box is gone. Each entry is
     verified with its certificate from the Qualifications section or the Verification page, and
     shows a "Verified" tick on the profile once staff pass it. They're added and removed only in
     Experience and qualifications; the Verification page (website and app) lists them to send each
-    certificate, with a link back there to add one.
+    certificate, with a link back there to add one. Unlike roles, they can't be changed, because
+    a verification belongs to what was checked: to fix one, remove it and add it again (and send
+    its certificate again).
   - Profiles show a tick by the name once ID and right to work are verified, and a side panel of
     what was checked (right to work's basis and how, each qualification). Portfolio photos open
     in a lightbox.

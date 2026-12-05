@@ -351,6 +351,8 @@ export const api = {
     unwrap(await client.DELETE('/v1/me/portfolio/{id}', { params: path(id) })),
   addExperience: async (body: ExperienceInput) =>
     unwrap(await client.POST('/v1/me/experience', { body })),
+  updateExperience: async (id: string, body: ExperienceInput) =>
+    unwrap(await client.PUT('/v1/me/experience/{id}', { params: path(id), body })),
   removeExperience: async (id: string) =>
     unwrap(await client.DELETE('/v1/me/experience/{id}', { params: path(id) })),
   addEducation: async (body: EducationInput) =>

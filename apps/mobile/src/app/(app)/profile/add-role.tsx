@@ -1,47 +1,78 @@
 import { experienceSchema } from '@salonstaff/shared';
-import { useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Card } from '@/components/card';
-import { DateField, FIELD_ROW, monthFromDate } from '@/components/date-field';
+import { DateField, dateFromMonth, FIELD_ROW, monthFromDate } from '@/components/date-field';
 import { FormToolbar } from '@/components/form-toolbar';
 import { profileSection } from '@/components/needs-profile';
 import { Screen } from '@/components/screen';
-import { ErrorBanner } from '@/components/state-views';
+import { ErrorBanner, ErrorView, LoadingView } from '@/components/state-views';
 import { Switch } from '@/components/switch';
 import { Text } from '@/components/text';
 import { TextField } from '@/components/text-field';
 import { useDiscardPrompt } from '@/hooks/use-discard-prompt';
+import { useMyProfile } from '@/hooks/use-my-profile';
 import { useTheme } from '@/hooks/use-theme';
-import { ApiProblem, api, errorMessage } from '@/lib/api';
+import { ApiProblem, api, errorMessage, type MyProfile } from '@/lib/api';
 import { issuesOf, type FieldErrors } from '@/lib/form-errors';
 
-export default profileSection(AddRoleScreen);
+type Role = MyProfile['experience'][number];
 
-/** A sheet for adding a role to Experience. */
-function AddRoleScreen() {
+export default profileSection(RoleScreen);
+
+/** A sheet for adding a role to Experience, or, given `id`, changing one. */
+function RoleScreen() {
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  return id ? <EditRole id={id} /> : <RoleForm />;
+}
+
+function EditRole({ id }: { id: string }) {
+  const { data, error, loading, reload } = useMyProfile();
+  if (loading && !data) return <LoadingView />;
+  if (error && !data) return <ErrorView message={error} onRetry={reload} />;
+  if (!data) return null;
+  const role = data.experience.find((e) => e.id === id);
+  if (!role) return <ErrorView message="That role isn’t on your profile any more." />;
+  return <RoleForm role={role} />;
+}
+
+function RoleForm({ role }: { role?: Role }) {
   const theme = useTheme();
   const router = useRouter();
-  const [form, setForm] = useState({ title: '', salonName: '', location: '', description: '' });
+  const [initial] = useState(() => ({
+    title: role?.title ?? '',
+    salonName: role?.salonName ?? '',
+    location: role?.location ?? '',
+    description: role?.description ?? '',
+  }));
+  const [form, setForm] = useState(initial);
   // Picked with the phone's date picker; only the month is kept.
-  const [start, setStart] = useState(() => new Date());
-  const [end, setEnd] = useState(() => new Date());
-  const [stillThere, setStillThere] = useState(true);
+  const [start, setStart] = useState(() => dateFromMonth(role?.startMonth) ?? new Date());
+  const [end, setEnd] = useState(() => dateFromMonth(role?.endMonth) ?? new Date());
+  const [stillThere, setStillThere] = useState(role ? !role.endMonth : true);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [problem, setProblem] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const leave = useDiscardPrompt(Object.values(form).some((v) => v.trim()));
+
+  const body = () => ({
+    ...form,
+    startMonth: monthFromDate(start),
+    endMonth: stillThere ? '' : monthFromDate(end),
+  });
+  const changed = role
+    ? (Object.keys(form) as (keyof typeof form)[]).some((k) => form[k] !== initial[k]) ||
+      body().startMonth !== role.startMonth ||
+      (body().endMonth || null) !== role.endMonth
+    : Object.values(form).some((v) => v.trim());
+  const leave = useDiscardPrompt(changed);
 
   const set = (key: keyof typeof form) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
 
-  async function add() {
+  async function save() {
     setProblem(null);
-    const parsed = experienceSchema.safeParse({
-      ...form,
-      startMonth: monthFromDate(start),
-      endMonth: stillThere ? '' : monthFromDate(end),
-    });
+    const parsed = experienceSchema.safeParse(body());
     if (!parsed.success) {
       setErrors(issuesOf(parsed.error.issues));
       return;
@@ -49,7 +80,8 @@ function AddRoleScreen() {
     setErrors({});
     setSaving(true);
     try {
-      await api.addExperience(parsed.data);
+      if (role) await api.updateExperience(role.id, parsed.data);
+      else await api.addExperience(parsed.data);
       leave();
       router.back();
     } catch (err) {
@@ -60,14 +92,16 @@ function AddRoleScreen() {
     }
   }
 
+  const filled = !!form.title.trim() && !!form.salonName.trim();
   return (
     <Screen>
+      {role ? <Stack.Screen options={{ title: 'Edit role' }} /> : null}
       <FormToolbar
-        title="Add"
+        title={role ? 'Save' : 'Add'}
         cancel
-        ready={!!form.title.trim() && !!form.salonName.trim()}
+        ready={filled && (!role || changed)}
         busy={saving}
-        onSave={add}
+        onSave={save}
       />
       <ErrorBanner message={problem} />
       <Card>

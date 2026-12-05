@@ -534,6 +534,49 @@ meRoutes.openapi(
 
 meRoutes.openapi(
   createRoute({
+    method: "put",
+    path: "/v1/me/experience/{id}",
+    summary: "Change a role in your experience",
+    description:
+      "Send the whole role, as for adding one: a field left out is cleared. Leave `endMonth` out for your current role.",
+    tags: TAGS,
+    request: {
+      params: z.object({ id: pathParam("id", "exp_01k6q2x8h4f7tbn3m9vz5cdr0e") }),
+      ...jsonBody(experienceSchema),
+    },
+    responses: {
+      200: json(MyProfileSchema, "Your profile"),
+      400: errors[400],
+      401: errors[401],
+      403: errors[403],
+      404: errors[404],
+    },
+  }),
+  async (c) => {
+    const session = await requireSeeker(c);
+    const id = idFrom(
+      "experience",
+      c.req.valid("param").id,
+      "role",
+      "Get your profile with GET /v1/me/profile and use an `id` from there.",
+    );
+    const input = c.req.valid("json");
+    const db = await c.get("db")();
+    const scope = seeker(db, session.user.id);
+    if (c.get("dryRun")) {
+      const full = await scope.fullProfile();
+      if (!full?.experience.some((e) => e.id === id)) throw notYours("role");
+      return c.json(myProfileJson(c.env, full), 200);
+    }
+    if (!(await scope.updateExperience(id, input, userActor(c, session.user.id)))) {
+      throw notYours("role");
+    }
+    return c.json(await fullProfile(c, db, session.user.id), 200);
+  },
+);
+
+meRoutes.openapi(
+  createRoute({
     method: "delete",
     path: "/v1/me/experience/{id}",
     summary: "Remove a role from your experience",

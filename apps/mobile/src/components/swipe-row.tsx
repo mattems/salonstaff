@@ -25,11 +25,17 @@ export function SwipeRow({
   actions,
   children,
   label,
+  onPress,
+  hint,
 }: {
   actions: SwipeAction[];
   children: React.ReactNode;
   /** What the row is, for VoiceOver. */
   label: string;
+  /** Tapping the row (to open or edit it), when it does something. */
+  onPress?: () => void;
+  /** What tapping does, for VoiceOver ("Edits the role"). */
+  hint?: string;
 }) {
   const theme = useTheme();
   const row = useRef<SwipeableMethods>(null);
@@ -65,16 +71,23 @@ export function SwipeRow({
           ))}
         </View>
       )}>
-      <View
-        style={[styles.row, { backgroundColor: theme.surface }]}
+      <Pressable
+        onPress={onPress}
+        disabled={!onPress}
+        style={({ pressed }) => [
+          styles.row,
+          { backgroundColor: pressed ? theme.surfaceMuted : theme.surface },
+        ]}
         accessible
+        accessibilityRole={onPress ? 'button' : undefined}
         accessibilityLabel={label}
+        accessibilityHint={hint}
         accessibilityActions={actions.map((a) => ({ name: a.label, label: a.label }))}
         onAccessibilityAction={(event) =>
           actions.find((a) => a.label === event.nativeEvent.actionName)?.onPress()
         }>
         {children}
-      </View>
+      </Pressable>
     </ReanimatedSwipeable>
   );
 }

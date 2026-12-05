@@ -104,6 +104,40 @@ describe("a job seeker's profile", () => {
     });
     expect(backwards.status).toBe(400);
 
+    // Change a role: the whole role is sent, and a field left out is cleared.
+    const pastRoleId = past.body.experience.find((e) => e.title === "Stylist")?.id as string;
+    const changed = await me.api<FullProfile>("PUT", `/v1/me/experience/${pastRoleId}`, {
+      salonName: "Old Salon",
+      title: "Senior Stylist",
+      location: "Newtown",
+      startMonth: "2018-02",
+    });
+    expect(changed.status).toBe(200);
+    expect(changed.body.experience.find((e) => e.id === pastRoleId)).toMatchObject({
+      title: "Senior Stylist",
+      endMonth: null,
+    });
+    const restored = await me.api<FullProfile>("PUT", `/v1/me/experience/${pastRoleId}`, {
+      salonName: "Old Salon",
+      title: "Stylist",
+      startMonth: "2018-02",
+      endMonth: "2020-06",
+    });
+    expect(restored.body.experience.find((e) => e.id === pastRoleId)).toMatchObject({
+      title: "Stylist",
+      endMonth: "2020-06",
+    });
+    expect(
+      (
+        await me.api("PUT", `/v1/me/experience/${pastRoleId}`, {
+          salonName: "X",
+          title: "Y",
+          startMonth: "2020-07",
+          endMonth: "2019-01",
+        })
+      ).status,
+    ).toBe(400);
+
     const education = await me.api<FullProfile>("POST", "/v1/me/education", {
       qualification: "Cert III in Hairdressing",
       institution: "TAFE NSW",
@@ -126,6 +160,12 @@ describe("a job seeker's profile", () => {
     const other = await seekerWithProfile(app, "Other");
     const pastId = past.body.experience[0]?.id as string;
     expect((await other.api("DELETE", `/v1/me/experience/${pastId}`)).status).toBe(404);
+    const takeover = await other.api("PUT", `/v1/me/experience/${pastId}`, {
+      salonName: "X",
+      title: "Y",
+      startMonth: "2020-07",
+    });
+    expect(takeover.status).toBe(404);
 
     const whoami = await me.api<{
       name: string;

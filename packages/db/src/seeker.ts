@@ -774,6 +774,36 @@ export function seeker(db: Db, userId: string) {
       });
     },
 
+    /** Replaces a role's details; null when it isn't one of yours. */
+    async updateExperience(
+      id: string,
+      input: ExperienceInput,
+      actor: Actor,
+    ): Promise<Experience | null> {
+      return db.transaction(async (tx) => {
+        const [row] = await tx
+          .update(seekerExperience)
+          .set({
+            salonName: input.salonName,
+            title: input.title,
+            location: input.location ?? null,
+            startMonth: input.startMonth,
+            endMonth: input.endMonth ?? null,
+            description: input.description ?? null,
+          })
+          .where(and(eq(seekerExperience.id, id), eq(seekerExperience.userId, userId)))
+          .returning();
+        if (!row) return null;
+        await touch(tx);
+        await recordAudit(tx, actor, {
+          action: "profile.experience_updated",
+          targetType: "experience",
+          targetId: id,
+        });
+        return row;
+      });
+    },
+
     async removeExperience(id: string, actor: Actor): Promise<boolean> {
       return db.transaction(async (tx) => {
         const [row] = await tx
