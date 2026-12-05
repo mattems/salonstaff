@@ -32,7 +32,7 @@ go on. Migration 0015 lets `salon_claims.abn` be empty.
 - **Staff review** when neither is possible or reachable, as before.
 
 Safeguards: codes only go to details already on the listing, never ones the claimant types, and are
-shown masked (`he•••@salon.com`, `04•• ••• 678`); the message names who asked; only the account that
+shown masked (`h•••@s•••.com`, `04•• ••• 678`); the message names who asked; only the account that
 started the claim can use the code; 5 wrong codes and it stops (`CLAIM_CODE_ATTEMPTS`); only hashes are
 stored; a new code at most every 5 minutes, and each start counts towards the 5 claims a day (a
 replaced claim is kept as "Started again" rather than deleted, so a fresh code doesn't mean fresh

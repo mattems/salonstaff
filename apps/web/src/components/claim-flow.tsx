@@ -1,15 +1,25 @@
 /**
  * Claiming a listed salon (D-04, D-22): the ABN must match, then the claimant types a code sent
  * to the listing's own email or mobile, or staff check it. Codes only ever go to details already
- * on the listing, shown masked. Used by the add-a-salon wizard and the listing's claim page.
+ * on the listing, shown masked; for the email the claimant types it in full (D-36). The business
+ * is told who asked by the account's own name. Used by the add-a-salon wizard and the listing's
+ * claim page.
  */
 import { Button } from "@salonstaff/ui/components/button";
 import { Checkbox } from "@salonstaff/ui/components/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@salonstaff/ui/components/dialog";
 import { Label } from "@salonstaff/ui/components/label";
 import { RadioGroup, RadioGroupItem } from "@salonstaff/ui/components/radio-group";
 import { Skeleton } from "@salonstaff/ui/components/skeleton";
 import { cn } from "@salonstaff/ui/lib/utils";
-import { useRouter } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import {
   MailIcon,
   MessageSquareIcon,
@@ -22,6 +32,7 @@ import { toast } from "sonner";
 import { api, errorMessage, orNull, type Schemas, unwrap } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { forgetMe, type Me } from "@/lib/session";
+import { localMobile } from "./account-security";
 import { FormError, FormMessage, formText, SubmitButton, TextField, useAction } from "./form";
 import { Notice } from "./page";
 
@@ -32,8 +43,11 @@ export type ClaimedSalon = Schemas["MySalon"];
 
 interface StartBody {
   abn?: string;
-  contactName: string;
-  phone: string;
+  /** Only when the account has no name or phone of its own (D-36). */
+  contactName?: string;
+  phone?: string;
+  /** The listing's email, typed in full, for a code by email. */
+  email?: string;
   method: Method;
 }
 
@@ -144,6 +158,7 @@ export function ClaimFlow({
       )}
       <StartClaim
         salonId={salonId}
+        salonName={salonName}
         options={options}
         me={me}
         onStarted={(started, body) => {
@@ -167,7 +182,7 @@ async function openSalon(salonId: string, onClaimed: (salon: ClaimedSalon) => vo
 const METHOD_TEXT: Record<Method, { title: string; detail: (sentTo: string | null) => string }> = {
   email: {
     title: "Email a code to the business",
-    detail: (to) => `To ${to}, the email on the listing.`,
+    detail: (to) => `To ${to}, the email on the listing. You'll type it in full.`,
   },
   phone: {
     title: "Text a code to the salon's mobile",
@@ -194,11 +209,13 @@ const METHOD_ICON = {
 
 function StartClaim({
   salonId,
+  salonName,
   options,
   me,
   onStarted,
 }: {
   salonId: string;
+  salonName: string;
   options: Options;
   me: Me;
   onStarted: (claim: Claim, body: StartBody) => void;
@@ -208,7 +225,11 @@ function StartClaim({
     options.methods.find((m) => !m.unavailable)?.method ?? "review",
   );
   const [agreed, setAgreed] = useState(false);
+  const [explaining, setExplaining] = useState(false);
   const agreeId = useId();
+  // The business is told who asked by the account's own name and phone; only what the account
+  // lacks is asked for.
+  const name = me.name.trim();
   return (
     <form
       className="space-y-5"
@@ -217,8 +238,9 @@ function StartClaim({
         const values = formText(form);
         const body: StartBody = {
           ...(values.abn ? { abn: values.abn } : {}),
-          contactName: values.contactName ?? "",
-          phone: values.phone ?? "",
+          ...(name ? {} : { contactName: values.contactName ?? "" }),
+          ...(me.phoneNumber ? {} : { phone: values.phone ?? "" }),
+          ...(method === "email" ? { email: values.email ?? "" } : {}),
           method,
         };
         const started = unwrap(
@@ -239,25 +261,38 @@ function StartClaim({
         }
         error={action.errors.abn}
       />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <TextField
-          label="Your name"
-          name="contactName"
-          required
-          autoComplete="name"
-          defaultValue={me.name}
-          error={action.errors.contactName}
-        />
-        <TextField
-          label="Your phone"
-          name="phone"
-          type="tel"
-          required
-          autoComplete="tel"
-          defaultValue={me.phoneNumber ?? ""}
-          error={action.errors.phone}
-        />
-      </div>
+      {name && (
+        <p className="text-muted-foreground text-sm">
+          Claiming as <strong className="font-medium text-foreground">{name}</strong>
+          {me.phoneNumber && <>, {localMobile(me.phoneNumber)}</>}. The business is told it was you
+          who asked.
+        </p>
+      )}
+      {(!name || !me.phoneNumber) && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          {!name && (
+            <TextField
+              label="Your name"
+              name="contactName"
+              required
+              autoComplete="name"
+              hint="The business is told who asked."
+              error={action.errors.contactName}
+            />
+          )}
+          {!me.phoneNumber && (
+            <TextField
+              label="Your phone"
+              name="phone"
+              type="tel"
+              required
+              autoComplete="tel"
+              hint="In case Salon Staff needs to reach you."
+              error={action.errors.phone}
+            />
+          )}
+        </div>
+      )}
       <fieldset className="space-y-3">
         <legend className="font-medium text-sm">How should we check it's yours?</legend>
         <RadioGroup
@@ -295,6 +330,17 @@ function StartClaim({
             );
           })}
         </RadioGroup>
+        {method === "email" && (
+          <TextField
+            label="The business's email"
+            name="email"
+            type="email"
+            required
+            autoComplete="off"
+            hint="Type the email on the listing in full. We send the code there."
+            error={action.errors.email}
+          />
+        )}
         {options.methods.length === 1 && (
           <p className="text-muted-foreground text-xs">
             This listing has no email or phone we can send a code to, so Salon Staff checks it.
@@ -304,27 +350,90 @@ function StartClaim({
       <div className="flex items-start gap-3 rounded-lg border bg-muted/40 p-3">
         <ShieldCheckIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
         <p className="text-muted-foreground text-xs">
-          To keep salons safe, codes only go to the email and phone already on the listing, never to
-          ones you type, and the message says who asked.
+          To keep salons safe, codes only go to the email and phone already on the listing, and the
+          message says who asked.
         </p>
       </div>
       <div className="flex items-start gap-2">
         <Checkbox
           id={agreeId}
           checked={agreed}
-          onCheckedChange={(checked) => setAgreed(checked === true)}
+          // Ticking it shows what it means first; it's ticked once they agree.
+          onCheckedChange={(checked) => (checked === true ? setExplaining(true) : setAgreed(false))}
           className="mt-0.5"
         />
         <Label htmlFor={agreeId} className="font-normal text-sm leading-snug">
-          I own or manage this business, or I'm authorised to act for it. Claiming a business I
-          don't run is against Salon Staff's terms.
+          I own or manage this business, or act for it
         </Label>
       </div>
+      <ClaimTerms
+        salonName={salonName}
+        open={explaining}
+        onOpenChange={setExplaining}
+        onAgree={() => {
+          setAgreed(true);
+          setExplaining(false);
+        }}
+      />
       <FormMessage message={action.message} />
       <SubmitButton pending={action.pending}>
         {method === "review" ? "Send for checking" : "Send the code"}
       </SubmitButton>
     </form>
+  );
+}
+
+/** What ticking "I own or manage this business" agrees to, shown as it's ticked. */
+function ClaimTerms({
+  salonName,
+  open,
+  onOpenChange,
+  onAgree,
+}: {
+  salonName: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onAgree: () => void;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Before you claim {salonName}</DialogTitle>
+          <DialogDescription>
+            Only the people who run a salon can manage it on Salon Staff.
+          </DialogDescription>
+        </DialogHeader>
+        <ul className="list-disc space-y-2 pl-5 text-sm">
+          <li>You own or manage this business, or its owner has asked you to act for it.</li>
+          <li>
+            The business is told it was you who asked. If it already has owners on Salon Staff, we
+            email them once you're one too.
+          </li>
+          <li>
+            You're responsible for its page, its jobs and its team here, and for keeping its details
+            right.
+          </li>
+          <li>
+            Claiming a business you don't run breaks our terms: we can suspend or close your
+            account.
+          </li>
+        </ul>
+        <p className="text-muted-foreground text-sm">
+          Read the{" "}
+          <Link to="/terms" hash="hiring" target="_blank" className="underline">
+            terms for salons
+          </Link>
+          .
+        </p>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button onClick={onAgree}>I agree</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

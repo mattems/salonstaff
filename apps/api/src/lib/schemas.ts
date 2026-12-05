@@ -875,7 +875,7 @@ export const ClaimSchema = z
     }),
     sentTo: z.string().nullable().openapi({
       description:
-        "Where the code went, masked (`he•••@salon.com`, `04•• ••• 678`), while `pending_email`.",
+        "Where the code went, masked (`h•••@s•••.com`, `04•• ••• 678`), while `pending_email`.",
     }),
     codeExpiresAt: Timestamp.nullable().openapi({
       description:

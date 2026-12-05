@@ -3751,7 +3751,7 @@
           },
           "sentTo": {
             "type": ["string", "null"],
-            "description": "Where the code went, masked (`he•••@salon.com`, `04•• ••• 678`), while `pending_email`."
+            "description": "Where the code went, masked (`h•••@s•••.com`, `04•• ••• 678`), while `pending_email`."
           },
           "codeExpiresAt": {
             "type": ["string", "null"],
@@ -3793,14 +3793,19 @@
             "description": "The business's ABN. Optional when a code proves the claim; needed for `method: review`. When given it must match the listing's, or be active on the ABR."
           },
           "contactName": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 120
+            "type": ["string", "null"],
+            "maxLength": 120,
+            "description": "Your name, only when your account has none: the business is told who asked, by your account's name."
           },
           "phone": {
-            "type": "string",
-            "minLength": 8,
-            "maxLength": 20
+            "type": ["string", "null"],
+            "maxLength": 20,
+            "description": "A phone number for Salon Staff to reach you on, only when your account has none."
+          },
+          "email": {
+            "type": ["string", "null"],
+            "maxLength": 254,
+            "description": "With `method: email`: the listing's business email, typed in full. It's only ever shown masked, so knowing it is part of the proof (D-36). A wrong one counts towards the day's claims."
           },
           "method": {
             "type": "string",
@@ -3808,8 +3813,7 @@
             "default": "email",
             "description": "`email`: a code (and a link) to the listing's own business email, when it has one. `phone`: a code by SMS to the listing's own mobile, when its number is one. `call`: a phone call to the listing's own landline or mobile that reads out a code, between 8am and 8pm the salon's time. `review`: staff check it. See GET /v1/salons/{id}/claim-options."
           }
-        },
-        "required": ["contactName", "phone"]
+        }
       },
       "ClaimConfirmed": {
         "type": "object",

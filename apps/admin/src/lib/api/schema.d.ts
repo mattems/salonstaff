@@ -4875,7 +4875,7 @@ export interface components {
        * @enum {string|null}
        */
       via: "email" | "phone" | "call" | null;
-      /** @description Where the code went, masked (`he•••@salon.com`, `04•• ••• 678`), while `pending_email`. */
+      /** @description Where the code went, masked (`h•••@s•••.com`, `04•• ••• 678`), while `pending_email`. */
       sentTo: string | null;
       /**
        * Format: date-time
@@ -4898,8 +4898,12 @@ export interface components {
     StartClaim: {
       /** @description The business's ABN. Optional when a code proves the claim; needed for `method: review`. When given it must match the listing's, or be active on the ABR. */
       abn?: string;
-      contactName: string;
-      phone: string;
+      /** @description Your name, only when your account has none: the business is told who asked, by your account's name. */
+      contactName?: string | null;
+      /** @description A phone number for Salon Staff to reach you on, only when your account has none. */
+      phone?: string | null;
+      /** @description With `method: email`: the listing's business email, typed in full. It's only ever shown masked, so knowing it is part of the proof (D-36). A wrong one counts towards the day's claims. */
+      email?: string | null;
       /**
        * @description `email`: a code (and a link) to the listing's own business email, when it has one. `phone`: a code by SMS to the listing's own mobile, when its number is one. `call`: a phone call to the listing's own landline or mobile that reads out a code, between 8am and 8pm the salon's time. `review`: staff check it. See GET /v1/salons/{id}/claim-options.
        * @default email

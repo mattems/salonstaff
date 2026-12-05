@@ -31,6 +31,7 @@ import {
   roughCoordinate,
   salonAbnStatus,
   salonAccessTo,
+  sameEmail,
   shareLinkWorks,
   spokenCode,
   verificationLevel,
@@ -142,9 +143,21 @@ it("ABN checksum", () => {
 });
 
 it("claims", () => {
-  expect(maskEmail("hello@salon.com")).toBe("he•••@salon.com");
+  // One letter of the name and of the domain, three dots each, the ending kept (D-36).
+  expect(maskEmail("hello@salon.com")).toBe("h•••@s•••.com");
+  expect(maskEmail("esther@toniandguy.com.au")).toBe("e•••@t•••.com.au");
+  expect(maskEmail("kmwbeauty01@gmail.com")).toBe("k•••@g•••.com");
+  expect(maskEmail("a@hair.co.nz")).toBe("a•••@h•••.co.nz");
+  expect(maskEmail("bookings@mail.salon.com.au")).toBe("b•••@m•••.com.au");
+  expect(maskEmail("Info@Salon.Studio")).toBe("I•••@s•••.studio");
+  expect(maskEmail("x@localhost")).toBe("x•••@l•••");
   expect(maskPhone("+61412345678")).toBe("04•• ••• 678");
   expect(maskPhone("0412 345 678")).toBe("04•• ••• 678");
+  // The email a claimant types must be the listing's own (D-36).
+  expect(sameEmail(" Hello@Salon.com ", "hello@salon.com")).toBe(true);
+  expect(sameEmail("hello@salon.com.au", "hello@salon.com")).toBe(false);
+  expect(sameEmail("", "hello@salon.com")).toBe(false);
+  expect(sameEmail(undefined, "hello@salon.com")).toBe(false);
   expect(claimMethods({ email: "a@b.co", phone: null })).toEqual(["email", "review"]);
   expect(claimMethods({ email: null, phone: null })).toEqual(["review"]);
   // A mobile takes an SMS; a landline doesn't.

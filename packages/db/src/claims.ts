@@ -14,11 +14,12 @@ import {
   normaliseAuMobile,
   randomDigits,
   randomToken,
+  sameEmail,
   sha256Hex,
   uuidv7,
   withinCallingHours,
 } from "@salonstaff/shared";
-import { and, count, desc, eq, gt, inArray, lt, ne, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gt, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { type Actor, type Executor, recordAudit } from "./audit";
 import type { Db } from "./index";
 import { type AbnCheck, type Contact, makeEmployer } from "./salon";
@@ -41,6 +42,8 @@ export const CLAIM_RESEND_MINUTES = 5;
 const OPEN: ClaimStatus[] = ["pending_email", "pending_review"];
 /** The note on a claim its claimant replaced by starting again. */
 const STARTED_AGAIN = "Started again";
+/** The note on a claim refused because the email typed wasn't the listing's (D-36). */
+const WRONG_EMAIL = "Wrong email";
 /** The six-digit code sent with a claim's proof is stored only as this hash. */
 const codeHashOf = (claimId: string, code: string) => sha256Hex(`claim:${claimId}:${code}`);
 
@@ -132,7 +135,14 @@ export function claims(db: Db) {
       const [row] = await db
         .select()
         .from(salonClaims)
-        .where(and(eq(salonClaims.salonId, salonId), eq(salonClaims.userId, userId)))
+        .where(
+          and(
+            eq(salonClaims.salonId, salonId),
+            eq(salonClaims.userId, userId),
+            // A wrong email was only ever an error on the form.
+            or(isNull(salonClaims.decisionNote), ne(salonClaims.decisionNote, WRONG_EMAIL)),
+          ),
+        )
         .orderBy(desc(salonClaims.createdAt))
         .limit(1);
       return row ?? null;
@@ -157,6 +167,11 @@ export function claims(db: Db) {
         contactName: string;
         phone: string;
         method: "email" | "phone" | "call" | "review";
+        /**
+         * With `method: "email"`, the business email the claimant typed: it must be the listing's
+         * own, which they only ever see masked (D-36). A wrong one counts towards the day's claims.
+         */
+        email?: string | null | undefined;
         /** The register's answer for `abn`; null without one. */
         abr: AbnCheck | null;
         /**
@@ -182,7 +197,7 @@ export function claims(db: Db) {
           errors: [{ path: "abn", message: "Not a valid ABN" }],
         });
       }
-      return db.transaction(async (tx) => {
+      const started = await db.transaction(async (tx) => {
         const [salon] = await tx
           .select()
           .from(salons)
@@ -264,6 +279,41 @@ export function claims(db: Db) {
             detail: `You can start up to ${CONTACT_LIMITS.claimsPerDay} claims a day`,
             hint: "Try again tomorrow. Running more salons than that? Contact support@salonstaff.com.au.",
           });
+        }
+        // A code by email needs the claimant to know the listing's email (D-36). A wrong guess is
+        // kept, as a declined claim, so it counts towards the day's claims.
+        if (input.method === "email" && salon.email) {
+          if (!input.email?.trim()) {
+            throw new ApiError("validation_failed", {
+              detail: "Enter the business's email",
+              hint: "Type the email on the listing in full: we send the code there.",
+              errors: [{ path: "email", message: "Enter the business's email" }],
+            });
+          }
+          if (!sameEmail(input.email, salon.email)) {
+            const [guess] = await tx
+              .insert(salonClaims)
+              .values({
+                id: uuidv7(),
+                salonId: salon.id,
+                userId: input.userId,
+                abn,
+                contactName: input.contactName,
+                phone: input.phone,
+                status: "rejected",
+                decidedBy: "system",
+                decisionNote: WRONG_EMAIL,
+                decidedAt: new Date(),
+              })
+              .returning({ id: salonClaims.id });
+            await recordAudit(tx, actor, {
+              action: "claim.wrong_email",
+              targetType: "claim",
+              targetId: guess?.id,
+              after: { salonId: salon.id },
+            });
+            return null;
+          }
         }
         const sendTo: { via: ClaimProof; address: string } | null =
           input.method === "email" && salon.email
@@ -359,6 +409,14 @@ export function claims(db: Db) {
         });
         return { claim, salon, token, code, sendTo };
       });
+      if (!started) {
+        throw new ApiError("validation_failed", {
+          detail: "That isn't the email on the listing",
+          hint: "Check the address the business uses, or prove it's yours another way.",
+          errors: [{ path: "email", message: "That isn't the email on the listing" }],
+        });
+      }
+      return started;
     },
 
     /**
