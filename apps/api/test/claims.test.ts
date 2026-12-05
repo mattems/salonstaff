@@ -22,11 +22,12 @@ async function listing(options: { email?: string; abn?: string | null } = {}) {
   );
 }
 
-const claimBody = (abn: string, method: "email" | "review" = "email") => ({
+const claimBody = (abn: string, method: "email" | "review" = "email", email?: string) => ({
   abn,
   contactName: "Clare Claimant",
   phone: "0412000111",
   method,
+  ...(email ? { email } : {}),
 });
 
 interface Claim {
@@ -46,18 +47,40 @@ describe("claiming a directory listing", () => {
     const wrongAbn = await claimant.api<{ code: string }>(
       "POST",
       `/v1/salons/${salonId}/claims`,
-      claimBody(randomAbn()),
+      claimBody(randomAbn(), "email", email),
     );
     expect(wrongAbn.status).toBe(409);
 
-    const started = await claimant.api<Claim>(
+    // The listing's email is only shown masked: the claimant types it in full (D-36).
+    const noEmail = await claimant.api<{ errors: { path: string }[] }>(
       "POST",
       `/v1/salons/${salonId}/claims`,
       claimBody(salon.abn as string),
     );
+    expect(noEmail.status).toBe(400);
+    expect(noEmail.body.errors).toEqual([expect.objectContaining({ path: "email" })]);
+    const wrongEmail = await claimant.api<{ errors: { path: string }[] }>(
+      "POST",
+      `/v1/salons/${salonId}/claims`,
+      claimBody(salon.abn as string, "email", `other-${email}`),
+    );
+    expect(wrongEmail.status).toBe(400);
+    expect(wrongEmail.body.errors).toEqual([expect.objectContaining({ path: "email" })]);
+    expect(app.sent.some((m) => m.to === email || m.to === `other-${email}`)).toBe(false);
+    // A wrong guess counts towards the day's claims, but isn't a claim to show.
+    expect(
+      await query(sql`select status, decision_note from salon_claims where salon_id = ${salon.id}`),
+    ).toEqual([{ status: "rejected", decision_note: "Wrong email" }]);
+    expect((await claimant.api("GET", `/v1/salons/${salonId}/claims/mine`)).status).toBe(404);
+
+    const started = await claimant.api<Claim>(
+      "POST",
+      `/v1/salons/${salonId}/claims`,
+      claimBody(salon.abn as string, "email", ` ${email.toUpperCase()} `),
+    );
     expect(started.status).toBe(201);
     expect(started.body.status).toBe("pending_email");
-    expect(started.body.sentTo).toMatch(/^he•+@listed\.test$/);
+    expect(started.body.sentTo).toBe("h•••@l•••.test");
     const message = app.sent.find((m) => m.to === email);
     expect(message?.subject).toContain("is the code to manage");
     const token = new URL(message?.text.match(/https?:\/\/\S+/)?.[0] as string).searchParams.get(
@@ -65,7 +88,7 @@ describe("claiming a directory listing", () => {
     ) as string;
     // Only the hash is stored.
     const stored = await query<{ token_hash: string }>(
-      sql`select token_hash from salon_claims where salon_id = ${salon.id}`,
+      sql`select token_hash from salon_claims where id = ${decodeId("claim", started.body.id)}`,
     );
     expect(stored[0]?.token_hash).not.toContain(token);
 
@@ -91,12 +114,22 @@ describe("claiming a directory listing", () => {
     expect((await claimant.api("POST", `/v1/claims/verify/${token}`)).status).toBe(400);
     // Its owner has nothing more to claim; someone else still can (D-11). It can post jobs.
     expect(
-      (await claimant.api("POST", `/v1/salons/${salonId}/claims`, claimBody(salon.abn as string)))
-        .status,
+      (
+        await claimant.api(
+          "POST",
+          `/v1/salons/${salonId}/claims`,
+          claimBody(salon.abn as string, "email", email),
+        )
+      ).status,
     ).toBe(409);
     expect(
-      (await stranger.api("POST", `/v1/salons/${salonId}/claims`, claimBody(salon.abn as string)))
-        .status,
+      (
+        await stranger.api(
+          "POST",
+          `/v1/salons/${salonId}/claims`,
+          claimBody(salon.abn as string, "email", email),
+        )
+      ).status,
     ).toBe(201);
     await postJob(asSalon(claimant, salonId), {
       suburb: salon.suburb,
@@ -109,6 +142,42 @@ describe("claiming a directory listing", () => {
     );
     expect(page.body.claimable).toBe(false);
     expect(page.body.jobs).toHaveLength(1);
+  });
+
+  it("tells the business who asked by the account's own name and phone (D-36)", async () => {
+    const app = createTestApp();
+    const email = `named-${uid()}@listed.test`;
+    const salon = await listing({ email });
+    const salonId = encodeId("salon", salon.id);
+
+    // No name or phone on the account: they're needed in the claim.
+    const nameless = await app.person("Nameless");
+    const missing = await nameless.api<{ errors: { path: string }[] }>(
+      "POST",
+      `/v1/salons/${salonId}/claims`,
+      { abn: salon.abn, method: "email", email },
+    );
+    expect(missing.status).toBe(400);
+    expect(missing.body.errors.map((e) => e.path)).toEqual(["contactName", "phone"]);
+
+    // With them on the account, what's typed doesn't count.
+    const named = await app.person("Named");
+    await query(
+      sql`update users set name = 'Nina Named', phone_number = '+61412000222' where email = ${named.email}`,
+    );
+    const started = await named.api<Claim>("POST", `/v1/salons/${salonId}/claims`, {
+      abn: salon.abn,
+      method: "email",
+      email,
+      contactName: "Someone Else",
+    });
+    expect(started.status).toBe(201);
+    expect(app.sent.find((m) => m.to === email)?.text).toContain("Nina Named asked to manage");
+    expect(
+      await query(
+        sql`select contact_name, phone from salon_claims where id = ${decodeId("claim", started.body.id)}`,
+      ),
+    ).toEqual([{ contact_name: "Nina Named", phone: "+61412000222" }]);
   });
 
   it("by staff review, which the admin portal approves or rejects", async () => {
@@ -158,12 +227,13 @@ describe("claiming a directory listing", () => {
     );
     expect(audit).toEqual([{ actor_type: "staff", actor_id: staffId }]);
 
-    const other = await listing({ email: `x-${uid()}@listed.test` });
+    const otherEmail = `x-${uid()}@listed.test`;
+    const other = await listing({ email: otherEmail });
     const third = await app.person("Third");
     const c = await third.api<Claim>(
       "POST",
       `/v1/salons/${encodeId("salon", other.id)}/claims`,
-      claimBody(other.abn as string),
+      claimBody(other.abn as string, "email", otherEmail),
     );
     expect(c.body.status).toBe("pending_email");
     // Can't reach the inbox: switch to review. The link stops working.

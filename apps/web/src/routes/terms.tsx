@@ -143,7 +143,7 @@ function Terms() {
           </ul>
         </Section>
 
-        <Section title="If you're hiring for a salon">
+        <Section id="hiring" title="If you're hiring for a salon">
           <ul className="list-disc space-y-2 pl-5">
             <li>
               Claim or add a salon only if you run it or are allowed to act for it, and keep its

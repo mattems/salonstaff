@@ -402,10 +402,36 @@ export function salonAbnStatus(input: {
 
 // ---------- Claims ----------
 
-/** "hello@salon.com" → "he•••@salon.com", for showing where a claim link went. */
+/** Second-level labels under a country code, kept whole in a masked email: `.com.au`, `.co.nz`. */
+const SECOND_LEVEL = new Set(["com", "net", "org", "edu", "gov", "asn", "id", "co"]);
+
+/**
+ * "esther@toniandguy.com.au" → "e•••@t•••.com.au", for showing where a claim code goes (D-36).
+ * Only the first letter of the name and of the domain, and always three dots, so it hints to the
+ * owner without giving away the address or its length; the domain is often the salon's website.
+ */
 export function maskEmail(email: string): string {
-  const [user = "", domain = ""] = email.split("@");
-  return `${user.slice(0, 2)}${"•".repeat(Math.max(user.length - 2, 3))}@${domain}`;
+  const at = email.lastIndexOf("@");
+  const user = email.slice(0, at);
+  const labels = email
+    .slice(at + 1)
+    .toLowerCase()
+    .split(".");
+  const keep =
+    labels.length > 2 && labels.at(-1)?.length === 2 && SECOND_LEVEL.has(labels.at(-2) ?? "")
+      ? 2
+      : Math.min(1, labels.length - 1);
+  const name = labels.slice(0, labels.length - keep).join(".");
+  const suffix = keep > 0 ? `.${labels.slice(-keep).join(".")}` : "";
+  return `${user.slice(0, 1)}•••@${name.slice(0, 1)}•••${suffix}`;
+}
+
+/**
+ * Whether the email a claimant typed is the listing's own (D-36): the listing's address is only
+ * ever shown masked, so typing it in full shows they know it. Case and spaces around it don't count.
+ */
+export function sameEmail(typed: string | null | undefined, listing: string): boolean {
+  return (typed ?? "").trim().toLowerCase() === listing.trim().toLowerCase();
 }
 
 /** "+61412345678" → "04•• ••• 678", for showing where a claim code went. */

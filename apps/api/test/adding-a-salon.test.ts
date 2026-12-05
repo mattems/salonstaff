@@ -114,7 +114,7 @@ describe("claiming with a code", () => {
     expect(options.body.methods).toEqual([
       {
         method: "email",
-        sentTo: expect.stringMatching(/^he•+@listed\.test$/),
+        sentTo: "h•••@l•••.test",
         unavailable: null,
       },
       { method: "phone", sentTo: `04•• ••• ${mobile.slice(-3)}`, unavailable: null },
@@ -197,7 +197,7 @@ describe("claiming with a code", () => {
     const started = await claimant.api<Claim>(
       "POST",
       `/v1/salons/${encodeId("salon", salon.id)}/claims`,
-      claimBody(salon.abn as string, "email"),
+      { ...claimBody(salon.abn as string, "email"), email },
     );
     expect(started.body).toMatchObject({ status: "pending_email", via: "email" });
     const message = app.sent.find((m) => m.to === email);
