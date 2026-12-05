@@ -287,6 +287,8 @@ export const jobDetailJson = (env: Env, row: JobWithSalon) => ({
   description: row.job.description,
   requirements: row.job.requirements,
   requireQualification: row.job.requireQualification,
+  // A hidden minimum is left out, as hidden pay is (D-35).
+  minYearsExperience: row.job.hideMinYearsExperience ? null : row.job.minYearsExperience,
   showSalonLink: row.job.showSalonLink,
 });
 
@@ -299,6 +301,8 @@ export const salonJobJson = (env: Env, salon: Salon, job: SalonJob) => ({
   ...jobDetailJson(env, { job, salon }),
   ...payJson(job),
   hidePay: job.hidePay,
+  minYearsExperience: job.minYearsExperience,
+  hideMinYearsExperience: job.hideMinYearsExperience,
   showOtherJobs: job.showOtherJobs,
   status: effectiveStatus(job),
   paidVia: job.paidVia,

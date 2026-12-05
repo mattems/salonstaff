@@ -1,4 +1,4 @@
-import { PRICING } from "@salonstaff/shared";
+import { formatYearsWanted, PRICING } from "@salonstaff/shared";
 import { Badge } from "@salonstaff/ui/components/badge";
 import { Button } from "@salonstaff/ui/components/button";
 import { createFileRoute, Link, notFound, useRouter } from "@tanstack/react-router";
@@ -55,6 +55,8 @@ function JobPage() {
             )}
             {roleLabel(job.role)} · {employmentLabel(job.employmentType)} · {job.suburb} {job.state}
             {job.pay && ` · ${job.pay}${job.hidePay ? " (hidden from job seekers)" : ""}`}
+            {job.minYearsExperience &&
+              ` · ${formatYearsWanted(job.minYearsExperience)}${job.hideMinYearsExperience ? " (hidden from job seekers)" : ""}`}
           </>
         }
         actions={<JobActions job={job} />}

@@ -1763,12 +1763,23 @@
               "requireQualification": {
                 "type": "boolean"
               },
+              "minYearsExperience": {
+                "type": ["integer", "null"],
+                "example": 2,
+                "description": "The least experience the salon wants, in years. Null when it asks for none, or hides it (D-35)."
+              },
               "showSalonLink": {
                 "type": "boolean",
                 "description": "Link the salon's name to its page (`salon.path`). The salon chooses, per job (D-34)."
               }
             },
-            "required": ["description", "requirements", "requireQualification", "showSalonLink"]
+            "required": [
+              "description",
+              "requirements",
+              "requireQualification",
+              "minYearsExperience",
+              "showSalonLink"
+            ]
           }
         ]
       },
@@ -2069,6 +2080,10 @@
                 "type": "boolean",
                 "description": "Job seekers don't see the pay (D-33). The salon still does: `pay`, `payMin` and `payMax` are always filled in here."
               },
+              "hideMinYearsExperience": {
+                "type": "boolean",
+                "description": "Job seekers don't see the minimum experience (D-35). The salon still does: `minYearsExperience` is always filled in here."
+              },
               "status": {
                 "type": "string",
                 "enum": ["draft", "published", "expired", "closed"],
@@ -2104,6 +2119,7 @@
             "required": [
               "showOtherJobs",
               "hidePay",
+              "hideMinYearsExperience",
               "status",
               "paidVia",
               "applicants",
@@ -2173,6 +2189,15 @@
                 "default": "hour"
               },
               "hidePay": {
+                "type": "boolean",
+                "default": false
+              },
+              "minYearsExperience": {
+                "type": ["integer", "null"],
+                "minimum": 1,
+                "maximum": 40
+              },
+              "hideMinYearsExperience": {
                 "type": "boolean",
                 "default": false
               },
@@ -2298,6 +2323,14 @@
           "hidePay": {
             "type": "boolean"
           },
+          "minYearsExperience": {
+            "type": ["integer", "null"],
+            "minimum": 1,
+            "maximum": 40
+          },
+          "hideMinYearsExperience": {
+            "type": "boolean"
+          },
           "showSalonLink": {
             "type": "boolean"
           },
@@ -2323,7 +2356,7 @@
             "maxLength": 8000
           },
           "requirements": {
-            "type": "string",
+            "type": ["string", "null"],
             "maxLength": 3000
           },
           "requireQualification": {

@@ -704,6 +704,10 @@ export const jobs = pgTable(
     payPeriod: text("pay_period").$type<PayPeriod>().notNull().default("hour"),
     /** The salon keeps the pay to itself: job seekers, the ad and its JSON-LD don't see it (D-33). */
     hidePay: boolean("hide_pay").notNull().default(false),
+    /** The least experience wanted, in years; null: none asked for (D-35). */
+    minYearsExperience: integer("min_years_experience"),
+    /** The salon keeps the minimum to itself, as with hidden pay (D-35). */
+    hideMinYearsExperience: boolean("hide_min_years_experience").notNull().default(false),
     /** The ad links to the salon's page (D-34). */
     showSalonLink: boolean("show_salon_link").notNull().default(true),
     /** The ad lists the salon's other live jobs (D-34). */

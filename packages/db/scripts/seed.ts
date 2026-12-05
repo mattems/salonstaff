@@ -62,6 +62,9 @@ interface SeedJob {
   featured?: boolean;
   requireQualification?: boolean;
   hidePay?: boolean;
+  /** Years of experience wanted (D-35); `hideMinYears` keeps it from job seekers. */
+  minYears?: number;
+  hideMinYears?: boolean;
 }
 
 interface SeedSalon {
@@ -86,6 +89,7 @@ const SALONS: SeedSalon[] = [
     jobs: [
       {
         title: "Senior Colourist (blonding specialist)",
+        minYears: 3,
         role: "colourist",
         type: "full_time",
         pay: [38, 45, "hour"],
@@ -116,6 +120,8 @@ const SALONS: SeedSalon[] = [
     jobs: [
       {
         title: "Experienced Barber",
+        minYears: 2,
+        hideMinYears: true,
         role: "barber",
         type: "full_time",
         pay: [32, 40, "hour"],
@@ -336,6 +342,8 @@ async function seedSalons(db: Db): Promise<number> {
           requirements: job.requirements,
           requireQualification: job.requireQualification ?? false,
           hidePay: job.hidePay ?? false,
+          minYearsExperience: job.minYears,
+          hideMinYearsExperience: job.hideMinYears ?? false,
         }),
         actor,
       );

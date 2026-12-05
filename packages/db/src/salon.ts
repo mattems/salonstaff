@@ -188,6 +188,8 @@ const jobValues = (input: JobInput) => ({
   payMax: input.payMax ?? null,
   payPeriod: input.payPeriod,
   hidePay: input.hidePay,
+  minYearsExperience: input.minYearsExperience ?? null,
+  hideMinYearsExperience: input.hideMinYearsExperience,
   showSalonLink: input.showSalonLink,
   showOtherJobs: input.showOtherJobs,
   suburb: input.suburb,

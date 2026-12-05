@@ -49,6 +49,14 @@ export function jobPosting(job: Schemas["JobDetail"]) {
     datePosted: job.publishedAt ?? undefined,
     validThrough: job.expiresAt ?? undefined,
     employmentType: EMPLOYMENT[job.employmentType],
+    ...(job.minYearsExperience
+      ? {
+          experienceRequirements: {
+            "@type": "OccupationalExperienceRequirements",
+            monthsOfExperience: job.minYearsExperience * 12,
+          },
+        }
+      : {}),
     occupationalCategory: JOB_ROLES.find((role) => role.value === job.role)?.label,
     directApply: true,
     url: absolute(job.path),

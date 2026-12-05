@@ -293,6 +293,12 @@ export function formatPay(
   return `${fmt(min ?? max ?? 0)} ${per}`;
 }
 
+/** A job's minimum experience as the ad words it (D-35): "1+ year's experience", "3+ years' experience". */
+export function formatYearsWanted(years: number | null | undefined): string | null {
+  if (!years) return null;
+  return years === 1 ? "1+ year's experience" : `${years}+ years' experience`;
+}
+
 /** Specialty tags job seekers pick from (they can also add their own). */
 export const SPECIALTIES = [
   {

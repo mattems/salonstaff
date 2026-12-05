@@ -529,6 +529,7 @@ employerRoutes.openapi(
         ...input,
         payMin: input.payMin ?? null,
         payMax: input.payMax ?? null,
+        minYearsExperience: input.minYearsExperience ?? null,
         requirements: input.requirements ?? null,
         id: NIL_UUID,
         salonId: salon.id,
@@ -569,16 +570,25 @@ employerRoutes.openapi(
   },
 );
 
+/** A job's fields that can be emptied: null in a PATCH clears them (left out keeps them). */
+const CLEARABLE = new Set(["payMin", "payMax", "minYearsExperience", "requirements"]);
+
 /**
  * Every field of a job, each optional: what a PATCH may send. Defaults are dropped first: zod
  * would otherwise fill them in, and a PATCH of only the pay would reset `hidePay` and the rest.
+ * The optional ones also take null, which clears them: without it a blank pay, minimum or
+ * requirements read as "not sent", and the old value stayed.
  */
 const JobChanges = z
   .object({
     ...Object.fromEntries(
       Object.entries(jobInputSchema.shape).map(([key, field]) => [
         key,
-        field instanceof z.ZodDefault ? field.unwrap() : field,
+        field instanceof z.ZodDefault
+          ? field.unwrap()
+          : CLEARABLE.has(key)
+            ? (field as z.ZodTypeAny).nullable()
+            : field,
       ]),
     ),
     notifyUserIds: notifyField,
@@ -594,6 +604,8 @@ const asInput = (job: Job): JobInput => ({
   payMax: job.payMax ?? undefined,
   payPeriod: job.payPeriod,
   hidePay: job.hidePay,
+  minYearsExperience: job.minYearsExperience ?? undefined,
+  hideMinYearsExperience: job.hideMinYearsExperience,
   showSalonLink: job.showSalonLink,
   showOtherJobs: job.showOtherJobs,
   suburb: job.suburb,
@@ -626,8 +638,11 @@ employerRoutes.openapi(
     const current = await scope.job(jobId);
     const { notifyUserIds: notifyParam, ...body } = c.req.valid("json");
     const notifyUserIds = await notifyFrom(team, notifyParam);
+    // Left out keeps a field; null clears it (an empty value replaces the current one).
     const changes = Object.fromEntries(
-      Object.entries(body).filter(([, value]) => value !== undefined),
+      Object.entries(body)
+        .filter(([, value]) => value !== undefined)
+        .map(([key, value]) => [key, value ?? undefined]),
     );
     const merged = jobInputSchema.safeParse({ ...asInput(current), ...changes });
     if (!merged.success) {
@@ -646,6 +661,7 @@ employerRoutes.openapi(
           ...merged.data,
           payMin: merged.data.payMin ?? null,
           payMax: merged.data.payMax ?? null,
+          minYearsExperience: merged.data.minYearsExperience ?? null,
           requirements: merged.data.requirements ?? null,
           ...(notifyUserIds === undefined ? {} : { notifyUserIds }),
         }),

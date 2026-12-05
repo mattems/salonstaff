@@ -396,6 +396,16 @@ export const jobInputSchema = z
     payPeriod: z.enum(PAY_PERIOD_VALUES).default("hour"),
     /** Keep the pay from job seekers (D-33): the salon still sees it. */
     hidePay: z.boolean().default(false),
+    /** The least experience wanted, in whole years (D-35). Left out: none asked for. */
+    minYearsExperience: optionalNumber(
+      z.coerce
+        .number()
+        .int("Whole years")
+        .min(1, "At least 1 year, or leave it blank")
+        .max(40, "At most 40 years"),
+    ),
+    /** Keep the minimum from job seekers (D-35): the salon still sees it. */
+    hideMinYearsExperience: z.boolean().default(false),
     /** The ad links to the salon's page, and lists its other live jobs (D-34). */
     showSalonLink: z.boolean().default(true),
     showOtherJobs: z.boolean().default(true),

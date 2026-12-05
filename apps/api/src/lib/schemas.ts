@@ -377,6 +377,11 @@ export const JobDetailSchema = JobSummarySchema.extend({
   description: z.string(),
   requirements: z.string().nullable(),
   requireQualification: z.boolean(),
+  minYearsExperience: z.number().int().nullable().openapi({
+    example: 2,
+    description:
+      "The least experience the salon wants, in years. Null when it asks for none, or hides it (D-35).",
+  }),
   showSalonLink: z.boolean().openapi({
     description:
       "Link the salon's name to its page (`salon.path`). The salon chooses, per job (D-34).",
@@ -617,6 +622,10 @@ export const SalonJobSchema = JobDetailSchema.extend({
   hidePay: z.boolean().openapi({
     description:
       "Job seekers don't see the pay (D-33). The salon still does: `pay`, `payMin` and `payMax` are always filled in here.",
+  }),
+  hideMinYearsExperience: z.boolean().openapi({
+    description:
+      "Job seekers don't see the minimum experience (D-35). The salon still does: `minYearsExperience` is always filled in here.",
   }),
   status: z
     .enum(["draft", "published", "expired", "closed"])
