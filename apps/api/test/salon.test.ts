@@ -361,6 +361,55 @@ describe("posting and publishing", () => {
     };
     expect(again.job.pay).toBe("$38–$45 per hour");
   });
+
+  it("asks for a minimum of experience, which the salon can hide (D-35)", async () => {
+    const app = createTestApp();
+    const { owner } = await salonOwner(app);
+    type Seen = { job: Record<string, unknown> };
+    const adOf = async (path: string) =>
+      (await (await app.call(`/v1/jobs/by-path?path=${path}`)).json()) as Seen;
+    type Own = SalonJob & { minYearsExperience: number | null; hideMinYearsExperience: boolean };
+
+    const job = await postJob(owner, { minYearsExperience: 3 });
+    expect(job).toMatchObject({ minYearsExperience: 3, hideMinYearsExperience: false });
+    expect((await adOf(job.path)).job.minYearsExperience).toBe(3);
+
+    // Hidden: the salon still sees it; the ad looks the same as asking for none.
+    const hidden = await owner.api<Own>("PATCH", owner.at(`/jobs/${job.id}`), {
+      hideMinYearsExperience: true,
+    });
+    expect(hidden.body).toMatchObject({ minYearsExperience: 3, hideMinYearsExperience: true });
+    const seen = await adOf(job.path);
+    expect(seen.job.minYearsExperience).toBeNull();
+    expect(seen.job).not.toHaveProperty("hideMinYearsExperience");
+
+    // Whole years from 1 to 40.
+    for (const bad of [0, 2.5, 41]) {
+      const refused = await owner.api("PATCH", owner.at(`/jobs/${job.id}`), {
+        minYearsExperience: bad,
+      });
+      expect(refused.status).toBe(400);
+    }
+
+    // Null clears it; left out keeps it.
+    const cleared = await owner.api<Own>("PATCH", owner.at(`/jobs/${job.id}`), {
+      minYearsExperience: null,
+    });
+    expect(cleared.body).toMatchObject({ minYearsExperience: null, hideMinYearsExperience: true });
+  });
+
+  it("clears the pay and requirements when a PATCH sends null", async () => {
+    const app = createTestApp();
+    const { owner } = await salonOwner(app);
+    const job = await postJob(owner, { requirements: "Two years in a busy salon" });
+    const cleared = await owner.api<SalonJob & { requirements: string | null }>(
+      "PATCH",
+      owner.at(`/jobs/${job.id}`),
+      { payMin: null, payMax: null, requirements: null },
+    );
+    expect(cleared.status).toBe(200);
+    expect(cleared.body).toMatchObject({ pay: null, requirements: null });
+  });
 });
 
 describe("applicants", () => {

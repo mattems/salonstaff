@@ -212,6 +212,7 @@ export const readJobForm = (form: FormData): z.output<typeof jobInputSchema> =>
     ...formText(form),
     requireQualification: form.get("requireQualification") === "on",
     hidePay: form.get("hidePay") === "on",
+    hideMinYearsExperience: form.get("hideMinYearsExperience") === "on",
     showSalonLink: form.get("showSalonLink") === "on",
     showOtherJobs: form.get("showOtherJobs") === "on",
   });
@@ -329,6 +330,24 @@ export function JobFields({
         defaultValue={job?.requirements ?? ""}
         error={e.requirements}
       />
+      <div className="grid gap-2">
+        <TextField
+          label="Minimum years of experience (optional)"
+          name="minYearsExperience"
+          type="number"
+          min={1}
+          max={40}
+          step={1}
+          className="sm:max-w-xs"
+          defaultValue={job?.minYearsExperience ?? ""}
+          error={e.minYearsExperience}
+        />
+        <CheckboxField
+          label="Hide the minimum from job seekers (you'll still see it)"
+          name="hideMinYearsExperience"
+          defaultChecked={job?.hideMinYearsExperience ?? false}
+        />
+      </div>
       <CheckboxField
         label="Applicants need a verified qualification"
         name="requireQualification"

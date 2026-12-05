@@ -451,6 +451,12 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   The app shows the salon's cover across the top of a job and the Apply screen, and has a salon
   page (cover, links, about, jobs). Salons have a TikTok handle beside Instagram (details form,
   salon page, JSON-LD, admin). Migration 0024. 2 API tests.
+- Minimum experience (D-35): a job can ask for 1 to 40 years (website job form), shown on the ad,
+  the app's job screen and the JSON-LD. The salon can hide it (a checkbox on the form, a switch on
+  the job's page in the app); then only the salon's team sees it. Nothing is enforced. Migration
+  0025. The demo Senior Colourist asks for 3 years; the Experienced Barber hides its 2 (new
+  databases only). Fixed on the way: a job `PATCH` couldn't clear the pay or requirements (blank
+  read as "not sent"); `null` now clears them. 2 API tests, shared table tests.
 - App audit (2026-12-05): every screen checked on an iPhone simulator and a Pixel emulator, light
   and dark, both sides, and polished to one look. The salon side's lists (Jobs, Applicants, Messages,
   a job's applicants) are cards with row dividers like the job seeker's; job cards show the salon's

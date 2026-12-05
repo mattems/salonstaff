@@ -37,7 +37,16 @@ function EditJob() {
           <form
             className="space-y-4"
             onSubmit={action.submit(async (form) => {
-              const body = { ...readJobForm(form), notifyUserIds: readNotify(form) };
+              const input = readJobForm(form);
+              // A field left blank is sent as null, which clears it (left out would keep it).
+              const body = {
+                ...input,
+                payMin: input.payMin ?? null,
+                payMax: input.payMax ?? null,
+                minYearsExperience: input.minYearsExperience ?? null,
+                requirements: input.requirements ?? null,
+                notifyUserIds: readNotify(form),
+              };
               unwrap(
                 await api.PATCH("/v1/employer/salons/{salonId}/jobs/{id}", {
                   params: { path: { salonId, id: job.id } },

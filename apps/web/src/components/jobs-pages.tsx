@@ -7,6 +7,7 @@ import {
   AU_STATES,
   type AuState,
   type EmploymentType,
+  formatYearsWanted,
   JOB_ROLES,
   type JobRole,
   jobsLandingPath,
@@ -251,6 +252,9 @@ function JobAdView({ ad }: { ad: JobAd }) {
               <Badge variant="secondary">{employmentLabel(job.employmentType)}</Badge>
               <Badge variant="secondary">{roleLabel(job.role)}</Badge>
               {job.pay && <span>{job.pay}</span>}
+              {job.minYearsExperience && (
+                <Badge variant="outline">{formatYearsWanted(job.minYearsExperience)}</Badge>
+              )}
               {job.requireQualification && <Badge variant="outline">Qualification required</Badge>}
             </div>
             <p className="text-muted-foreground text-sm">

@@ -142,6 +142,13 @@ function JobDetailView({ ad, onSavedChange }: { ad: JobAd; onSavedChange: (saved
                       .join(' · ')
               }
             />
+            {job.minYearsExperience ? (
+              <Fact
+                icon="badge"
+                label="Experience"
+                value={`${job.minYearsExperience}+ ${job.minYearsExperience === 1 ? 'year' : 'years'}`}
+              />
+            ) : null}
             {job.requireQualification ? (
               <Fact icon="qualification" label="Qualification" value="Required" />
             ) : null}

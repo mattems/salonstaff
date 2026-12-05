@@ -1,4 +1,4 @@
-import { EMPLOYMENT_TYPES, JOB_ROLES, labelFor } from '@salonstaff/shared';
+import { EMPLOYMENT_TYPES, formatYearsWanted, JOB_ROLES, labelFor } from '@salonstaff/shared';
 import * as WebBrowser from 'expo-web-browser';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Fragment, useState } from 'react';
@@ -30,6 +30,7 @@ export default function SalonJobScreen() {
   const [busy, setBusy] = useState(false);
   /** The switch's value while it saves, so it moves at once. */
   const [hidingPay, setHidingPay] = useState<boolean | null>(null);
+  const [hidingYears, setHidingYears] = useState<boolean | null>(null);
   const { data, error, loading, refreshing, reload, refresh } = useRequest(
     async () => {
       const [job, applicants] = await Promise.all([
@@ -72,6 +73,18 @@ export default function SalonJobScreen() {
     }
   }
 
+  async function setHideYears(hideMinYearsExperience: boolean) {
+    setHidingYears(hideMinYearsExperience);
+    try {
+      await api.salon.updateJob(salonId, id, { hideMinYearsExperience });
+      await reload();
+    } catch (err) {
+      Alert.alert('Couldn’t change it', errorMessage(err));
+    } finally {
+      setHidingYears(null);
+    }
+  }
+
   function confirmClose() {
     Alert.alert('Close this job?', 'It stops taking applications. You can relist it later.', [
       { text: 'Cancel', style: 'cancel' },
@@ -95,6 +108,9 @@ export default function SalonJobScreen() {
         <Text variant="small" color="textSecondary">
           {labelFor(JOB_ROLES, job.role)} · {labelFor(EMPLOYMENT_TYPES, job.employmentType)}
           {job.pay ? ` · ${job.pay}${job.hidePay ? ' (hidden from job seekers)' : ''}` : ''}
+          {job.minYearsExperience
+            ? ` · ${formatYearsWanted(job.minYearsExperience)}${job.hideMinYearsExperience ? ' (hidden from job seekers)' : ''}`
+            : ''}
         </Text>
         {live && job.expiresAt ? (
           <Text variant="small" color="textMuted">
@@ -114,6 +130,22 @@ export default function SalonJobScreen() {
               disabled={hidingPay !== null}
               onValueChange={(value) => void setHidePay(value)}
               accessibilityLabel="Hide the pay from job seekers"
+            />
+          </View>
+        ) : null}
+        {job.minYearsExperience ? (
+          <View style={styles.toggle}>
+            <View style={styles.flex}>
+              <Text>Hide the minimum experience</Text>
+              <Text variant="small" color="textSecondary">
+                Job seekers won’t see that you asked for {formatYearsWanted(job.minYearsExperience)}.
+              </Text>
+            </View>
+            <Switch
+              value={hidingYears ?? job.hideMinYearsExperience}
+              disabled={hidingYears !== null}
+              onValueChange={(value) => void setHideYears(value)}
+              accessibilityLabel="Hide the minimum experience from job seekers"
             />
           </View>
         ) : null}

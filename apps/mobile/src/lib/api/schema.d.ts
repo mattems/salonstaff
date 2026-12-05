@@ -8822,6 +8822,11 @@ export interface components {
             description: string;
             requirements: string | null;
             requireQualification: boolean;
+            /**
+             * @description The least experience the salon wants, in years. Null when it asks for none, or hides it (D-35).
+             * @example 2
+             */
+            minYearsExperience: number | null;
             /** @description Link the salon's name to its page (`salon.path`). The salon chooses, per job (D-34). */
             showSalonLink: boolean;
         };
@@ -8935,6 +8940,8 @@ export interface components {
             showOtherJobs: boolean;
             /** @description Job seekers don't see the pay (D-33). The salon still does: `pay`, `payMin` and `payMax` are always filled in here. */
             hidePay: boolean;
+            /** @description Job seekers don't see the minimum experience (D-35). The salon still does: `minYearsExperience` is always filled in here. */
+            hideMinYearsExperience: boolean;
             /**
              * @description `expired`: published, but its 30 days are up.
              * @enum {string}
@@ -8971,6 +8978,9 @@ export interface components {
             payPeriod: "hour" | "week" | "year";
             /** @default false */
             hidePay: boolean;
+            minYearsExperience?: number | null;
+            /** @default false */
+            hideMinYearsExperience: boolean;
             /** @default true */
             showSalonLink: boolean;
             /** @default true */
@@ -9003,6 +9013,8 @@ export interface components {
             /** @enum {string} */
             payPeriod?: "hour" | "week" | "year";
             hidePay?: boolean;
+            minYearsExperience?: number | null;
+            hideMinYearsExperience?: boolean;
             showSalonLink?: boolean;
             showOtherJobs?: boolean;
             suburb?: string;
@@ -9010,7 +9022,7 @@ export interface components {
             state?: "NSW" | "VIC" | "QLD" | "WA" | "SA" | "TAS" | "ACT" | "NT";
             postcode?: string;
             description?: string;
-            requirements?: string;
+            requirements?: string | null;
             requireQualification?: boolean;
             /** @description Who on the team is emailed about new applications: their `userId`s from GET /v1/employer/salons/{salonId}/team. Null (the default) is everyone, including people who join later. */
             notifyUserIds?: string[] | null;
