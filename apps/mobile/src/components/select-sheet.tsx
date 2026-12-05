@@ -1,9 +1,10 @@
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BottomSheet } from '@expo/ui/community/bottom-sheet';
+import { useRef } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { Text } from '@/components/text';
-import { Radius, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 export type Option<V extends string = string> = { value: V; label: string };
@@ -19,7 +20,10 @@ type SelectSheetProps<V extends string> = {
   anyLabel?: string;
 };
 
-/** Bottom sheet with a single-choice list. */
+/**
+ * Single-choice list in the platform's own bottom sheet (SwiftUI on iOS, Material 3 on Android):
+ * it fits its content, swipes down or taps outside to close, and long lists scroll inside it.
+ */
 export function SelectSheet<V extends string>({
   visible,
   title,
@@ -30,7 +34,8 @@ export function SelectSheet<V extends string>({
   anyLabel,
 }: SelectSheetProps<V>) {
   const theme = useTheme();
-  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const sheet = useRef<BottomSheet>(null);
 
   const rows: { value: V | undefined; label: string }[] = [
     ...(anyLabel ? [{ value: undefined, label: anyLabel }] : []),
@@ -38,21 +43,18 @@ export function SelectSheet<V extends string>({
   ];
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
-      <View
-        style={[
-          styles.sheet,
-          { backgroundColor: theme.surface, paddingBottom: insets.bottom + Spacing.three },
-        ]}>
-        <View style={[styles.handle, { backgroundColor: theme.border }]} />
-        <View style={styles.header}>
-          <Text variant="heading">{title}</Text>
-          <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close">
-            <Icon name="close" size={20} color={theme.textSecondary} />
-          </Pressable>
-        </View>
-        <ScrollView>
+    <BottomSheet
+      ref={sheet}
+      index={visible ? 0 : -1}
+      enablePanDownToClose
+      onClose={onClose}
+      // iOS keeps the system sheet background (glass on iOS 26); Android takes the app's surface.
+      backgroundStyle={Platform.OS === 'android' ? { backgroundColor: theme.surface } : undefined}>
+      <View style={styles.content}>
+        <Text variant="heading" style={styles.title}>
+          {title}
+        </Text>
+        <ScrollView style={{ maxHeight: height * 0.65 }}>
           {rows.map((row) => {
             const selected = row.value === value;
             return (
@@ -60,7 +62,8 @@ export function SelectSheet<V extends string>({
                 key={row.value ?? '__any'}
                 onPress={() => {
                   onSelect(row.value);
-                  onClose();
+                  // Animates the sheet away, then calls onClose.
+                  sheet.current?.close();
                 }}
                 accessibilityRole="button"
                 accessibilityState={{ selected }}
@@ -77,26 +80,14 @@ export function SelectSheet<V extends string>({
           })}
         </ScrollView>
       </View>
-    </Modal>
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
-  sheet: {
-    maxHeight: '75%',
-    borderTopLeftRadius: Radius.xl,
-    borderTopRightRadius: Radius.xl,
-    paddingTop: Spacing.two,
-  },
-  handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginBottom: Spacing.two },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.five,
-    paddingVertical: Spacing.three,
-  },
+  // The native sheet draws its own grabber, and spacing, above this.
+  content: { paddingTop: Spacing.two, paddingBottom: Spacing.four },
+  title: { paddingHorizontal: Spacing.five, paddingBottom: Spacing.three },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
