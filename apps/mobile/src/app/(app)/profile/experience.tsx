@@ -76,6 +76,8 @@ function ExperienceCard({ full, onChange }: { full: MyProfile; onChange: (p: MyP
             {i > 0 ? <RowDivider /> : null}
             <SwipeRow
               label={`${item.title}, ${item.salonName}`}
+              hint="Edits the role"
+              onPress={() => router.push({ pathname: '/profile/add-role', params: { id: item.id } })}
               actions={[
                 {
                   label: 'Delete',
@@ -103,7 +105,7 @@ function ExperienceCard({ full, onChange }: { full: MyProfile; onChange: (p: MyP
       </Card>
       {items.length ? (
         <Text variant="caption" color="textMuted">
-          Swipe left to delete.
+          Tap a role to change it, or swipe left to delete it.
         </Text>
       ) : null}
     </View>
