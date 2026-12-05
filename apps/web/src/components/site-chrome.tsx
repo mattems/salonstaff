@@ -29,15 +29,19 @@ export function SiteHeader({ me }: { me: Me | null }) {
   return (
     <header className="border-b">
       <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4 sm:px-6">
-        <Link to="/" className="font-semibold">
+        <Link to="/" preload="intent" className="font-semibold">
           {BRAND.name}
         </Link>
         <nav className="flex items-center gap-1 text-sm">
           <Button asChild variant="ghost" size="sm">
-            <Link to="/jobs">Find jobs</Link>
+            <Link to="/jobs" preload="intent">
+              Find jobs
+            </Link>
           </Button>
           <Button asChild variant="ghost" size="sm">
-            <Link to="/salons">Salons</Link>
+            <Link to="/salons" preload="intent">
+              Salons
+            </Link>
           </Button>
           <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
             <Link to="/for-salons">For salons</Link>

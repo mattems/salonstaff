@@ -8,6 +8,9 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- Hover preloading is off except for browsing public jobs and salons (the header's Find jobs and
+  Salons, job and salon cards, landing-page links). Before, every `<Link>` re-fetched its page on each
+  hover (39 API calls for one sweep of the salon sidebar), and hovering an applicant marked it viewed.
 - Monorepo: Bun, Turbo, Biome, TypeScript 7; Docker Postgres + Mailpit; springboard (:4100); `bun run setup`/`dev`/`ci`/`deploy`.
 - `packages/shared`: constants, zod schemas, IDs, errors, staff roles, business rules and URL rules (with tests).
 - `packages/db`: schema + first migration; scopes `publicSite`, `seeker`, `salonsFor`/`salonScope`, `claims`, `checks`,

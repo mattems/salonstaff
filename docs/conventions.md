@@ -51,6 +51,9 @@ Short rules per area. `CLAUDE.md` has the ones that apply everywhere.
   go in its sidebar: across all salons under Hiring, or one salon's under its name.
 - Public pages are server-rendered with canonical tags, titles, descriptions and JSON-LD (D-07).
 - Links to public pages come from `packages/shared/src/urls.ts`.
+- Nothing preloads on hover by default (`router.tsx`): some page reads have effects (opening an
+  application marks it viewed) and the account and salon areas don't need to be instant. Links for
+  browsing public jobs and salons opt in: `<Link preload="intent">`, `<AppLink preload>`.
 
 ## Mobile app (`apps/mobile`)
 - It ships on iOS and Android: check a new screen on both (`npx expo run:android` on the emulator).

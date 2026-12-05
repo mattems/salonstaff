@@ -235,6 +235,7 @@ function LandingView({ landing }: { landing: SalonsLanding }) {
             {AU_STATES.map((state) => (
               <li key={state.value}>
                 <AppLink
+                  preload
                   href={salonsLandingPath({ state: state.value })}
                   className="hover:underline"
                 >
@@ -385,7 +386,7 @@ function SalonView({ page }: { page: SalonPage }) {
                   description="Look at other salons nearby, or check back soon."
                   action={
                     <Button asChild variant="outline" size="sm">
-                      <AppLink href={page.breadcrumbs.at(-2)?.path ?? "/salons"}>
+                      <AppLink preload href={page.breadcrumbs.at(-2)?.path ?? "/salons"}>
                         Salons in {salon.suburb}
                       </AppLink>
                     </Button>
