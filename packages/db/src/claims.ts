@@ -15,11 +15,25 @@ import {
   randomDigits,
   randomToken,
   sameEmail,
+  samePhone,
   sha256Hex,
   uuidv7,
   withinCallingHours,
 } from "@salonstaff/shared";
-import { and, count, desc, eq, gt, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
+import {
+  and,
+  count,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNull,
+  lt,
+  ne,
+  notInArray,
+  or,
+  sql,
+} from "drizzle-orm";
 import { type Actor, type Executor, recordAudit } from "./audit";
 import type { Db } from "./index";
 import { type AbnCheck, type Contact, makeEmployer } from "./salon";
@@ -42,8 +56,9 @@ export const CLAIM_RESEND_MINUTES = 5;
 const OPEN: ClaimStatus[] = ["pending_email", "pending_review"];
 /** The note on a claim its claimant replaced by starting again. */
 const STARTED_AGAIN = "Started again";
-/** The note on a claim refused because the email typed wasn't the listing's (D-36). */
+/** The notes on a claim refused because the email or number typed wasn't the listing's (D-36). */
 const WRONG_EMAIL = "Wrong email";
+const WRONG_NUMBER = "Wrong number";
 /** The six-digit code sent with a claim's proof is stored only as this hash. */
 const codeHashOf = (claimId: string, code: string) => sha256Hex(`claim:${claimId}:${code}`);
 
@@ -140,7 +155,10 @@ export function claims(db: Db) {
             eq(salonClaims.salonId, salonId),
             eq(salonClaims.userId, userId),
             // A wrong email was only ever an error on the form.
-            or(isNull(salonClaims.decisionNote), ne(salonClaims.decisionNote, WRONG_EMAIL)),
+            or(
+              isNull(salonClaims.decisionNote),
+              notInArray(salonClaims.decisionNote, [WRONG_EMAIL, WRONG_NUMBER]),
+            ),
           ),
         )
         .orderBy(desc(salonClaims.createdAt))
@@ -172,6 +190,8 @@ export function claims(db: Db) {
          * own, which they only ever see masked (D-36). A wrong one counts towards the day's claims.
          */
         email?: string | null | undefined;
+        /** With `method: "phone"` or `"call"`, the listing's number, typed in full, likewise. */
+        listingPhone?: string | null | undefined;
         /** The register's answer for `abn`; null without one. */
         abr: AbnCheck | null;
         /**
@@ -280,17 +300,38 @@ export function claims(db: Db) {
             hint: "Try again tomorrow. Running more salons than that? Contact support@salonstaff.com.au.",
           });
         }
-        // A code by email needs the claimant to know the listing's email (D-36). A wrong guess is
-        // kept, as a declined claim, so it counts towards the day's claims.
-        if (input.method === "email" && salon.email) {
-          if (!input.email?.trim()) {
+        // A code needs the claimant to know where it goes: the listing's email or number, typed in
+        // full (D-36). A wrong guess is kept, as a declined claim, so it counts towards the day's
+        // claims.
+        const known =
+          input.method === "email" && salon.email
+            ? {
+                path: "email",
+                typed: input.email,
+                right: sameEmail(input.email, salon.email),
+                note: WRONG_EMAIL,
+                enter: "Enter the business's email",
+                hint: "Type the email on the listing in full: we send the code there.",
+              }
+            : (input.method === "phone" || input.method === "call") && salon.phone
+              ? {
+                  path: "listingPhone",
+                  typed: input.listingPhone,
+                  right: samePhone(input.listingPhone, salon.phone),
+                  note: WRONG_NUMBER,
+                  enter: "Enter the salon's number",
+                  hint: "Type the number on the listing in full, with its area code: we send the code there.",
+                }
+              : null;
+        if (known) {
+          if (!known.typed?.trim()) {
             throw new ApiError("validation_failed", {
-              detail: "Enter the business's email",
-              hint: "Type the email on the listing in full: we send the code there.",
-              errors: [{ path: "email", message: "Enter the business's email" }],
+              detail: known.enter,
+              hint: known.hint,
+              errors: [{ path: known.path, message: known.enter }],
             });
           }
-          if (!sameEmail(input.email, salon.email)) {
+          if (!known.right) {
             const [guess] = await tx
               .insert(salonClaims)
               .values({
@@ -302,17 +343,17 @@ export function claims(db: Db) {
                 phone: input.phone,
                 status: "rejected",
                 decidedBy: "system",
-                decisionNote: WRONG_EMAIL,
+                decisionNote: known.note,
                 decidedAt: new Date(),
               })
               .returning({ id: salonClaims.id });
             await recordAudit(tx, actor, {
-              action: "claim.wrong_email",
+              action: known.path === "email" ? "claim.wrong_email" : "claim.wrong_number",
               targetType: "claim",
               targetId: guess?.id,
               after: { salonId: salon.id },
             });
-            return null;
+            return known.path === "email" ? ("email" as const) : ("listingPhone" as const);
           }
         }
         const sendTo: { via: ClaimProof; address: string } | null =
@@ -409,11 +450,18 @@ export function claims(db: Db) {
         });
         return { claim, salon, token, code, sendTo };
       });
-      if (!started) {
+      if (started === "email") {
         throw new ApiError("validation_failed", {
           detail: "That isn't the email on the listing",
           hint: "Check the address the business uses, or prove it's yours another way.",
           errors: [{ path: "email", message: "That isn't the email on the listing" }],
+        });
+      }
+      if (typeof started === "string") {
+        throw new ApiError("validation_failed", {
+          detail: "That isn't the number on the listing",
+          hint: "Check the salon's number, with its area code, or prove it's yours another way.",
+          errors: [{ path: "listingPhone", message: "That isn't the number on the listing" }],
         });
       }
       return started;

@@ -44,10 +44,11 @@ interface Claim {
   createdAt: string;
 }
 
-const claimBody = (method: "phone" | "call") => ({
+const claimBody = (method: "phone" | "call", listingPhone: string | null) => ({
   contactName: "Clare Claimant",
   phone: "0412000111",
   method,
+  listingPhone,
 });
 
 describe("which numbers a real text or call may go to", () => {
@@ -180,7 +181,7 @@ describe("claiming with a Verify code", () => {
     const started = await claimant.api<Claim>(
       "POST",
       `/v1/salons/${encodeId("salon", salon.id)}/claims`,
-      claimBody("phone"),
+      claimBody("phone", salon.phone),
     );
     expect(started.status).toBe(201);
     expect(started.body.via).toBe("phone");
@@ -219,7 +220,7 @@ describe("claiming with a Verify code", () => {
     const started = await claimant.api<Claim>(
       "POST",
       `/v1/salons/${encodeId("salon", salon.id)}/claims`,
-      claimBody("call"),
+      claimBody("call", salon.phone),
     );
     expect(started.status).toBe(201);
     expect(fake.sent).toEqual([{ to: landline, channel: "call" }]);
@@ -244,7 +245,7 @@ describe("claiming with a Verify code", () => {
     const started = await claimant.api<Claim>(
       "POST",
       `/v1/salons/${encodeId("salon", salon.id)}/claims`,
-      claimBody("call"),
+      claimBody("call", salon.phone),
     );
     expect(started.status).toBe(201);
     expect(started.body.via).toBe("call");
@@ -267,7 +268,7 @@ describe("claiming with a Verify code", () => {
     const started = await claimant.api<Claim>(
       "POST",
       `/v1/salons/${encodeId("salon", salon.id)}/claims`,
-      claimBody("phone"),
+      claimBody("phone", salon.phone),
     );
     expect(started.status).toBe(201);
     expect(fake.sent).toEqual([]);
@@ -294,7 +295,11 @@ describe("claiming with a Verify code", () => {
     const app = createTestApp({ phoneVerify: failing.verify, env });
     const claimant = await app.person("Unlucky");
     const path = `/v1/salons/${encodeId("salon", salon.id)}/claims`;
-    const refused = await claimant.api<{ detail: string }>("POST", path, claimBody("phone"));
+    const refused = await claimant.api<{ detail: string }>(
+      "POST",
+      path,
+      claimBody("phone", mobile),
+    );
     expect(refused.status).toBe(400);
     expect(refused.body.detail).toBe("We couldn't text that number");
     const mine = await claimant.api<{ status: string; decisionNote: string }>(
@@ -308,7 +313,7 @@ describe("claiming with a Verify code", () => {
 
     // Twilio is back: no five-minute wait.
     delete twilio.failWith;
-    const again = await claimant.api<Claim>("POST", path, claimBody("phone"));
+    const again = await claimant.api<Claim>("POST", path, claimBody("phone", mobile));
     expect(again.status).toBe(201);
     expect(failing.sent).toEqual([{ to: mobile, channel: "sms" }]);
   });

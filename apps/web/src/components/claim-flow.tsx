@@ -1,7 +1,7 @@
 /**
  * Claiming a listed salon (D-04, D-22): the ABN must match, then the claimant types a code sent
  * to the listing's own email or mobile, or staff check it. Codes only ever go to details already
- * on the listing, shown masked; for the email the claimant types it in full (D-36). The business
+ * on the listing, shown masked; the claimant types the email or number in full (D-36). The business
  * is told who asked by the account's own name. Used by the add-a-salon wizard and the listing's
  * claim page.
  */
@@ -48,6 +48,8 @@ interface StartBody {
   phone?: string;
   /** The listing's email, typed in full, for a code by email. */
   email?: string;
+  /** The listing's number, typed in full, for a code by text or call. */
+  listingPhone?: string;
   method: Method;
 }
 
@@ -186,12 +188,12 @@ const METHOD_TEXT: Record<Method, { title: string; detail: (sentTo: string | nul
   },
   phone: {
     title: "Text a code to the salon's mobile",
-    detail: (to) => `To ${to}, the mobile on the listing.`,
+    detail: (to) => `To ${to}, the mobile on the listing. You'll type it in full.`,
   },
   call: {
     title: "Call the salon's phone with a code",
     detail: (to) =>
-      `We'll ring ${to}, the number on the listing, and read out a code twice. Be by that phone.`,
+      `We'll ring ${to}, the number on the listing, and read out a code twice. You'll type it in full; be by that phone.`,
   },
   review: {
     title: "Have Salon Staff check",
@@ -241,6 +243,9 @@ function StartClaim({
           ...(name ? {} : { contactName: values.contactName ?? "" }),
           ...(me.phoneNumber ? {} : { phone: values.phone ?? "" }),
           ...(method === "email" ? { email: values.email ?? "" } : {}),
+          ...(method === "phone" || method === "call"
+            ? { listingPhone: values.listingPhone ?? "" }
+            : {}),
           method,
         };
         const started = unwrap(
@@ -339,6 +344,19 @@ function StartClaim({
             autoComplete="off"
             hint="Type the email on the listing in full. We send the code there."
             error={action.errors.email}
+          />
+        )}
+        {(method === "phone" || method === "call") && (
+          <TextField
+            key={method}
+            label={method === "phone" ? "The salon's mobile" : "The salon's phone number"}
+            name="listingPhone"
+            type="tel"
+            inputMode="tel"
+            required
+            autoComplete="off"
+            hint={`Type the number on the listing in full${method === "call" ? ", with its area code" : ""}. We ${method === "phone" ? "text" : "call"} the code there.`}
+            error={action.errors.listingPhone}
           />
         )}
         {options.methods.length === 1 && (
