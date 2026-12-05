@@ -1,10 +1,11 @@
 import { DarkTheme, DefaultTheme, SplashScreen, Stack, ThemeProvider, type Theme } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { Button } from '@/components/button';
+import { drawToolbarIcons } from '@/components/header-items';
 import { Icon } from '@/components/icon';
 import { Text } from '@/components/text';
 import { Colors, Spacing } from '@/constants/theme';
@@ -18,6 +19,8 @@ import { ModeProvider, useMode } from '@/lib/mode';
 SplashScreen.preventAutoHideAsync();
 // Light or dark as chosen in Settings, while the splash screen is still up.
 void restoreAppearance();
+// Header button icons, drawn as images on Android before any screen shows.
+const toolbarIcons = drawToolbarIcons();
 
 function navigationTheme(dark: boolean): Theme {
   const base = dark ? DarkTheme : DefaultTheme;
@@ -59,12 +62,18 @@ export default function RootLayout() {
 function RootNavigator() {
   const { status } = useAuth();
   const { mode } = useMode();
+  const [iconsDrawn, setIconsDrawn] = useState(false);
 
   useEffect(() => {
-    if (status !== 'loading') SplashScreen.hide();
-  }, [status]);
+    void toolbarIcons.then(() => setIconsDrawn(true));
+  }, []);
 
-  if (status === 'loading') return null; // splash stays up
+  const loading = status === 'loading' || !iconsDrawn;
+  useEffect(() => {
+    if (!loading) SplashScreen.hide();
+  }, [loading]);
+
+  if (loading) return null; // splash stays up
 
   if (status === 'unreachable') return <UnreachableScreen />;
 

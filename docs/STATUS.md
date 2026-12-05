@@ -345,6 +345,11 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   (`@expo/ui/community/bottom-sheet`: SwiftUI on iOS, Material 3 on Android) in place of a slide-up
   `Modal`. It fits its list, swipes down or taps outside to close, and long lists scroll inside it.
   Tried on the iOS 26 simulator and the Android emulator (dark mode; Android's back button closes it too).
+- App header icons on Android (2026-12-05): the Material Symbols for header buttons (`TOOLBAR_ICONS`
+  in `header-items.tsx`) are drawn once behind the splash screen, so each button has its image on
+  its first render: no "Stack.Toolbar.Button on Android requires an ImageSourcePropType icon"
+  warning. A saved job's bookmark is drawn from the filled font (`@expo-google-fonts/material-symbols`,
+  now a direct dependency): the regular font's `bookmark` is the same outline as `bookmark_border`.
 - Dependencies updated 2026-12-01 (Expo SDK 58.1 in the app). The API's tests now use
   `@cloudflare/vitest-plugin`, the renamed `@cloudflare/vitest-pool-workers`. Vitest stays on 4.1:
   with vitest 5.1 the plugin's test Workers die after a few files (9 of 29 crash, each passing alone),
