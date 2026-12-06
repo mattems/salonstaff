@@ -1,6 +1,6 @@
 # Runbook: PlanetScale Postgres + Hyperdrive
 
-1. **Create the database.** PlanetScale → New database → **Postgres**. Region: AWS Sydney (`ap-southeast-2`) is
+1. **Create the database.** PlanetScale → New database → **Postgres**, named `salonstaff-production` (room for a staging one later). Region: AWS Sydney (`ap-southeast-2`) is
    closest to Australian users; use the same region in each Worker's `placement.region`.
 2. **Two roles** (PlanetScale → Roles):
    - `migrator`: permission to change the schema. Used only by `bun run deploy` to run migrations.
@@ -8,7 +8,7 @@
 3. **Hyperdrive**, with the `app` role's direct connection string (port 5432; Hyperdrive does the pooling,
    so not PlanetScale's PgBouncer port). From `apps/api`, so it lands in Salon Staff's account:
    ```bash
-   bunx wrangler hyperdrive create salonstaff --caching-disabled --connection-string='<app role URL>'
+   bunx wrangler hyperdrive create salonstaff-production --caching-disabled --connection-string='<app role URL>'
    ```
    Caching stays off: Hyperdrive would otherwise answer repeated reads from a cache for up to a minute, so
    a new message, an unread count or a just-posted job could show the old answer.

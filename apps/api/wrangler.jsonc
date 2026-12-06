@@ -81,8 +81,8 @@
         { "binding": "MEDIA", "bucket_name": "salonstaff-media" },
         { "binding": "PRIVATE", "bucket_name": "salonstaff-private" }
       ],
-      // Replace with the Hyperdrive config's ID (docs/runbooks/planetscale.md).
-      "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "REPLACE_WITH_HYPERDRIVE_ID" }],
+      // salonstaff-production on PlanetScale, Sydney, caching off (docs/runbooks/planetscale.md). Not a secret.
+      "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "c14536847dcc4b5999fe27096f44ca36" }],
       "ratelimits": [
         {
           "name": "RATE_LIMITER",

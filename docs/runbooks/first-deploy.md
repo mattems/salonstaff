@@ -84,8 +84,9 @@ bunx wrangler secret put HOLDING_PREVIEW_KEY --env production   # openssl rand -
 Then open `https://salonstaff.com.au/?preview=<that key>` once in each browser you test in.
 
 ## 6. Deploy
+`.envrc` loads `PRODUCTION_DATABASE_URL` (the `migrator` role's direct URL, port 5432) from 1Password:
+the "Planetscale Migrator Role" item in the Salon Staff vault, its "connection string" field. Then:
 ```bash
-export PRODUCTION_DATABASE_URL='<migrator role URL>'   # type it in your own terminal
 bun run deploy
 ```
 `bun run deploy` deploys only a clean `main` that matches `origin/main`, after lint, typecheck and the tests

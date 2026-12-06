@@ -640,8 +640,9 @@ deploy, testing on a phone, growth).
   it's paid is open since D-32. Salons reporting job seekers (job seekers can report salons, D-28).
 - Nothing runs on GitHub while developing locally: CI only runs when a deploy calls it (none yet). Run
   `bun run ci` before merging. To check pull requests on GitHub again, add `pull_request:` to `.github/workflows/ci.yml`.
-- No PlanetScale database or deploy yet (docs/runbooks/first-deploy.md). The Cloudflare account, the zone and
-  R2 (both buckets, the CDN domain, the private bucket's 35-day rule) are set up (2026-12-06). Decided
+- Not deployed yet (docs/runbooks/first-deploy.md). Set up (2026-12-06): the Cloudflare account, the zone,
+  R2 (both buckets, the CDN domain, the private bucket's 35-day rule), Cloudflare Access on the admin portal,
+  and the PlanetScale database `salonstaff-production` in Sydney with Hyperdrive on its read/write-only role. Decided
   2026-12-06: a new Cloudflare account of its own (D-01), whose ID is now the `account_id` in each
   `wrangler.jsonc`; wrangler gets an account-owned API token from 1Password through `.envrc` (direnv); the
   domain is registered with AWS, DNS on Cloudflare. The runbook now covers moving the zone into it, Workers Paid, Hyperdrive with caching off, the private bucket's
