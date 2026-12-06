@@ -4,6 +4,7 @@ import {
   jobPath,
   jobsLandingPath,
   nextFreeSlug,
+  openWhileHolding,
   parseJobsPath,
   parseSalonsPath,
   ROLE_SLUGS,
@@ -95,4 +96,35 @@ describe("parseSalonsPath", () => {
 it("nextFreeSlug adds -2, -3 on a clash", () => {
   expect(nextFreeSlug("barber", new Set())).toBe("barber");
   expect(nextFreeSlug("barber", new Set(["barber", "barber-2"]))).toBe("barber-3");
+});
+
+describe("openWhileHolding", () => {
+  it.each([
+    "/privacy",
+    "/privacy/",
+    "/terms",
+    "/api",
+    "/api/v1/auth/session",
+    "/p/abcdefghjk",
+    "/endorse/some-token",
+    "/assets/index-abc123.js",
+    "/.well-known/apple-app-site-association",
+  ])("%s stays open", (path) => expect(openWhileHolding(path)).toBe(true));
+
+  it.each([
+    "/",
+    "/jobs",
+    "/jobs/nsw/surry-hills/stylist-willow",
+    "/salons/vic/fitzroy/willow",
+    "/sign-in",
+    "/employer/jobs/new",
+    "/account/verify",
+    "/inbox",
+    "/p",
+    "/p/",
+    "/endorse/",
+    "/privacy-old",
+    "/apiary",
+    "/sitemap.xml",
+  ])("%s goes to the holding page", (path) => expect(openWhileHolding(path)).toBe(false));
 });

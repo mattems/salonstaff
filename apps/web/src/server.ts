@@ -2,11 +2,13 @@
  * The Worker's entry. TanStack Start renders every page and runs the server routes
  * (/api/*, /sitemap.xml, /robots.txt); this adds what a Worker page needs around that:
  *  - the request context for loaders (the cookie to forward, the API binding), and
- *  - security headers, with a fresh CSP nonce per page for the framework's inline scripts.
+ *  - security headers, with a fresh CSP nonce per page for the framework's inline scripts, and
+ *  - the holding page while the website isn't open yet (D-37, src/lib/holding.ts).
  */
 import { AsyncLocalStorage } from "node:async_hooks";
 import { securityHeaderLines } from "@salonstaff/config/security-headers";
 import handler from "@tanstack/react-start/server-entry";
+import { holdingResponse } from "./lib/holding";
 import { installServerHooks, type ServerContext } from "./lib/server-context";
 import { MEDIA_ORIGIN } from "./lib/site";
 import { fetchApi, isWebSocket } from "./lib/upstream";
@@ -56,6 +58,8 @@ export default {
     const path = new URL(request.url).pathname;
     if (path.startsWith("/api/") && isWebSocket(request)) return fetchApi(request);
     const nonce = newNonce();
+    const held = await holdingResponse(request);
+    if (held) return withSecurityHeaders(request, held, nonce);
     const response = await context.run({ request, nonce }, () => handler.fetch(request));
     return withSecurityHeaders(request, response, nonce);
   },
