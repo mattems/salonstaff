@@ -59,8 +59,10 @@ export default {
     if (path.startsWith("/api/") && isWebSocket(request)) return fetchApi(request);
     const nonce = newNonce();
     const held = await holdingResponse(request);
-    if (held) return withSecurityHeaders(request, held, nonce);
-    const response = await context.run({ request, nonce }, () => handler.fetch(request));
+    if (held instanceof Response) return withSecurityHeaders(request, held, nonce);
+    const response = await context.run({ request, nonce, holding: held.holding }, () =>
+      handler.fetch(request),
+    );
     return withSecurityHeaders(request, response, nonce);
   },
 };

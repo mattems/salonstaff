@@ -1,19 +1,35 @@
 /// <reference types="vite/client" />
 // Before anything that builds a zod schema: no `new Function`, which the CSP blocks.
 import "@salonstaff/shared/no-eval";
-import { BRAND } from "@salonstaff/shared";
+import { BRAND, openWhileHolding } from "@salonstaff/shared";
 import { Toaster } from "@salonstaff/ui/components/sonner";
 import { TooltipProvider } from "@salonstaff/ui/components/tooltip";
 import { EnvironmentBadge } from "@salonstaff/ui/environment-badge";
-import { createRootRoute, HeadContent, Outlet, Scripts, useLocation } from "@tanstack/react-router";
+import {
+  createRootRoute,
+  HeadContent,
+  Outlet,
+  redirect,
+  Scripts,
+  useLocation,
+} from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { NotFound, PageError } from "@/components/page";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
+import { holdingMark, isHolding } from "@/lib/holding-mode";
 import { currentUser } from "@/lib/session";
 import styles from "../styles.css?url";
 
 export const Route = createRootRoute({
-  beforeLoad: async () => ({ me: await currentUser() }),
+  beforeLoad: async ({ location, preload }) => {
+    // Holding page (D-37): a page that isn't open loads in full, so the server sends it to the
+    // holding page. Only in the browser: the server never renders such a page in holding mode.
+    // Not while preloading a link's page (on hover), which mustn't navigate.
+    if (isHolding() && !preload && !openWhileHolding(location.pathname)) {
+      throw redirect({ href: location.href, reloadDocument: true });
+    }
+    return { me: await currentUser() };
+  },
   head: ({ matches }) => {
     // Any page that came up empty (an unknown address, a job that isn't there) says so.
     // `_notFound` is how the router marks a not-found handled at the root.
@@ -47,7 +63,7 @@ export const Route = createRootRoute({
 
 function RootDocument({ children }: { children: ReactNode }) {
   return (
-    <html lang="en-AU">
+    <html lang="en-AU" {...holdingMark()}>
       <head>
         <HeadContent />
       </head>
@@ -77,6 +93,18 @@ function RootLayout() {
       <main className="flex-1">
         <Outlet />
       </main>
+    );
+  }
+  // Holding page (D-37): an open page (privacy, terms, an endorsement…) on its own, with no header
+  // or footer leading into the rest of the site.
+  if (isHolding()) {
+    return (
+      <TooltipProvider>
+        <main className="flex-1">
+          <Outlet />
+        </main>
+        <Toaster />
+      </TooltipProvider>
     );
   }
   if (ownFrame(pathname)) {

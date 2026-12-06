@@ -11,6 +11,12 @@ is on its way, except what the app stores, the app and referees need (`openWhile
 Opening any page with `?preview=<HOLDING_PREVIEW_KEY>` (a secret) leaves a 90-day cookie, holding the key's
 hash, that shows that browser the whole site. To open the site: remove the line and deploy.
 
+The server only sees full page loads: once a page is open the website's router moves between pages in
+the browser, with data from `/api/*`. So in holding mode an open page renders on its own (no header or
+footer), and the router turns any move to a page that isn't open into a full page load, which goes to
+the holding page (`apps/web/src/lib/holding-mode.ts`; added 2026-12-06, after the privacy page's header
+led into the whole site).
+
 **Why.** Matt wants the app live for job seekers before the website is done. The stores need the privacy
 policy and terms, the app's sign-in runs through `/api`, and shared profiles and endorsement links come
 from the app. A setting rather than a separate holding Worker keeps those pages the real ones.
