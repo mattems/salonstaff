@@ -45,6 +45,7 @@ export function Chat({
   emptyText,
   send,
   header,
+  pinned,
   after,
 }: {
   /** Whose side this is: the job seeker's (their inbox) or the salon's. */
@@ -65,6 +66,8 @@ export function Chat({
   send: (body: string) => Promise<Message>;
   /** Above the messages, e.g. the job; it scrolls away with them. */
   header?: ReactNode;
+  /** Stuck under the screen's title while the messages scroll, e.g. the jobs it's about. */
+  pinned?: ReactNode;
   /**
    * Shown below messages, by message ID: the team's AI catch-ups, each after the last message it
    * covers. `key` changes whenever any of them does; a new `scrollKey` scrolls to the bottom.
@@ -135,6 +138,9 @@ export function Chat({
       style={[styles.flex, { backgroundColor: theme.background }]}
       behavior="padding"
       keyboardVerticalOffset={keyboardOffset}>
+      {pinned ? (
+        <View style={[styles.pinned, { borderBottomColor: theme.border }]}>{pinned}</View>
+      ) : null}
       {messages.length ? (
         <View style={styles.flex}>
           {/* Inverted, so the newest message stays at the bottom, above the keyboard too. */}
@@ -389,6 +395,11 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   emptyHeader: { paddingHorizontal: Spacing.four, paddingTop: Spacing.four },
+  pinned: {
+    paddingHorizontal: Spacing.four,
+    paddingBottom: Spacing.three,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
   emptyWrap: { justifyContent: 'center', padding: Spacing.five },
   empty: { textAlign: 'center' },
   messageRow: { maxWidth: '85%', gap: Spacing.one },

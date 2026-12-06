@@ -154,26 +154,26 @@ export default function ConversationScreen() {
         placeholder="Message"
         emptyText="No messages yet."
         send={(body) => api.sendMessage(id, body)}
-        header={<About thread={data} />}
+        // The jobs you applied for stay in view, a tap away; otherwise, how they found you.
+        pinned={data.applications.length ? <Jobs thread={data} /> : undefined}
+        header={
+          data.applications.length ? undefined : (
+            <Card>
+              <Text variant="small" color="textSecondary">
+                They found your profile.
+              </Text>
+            </Card>
+          )
+        }
       />
     </>
   );
 }
 
-/** Your applications to the salon, or that they found your profile. */
-function About({ thread }: { thread: ConversationThread }) {
+/** Your applications to the salon: each opens the application. */
+function Jobs({ thread }: { thread: ConversationThread }) {
   const theme = useTheme();
   const router = useRouter();
-
-  if (!thread.applications.length) {
-    return (
-      <Card>
-        <Text variant="small" color="textSecondary">
-          They found your profile.
-        </Text>
-      </Card>
-    );
-  }
   return (
     <Card style={styles.list}>
       {thread.applications.map((application, i) => (
