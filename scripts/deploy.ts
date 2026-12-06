@@ -1,6 +1,7 @@
 /**
  * Deploys production: migrates the database, then deploys the API, the website and the admin portal.
- * Needs `bunx wrangler login` and PRODUCTION_DATABASE_URL (the PlanetScale migrator role) in your shell.
+ * Needs the Cloudflare token from `.envrc` (direnv, 1Password) and PRODUCTION_DATABASE_URL (the PlanetScale
+ * migrator role) in your shell.
  * See docs/runbooks/first-deploy.md.
  */
 import { resolve } from "node:path";

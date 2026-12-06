@@ -5,6 +5,8 @@
   // must be behind Cloudflare Access before the first deploy (docs/runbooks/cloudflare-access.md).
   // The settings at the top are local; `env.production` holds the deployed ones.
   "name": "salonstaff-admin",
+  // Salon Staff's own Cloudflare account (D-01), so nothing lands in another one. Not a secret.
+  "account_id": "0bd70cec1a14dbc54429ab7f1efbb41a",
   "main": "worker/index.ts",
   "compatibility_date": "2026-08-01",
   // Only the custom domain, which Access protects. A workers.dev or preview

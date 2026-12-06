@@ -6,5 +6,7 @@
 | `RESEND_API_KEY`, `TWILIO_*`, `STRIPE_*`, `GOOGLE_*`, `APPLE_*`, `ABR_GUID` | API Worker | Make a new one at the provider, `wrangler secret put …`, then revoke the old one. |
 | Database `app` role password | Hyperdrive | PlanetScale → reset password → `wrangler hyperdrive update <id> --connection-string=…` |
 | Database `migrator` role password | Your machine only | Reset in PlanetScale; use the new URL next time you run `bun run deploy`. |
+| `HOLDING_PREVIEW_KEY` | Website Worker | `wrangler secret put HOLDING_PREVIEW_KEY --env production` from `apps/web`; open `/?preview=<new key>` again. Old preview cookies stop working. |
+| Cloudflare API token (`salonstaff-deploy`) | 1Password, read by `.envrc` | Cloudflare → Manage Account → Account API Tokens → Roll; save the new value over the old one in 1Password; `direnv reload`. |
 
 Run `wrangler` commands from `apps/api`. Type secrets into your own terminal, never into chat or files.

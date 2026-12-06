@@ -12,3 +12,9 @@ The previous Next.js version used an embedded database and local disk, which don
 
 **Left out of kaybee:** workspaces, SSO, invite codes, two-factor, API tokens, the KB/Assistant/site apps,
 the jobs Worker and queues, analytics, AI, translation, plan versioning.
+
+**Account (2026-12-06).** Salon Staff has its own Cloudflare account, separate from One Future Sports,
+Each `wrangler.jsonc` names it with `account_id`, so nothing lands in the other account by mistake.
+Wrangler uses an account-owned API token kept in 1Password and loaded by `.envrc` (direnv), not
+`wrangler login`. The domain is registered with AWS (`.au` names can't move to Cloudflare's registrar);
+its DNS is on Cloudflare. Production is the only deployed environment; local is staging.

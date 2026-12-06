@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-05_
+_Last updated: 2026-12-06_
 
 ## Where things stand
 
@@ -8,6 +8,10 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- Holding page (D-37): deployed, `salonstaff.com.au` shows a plain "on its way" page and redirects
+  everything else to it, except `/privacy`, `/terms`, `/api/*`, `/p/…` and `/endorse/…` (`openWhileHolding`,
+  table-tested). `?preview=<HOLDING_PREVIEW_KEY>` shows one browser the whole site. Tried on a local
+  production build. The API, admin portal and apps run as usual; salons can't post until the site opens.
 - Claiming a salon (D-36): the business is told who asked by your account's name (the form asks only
   for a name or phone your account lacks); a code needs the listing's email or number typed in full
   (they're shown only as `e•••@t•••.com.au` and `04•• ••• 678`, and wrong guesses count towards the
@@ -636,7 +640,12 @@ deploy, testing on a phone, growth).
   it's paid is open since D-32. Salons reporting job seekers (job seekers can report salons, D-28).
 - Nothing runs on GitHub while developing locally: CI only runs when a deploy calls it (none yet). Run
   `bun run ci` before merging. To check pull requests on GitHub again, add `pull_request:` to `.github/workflows/ci.yml`.
-- No Cloudflare account, PlanetScale database or deploy yet (docs/runbooks/first-deploy.md).
+- No PlanetScale database or deploy yet (docs/runbooks/first-deploy.md). The Cloudflare account, the zone and
+  R2 (both buckets, the CDN domain, the private bucket's 35-day rule) are set up (2026-12-06). Decided
+  2026-12-06: a new Cloudflare account of its own (D-01), whose ID is now the `account_id` in each
+  `wrangler.jsonc`; wrangler gets an account-owned API token from 1Password through `.envrc` (direnv); the
+  domain is registered with AWS, DNS on Cloudflare. The runbook now covers moving the zone into it, Workers Paid, Hyperdrive with caching off, the private bucket's
+  35-day rule, Email Routing for `support@`/`hello@`/`appreview@`, DMARC and the www redirect.
 - Google, Apple, APNs, Firebase, Twilio, Stripe and Resend keys, and the Play upload key (Matt sets them).
 - Mobile app: not tried on a physical Android phone or iPhone; Google/Apple sign-in and connecting them not tried
   (needs keys and a development build). No post image for Instagram/TikTok (the website draws it).
