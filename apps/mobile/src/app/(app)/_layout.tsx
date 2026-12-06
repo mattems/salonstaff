@@ -6,6 +6,7 @@ import { View } from 'react-native';
 
 import { MessageNotice } from '@/components/message-notice';
 import { useFreshInbox } from '@/hooks/use-fresh-inbox';
+import { useHomeShortcuts } from '@/hooks/use-home-shortcuts';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/lib/auth';
 import { useMode } from '@/lib/mode';
@@ -28,6 +29,9 @@ export default function AppLayout() {
   const nudged = useRef(false);
   const salonSide = mode === 'salon';
   const needsProfile = !!user && !user.profile && !salonSide;
+
+  // A long press on the app's icon offers their profile and sharing it, once they have one.
+  useHomeShortcuts(!!user?.profile);
 
   // A new job seeker sets up their profile, one question at a time (D-24). Not on the salon side
   // (D-20): a salon's team needs no profile.
