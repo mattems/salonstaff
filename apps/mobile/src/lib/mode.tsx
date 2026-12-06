@@ -74,10 +74,11 @@ export function ModeProvider({ children }: PropsWithChildren) {
     }
   }, []);
 
-  // Loaded on the salon side, again for someone else signing in.
+  // Loaded for anyone on a salon's team, on either side (the app's icon counts their unread), again
+  // on switching sides and for someone else signing in.
   const userId = user?.id;
   useEffect(() => {
-    if (mode !== 'salon' || !userId) return;
+    if (!canUseSalon || !userId) return;
     let current = true;
     api.salon
       .salons()
@@ -86,7 +87,7 @@ export function ModeProvider({ children }: PropsWithChildren) {
     return () => {
       current = false;
     };
-  }, [mode, userId]);
+  }, [mode, canUseSalon, userId]);
   const shown = useMemo(() => (userId ? salons : []), [userId, salons]);
 
   const value = useMemo<ModeContextValue>(

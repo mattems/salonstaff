@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { MessageNotice } from '@/components/message-notice';
+import { useAppIconBadge } from '@/hooks/use-app-icon-badge';
 import { useFreshInbox } from '@/hooks/use-fresh-inbox';
 import { useHomeShortcuts } from '@/hooks/use-home-shortcuts';
 import { useTheme } from '@/hooks/use-theme';
@@ -22,7 +23,7 @@ export const unstable_settings = { anchor: '(tabs)' };
 export default function AppLayout() {
   const theme = useTheme();
   const { user, refresh } = useAuth();
-  const { mode, setMode, refreshSalons, salonUnread } = useMode();
+  const { mode, canUseSalon, setMode, refreshSalons, salonUnread } = useMode();
   const router = useRouter();
   const segments = useSegments();
   const settingUp = (segments as string[]).includes('setup');
@@ -32,6 +33,8 @@ export default function AppLayout() {
 
   // A long press on the app's icon offers their profile and sharing it, once they have one.
   useHomeShortcuts(!!user?.profile);
+  // The number on the app's icon: unread messages on both sides.
+  useAppIconBadge((user?.unreadMessages ?? 0) + salonUnread);
 
   // A new job seeker sets up their profile, one question at a time (D-24). Not on the salon side
   // (D-20): a salon's team needs no profile.
@@ -59,9 +62,10 @@ export default function AppLayout() {
   }, [hasProfile, settingUp]);
 
   // Keep the Inbox badge (or on the salon side, the Messages badge) current, without a socket.
+  // Someone on a salon's team has both counts refreshed on either side: the app's icon adds them up.
   const refreshBadges = useCallback(
-    () => (salonSide ? Promise.all([refresh(), refreshSalons()]) : refresh()),
-    [salonSide, refresh, refreshSalons],
+    () => (canUseSalon ? Promise.all([refresh(), refreshSalons()]) : refresh()),
+    [canUseSalon, refresh, refreshSalons],
   );
   const messagePushes = useFreshInbox(refreshBadges, pushReachesPhone, salonSide ? 'salon' : 'seeker');
 

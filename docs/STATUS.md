@@ -363,6 +363,13 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   they open the profile on their own phone (`QrCode`: `toqr` encodes, plain views draw it, always
   black on white), and the link is a row that copies it ("Copy", then "Copied" with a tick for two
   seconds and a haptic). Copying uses `expo-clipboard`, a new native module: needs a new dev build.
+- App icon badge (2026-12-06): the app's icon shows their unread messages, what the Inbox and
+  Messages tab badges add up to, so one icon covers both sides (D-20). Every push carries the count
+  (`unreadOnAppIcon` in `packages/db`; APNs `aps.badge`, FCM data `badge`), so it's right while the
+  app is closed; the app keeps it right while open (`useAppIconBadge`) and clears it on sign-out.
+  Someone on a salon's team now has their salons' unread loaded on either side. iOS shows the
+  number once notifications are allowed; on Android, launchers that show counts do, the rest a dot.
+  Reading messages on the website leaves the icon as it was until the app opens or the next push.
 - App icon shortcuts (2026-12-06): a long press on the app's icon offers "Your profile" and "Share
   profile" (Visibility and sharing) to anyone with a job seeker profile; cleared on sign-out
   (`useHomeShortcuts`, with `expo-quick-actions`, a community module whose version table stops at
