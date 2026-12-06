@@ -4,8 +4,9 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Card } from '@/components/card';
-import { DateField, dateFromMonth, FIELD_ROW, monthFromDate } from '@/components/date-field';
+import { dateFromMonth, FIELD_ROW, monthFromDate } from '@/components/date-field';
 import { FormToolbar } from '@/components/form-toolbar';
+import { MonthField } from '@/components/month-field';
 import { profileSection } from '@/components/needs-profile';
 import { Screen } from '@/components/screen';
 import { ErrorBanner, ErrorView, LoadingView } from '@/components/state-views';
@@ -48,7 +49,7 @@ function RoleForm({ role }: { role?: Role }) {
     description: role?.description ?? '',
   }));
   const [form, setForm] = useState(initial);
-  // Picked with the phone's date picker; only the month is kept.
+  // A month and year each; no day.
   const [start, setStart] = useState(() => dateFromMonth(role?.startMonth) ?? new Date());
   const [end, setEnd] = useState(() => dateFromMonth(role?.endMonth) ?? new Date());
   const [stillThere, setStillThere] = useState(role ? !role.endMonth : true);
@@ -115,7 +116,7 @@ function RoleForm({ role }: { role?: Role }) {
         />
       </Card>
       <Card>
-        <DateField
+        <MonthField
           label="Started"
           value={start}
           onChange={setStart}
@@ -130,7 +131,7 @@ function RoleForm({ role }: { role?: Role }) {
           />
         </View>
         {stillThere ? null : (
-          <DateField
+          <MonthField
             label="Finished"
             value={end}
             onChange={setEnd}

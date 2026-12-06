@@ -1,11 +1,14 @@
 import { PROFILE_VISIBILITY, type ProfileVisibility } from '@salonstaff/shared';
-import { Fragment, useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
+import * as Haptics from 'expo-haptics';
+import { Fragment, useEffect, useState } from 'react';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { profileSection } from '@/components/needs-profile';
-import type { IconName } from '@/components/icon';
+import { Icon, type IconName } from '@/components/icon';
+import { QrCode } from '@/components/qr-code';
 import { RadioList } from '@/components/radio-list';
 import { Screen } from '@/components/screen';
 import { SearchField } from '@/components/search-field';
@@ -106,8 +109,22 @@ function ShareLink({
 }) {
   const theme = useTheme();
   const [renewing, setRenewing] = useState(false);
+  const [copied, setCopied] = useState(false);
   const url = siteUrl(sharePath);
   const shown = url.replace(/^https?:\/\//, '');
+
+  // "Copied" shows for two seconds, then the row goes back to Copy.
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
+  async function copy() {
+    await Clipboard.setStringAsync(url);
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setCopied(true);
+  }
 
   function renew() {
     Alert.alert('Make a new link?', 'The old link stops working straight away.', [
@@ -138,11 +155,30 @@ function ShareLink({
         <Text variant="small" color="textSecondary">
           Shows your first name and last initial, never your contact details, work rights or pay.
         </Text>
-        <View style={[styles.link, { backgroundColor: theme.surfaceMuted }]}>
-          <Text variant="small" selectable numberOfLines={1}>
-            {shown}
+        <View style={styles.qr}>
+          <QrCode value={url} size={200} />
+          <Text variant="caption" color="textMuted" style={styles.center}>
+            Let someone scan this to open your profile on their phone.
           </Text>
         </View>
+        <Pressable
+          onPress={copy}
+          accessibilityRole="button"
+          accessibilityLabel={copied ? 'Link copied' : `Copy link ${shown}`}
+          style={({ pressed }) => [
+            styles.link,
+            { backgroundColor: theme.surfaceMuted, opacity: pressed ? 0.6 : 1 },
+          ]}>
+          <Text variant="small" numberOfLines={1} style={styles.flex}>
+            {shown}
+          </Text>
+          <View style={styles.copy}>
+            <Icon name={copied ? 'check' : 'copy'} size={15} color={theme.brand} />
+            <Text variant="smallStrong" color="brand">
+              {copied ? 'Copied' : 'Copy'}
+            </Text>
+          </View>
+        </Pressable>
         <Button title="Share" onPress={() => shareProfile(full, url)} />
         <Button title="Make a new link" variant="ghost" size="sm" loading={renewing} onPress={renew} />
       </Card>
@@ -275,7 +311,16 @@ function SalonText({ name, place }: { name: string; place: string }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   section: { gap: Spacing.two },
-  link: { padding: Spacing.three, borderRadius: Radius.md },
+  link: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+    padding: Spacing.three,
+    borderRadius: Radius.md,
+  },
+  copy: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
+  qr: { alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.two },
+  center: { textAlign: 'center' },
   // Rows run edge to edge; each row has its own padding.
   list: { padding: 0, gap: 0, overflow: 'hidden' },
   salon: {

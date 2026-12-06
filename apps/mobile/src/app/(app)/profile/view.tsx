@@ -7,7 +7,7 @@ import { ErrorView, LoadingView } from '@/components/state-views';
 import { useMyProfile } from '@/hooks/use-my-profile';
 import { shareProfile, shareUrlOf } from '@/lib/share-profile';
 
-/** Your whole profile, as salons see it; shared from here when it's public. */
+/** Your whole profile, as salons see it, with a pencil on each section; shared from here when it's public. */
 export default function ViewProfileScreen() {
   const { data, error, loading, refreshing, reload, refresh } = useMyProfile();
   const shareIcon = useToolbarIcon('share');
@@ -28,7 +28,7 @@ export default function ViewProfileScreen() {
           />
         </Stack.Toolbar>
       ) : null}
-      <ProfileView full={data} />
+      <ProfileView full={data} editable />
     </Screen>
   );
 }

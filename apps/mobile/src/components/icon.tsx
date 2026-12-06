@@ -51,6 +51,7 @@ export const ICONS = {
   phone: { ios: 'phone', android: 'call' },
   inbox: { ios: 'tray', android: 'inbox' },
   share: { ios: 'square.and.arrow.up', android: 'share' },
+  copy: { ios: 'doc.on.doc', android: 'content_copy' },
   more: { ios: 'ellipsis.circle', android: 'more_vert' },
   eye: { ios: 'eye', android: 'visibility' },
   chat: { ios: 'bubble.left', android: 'chat' },

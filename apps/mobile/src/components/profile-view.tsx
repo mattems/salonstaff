@@ -5,10 +5,12 @@ import {
   WEEKDAYS,
   labelFor,
 } from '@salonstaff/shared';
+import { type Href, useRouter } from 'expo-router';
 import { Fragment, type ReactNode, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Card } from '@/components/card';
+import { EditButton, type EditTarget } from '@/components/edit-button';
 import { ExperienceTimeline } from '@/components/experience-timeline';
 import { Icon, type IconName } from '@/components/icon';
 import { ImageViewer } from '@/components/image-viewer';
@@ -23,11 +25,50 @@ import type { FullProfile } from '@/lib/api';
 
 const handleOf = (handle: string) => `@${handle.replace(/^@/, '')}`;
 
+/** Where the job seeker edits each section of their own profile. */
+const EDIT = {
+  basics: '/edit-profile',
+  about: '/edit-profile',
+  // Work comes from three screens.
+  work: [
+    { label: 'Roles', href: '/edit-profile' },
+    { label: 'Specialties and brands', href: '/profile/skills' },
+    { label: 'Job types and days', href: '/profile/availability' },
+  ],
+  portfolio: '/profile/portfolio',
+  experience: '/profile/experience',
+  qualifications: '/profile/experience',
+  endorsements: '/profile/endorsements',
+} as const satisfies Record<string, EditTarget>;
+
+/** On your own profile, a section with nothing in it yet: what goes there, and where to add it. */
+const EMPTY = {
+  about: { hint: 'A few words about you and your work.', href: '/edit-profile' },
+  portfolio: { hint: 'Photos of your work.', href: '/profile/portfolio' },
+  experience: { hint: 'Where you’ve worked.', href: '/profile/add-role' },
+  qualifications: { hint: 'Your certificates and training.', href: '/profile/add-qualification' },
+  endorsements: {
+    hint: 'A few words from someone you’ve worked with.',
+    href: '/profile/ask-endorsement',
+  },
+} as const satisfies Record<string, { hint: string; href: Href }>;
+
 /**
  * A job seeker's whole profile, as salons see it: on a salon's candidate screen (with `action`, a
- * way to contact them), and the job seeker's own "View profile". Goes inside a `Screen`.
+ * way to contact them), and the job seeker's own "View profile" (`editable`: a pencil on each
+ * section, to where it's edited, and the empty sections salons don't see, with Add). Goes inside a
+ * `Screen`.
  */
-export function ProfileView({ full, action }: { full: FullProfile; action?: ReactNode }) {
+export function ProfileView({
+  full,
+  action,
+  editable,
+}: {
+  full: FullProfile;
+  action?: ReactNode;
+  editable?: boolean;
+}) {
+  const edit = (target: EditTarget) => (editable ? target : undefined);
   const theme = useTheme();
   const [photo, setPhoto] = useState<number | null>(null);
   const { profile: p, verification: v } = full;
@@ -77,6 +118,11 @@ export function ProfileView({ full, action }: { full: FullProfile; action?: Reac
             {p.headline ? <Text color="textSecondary">{p.headline}</Text> : null}
             {p.openToWork ? <Pill label="Open to work" tone="brand" /> : null}
           </View>
+          {editable ? (
+            <View style={styles.corner}>
+              <EditButton label="basics" to={EDIT.basics} />
+            </View>
+          ) : null}
         </View>
 
         {verified.length ? (
@@ -108,13 +154,15 @@ export function ProfileView({ full, action }: { full: FullProfile; action?: Reac
 
       {p.about ? (
         <Card>
-          <SectionHeader title="About" />
+          <SectionHeader title="About" edit={edit(EDIT.about)} />
           <Text selectable>{p.about}</Text>
         </Card>
+      ) : editable ? (
+        <EmptySection title="About" {...EMPTY.about} />
       ) : null}
 
       <Card>
-        <SectionHeader title="Work" />
+        <SectionHeader title="Work" edit={edit(EDIT.work)} />
         <View style={styles.pills}>
           {p.roles.map((role) => (
             <Pill key={role} label={labelFor(JOB_ROLES, role)} />
@@ -135,21 +183,25 @@ export function ProfileView({ full, action }: { full: FullProfile; action?: Reac
 
       {full.portfolio.length ? (
         <Card>
-          <SectionHeader title="Portfolio" />
+          <SectionHeader title="Portfolio" edit={edit(EDIT.portfolio)} />
           <PortfolioGrid items={full.portfolio} onPressItem={setPhoto} />
         </Card>
+      ) : editable ? (
+        <EmptySection title="Portfolio" {...EMPTY.portfolio} />
       ) : null}
 
       {full.experience.length ? (
         <Card>
-          <SectionHeader title="Experience" />
+          <SectionHeader title="Experience" edit={edit(EDIT.experience)} />
           <ExperienceTimeline items={full.experience} />
         </Card>
+      ) : editable ? (
+        <EmptySection title="Experience" {...EMPTY.experience} />
       ) : null}
 
       {full.education.length ? (
         <Card>
-          <SectionHeader title="Qualifications" />
+          <SectionHeader title="Qualifications" edit={edit(EDIT.qualifications)} />
           {full.education.map((e, i) => (
             <Fragment key={e.id}>
               {i > 0 ? <Divider /> : null}
@@ -169,11 +221,13 @@ export function ProfileView({ full, action }: { full: FullProfile; action?: Reac
             </Fragment>
           ))}
         </Card>
+      ) : editable ? (
+        <EmptySection title="Qualifications" {...EMPTY.qualifications} />
       ) : null}
 
       {full.endorsements.length ? (
         <Card>
-          <SectionHeader title="Endorsements" />
+          <SectionHeader title="Endorsements" edit={edit(EDIT.endorsements)} />
           {full.endorsements.map((e, i) => (
             <Fragment key={e.id}>
               {i > 0 ? <Divider /> : null}
@@ -188,10 +242,24 @@ export function ProfileView({ full, action }: { full: FullProfile; action?: Reac
             </Fragment>
           ))}
         </Card>
+      ) : editable ? (
+        <EmptySection title="Endorsements" {...EMPTY.endorsements} />
       ) : null}
 
       <ImageViewer items={full.portfolio} index={photo} onClose={() => setPhoto(null)} />
     </>
+  );
+}
+
+function EmptySection({ title, hint, href }: { title: string; hint: string; href: Href }) {
+  const router = useRouter();
+  return (
+    <Card>
+      <SectionHeader title={title} actionLabel="Add" onAction={() => router.push(href)} />
+      <Text variant="small" color="textMuted">
+        {hint} Salons see this section once it has something in it.
+      </Text>
+    </Card>
   );
 }
 
@@ -204,6 +272,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   headerText: { flex: 1, gap: Spacing.one },
+  // The pencil sits in the card's top corner, level with the name.
+  corner: { alignSelf: 'flex-start' },
   verified: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.three, rowGap: Spacing.one },
   tick: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   facts: { gap: Spacing.two },

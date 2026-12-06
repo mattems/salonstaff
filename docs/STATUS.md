@@ -345,6 +345,24 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   (`@expo/ui/community/bottom-sheet`: SwiftUI on iOS, Material 3 on Android) in place of a slide-up
   `Modal`. It fits its list, swipes down or taps outside to close, and long lists scroll inside it.
   Tried on the iOS 26 simulator and the Android emulator (dark mode; Android's back button closes it too).
+- App "Your profile" (as salons see it, 2026-12-06): a pencil in the top corner of each section
+  opens where it's edited (`EditButton`; `ProfileView editable`, so never on a salon's candidate
+  screen). The header card and About open Basics; Portfolio, Experience, Qualifications and
+  Endorsements their own screens; Work, edited on three screens, opens a native menu (Roles,
+  Specialties and brands, Job types and days). Empty sections show there too (never to salons),
+  with a line on what goes in them and Add: About to Basics, Portfolio to its screen, and
+  Experience, Qualifications and Endorsements straight to their add sheets. Pencils tried on the
+  iOS simulator and the Android emulator; empty sections on iOS only.
+- App switches (2026-12-06): the shared `Switch` sits in a plain View, because on iOS 26 a bare
+  switch in a row taller than itself (New role's "I still work here") was drawn at the row's top.
+- App role dates (2026-12-06): a role's Started and Finished are a month and a year, no day
+  (`MonthField`: two capsules, each a native menu; months after today, or before Started, are
+  greyed out). Neither platform's date picker picks a month alone. Availability keeps its full date.
+  Tried on the iOS simulator and the Android emulator.
+- App share link (Visibility and sharing, 2026-12-06): a QR code of the link, to show someone so
+  they open the profile on their own phone (`QrCode`: `toqr` encodes, plain views draw it, always
+  black on white), and the link is a row that copies it ("Copy", then "Copied" with a tick for two
+  seconds and a haptic). Copying uses `expo-clipboard`, a new native module: needs a new dev build.
 - App header icons on Android (2026-12-05): the Material Symbols for header buttons (`TOOLBAR_ICONS`
   in `header-items.tsx`) are drawn once behind the splash screen, so each button has its image on
   its first render: no "Stack.Toolbar.Button on Android requires an ImageSourcePropType icon"
