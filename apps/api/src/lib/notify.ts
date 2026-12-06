@@ -1,4 +1,10 @@
-import { type Contact, codeLimits, notificationSettings, pushDevicesOf } from "@salonstaff/db";
+import {
+  type Contact,
+  codeLimits,
+  notificationSettings,
+  pushDevicesOf,
+  unreadOnAppIcon,
+} from "@salonstaff/db";
 import { noticeEmail } from "@salonstaff/email";
 import {
   BRAND,
@@ -122,7 +128,10 @@ export function push(
   c.get("background")(task);
 }
 
-/** The push itself, to each of their phones, once it's decided they want it. */
+/**
+ * The push itself, to each of their phones, once it's decided they want it. Every push carries the
+ * number for the app's icon, so it's right while the app is closed; the app keeps it right after.
+ */
 async function pushTo(
   c: Context<AppEnv>,
   sender: NonNullable<ReturnType<typeof pushSenderFromEnv>>,
@@ -131,10 +140,24 @@ async function pushTo(
 ): Promise<void> {
   const body =
     message.body.length > 180 ? `${message.body.slice(0, 179).trimEnd()}…` : message.body;
-  const devices = pushDevicesOf(await c.get("db")());
-  for (const device of await devices.forUser(userId)) {
+  const db = await c.get("db")();
+  const devices = pushDevicesOf(db);
+  const phones = await devices.forUser(userId);
+  if (!phones.length) return;
+  // Without the count the push still goes, leaving the icon's number as it was.
+  const badge = await unreadOnAppIcon(db, userId).catch((error: unknown) => {
+    logFailure(c, error);
+    return undefined;
+  });
+  for (const device of phones) {
     const delivered = await sender
-      .send(device, { userId, title: message.title, body, url: message.url })
+      .send(device, {
+        userId,
+        title: message.title,
+        body,
+        url: message.url,
+        ...(badge === undefined ? {} : { badge }),
+      })
       .catch((error: unknown) => {
         logFailure(c, error);
         return true;

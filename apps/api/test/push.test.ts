@@ -164,6 +164,45 @@ describe("pushes", () => {
     expect(pushes[0]?.text).toContain("Come in for a trial on Saturday?");
     expect(pushes[0]?.text).toContain("…");
     expect(pushes[0]?.text).toContain(`${APP_ORIGIN}/inbox`);
+    // The app's icon shows their unread messages: just this one.
+    expect(pushes[0]?.text).toContain("Icon: 1");
+  });
+
+  it("sets the app's icon to their unread messages, across both sides (D-20)", async () => {
+    const app = createTestApp();
+    const seeker = await seekerWithProfile(app, "Counted");
+    const seekerUserId = await userIdOf(seeker);
+    const me = await seeker.api<{ id: string }>("GET", "/v1/me");
+    const { owner, salon } = await salonOwner(app);
+    const other = await salonOwner(app);
+    await seeker.api("PUT", "/v1/me/push-device", { platform: "ios", token: token() });
+
+    // A message from each of two salons, both unread: the second push counts both.
+    for (const from of [owner, other.owner]) {
+      const sent = await from.api("POST", from.at(`/candidates/${me.body.id}/messages`), {
+        body: "Are you free this week?",
+      });
+      expect(sent.status).toBe(201);
+    }
+    expect(pushesTo(app, seekerUserId).map((p) => p.text.match(/Icon: (\d+)/)?.[1])).toEqual([
+      "1",
+      "2",
+    ]);
+
+    // Their reply is unread by the salon's team: the owner's icon counts that conversation.
+    const ownerUserId = await userIdOf(owner);
+    await owner.api("PUT", "/v1/me/push-device", { platform: "ios", token: token() });
+    const inbox = await seeker.api<{ items: { id: string; salon: { id: string } }[] }>(
+      "GET",
+      "/v1/me/conversations",
+    );
+    const conversationId = inbox.body.items.find((i) => i.salon.id === salon.id)?.id;
+    const reply = await seeker.api("POST", `/v1/me/conversations/${conversationId}/messages`, {
+      body: "Saturday works",
+    });
+    expect(reply.status).toBe(201);
+    const ownerPushes = pushesTo(app, ownerUserId);
+    expect(ownerPushes.at(-1)?.text).toContain("Icon: 1");
   });
 
   it("pushes notices too: a new applicant to the salon's team", async () => {

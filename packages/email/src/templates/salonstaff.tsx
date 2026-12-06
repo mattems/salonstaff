@@ -100,8 +100,11 @@ export function pushAsEmail(props: {
   title: string;
   body: string;
   url: string;
+  /** The number on the app's icon, when the push sets it. */
+  badge?: number;
 }): EmailMessage {
-  const text = `${props.title}\n${props.body}\n\nOpens: ${props.url}`;
+  const badge = props.badge === undefined ? "" : `\nIcon: ${props.badge}`;
+  const text = `${props.title}\n${props.body}\n\nOpens: ${props.url}${badge}`;
   return {
     to: `push+${props.userId}@local.test`,
     subject: `Push: ${props.title}`,

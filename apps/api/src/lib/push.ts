@@ -10,6 +10,8 @@ export interface PushMessage {
   body: string;
   /** A website link: the app opens its own screen for it (D-15). */
   url: string;
+  /** The number on the app's icon: their unread messages (`unreadOnAppIcon`). Left as it was when unset. */
+  badge?: number;
 }
 
 export interface PushSender {
@@ -60,7 +62,11 @@ function apnsSender(env: Env): PushSender["send"] | null {
         "content-type": "application/json",
       },
       body: JSON.stringify({
-        aps: { alert: { title: message.title, body: message.body }, sound: "default" },
+        aps: {
+          alert: { title: message.title, body: message.body },
+          sound: "default",
+          ...(message.badge === undefined ? {} : { badge: message.badge }),
+        },
         // expo-notifications reads a push's data from `body`.
         body: { url: message.url },
       }),
@@ -121,12 +127,14 @@ function fcmSender(env: Env): PushSender["send"] | null {
           message: {
             token: device.token,
             // A data-only message: expo-notifications shows it (also while the app is open) from
-            // `title`, `message` and `channelId`, and gives the app `body` as the push's data.
+            // `title`, `message`, `channelId` and `badge`, and gives the app `body` as the push's data.
             data: {
               title: message.title,
               message: message.body,
               body: JSON.stringify({ url: message.url }),
               channelId: ANDROID_CHANNEL,
+              // The notification's number, which launchers that show counts put on the icon.
+              ...(message.badge === undefined ? {} : { badge: String(message.badge) }),
             },
             android: { priority: "high" },
           },
