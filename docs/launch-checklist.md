@@ -51,11 +51,19 @@ STATUS.md.
 
 Follow docs/runbooks/first-deploy.md, then each service's runbook.
 
-- [ ] Cloudflare account and `salonstaff.com.au` nameservers.
+- [x] New Cloudflare account for Salon Staff (D-01); its ID in each `wrangler.jsonc` and `.envrc`.
+- [x] The zone in the new account (nameservers `maisie`/`peter` at the `.au` registry, domain with AWS);
+      the account API token in 1Password, loaded by `.envrc` (2026-12-06).
+- [x] Workers Paid (first-deploy.md §1, 2026-12-06).
+- [ ] Email Routing (`support@`, `hello@`, `appreview@`), Resend's records and DMARC, the www redirect
+      (first-deploy.md §3b).
 - [ ] PlanetScale database, roles, Hyperdrive (planetscale.md).
-- [ ] R2 buckets; `cdn.salonstaff.com.au` on the media bucket. Lifecycle rule (~35 days) on the private
-      bucket (security audit S-15).
-- [ ] Cloudflare Access on the admin portal (cloudflare-access.md).
+- [x] R2 (2026-12-06): `salonstaff-media` and `salonstaff-private` in Oceania, no `r2.dev` access;
+      `cdn.salonstaff.com.au` on the media bucket (TLS 1.2+); the private bucket expires objects after 35
+      days (security audit S-15).
+- [x] Cloudflare Access on the admin portal (cloudflare-access.md): team `salonstaff`, Admin application with a `Staff` email policy; team domain and AUD in `apps/api/wrangler.jsonc` (2026-12-06).
+- [x] Holding page on `salonstaff.com.au` until the website is finished (D-37, built 2026-12-06).
+      **M:** set `HOLDING_PREVIEW_KEY` (first-deploy.md §5).
 - [ ] Secrets: `AUTH_SECRET`, Resend (domain verified: SPF, DKIM), Twilio Verify (twilio.md), APNs key
       (push-notifications.md), Apple sign-in (set-up-sign-in.md), Vericheck production keys (vericheck.md;
       later: the ID check is off at launch, D-29),

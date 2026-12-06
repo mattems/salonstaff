@@ -144,6 +144,26 @@ export const profilePath = (code: string) => `/p/${code}`;
 /** Where a referee writes an endorsement, from the link in their email. */
 export const endorsePath = (token: string) => `/endorse/${token}`;
 
+/**
+ * While the website shows its holding page (D-37), the paths that still open: what the app
+ * stores, the app and referees' emails link to, and what those pages load. Every other path goes
+ * to the holding page at `/`.
+ */
+const OPEN_WHILE_HOLDING = {
+  exact: ["/privacy", "/terms", "/api"],
+  under: ["/p/", "/endorse/", "/api/", "/assets/", "/.well-known/"],
+};
+
+export function openWhileHolding(path: string): boolean {
+  const bare = path.length > 1 ? path.replace(/\/+$/, "") : path;
+  return (
+    OPEN_WHILE_HOLDING.exact.includes(bare) ||
+    OPEN_WHILE_HOLDING.under.some(
+      (prefix) => path.startsWith(prefix) && path.length > prefix.length,
+    )
+  );
+}
+
 /** Picks the first free slug: `base`, `base-2`, `base-3`… */
 export function nextFreeSlug(base: string, taken: ReadonlySet<string>): string {
   if (!taken.has(base)) return base;

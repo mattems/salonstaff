@@ -7,6 +7,8 @@
   // The settings at the top are local; `env.production` holds the deployed ones. Build for
   // production with CLOUDFLARE_ENV=production (the Vite plugin picks the environment at build time).
   "name": "salonstaff-web",
+  // Salon Staff's own Cloudflare account (D-01), so nothing lands in another one. Not a secret.
+  "account_id": "0bd70cec1a14dbc54429ab7f1efbb41a",
   "main": "src/server.ts",
   "compatibility_date": "2026-08-01",
   "compatibility_flags": ["nodejs_compat"],
@@ -24,6 +26,9 @@
       "routes": [{ "pattern": "salonstaff.com.au", "custom_domain": true }],
       // Next to the API and the database (see apps/api/wrangler.jsonc).
       "placement": { "region": "aws:ap-southeast-2" },
+      // The holding page (D-37) until the website is finished: remove this line and deploy to open
+      // it. HOLDING_PREVIEW_KEY (a secret) lets Matt see the whole site meanwhile.
+      "vars": { "HOLDING_PAGE": "on" },
       "services": [{ "binding": "API", "service": "salonstaff-api" }]
     }
   }
