@@ -3,19 +3,22 @@ import { type RouterAction, useQuickActionRouting } from 'expo-quick-actions/rou
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
-/** What a long press on the app's icon offers a job seeker. iOS draws an SF Symbol beside each. */
+/**
+ * What a long press on the app's icon offers a job seeker. Beside each, an SF Symbol on iOS and on
+ * Android a drawable from `plugins/android-shortcut-icons.js`.
+ */
 const SEEKER_SHORTCUTS: RouterAction[] = [
   {
     id: 'profile',
     title: 'Your profile',
-    icon: Platform.OS === 'ios' ? 'symbol:person.crop.circle' : undefined,
+    icon: Platform.OS === 'ios' ? 'symbol:person.crop.circle' : 'shortcut_profile',
     params: { href: '/profile/view' },
   },
   {
     // Visibility and sharing: the QR code, the link to copy and the share sheet.
     id: 'share-profile',
     title: 'Share profile',
-    icon: Platform.OS === 'ios' ? 'symbol:square.and.arrow.up' : undefined,
+    icon: Platform.OS === 'ios' ? 'symbol:square.and.arrow.up' : 'shortcut_share',
     params: { href: '/profile/sharing' },
   },
 ];
