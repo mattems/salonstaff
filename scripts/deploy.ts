@@ -59,9 +59,14 @@ await $`bun scripts/migrate.ts`
 console.log("• Deploying the API…");
 await $`bunx wrangler deploy --env production`.cwd(resolve(root, "apps/api"));
 
+// The website's Vite plugin picks the environment when it builds, from CLOUDFLARE_ENV, and writes the
+// result to dist/server/wrangler.json, which `wrangler deploy` then uses as is (no --env). Without it
+// the build has the local settings: no salonstaff.com.au route and no holding page (D-37).
 console.log("• Building and deploying the website…");
-await $`bun run build`.cwd(resolve(root, "apps/web"));
-await $`bunx wrangler deploy --env production`.cwd(resolve(root, "apps/web"));
+await $`bun run build`
+  .cwd(resolve(root, "apps/web"))
+  .env({ ...process.env, CLOUDFLARE_ENV: "production" });
+await $`bunx wrangler deploy`.cwd(resolve(root, "apps/web"));
 
 console.log("• Building and deploying the admin portal…");
 await $`bun run build`.cwd(resolve(root, "apps/admin"));

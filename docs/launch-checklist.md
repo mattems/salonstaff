@@ -72,8 +72,11 @@ Follow docs/runbooks/first-deploy.md, then each service's runbook.
       later: the ID check is off at launch, D-29),
       `ANTHROPIC_API_KEY`, `ABR_GUID`. Google sign-in and Stripe can wait.
 - [ ] Twilio geo permissions (Australia, and New Zealand for SMS) and a spend cap (S-04).
-- [ ] `bun run deploy`; first staff member; directory import.
-- [ ] Checks in first-deploy.md pass (`/readyz`, site, sitemap, admin PIN, an email code arrives).
+- [ ] `bun run deploy` (first run 2026-12-06; the script now builds the website for production); first
+      staff member; directory import.
+- [ ] Checks in first-deploy.md pass. 2026-12-06: `/readyz` ok, the holding page and the paths that stay
+      open, robots, security headers, admin behind Access. **M:** the preview cookie (whole site, sitemap),
+      an email code arriving.
 
 ## 4. App Store (M)
 
