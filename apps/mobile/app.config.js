@@ -42,7 +42,11 @@ module.exports = ({ config }) => {
     ...(Number.isInteger(versionCode) && versionCode > 0 ? { versionCode } : {}),
     ...(fs.existsSync(googleServices) ? { googleServicesFile: './google-services.json' } : {}),
   };
-  plugins.push('./plugins/android-release-signing', './plugins/android-theme');
+  plugins.push(
+    './plugins/android-release-signing',
+    './plugins/android-theme',
+    './plugins/android-shortcut-icons',
+  );
 
   return { ...config, ios, android, plugins };
 };

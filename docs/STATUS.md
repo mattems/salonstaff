@@ -368,9 +368,10 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   (`useHomeShortcuts`, with `expo-quick-actions`, a community module whose version table stops at
   SDK 54: needs a new dev build). Patched (`apps/mobile/patches/`, applied by `patch-package` on
   install): under iOS's scene life cycle a shortcut that launches the app was lost; it is now held
-  until JS listens. Android shows no icons beside them yet (each needs a drawable via the plugin's
-  `androidIcons`). In an Android dev build a cold start goes through the dev client's server
-  picker, which drops the shortcut: test that in a preview build.
+  until JS listens. On Android each has an icon (Material Symbols `person` and `share`, berry on
+  white) written as drawables by `plugins/android-shortcut-icons.js`. In an Android dev build a
+  cold start goes through the dev client's server picker, which drops the shortcut: test that in a
+  preview build.
 - App header icons on Android (2026-12-05): the Material Symbols for header buttons (`TOOLBAR_ICONS`
   in `header-items.tsx`) are drawn once behind the splash screen, so each button has its image on
   its first render: no "Stack.Toolbar.Button on Android requires an ImageSourcePropType icon"
