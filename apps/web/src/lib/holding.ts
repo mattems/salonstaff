@@ -28,10 +28,13 @@ function cookie(request: Request, name: string): string | undefined {
   return undefined;
 }
 
-/** What answers instead of the website, or null to let the website answer. */
-export async function holdingResponse(request: Request): Promise<Response | null> {
+/**
+ * What answers instead of the website; otherwise whether the website answers in holding mode: an
+ * open page, rendered on its own (src/lib/holding-mode.ts).
+ */
+export async function holdingResponse(request: Request): Promise<Response | { holding: boolean }> {
   const { HOLDING_PAGE: holding, HOLDING_PREVIEW_KEY: key } = env as HoldingSettings;
-  if (holding !== "on") return null;
+  if (holding !== "on") return { holding: false };
 
   const url = new URL(request.url);
   if (key) {
@@ -51,11 +54,11 @@ export async function holdingResponse(request: Request): Promise<Response | null
         });
       }
     }
-    if (cookie(request, PREVIEW_COOKIE) === pass) return null;
+    if (cookie(request, PREVIEW_COOKIE) === pass) return { holding: false };
   }
 
   if (url.pathname === "/robots.txt") return robots();
-  if (openWhileHolding(url.pathname)) return null;
+  if (openWhileHolding(url.pathname)) return { holding: true };
   if (url.pathname !== "/") return Response.redirect(new URL("/", url).toString(), 302);
   return page();
 }

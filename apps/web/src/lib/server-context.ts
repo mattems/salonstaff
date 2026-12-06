@@ -10,6 +10,11 @@ export interface ServerContext {
   request: Request;
   /** This response's CSP nonce: the framework's inline scripts carry it. */
   nonce: string;
+  /**
+   * The website shows this visitor its holding page (D-37), and this is one of the few pages that
+   * stay open: it renders on its own, with no way into the rest of the site (src/lib/holding-mode.ts).
+   */
+  holding: boolean;
 }
 
 export interface ServerHooks {
