@@ -116,8 +116,9 @@ only release to testing tracks; its key stays in 1Password and the build reads i
    Developer API** → Enable.
 2. IAM & Admin → Service accounts → **Create service account** `play-upload` (no roles). Open it →
    Keys → Add key → **JSON**.
-3. 1Password, vault Salon Staff → New item → **Document**, named **Salon Staff Play Upload (Google)**,
-   with that JSON file. Delete the downloaded copy. Another name: `SALONSTAFF_PLAY_KEY_ITEM`.
+3. Put the JSON file in 1Password (vault Salon Staff) and delete the downloaded copy. Its secret
+   reference (`op://…/….json`, from the file's menu → Copy Secret Reference) is `PLAY_KEY_OP` in `.envrc`;
+   run `direnv allow` after changing it.
 4. Play Console → Users and permissions → **Invite new users**: the service account's email
    (`play-upload@salon-staff-3ecd7.iam.gserviceaccount.com`). App permissions → Salon Staff →
    **Release apps to testing tracks** only. No account permissions.
@@ -135,8 +136,8 @@ Edit release → Review and roll out).
 - **Play Console: "signed with the wrong key":** the bundle was signed with another upload key (or the
   debug key). Check the key file and the 1Password item (step 1).
 - **"Version code has already been used":** two builds in the same minute; build again.
-- **`--upload`: "Google refused the service account":** the 1Password document isn't the service
-  account's current JSON key (§6, steps 2–3).
+- **`--upload`: "Google refused the service account":** the file `PLAY_KEY_OP` points at isn't the
+  service account's current JSON key (§6, steps 2–3).
 - **`--upload`: "Google Play said 401/403":** the API isn't enabled, or the service account isn't
   invited in Play Console with "Release apps to testing tracks" for Salon Staff (§6). Permissions can
   take a few minutes to apply.

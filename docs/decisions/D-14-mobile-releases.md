@@ -24,4 +24,4 @@ service or account in the chain.
   in plain text in `~/.gradle/gradle.properties`); Google holds the app signing key (Play App
   Signing). The version code is the UTC time too. `npm run play -- --upload` uploads and releases it on
   Internal testing through the Google Play Developer API (2026-12-07), as a service account allowed
-  only to release to testing tracks; its JSON key is a 1Password document read at build time.
+  only to release to testing tracks; its JSON key stays in 1Password (`PLAY_KEY_OP` in `.envrc`) and is read at build time.
