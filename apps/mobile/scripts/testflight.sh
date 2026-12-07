@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds the iOS app on this Mac and uploads it to App Store Connect for TestFlight.
-# No Expo account or EAS: Xcode signs and uploads with the Apple account it's signed in to.
+# No Expo account or EAS. Xcode signs and uploads with the App Store Connect API key when ASC_KEY_ID,
+# ASC_ISSUER_ID and the key itself are set (below), else with the Apple account it's signed in to.
 # docs/runbooks/testflight.md
 #
 #   npm run testflight              # build and upload
@@ -17,6 +18,31 @@ export APPLE_TEAM_ID
 : "${APPLE_TEAM_ID:?Set ios.appleTeamId in app.json (developer.apple.com → Account → Membership details).}"
 destination=upload
 [[ "${1:-}" == "--no-upload" ]] && destination=export
+
+# The App Store Connect API key (Admin role, for Apple's cloud-managed signing), so Xcode needn't be signed
+# in. ASC_KEY_ID and ASC_ISSUER_ID aren't secret (.envrc sets them); the .p8 is: ASC_KEY_PATH names a file,
+# or ASC_KEY_OP a 1Password reference, read now into a private temporary file that's gone when this ends.
+auth=()
+if [[ -n "${ASC_KEY_ID:-}" && -n "${ASC_ISSUER_ID:-}" ]]; then
+  key="${ASC_KEY_PATH:-}"
+  if [[ -z "$key" && -n "${ASC_KEY_OP:-}" ]]; then
+    keydir="$(mktemp -d "${TMPDIR:-/tmp}/salonstaff-asc.XXXXXX")"
+    trap 'rm -rf "$keydir"' EXIT
+    key="$keydir/AuthKey_$ASC_KEY_ID.p8"
+    (umask 077 && op read "$ASC_KEY_OP" >"$key") || {
+      echo "Couldn't read the App Store Connect API key from 1Password ($ASC_KEY_OP): unlock it and try again." >&2
+      exit 1
+    }
+  fi
+  if [[ -z "$key" ]] || ! grep -q "BEGIN PRIVATE KEY" "$key"; then
+    echo "ASC_KEY_ID is set but there's no .p8 key: set ASC_KEY_OP (1Password) or ASC_KEY_PATH." >&2
+    exit 1
+  fi
+  auth=(-authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+  echo "Signing and uploading with App Store Connect API key $ASC_KEY_ID."
+else
+  echo "No App Store Connect API key (ASC_KEY_ID, ASC_ISSUER_ID): using the Apple account Xcode is signed in to."
+fi
 
 export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 # CocoaPods needs a UTF-8 locale
 export NODE_ENV=production
@@ -38,7 +64,8 @@ echo "Building Salon Staff $(node -p "require('./app.json').expo.version") ($IOS
 xcodebuild archive \
   -workspace ios/SalonStaff.xcworkspace -scheme SalonStaff -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$archive" \
-  -allowProvisioningUpdates DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic
+  -allowProvisioningUpdates ${auth[@]+"${auth[@]}"} \
+  DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic
 
 # Never ship a bundle that talks to a local API.
 bundle="$archive/Products/Applications/SalonStaff.app/main.jsbundle"
@@ -63,7 +90,7 @@ cat >"$out/ExportOptions.plist" <<PLIST
 PLIST
 
 xcodebuild -exportArchive -archivePath "$archive" -exportPath "$out/export" \
-  -exportOptionsPlist "$out/ExportOptions.plist" -allowProvisioningUpdates
+  -exportOptionsPlist "$out/ExportOptions.plist" -allowProvisioningUpdates ${auth[@]+"${auth[@]}"}
 
 if [[ "$destination" == upload ]]; then
   echo "Uploaded build $IOS_BUILD_NUMBER. App Store Connect → TestFlight shows it once it's processed."

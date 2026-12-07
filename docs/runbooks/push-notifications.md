@@ -6,8 +6,12 @@ needs an APNs key and a Firebase service account; Matt sets them, nothing goes i
 
 ## 1. The key (once)
 1. developer.apple.com → Certificates, Identifiers & Profiles → **Keys** → **+**. Name it "Salon Staff push",
-   tick **Apple Push Notifications service (APNs)**, environment **Sandbox & Production**. (One key can
-   also have Sign in with Apple; a separate one is easier to rotate.)
+   tick **Apple Push Notifications service (APNs)** → **Configure**: environment **Production**, key
+   restriction **Topic Specific**, topic `au.com.salonstaff.app`. (Studio 372's team is at Apple's limit
+   of team-scoped APNs keys, and Topic Specific is only offered for one environment.) TestFlight and App
+   Store builds use production; for real pushes to a development build, add a **related key** for
+   Sandbox (the key → APNs → Edit → Create Related Key) and use it in `.dev.vars` only. Keep it separate
+   from the Sign in with Apple key, so each can be rotated alone.
 2. Download the `.p8` (only once) and note the **Key ID**.
 3. The App ID `au.com.salonstaff.app` needs the **Push Notifications** capability. Xcode's automatic signing
    adds it on the next build (the app's entitlements ask for it).

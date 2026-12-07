@@ -44,6 +44,18 @@ code, sends it (in its own words: "Your Salon Staff verification code is: 123456
 
 ## Deployed
 
+Production has its own subaccount, **Salon Staff Production**, with its own Verify service, so a
+local key can't send production texts. Its Account SID, Auth Token and service SID are in 1Password.
+
+**Australian sender ID.** Since 1 July 2026 every alphanumeric sender ID in Australia must be on ACMA's
+register. Without one, Verify sends codes from Twilio's shared `TWVerify` in a brandless template ("Your
+OTP code is…"), which needs a business Primary Customer Profile in the Trust Hub. Ours, `SalonStaff`, is
+registered through the subaccount (Phone Numbers → Alphanumeric sender IDs → Australia registration form),
+for Studio 372 Pty Ltd with its registered office address from the ASIC extract. A sender ID works only in
+the account it was registered in: to use it elsewhere, email senderid@twilio.com with the sender ID, that
+Account SID and the other Account SIDs. Once approved, select it in the Verify service's settings.
+
+
 Secrets on the API Worker (`wrangler secret put …`): `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`,
 `TWILIO_VERIFY_SERVICE_SID`. `TWILIO_LOCAL_ALLOW` and `TWILIO_LOCAL_REDIRECT` are ignored outside local. `TWILIO_FROM` (a number or
 an alphanumeric sender ID) is only for texts that aren't codes: notices to accounts with no email, and
