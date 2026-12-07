@@ -9,12 +9,13 @@ import { Icon } from '@/components/icon';
 import { ErrorBanner } from '@/components/state-views';
 import { Text } from '@/components/text';
 import { Radius, Spacing } from '@/constants/theme';
+import { useRequest } from '@/hooks/use-request';
 import { useTheme } from '@/hooks/use-theme';
 import { api, errorMessage, type MyProfile } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatDate, timeAgo } from '@/lib/format';
 import { useMyProfile } from '@/hooks/use-my-profile';
-import { STRONG_PROFILE, strengthOfMyProfile } from '@/lib/profile-strength';
+import { type ProfileTodo, STRONG_PROFILE, strengthOfMyProfile } from '@/lib/profile-strength';
 
 /** A bar filled to `score` out of 100. */
 export function StrengthBar({ score }: { score: number }) {
@@ -72,13 +73,35 @@ export function ProfileStrengthCard({ full }: { full: MyProfile }) {
       <Text variant="caption" color="textMuted">
         Updated {updatedLabel(full.profile.updatedAt)}
       </Text>
-      <Button
-        title={next.action}
-        icon={next.icon}
-        onPress={() => router.push(next.href)}
-        style={styles.next}
-      />
+      {next.part === 'endorsement' ? (
+        <EndorsementStep next={next} />
+      ) : (
+        <Button
+          title={next.action}
+          icon={next.icon}
+          onPress={() => router.push(next.href)}
+          style={styles.next}
+        />
+      )}
     </Card>
+  );
+}
+
+/**
+ * Only endorsements on the profile count, so one that's written but not shown yet still leaves this
+ * step: then the step is to show it, not to ask again.
+ */
+function EndorsementStep({ next }: { next: ProfileTodo }) {
+  const router = useRouter();
+  const { data } = useRequest(api.endorsements, { refetchOnFocus: true });
+  const toShow = data?.items.some((e) => e.status === 'received' || e.status === 'hidden');
+  return (
+    <Button
+      title={toShow ? 'Show an endorsement on your profile' : next.action}
+      icon={next.icon}
+      onPress={() => router.push(next.href)}
+      style={styles.next}
+    />
   );
 }
 

@@ -8,7 +8,7 @@ import { MessageNotice } from '@/components/message-notice';
 import { useAppIconBadge } from '@/hooks/use-app-icon-badge';
 import { useFreshInbox } from '@/hooks/use-fresh-inbox';
 import { useHomeShortcuts } from '@/hooks/use-home-shortcuts';
-import { useTheme } from '@/hooks/use-theme';
+import { useStatusBarStyle, useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/lib/auth';
 import { useMode } from '@/lib/mode';
 import {
@@ -22,6 +22,7 @@ export const unstable_settings = { anchor: '(tabs)' };
 
 export default function AppLayout() {
   const theme = useTheme();
+  const statusBarStyle = useStatusBarStyle();
   const { user, refresh } = useAuth();
   const { mode, canUseSalon, setMode, refreshSalons, salonUnread } = useMode();
   const router = useRouter();
@@ -102,6 +103,7 @@ export default function AppLayout() {
     <View style={{ flex: 1 }}>
       <Stack
         screenOptions={{
+          statusBarStyle,
           headerTintColor: theme.brand,
           // An explicit background keeps the header opaque on iOS 26 (no content under it).
           headerStyle: { backgroundColor: theme.background },

@@ -1,7 +1,6 @@
 import { Image } from 'expo-image';
-import { Stack, useFocusEffect } from 'expo-router';
-import { setStatusBarStyle } from 'expo-status-bar';
-import { type ReactNode, useCallback, useState } from 'react';
+import { Stack } from 'expo-router';
+import { type ReactNode, useState } from 'react';
 import {
   Animated,
   type NativeScrollEvent,
@@ -18,7 +17,7 @@ import { SalonLogo } from '@/components/job-card';
 import { Text } from '@/components/text';
 import { VerifiedTick } from '@/components/verified-tick';
 import { Radius, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { useStatusBarStyle, useTheme } from '@/hooks/use-theme';
 import { mediaUrl } from '@/lib/config';
 
 const LOGO = 76;
@@ -54,13 +53,7 @@ export function CoverScrollView({
   const [scrollY] = useState(() => new Animated.Value(0));
   const [onCover, setOnCover] = useState(true);
   const light = statusBar && !!cover && onCover;
-  useFocusEffect(
-    useCallback(() => {
-      if (!statusBar) return undefined;
-      setStatusBarStyle(light ? 'light' : 'auto');
-      return () => setStatusBarStyle('auto');
-    }, [statusBar, light]),
-  );
+  const appStatusBar = useStatusBarStyle();
 
   if (!cover) {
     return (
@@ -111,7 +104,11 @@ export function CoverScrollView({
   return (
     <View style={styles.flex}>
       <Stack.Screen
-        options={{ headerTransparent: true, headerStyle: { backgroundColor: 'transparent' } }}
+        options={{
+          headerTransparent: true,
+          headerStyle: { backgroundColor: 'transparent' },
+          statusBarStyle: light ? 'light' : appStatusBar,
+        }}
       />
       <Animated.View
         style={[styles.cover, { height, backgroundColor: theme.surfaceMuted }, stretch]}

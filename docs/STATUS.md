@@ -146,6 +146,10 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   build has no provisioning profile, so the app couldn't tell), so Apple refused its pushes and the API
   quietly forgot the phone: fixed 2026-12-07 (the app counts that as production; the API now logs the
   refusal). Needs a new TestFlight build to try again.
+- App fixes from the first TestFlight build (2026-12-07): the status bar follows the app's own
+  Light/Dark (every stack sets `statusBarStyle`; "auto" used the phone's, so white text on light
+  screens); the profile badge ticks ID and right to work each on its own; profile strength says
+  "Show an endorsement" when one is written but not on the profile (only shown ones count).
 - The app on your own iPhone against the local API: `bun run ios:device` (a development build, as in the
   other apps, with `expo-dev-client`; signed with Studio 372 Pty Ltd's team, N2TR84P2TD, in app.json) or `bun run phone`
   (Expo Go). Both open the API and site to the Wi-Fi on :8891/:8892 while they run and point the app at
