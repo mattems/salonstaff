@@ -15,23 +15,23 @@ No key, password or Firebase file goes in chat or git.
 
 ## 1. The upload key (once)
 Google Play signs the app for phones with its own key (Play App Signing). You sign each upload with an
-**upload key**, which you keep. Make it outside the repo:
-```bash
-mkdir -p ~/keys
-keytool -genkeypair -v -keystore ~/keys/salonstaff-upload.jks -alias upload \
-  -keyalg RSA -keysize 2048 -validity 10000
-```
-Then add these four lines to **your own** `~/.gradle/gradle.properties` (not the project's), with the
-passwords you chose:
-```
-SALONSTAFF_UPLOAD_STORE_FILE=/Users/<you>/keys/salonstaff-upload.jks
-SALONSTAFF_UPLOAD_STORE_PASSWORD=<store password>
-SALONSTAFF_UPLOAD_KEY_ALIAS=upload
-SALONSTAFF_UPLOAD_KEY_PASSWORD=<key password>
-```
-`plugins/android-release-signing.js` signs release builds with it. Without these lines `npm run play`
-stops, and `npm run play -- --apk` signs with the debug key. Keep a copy of the `.jks` and the passwords
-in your password manager: if they're lost, Play Console can reset the upload key, but it takes days.
+**upload key**, which you keep. It proves a bundle came from you; if it's lost or leaks, Play Console
+resets it (it takes a few days) and installed apps aren't affected.
+
+1. In 1Password, make an item **Salon Staff Upload Key (Google)** with a **password** field (let 1Password
+   generate it).
+2. Make the key outside the repo, giving it that password when it asks for the keystore password (it
+   doesn't ask for a separate key password: the key has the same one):
+   ```bash
+   mkdir -p ~/keys && keytool -genkeypair -v -keystore ~/keys/salonstaff-upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000
+   ```
+3. Attach `~/keys/salonstaff-upload.jks` to the 1Password item too, as the backup.
+
+`npm run play` reads the password with the 1Password CLI (`op`, which asks for Touch ID) and hands
+it to Gradle for that build only; nothing goes in `~/.gradle/gradle.properties`.
+`plugins/android-release-signing.js` signs release builds with it. Without the key file `npm run play`
+stops, and `npm run play -- --apk` signs with the debug key. Another file or item:
+`SALONSTAFF_UPLOAD_STORE_FILE` and `SALONSTAFF_UPLOAD_KEY_ITEM`.
 
 ## 2. Push notifications: Firebase (once)
 Android pushes go through Firebase Cloud Messaging (D-15). The app needs Firebase's config file and
@@ -96,11 +96,13 @@ adb install -r build/android/SalonStaff-*.apk
 ```
 
 ## If it fails
-- **"No upload key in ~/.gradle/gradle.properties":** step 1.
+- **"No upload key at ~/keys/salonstaff-upload.jks":** step 1.
+- **"Couldn't read "password" from 1Password item":** the item's name or field label differs from step 1, or the
+  1Password app's CLI integration is off (Settings → Developer → Integrate with 1Password CLI).
 - **"The app's bundle doesn't point at the production API":** something sets `EXPO_PUBLIC_API_URL` over
   the script's value.
 - **Play Console: "signed with the wrong key":** the bundle was signed with another upload key (or the
-  debug key). Check the four lines in `~/.gradle/gradle.properties`.
+  debug key). Check the key file and the 1Password item (step 1).
 - **"Version code has already been used":** two builds in the same minute; build again.
 - **Google sign-in says `DEVELOPER_ERROR`:** the Android OAuth client's SHA-1 isn't the key the
   installed build was signed with (step 3).

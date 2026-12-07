@@ -100,7 +100,7 @@ Follow docs/runbooks/first-deploy.md, then each service's runbook.
 Follow docs/runbooks/play-store.md.
 
 - [ ] Play developer account for Studio 372 (D-U-N-S verified); the app created in Play Console.
-- [ ] Upload key made, its four lines in `~/.gradle/gradle.properties`, a copy in the password manager.
+- [ ] Upload key made at `~/keys/salonstaff-upload.jks`, its password and a copy in the 1Password item "Salon Staff Upload Key (Google)" (play-store.md §1).
 - [ ] Firebase project: `google-services.json` in `apps/mobile/`, the three `FCM_*` secrets set.
 - [ ] Google sign-in: an Android OAuth client with the app signing key's SHA-1 (optional at launch).
 - [ ] `npm run play`; internal testing with a few Android phones.
