@@ -1,3 +1,4 @@
+import type { VerificationStatus } from '@salonstaff/shared';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
@@ -6,40 +7,88 @@ import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { VERIFICATION_LEVELS } from '@/lib/format';
 
-type Level = 0 | 1 | 2;
+type Verification = {
+  level: number;
+  identity: VerificationStatus;
+  rightToWork: VerificationStatus;
+};
+
+type Badge = {
+  label: string;
+  tone: 'success' | 'info' | 'warning';
+  checks: { label: string; done: boolean }[];
+  /** Nothing left to check: the badge isn't a button to the Verification screen. */
+  complete: boolean;
+};
 
 /**
- * Big, prominent badge for the seeker's verification level. With `onPress`, it's a button (to
- * finish verifying) with a chevron. `checks` ticks each check on its own: the right to work can be
- * verified before the ID, and the level (which needs the ID first) would leave it unticked.
+ * What the badge says. Normally the level, which needs the ID first (ID verified, then work-ready).
+ * While the ID check is off (D-29) it leaves the ID out, as the Verification screen does, unless
+ * they already have one: then only the right to work counts.
+ */
+export function badgeOf(v: Verification, idCheckOffered: boolean): Badge {
+  const rightToWork = v.rightToWork === 'verified';
+  if (!idCheckOffered && v.identity === 'not_started') {
+    return rightToWork
+      ? {
+          label: 'Right to work checked',
+          tone: 'success',
+          checks: [{ label: 'Right to work', done: true }],
+          complete: true,
+        }
+      : {
+          label: VERIFICATION_LEVELS[0].label,
+          tone: 'warning',
+          checks: [{ label: 'Right to work', done: false }],
+          complete: false,
+        };
+  }
+  const level = Math.min(2, Math.max(0, Math.trunc(v.level))) as 0 | 1 | 2;
+  return {
+    label: VERIFICATION_LEVELS[level].label,
+    tone: level === 2 ? 'success' : level === 1 ? 'info' : 'warning',
+    // Each check on its own: the right to work can pass before the ID, which the level wouldn't show.
+    checks: [
+      { label: 'Your ID', done: v.identity === 'verified' },
+      { label: 'Right to work', done: rightToWork },
+    ],
+    complete: level === 2,
+  };
+}
+
+/**
+ * Big, prominent badge for the seeker's verification. With `onPress`, it's a button (to finish
+ * verifying) with a chevron, until there's nothing left to check.
  */
 export function VerificationBadge({
-  level: raw,
-  checks,
+  verification,
+  idCheckOffered,
   compact = false,
   onPress,
 }: {
-  level: number;
-  checks?: { identity: boolean; rightToWork: boolean };
+  verification: Verification;
+  /** `features.idCheck` from `/v1/me` (D-29). */
+  idCheckOffered: boolean;
   compact?: boolean;
   onPress?: () => void;
 }) {
   const theme = useTheme();
-  const level = Math.min(2, Math.max(0, Math.trunc(raw))) as Level;
-  const info = VERIFICATION_LEVELS[level];
+  const badge = badgeOf(verification, idCheckOffered);
   const palette =
-    level === 2
+    badge.tone === 'success'
       ? { bg: theme.successSoft, fg: theme.success }
-      : level === 1
+      : badge.tone === 'info'
         ? { bg: theme.infoSoft, fg: theme.info }
         : { bg: theme.warningSoft, fg: theme.warning };
+  const icon = badge.tone === 'warning' ? 'shield' : 'verified';
+  const press = badge.complete ? undefined : onPress;
 
   if (compact) {
     return (
       <View style={[styles.compact, { backgroundColor: palette.bg }]}>
-        <Icon name={level === 0 ? 'shield' : 'verified'} size={13} color={palette.fg} />
+        <Icon name={icon} size={13} color={palette.fg} />
         <Text variant="caption" style={{ color: palette.fg, fontWeight: '700' }}>
-          {info.label}
+          {badge.label}
         </Text>
       </View>
     );
@@ -47,31 +96,28 @@ export function VerificationBadge({
 
   return (
     <Pressable
-      onPress={onPress}
-      disabled={!onPress}
-      accessibilityRole={onPress ? 'button' : undefined}
+      onPress={press}
+      disabled={!press}
+      accessibilityRole={press ? 'button' : undefined}
       style={({ pressed }) => [
         styles.badge,
         { backgroundColor: palette.bg, opacity: pressed ? 0.8 : 1 },
       ]}>
       <View style={[styles.iconWrap, { backgroundColor: palette.fg }]}>
-        <Icon name={level === 0 ? 'shield' : 'verified'} size={22} color={palette.bg} />
+        <Icon name={icon} size={22} color={palette.bg} />
       </View>
       <View style={styles.textWrap}>
         <Text variant="heading" style={{ color: palette.fg }}>
-          {info.label}
+          {badge.label}
         </Text>
-        {/* The two checks behind the level, rather than a "level n of 2" to decode. */}
+        {/* The checks behind it, rather than a "level n of 2" to decode. */}
         <View style={styles.checks}>
-          <CheckMark done={checks?.identity ?? level >= 1} label="Your ID" color={palette.fg} />
-          <CheckMark
-            done={checks?.rightToWork ?? level >= 2}
-            label="Right to work"
-            color={palette.fg}
-          />
+          {badge.checks.map((c) => (
+            <CheckMark key={c.label} done={c.done} label={c.label} color={palette.fg} />
+          ))}
         </View>
       </View>
-      {onPress ? <Icon name="chevronRight" size={14} color={theme.textMuted} /> : null}
+      {press ? <Icon name="chevronRight" size={14} color={theme.textMuted} /> : null}
     </Pressable>
   );
 }

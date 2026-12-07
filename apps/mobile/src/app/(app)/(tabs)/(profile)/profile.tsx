@@ -146,12 +146,9 @@ export default function ProfileScreen() {
 
       {profile ? (
         <VerificationBadge
-          level={user.verification.level}
-          checks={{
-            identity: user.verification.identity === 'verified',
-            rightToWork: user.verification.rightToWork === 'verified',
-          }}
-          onPress={user.verification.level < 2 ? () => router.push('/verification') : undefined}
+          verification={user.verification}
+          idCheckOffered={user.features.idCheck}
+          onPress={() => router.push('/verification')}
         />
       ) : null}
 

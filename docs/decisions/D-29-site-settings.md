@@ -16,7 +16,8 @@
 - **While it's off:**
   - The website's Verification page and the app's Verification screen leave out the ID check,
     unless the person already has one. So do the profile's list of checks and the applicants'
-    "ID verified" filter.
+    "ID verified" filter. The app's verification badge (profile and apply screens) shows only the
+    right to work: "Right to work checked" once it passes, "Not verified yet" before (2026-12-07).
   - Profile strength leaves the identity part out and scales the rest up to 100
     (`profileStrength`'s `idCheckOffered`).
   - The privacy policy leaves out Vericheck and the face template; the terms leave out the

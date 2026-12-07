@@ -322,7 +322,8 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
     notifications"; closing it hides it for 30 days (`components/push-prompt.tsx`). Replaces the
     "Notifications are off" warning.
   - **Verification badge:** "Level n of 2" is gone. It shows the two checks it counts (your ID, then
-    right to work) as ticks, and what to do next.
+    right to work) as ticks, and what to do next. While the ID check is off (D-29) it leaves the ID
+    out: "Right to work checked" once that passes (2026-12-07; it used to stay "Not verified yet").
   - **Pay:** the least someone would take is no longer shown to salons. The candidate view leaves it
     out (`candidateJson`); it's kept for matching. There's no salon search for people yet to match
     it in.
