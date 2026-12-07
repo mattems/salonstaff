@@ -145,7 +145,9 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   docs/runbooks/push-notifications.md. First TestFlight build registered its phone as sandbox (a store
   build has no provisioning profile, so the app couldn't tell), so Apple refused its pushes and the API
   quietly forgot the phone: fixed 2026-12-07 (the app counts that as production; the API now logs the
-  refusal). Needs a new TestFlight build to try again.
+  refusal). Then the API still sent nothing until `APNS_KEY_ID`, `APNS_PRIVATE_KEY` and `APPLE_TEAM_ID`
+  were set again: pushes now reach the TestFlight build (an endorsement, 2026-12-07). Every push logs a
+  `push` line with each phone's outcome, or why it was skipped.
 - The app on your own iPhone against the local API: `bun run ios:device` (a development build, as in the
   other apps, with `expo-dev-client`; signed with Studio 372 Pty Ltd's team, N2TR84P2TD, in app.json) or `bun run phone`
   (Expo Go). Both open the API and site to the Wi-Fi on :8891/:8892 while they run and point the app at
