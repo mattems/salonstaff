@@ -73,9 +73,13 @@ async function wanted(
  * logged and never fails the request.
  */
 export function notify(c: Context<AppEnv>, contact: Contact | null, notice: Notice): void {
-  if (!contact) return;
+  if (!contact) {
+    logPush(c, { topic: notice.topic, skipped: "no_account" });
+    return;
+  }
   const { topic, ...message } = tidy(notice);
   const sender = pushSenderFromEnv(c.env, c.get("email"));
+  if (!sender) logPush(c, { topic, skipped: "cannot_send" });
   const email = realEmail(contact.email);
   const phone = contact.phoneNumber;
   if (!sender && !email && !phone) return;
@@ -83,11 +87,13 @@ export function notify(c: Context<AppEnv>, contact: Contact | null, notice: Noti
     // Their settings are read once for both the push and the email.
     const wants = await wantedBy(c, contact.userId, topic);
     if (sender && wants.push) {
-      await pushTo(c, sender, contact.userId, {
+      await pushTo(c, sender, contact.userId, topic, {
         title: message.title,
         body: notice.body,
         url: notice.url,
       }).catch((error: unknown) => logFailure(c, error));
+    } else if (sender) {
+      logPush(c, { topic, skipped: "turned_off" });
     }
     if (!wants.email) return;
     if (email) {
@@ -120,10 +126,16 @@ export function push(
   topic?: NotificationTopic,
 ): void {
   const sender = pushSenderFromEnv(c.env, c.get("email"));
-  if (!sender) return;
+  if (!sender) {
+    logPush(c, { topic, skipped: "cannot_send" });
+    return;
+  }
   const task = (async () => {
-    if (!(await wantedBy(c, userId, topic)).push) return;
-    await pushTo(c, sender, userId, message);
+    if (!(await wantedBy(c, userId, topic)).push) {
+      logPush(c, { topic, skipped: "turned_off" });
+      return;
+    }
+    await pushTo(c, sender, userId, topic, message);
   })().catch((error: unknown) => logFailure(c, error));
   c.get("background")(task);
 }
@@ -136,6 +148,7 @@ async function pushTo(
   c: Context<AppEnv>,
   sender: NonNullable<ReturnType<typeof pushSenderFromEnv>>,
   userId: string,
+  topic: NotificationTopic | undefined,
   message: { title: string; body: string; url: string },
 ): Promise<void> {
   const body =
@@ -144,7 +157,7 @@ async function pushTo(
   const devices = pushDevicesOf(db);
   const phones = await devices.forUser(userId);
   if (!phones.length) {
-    logPush(c, []);
+    logPush(c, { topic, phones: [] });
     return;
   }
   // Without the count the push still goes, leaving the icon's number as it was.
@@ -174,7 +187,7 @@ async function pushTo(
     }
     outcomes.push({ platform: device.platform, sandbox: device.sandbox, outcome });
   }
-  logPush(c, outcomes);
+  logPush(c, { topic, phones: outcomes });
 }
 
 interface PushOutcome {
@@ -185,18 +198,28 @@ interface PushOutcome {
 }
 
 /**
- * One line per push: which phones it went to and what became of each. Otherwise a phone that stops
- * getting pushes leaves no trace (no phones on file, or a token Apple refused and the API forgot).
+ * One line per push: the phones it went to and what became of each, or why it didn't go (the API
+ * has no key to send with, the person turned this topic's pushes off, or the account is gone).
+ * Otherwise a phone that stops getting pushes leaves no trace.
  */
-function logPush(c: Context<AppEnv>, phones: PushOutcome[]) {
-  const quiet = phones.length > 0 && phones.every((p) => p.outcome === "sent");
+function logPush(
+  c: Context<AppEnv>,
+  push: {
+    topic: NotificationTopic | undefined;
+    phones?: PushOutcome[];
+    skipped?: "cannot_send" | "turned_off" | "no_account";
+  },
+) {
+  const phones = push.phones ?? [];
+  const quiet = !push.skipped && phones.length > 0 && phones.every((p) => p.outcome === "sent");
   const line = JSON.stringify({
-    level: quiet ? "info" : "warn",
+    level: quiet || push.skipped === "turned_off" ? "info" : "warn",
     event: "push",
     request_id: c.get("requestId"),
-    phones,
+    topic: push.topic ?? null,
+    ...(push.skipped ? { skipped: push.skipped } : { phones }),
   });
-  if (quiet) console.log(line);
+  if (quiet || push.skipped === "turned_off") console.log(line);
   else console.warn(line);
 }
 

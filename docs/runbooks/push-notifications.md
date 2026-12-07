@@ -19,9 +19,12 @@ needs an APNs key and a Firebase service account; Matt sets them, nothing goes i
 ## 2. Secrets
 ```bash
 cd apps/api
-bunx wrangler secret put APNS_KEY_ID --env production
-bunx wrangler secret put APNS_PRIVATE_KEY --env production   # the .p8 file's contents
+printf %s <key ID> | bunx wrangler secret put APNS_KEY_ID --env production
+bunx wrangler secret put APNS_PRIVATE_KEY --env production < AuthKey_<key ID>.p8
 ```
+Send the `.p8` in from the file (or `op read … |`), not pasted at the prompt. Production sent no pushes
+until these were set again this way (2026-12-07), and nothing said so; the API now logs
+`"skipped":"cannot_send"` when it has no key to send with.
 It also uses `APPLE_TEAM_ID` (a Sign in with Apple secret, [set-up-sign-in.md](set-up-sign-in.md)) and
 `APPLE_BUNDLE_ID` (already in `wrangler.jsonc`). Without all four, production sends no pushes; email still goes.
 
@@ -44,6 +47,8 @@ Expo Go can't receive this app's pushes: use a development build (`npx expo run:
 - Every push logs one `push` line (Workers logs) listing the person's phones and what became of each:
   `sent` (Apple or Google took it), `failed` (`notification_failed` has the reason) or `forgotten`
   (the token was refused: `apns_token_refused`). No phones: the app hasn't registered this account.
+  A push that didn't go says why in `skipped`: `cannot_send` (the API has no APNs or FCM key),
+  `turned_off` (their setting for that topic) or `no_account`.
   `sent` and still nothing on the phone: check its notification settings and Focus.
 - Android: `SENDER_ID_MISMATCH` means `google-services.json` and the `FCM_*` secrets are from different
   Firebase projects; `PERMISSION_DENIED`, a wrong service account. No row in `push_devices` from an
