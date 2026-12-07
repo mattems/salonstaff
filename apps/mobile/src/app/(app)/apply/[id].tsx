@@ -115,7 +115,11 @@ export default function ApplyScreen() {
           <Text variant="heading">{title ?? 'This job'}</Text>
         </View>
 
-        <VerificationBadge level={user.verification.level} compact />
+        <VerificationBadge
+          verification={user.verification}
+          idCheckOffered={user.features.idCheck}
+          compact
+        />
         <ProfileNudge where="apply" />
 
         <TextField
