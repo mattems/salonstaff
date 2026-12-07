@@ -112,7 +112,8 @@ Follow docs/runbooks/play-store.md.
 All listed as "not yet tried" in STATUS.md:
 
 - [ ] Sign up by SMS code (Twilio Verify), then the whole setup (name to Face ID).
-- [ ] Sign in with Apple.
+- [x] Sign in with Apple (2026-12-07, TestFlight), and Google on iPhone and Android. Registered for
+      Apple's private email relay (set-up-sign-in.md, Apple step 5).
 - [ ] Push notifications from APNs (a message from a salon, tapped open), and on Android from Firebase.
 - [ ] On Android: setup, the ID check's camera screens, photo upload, Google sign-in, the back button.
 - [ ] The ID check in Vericheck's native screens, approved and declined: once it's turned on (D-29).

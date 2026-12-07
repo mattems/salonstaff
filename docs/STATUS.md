@@ -21,7 +21,8 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   the app's config, and the API accepts it as an ID-token audience (`GOOGLE_IOS_CLIENT_ID`, deployed).
   The first build crashed on tapping Google: Expo doesn't load `.env.production.local` for
   `app.config.js`, so prebuild left out Google's URL scheme. `testflight.sh` and `play.sh` now load the
-  file themselves; needs a new TestFlight build, then a try on a phone.
+  file themselves. Google and Apple both work on an iPhone from TestFlight (2026-12-07). Registered
+  for Apple's private email relay (set-up-sign-in.md, Apple step 5).
 - App icon number: written again each time the app comes back, so a push's number no longer sticks
   after the message is read from the push (`use-app-icon-badge.ts`).
 - Optional status notices (D-39): changing an application's status asks whether to tell them (app:
