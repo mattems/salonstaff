@@ -82,6 +82,7 @@ npm run play
 ```
 It takes 5–15 minutes and writes `build/android/SalonStaff-<version>-<code>.aab`. The version code is the
 time in UTC (`yyDDDHHMM`), so every build is new; change `version` in `app.json` for a new release number.
+`npm run play -- --upload` also releases it on Internal testing (§6), with no Play Console.
 
 Play Console → **Test and release → Testing → Internal testing → Create new release**: upload the
 `.aab` (the first upload turns on Play App Signing), add testers by email, and share the opt-in link.
@@ -107,6 +108,24 @@ adb pull "$(adb shell pm path au.com.salonstaff.app | grep base.apk | sed 's/pac
 Ours (2026-12-07): `3D:10:01:C1:46:3D:7B:A4:34:BD:A9:A1:BA:0D:23:0E:45:48:8D:65` (V3.0) and
 `4A:68:B8:16:3F:8D:F3:E1:9E:BF:E3:4B:0F:80:D1:56:CA:F2:C7:0C` (V3.2).
 
+## 6. Upload from the build (once, optional)
+`npm run play -- --upload` builds the bundle, uploads it with the Google Play Developer API and releases
+it on Internal testing, named "<version> (<version code>)". It signs in as a service account that can
+only release to testing tracks; its key stays in 1Password and the build reads it while it runs.
+1. Google Cloud (project `salon-staff-3ecd7`) → APIs & Services → Library → **Google Play Android
+   Developer API** → Enable.
+2. IAM & Admin → Service accounts → **Create service account** `play-upload` (no roles). Open it →
+   Keys → Add key → **JSON**.
+3. 1Password, vault Salon Staff → New item → **Document**, named **Salon Staff Play Upload (Google)**,
+   with that JSON file. Delete the downloaded copy. Another name: `SALONSTAFF_PLAY_KEY_ITEM`.
+4. Play Console → Users and permissions → **Invite new users**: the service account's email
+   (`play-upload@salon-staff-3ecd7.iam.gserviceaccount.com`). App permissions → Salon Staff →
+   **Release apps to testing tracks** only. No account permissions.
+
+Until the app is published, Google may take only draft releases from the API: then the script leaves
+it as a draft on Internal testing and says so, and you roll it out in Play Console (Internal testing →
+Edit release → Review and roll out).
+
 ## If it fails
 - **"No upload key at ~/keys/salonstaff-upload.jks":** step 1.
 - **"Couldn't read "password" from 1Password item":** the item's name or field label differs from step 1, or the
@@ -116,6 +135,11 @@ Ours (2026-12-07): `3D:10:01:C1:46:3D:7B:A4:34:BD:A9:A1:BA:0D:23:0E:45:48:8D:65`
 - **Play Console: "signed with the wrong key":** the bundle was signed with another upload key (or the
   debug key). Check the key file and the 1Password item (step 1).
 - **"Version code has already been used":** two builds in the same minute; build again.
+- **`--upload`: "Google refused the service account":** the 1Password document isn't the service
+  account's current JSON key (§6, steps 2–3).
+- **`--upload`: "Google Play said 401/403":** the API isn't enabled, or the service account isn't
+  invited in Play Console with "Release apps to testing tracks" for Salon Staff (§6). Permissions can
+  take a few minutes to apply.
 - **Google sign-in says `DEVELOPER_ERROR`:** the Android OAuth client's SHA-1 isn't the key the
   installed build was signed with (step 3: on Android 16 and older that's the V3.0 signer, not the
   key Play Console shows), or the consent screen is still in Testing and the account

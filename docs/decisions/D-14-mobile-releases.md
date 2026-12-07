@@ -22,4 +22,6 @@ service or account in the chain.
   Gradle, uploaded by hand in Play Console (docs/runbooks/play-store.md). The upload key stays on Matt's
   Mac (`~/keys`) and its password in 1Password, read by the script at build time (2026-12-07: they were
   in plain text in `~/.gradle/gradle.properties`); Google holds the app signing key (Play App
-  Signing). The version code is the UTC time too.
+  Signing). The version code is the UTC time too. `npm run play -- --upload` uploads and releases it on
+  Internal testing through the Google Play Developer API (2026-12-07), as a service account allowed
+  only to release to testing tracks; its JSON key is a 1Password document read at build time.
