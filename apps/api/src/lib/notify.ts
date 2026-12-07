@@ -143,13 +143,18 @@ async function pushTo(
   const db = await c.get("db")();
   const devices = pushDevicesOf(db);
   const phones = await devices.forUser(userId);
-  if (!phones.length) return;
+  if (!phones.length) {
+    logPush(c, []);
+    return;
+  }
   // Without the count the push still goes, leaving the icon's number as it was.
   const badge = await unreadOnAppIcon(db, userId).catch((error: unknown) => {
     logFailure(c, error);
     return undefined;
   });
+  const outcomes: PushOutcome[] = [];
   for (const device of phones) {
+    let outcome: PushOutcome["outcome"] = "sent";
     const delivered = await sender
       .send(device, {
         userId,
@@ -160,22 +165,39 @@ async function pushTo(
       })
       .catch((error: unknown) => {
         logFailure(c, error);
+        outcome = "failed";
         return true;
       });
     if (!delivered) {
-      // Worth seeing in the logs: a phone that stops getting pushes leaves no other trace.
-      console.warn(
-        JSON.stringify({
-          level: "warn",
-          event: "push_device_forgotten",
-          request_id: c.get("requestId"),
-          platform: device.platform,
-          sandbox: device.sandbox,
-        }),
-      );
+      outcome = "forgotten";
       await devices.forget(device.token);
     }
+    outcomes.push({ platform: device.platform, sandbox: device.sandbox, outcome });
   }
+  logPush(c, outcomes);
+}
+
+interface PushOutcome {
+  platform: string;
+  sandbox: boolean;
+  /** Apple or Google took it; it threw (logged as `notification_failed`); or the token is gone. */
+  outcome: "sent" | "failed" | "forgotten";
+}
+
+/**
+ * One line per push: which phones it went to and what became of each. Otherwise a phone that stops
+ * getting pushes leaves no trace (no phones on file, or a token Apple refused and the API forgot).
+ */
+function logPush(c: Context<AppEnv>, phones: PushOutcome[]) {
+  const quiet = phones.length > 0 && phones.every((p) => p.outcome === "sent");
+  const line = JSON.stringify({
+    level: quiet ? "info" : "warn",
+    event: "push",
+    request_id: c.get("requestId"),
+    phones,
+  });
+  if (quiet) console.log(line);
+  else console.warn(line);
 }
 
 /**
