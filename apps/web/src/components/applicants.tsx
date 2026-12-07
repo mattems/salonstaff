@@ -5,6 +5,7 @@
 import {
   APPLICANT_SORTS,
   type ApplicantSort,
+  NOTIFIED_APPLICATION_STATUSES,
   SALON_APPLICATION_STATUSES,
   type SalonApplicationStatus,
 } from "@salonstaff/shared";
@@ -314,19 +315,26 @@ function Check({
   );
 }
 
-/** Where an application is up to, changed in place. */
+/**
+ * Where an application is up to, changed in place. For the statuses they're told about, "Tell them"
+ * (on by default) says whether they get a notice.
+ */
 export function StatusSelect({
   salonId,
   applicationId,
   status: initial,
+  bare = false,
 }: {
   salonId: string;
   applicationId: string;
   /** As the API sends it; salons are never sent withdrawn applications (D-27). */
   status: Schemas["Applicant"]["status"];
+  /** Without the "Status" label, beside the job's title. */
+  bare?: boolean;
 }) {
   const router = useRouter();
   const [status, setStatus] = useState(initial as Status);
+  const [tell, setTell] = useState(true);
   const [pending, setPending] = useState(false);
   async function change(next: Status) {
     const before = status;
@@ -336,10 +344,14 @@ export function StatusSelect({
       unwrap(
         await api.PATCH("/v1/employer/salons/{salonId}/applications/{id}", {
           params: { path: { salonId, id: applicationId } },
-          body: { status: next },
+          body: { status: next, notify: tell },
         }),
       );
-      toast.success("Status updated");
+      toast.success(
+        tell && NOTIFIED_APPLICATION_STATUSES.includes(next)
+          ? "Status updated: they've been told"
+          : "Status updated",
+      );
       void router.invalidate();
     } catch (error) {
       setStatus(before);
@@ -349,21 +361,30 @@ export function StatusSelect({
     }
   }
   return (
-    <label className="flex items-center gap-2">
-      <span className="text-muted-foreground">Status</span>
-      <select
-        className={cn(selectClass, "w-auto")}
-        value={status}
-        disabled={pending}
-        onChange={(event) => change(event.target.value as Status)}
+    <div className="flex flex-wrap items-center gap-3">
+      <label className="flex items-center gap-2">
+        <span className={bare ? "sr-only" : "text-muted-foreground"}>Status</span>
+        <select
+          className={cn(selectClass, "w-auto")}
+          value={status}
+          disabled={pending}
+          onChange={(event) => change(event.target.value as Status)}
+        >
+          {SALON_APPLICATION_STATUSES.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label
+        className="flex items-center gap-2 text-muted-foreground"
+        title="Shortlisted, interview, hired and not progressing send them a notice"
       >
-        {SALON_APPLICATION_STATUSES.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </label>
+        <input type="checkbox" checked={tell} onChange={(e) => setTell(e.target.checked)} />
+        Tell them
+      </label>
+    </div>
   );
 }
 

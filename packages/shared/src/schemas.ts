@@ -426,4 +426,6 @@ export type JobInput = z.infer<typeof jobInputSchema>;
 
 export const applicationStatusSchema = z.object({
   status: z.enum(SALON_APPLICATION_STATUS_VALUES),
+  /** Tell the applicant, for a status in `NOTIFIED_APPLICATION_STATUSES`. Left out means yes. */
+  notify: z.boolean().optional(),
 });

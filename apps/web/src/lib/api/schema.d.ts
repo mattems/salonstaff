@@ -4843,7 +4843,7 @@ export interface paths {
     head?: never;
     /**
      * Move an application along
-     * @description The applicant is told (email, or SMS for a mobile-only account) when it becomes shortlisted, interview, hired or declined.
+     * @description The applicant is told (push and email, or SMS for a mobile-only account, as their settings allow) when it becomes shortlisted, interview, hired or declined, unless you send `notify: false`. Moving it without telling them is for tidying up, such as marking someone declined after you've already told them yourself.
      */
     patch: {
       parameters: {
@@ -4860,6 +4860,7 @@ export interface paths {
           "application/json": {
             /** @enum {string} */
             status: "submitted" | "viewed" | "shortlisted" | "interview" | "hired" | "declined";
+            notify?: boolean;
           };
         };
       };

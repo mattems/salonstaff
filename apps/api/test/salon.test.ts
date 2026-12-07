@@ -487,6 +487,18 @@ describe("applicants", () => {
       status: "shortlisted",
     });
     expect(app.sent.filter((m) => m.to === seeker.email)).toHaveLength(1);
+    // Nor does a move the salon chooses not to tell them about.
+    const quiet = await a.owner.api<{ status: string }>(
+      "PATCH",
+      a.owner.at(`/applications/${applicant?.id}`),
+      { status: "interview", notify: false },
+    );
+    expect(quiet.body.status).toBe("interview");
+    expect(app.sent.filter((m) => m.to === seeker.email)).toHaveLength(1);
+    await a.owner.api("PATCH", a.owner.at(`/applications/${applicant?.id}`), {
+      status: "shortlisted",
+    });
+    expect(app.sent.filter((m) => m.to === seeker.email)).toHaveLength(2);
     const mine = await seeker.api<{ items: { status: string }[] }>("GET", "/v1/me/applications");
     expect(mine.body.items[0]?.status).toBe("shortlisted");
   });
