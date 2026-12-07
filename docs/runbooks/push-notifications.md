@@ -46,7 +46,11 @@ Expo Go can't receive this app's pushes: use a development build (`npx expo run:
   Firebase projects; `PERMISSION_DENIED`, a wrong service account. No row in `push_devices` from an
   Android phone: the build had no `google-services.json`.
 - `BadDeviceToken` for every push: a sandbox token sent to production or the other way round. TestFlight
-  and App Store builds are production; builds from `expo run:ios` are sandbox.
+  and App Store builds are production; builds from `expo run:ios` are sandbox. The app decides with
+  `usesApnsSandbox` (`apps/mobile/src/lib/push-notifications.ts`): a store build has no provisioning
+  profile to read, so on a phone that counts as production. Apple's refusal is logged as
+  `apns_token_refused` (with the host and reason), and the device as `push_device_forgotten`: the API
+  forgets a token Apple refuses, and the phone registers again next time the app opens.
 - `InvalidProviderToken`: wrong key ID, team ID or `.p8`.
 - Nothing logged: the person has no row in `push_devices` (notifications turned off on the phone, or the app
   not opened since signing in).
