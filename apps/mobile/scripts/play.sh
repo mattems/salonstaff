@@ -56,10 +56,11 @@ else
 fi
 # The Play service account's key, for --upload: read now, so a locked 1Password stops the build
 # before it starts rather than after. It stays in this script's memory and goes only to play-upload.mjs.
+# PLAY_KEY_OP is its 1Password reference (.envrc sets it).
 if [[ "$upload" == true ]]; then
-  play_item="${SALONSTAFF_PLAY_KEY_ITEM:-Salon Staff Play Upload (Google)}"
-  play_key="$(op document get "$play_item")" ||
-    { echo "Couldn't read the 1Password document \"$play_item\" (play-store.md §6)." >&2; exit 1; }
+  : "${PLAY_KEY_OP:?Set PLAY_KEY_OP to the 1Password reference of the Play service account key (.envrc; play-store.md §6).}"
+  play_key="$(op read "$PLAY_KEY_OP")" ||
+    { echo "Couldn't read the Play service account key from 1Password ($PLAY_KEY_OP): unlock it and try again." >&2; exit 1; }
 fi
 if [[ ! -f google-services.json ]]; then
   echo "Note: no google-services.json, so this build won't get push notifications (play-store.md §2)." >&2
