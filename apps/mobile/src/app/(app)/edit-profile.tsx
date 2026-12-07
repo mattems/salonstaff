@@ -237,7 +237,7 @@ export default function EditProfileScreen() {
           label="Headline"
           value={form.headline}
           onChangeText={(v) => set('headline', v)}
-          placeholder="e.g. Senior colourist, balayage specialist"
+          placeholder="e.g. Senior colourist"
           maxLength={120}
           error={errors.headline}
         />
