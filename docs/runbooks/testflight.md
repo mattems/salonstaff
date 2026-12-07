@@ -2,21 +2,39 @@
 
 Everything builds and uploads on your Mac, with Xcode: no Expo account and no EAS.
 `apps/mobile/scripts/testflight.sh` makes the native project (`expo prebuild`), archives it, checks it talks
-to the production API, and uploads it to App Store Connect. Xcode signs it with the Apple account it's
-signed in to; nothing here goes in chat or git.
+to the production API, and uploads it to App Store Connect. Xcode signs and uploads with the App Store
+Connect API key (below), or else the Apple account it's signed in to; nothing here goes in chat or git.
 
 ## Before the first build
-- **Apple Developer Program** membership (Studio 372 Pty Ltd's), and Xcode signed in to that Apple account (Xcode → Settings →
-  Accounts). The account needs the Admin or App Manager role.
+- **Apple Developer Program** membership (Studio 372 Pty Ltd's), and either the App Store Connect API key
+  (below) or Xcode signed in to that Apple account (Xcode → Settings → Accounts) with the Admin or App
+  Manager role.
 - Xcode, CocoaPods (`brew install cocoapods`) and the mobile app's packages (`npm install` in `apps/mobile`).
 - **The production API is live** at `https://api.salonstaff.com.au` ([first-deploy.md](first-deploy.md)). The
   build only talks to production; until it's deployed the app can't load anything or sign anyone in.
 
+## The App Store Connect API key (once, recommended)
+With it the build signs and uploads without Xcode being signed in to an Apple account.
+1. App Store Connect → Users and Access → Integrations → **App Store Connect API** → Team Keys → **+**:
+   name "Salon Staff releases", role **Admin** (Apple's cloud-managed signing needs it; App Manager can
+   upload but not sign).
+2. Download the `.p8` (only once) and upload it to 1Password's Salon Staff vault as a **Document**. Delete
+   the download.
+3. In `.envrc`: `ASC_KEY_ID` (the key's ID), `ASC_ISSUER_ID` (shown above the list of keys) and
+   `ASC_KEY_OP`, the document's secret reference (in 1Password, right-click the file → Copy Secret
+   Reference). Then `direnv allow`.
+
+`testflight.sh` reads the key from 1Password into a private temporary file for the build and deletes it
+afterwards (`ASC_KEY_PATH` names a `.p8` file instead). Without `ASC_KEY_ID` it uses Xcode's account.
+Revoking the key in App Store Connect stops it at once; see [rotate-a-secret.md](rotate-a-secret.md).
+
 ## 1. The app in App Store Connect (once)
 1. developer.apple.com → Identifiers: the App ID `au.com.salonstaff.app` with **Sign in with Apple** (also
    step 1 of [set-up-sign-in.md](set-up-sign-in.md)).
-2. App Store Connect → Apps → **+ New App**: iOS, name "Salon Staff", bundle ID `au.com.salonstaff.app`,
-   any SKU (e.g. `salonstaff`).
+2. App Store Connect → Apps → **+ New App**: iOS, bundle ID `au.com.salonstaff.app`, SKU `salonstaff`.
+   Created 2026-12-07 as **"Salon Staff: Hair & Beauty"**: "Salon Staff" is taken in the App Store (store
+   names are unique; the name under the icon is still "Salon Staff", from `app.json`). The store name can
+   change until the first version is submitted.
 3. The app belongs to **Studio 372 Pty Ltd**'s Apple team (`N2TR84P2TD`, `ios.appleTeamId` in
    `app.json`); `bun run ios:device` signs with it too. Xcode must be signed in to an account on it.
 

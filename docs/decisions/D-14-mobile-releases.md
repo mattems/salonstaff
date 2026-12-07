@@ -14,6 +14,9 @@ service or account in the chain.
 - The native project (`ios/`) is generated and git-ignored: never edit it by hand; change `app.json`,
   `app.config.js` or a config plugin and build again.
 - No over-the-air updates (EAS Update): every change, JS included, ships as a new build.
+- Signing and upload can use an App Store Connect API key (Admin role, cloud-managed signing) instead of
+  Xcode's signed-in account (2026-12-07). Its `.p8` stays in 1Password and the build reads it only while
+  it runs; the two IDs are in `.envrc`.
 - The build number is the UTC time, set at build time, so builds never repeat one.
 - Android is the same (2026-12-03): `apps/mobile/scripts/play.sh` builds a signed app bundle with
   Gradle, uploaded by hand in Play Console (docs/runbooks/play-store.md). The upload key and its
