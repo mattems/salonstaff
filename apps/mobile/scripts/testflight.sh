@@ -46,8 +46,13 @@ fi
 
 export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 # CocoaPods needs a UTF-8 locale
 export NODE_ENV=production
-# Production URLs, over anything in .env (that's for local development). Google client IDs, if
-# any, go in .env.production.local.
+# Google client IDs, if any, are in .env.production.local (git ignores it). Expo reads .env files
+# only for the app's JavaScript, not for app.config.js, which needs the iOS client ID for the URL
+# scheme Google's sign-in returns to: without the scheme, tapping Google crashes the iOS app.
+if [[ -f .env.production.local ]]; then
+  set -a && . ./.env.production.local && set +a
+fi
+# Production URLs, over anything in .env (that's for local development).
 export EXPO_PUBLIC_API_URL=https://api.salonstaff.com.au
 export EXPO_PUBLIC_SITE_URL=https://salonstaff.com.au
 # App Store Connect refuses a build number it has seen, so use the time (UTC).
@@ -58,6 +63,11 @@ archive="$out/SalonStaff.xcarchive"
 rm -rf "$out" && mkdir -p "$out"
 
 npx expo prebuild --platform ios --clean --no-install
+# A build that offers Google but lacks its URL scheme crashes when Google is tapped.
+if [[ -n "${EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID:-}" ]] && ! grep -q 'com.googleusercontent.apps' ios/SalonStaff/Info.plist; then
+  echo "Info.plist has no URL scheme for Google's iOS client (app.config.js); stopping." >&2
+  exit 1
+fi
 (cd ios && pod install)
 
 echo "Building Salon Staff $(node -p "require('./app.json').expo.version") ($IOS_BUILD_NUMBER)"

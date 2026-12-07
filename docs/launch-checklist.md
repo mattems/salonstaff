@@ -103,7 +103,7 @@ Follow docs/runbooks/play-store.md.
 - [x] Upload key made at `~/keys/salonstaff-upload.jks`, its password and a copy in the 1Password item "Salon Staff Upload Key (Google)" (play-store.md §1).
 - [x] Firebase project: `google-services.json` in `apps/mobile/`, the three `FCM_*` secrets set.
 - [x] Google sign-in: an Android OAuth client with the app signing key's SHA-1 (optional at launch).
-- [ ] `npm run play`; internal testing with a few Android phones. Released to Internal testing 2026-12-07; not on a phone yet.
+- [ ] `npm run play`; internal testing with a few Android phones. Released to Internal testing 2026-12-07 and installed from Play on Matt's phone; connecting Google works there (it needed the consent screen published and an Android client for Play's older-Android key, play-store.md §3).
 - [ ] Store listing, data safety form (as Apple's privacy label), content rating, app access (the
       review account, §2), target audience 16 and over (as the terms say).
 

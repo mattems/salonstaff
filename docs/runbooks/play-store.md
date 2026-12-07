@@ -54,9 +54,11 @@ the API needs a service account key.
 - **Email and SMS codes** work as on iOS once production has Resend and Twilio.
 - **Apple** isn't offered on Android.
 - **Google** shows once the build has its client IDs. In Google Cloud (the project with the API's
-  `GOOGLE_CLIENT_ID`) make an **Android** OAuth client: package `au.com.salonstaff.app` and the SHA-1 of
-  the **app signing key** (Play Console → Test and release → App integrity), plus another for the upload
-  key's SHA-1 to try `--apk` builds (`keytool -list -v -keystore ~/keys/salonstaff-upload.jks`). Then
+  `GOOGLE_CLIENT_ID`) make an **Android** OAuth client, package `au.com.salonstaff.app`, for each key
+  Play signs with. Play signs our app with a classic key for Android 16 and older, and hybrid keys for
+  Android 17 and newer; Play Console's App signing page shows the newer one, so read both from an
+  installed copy (below). Add one more client for the upload key's SHA-1 to try `--apk` builds
+  (`keytool -list -v -keystore ~/keys/salonstaff-upload.jks`). Then
   in `apps/mobile/.env.production.local`:
   ```
   EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=<the API's GOOGLE_CLIENT_ID>
@@ -95,6 +97,16 @@ npm run play -- --apk
 adb install -r build/android/SalonStaff-*.apk
 ```
 
+### The SHA-1s a phone sees
+With the Play build installed on a phone plugged in (USB debugging on):
+```bash
+adb pull "$(adb shell pm path au.com.salonstaff.app | grep base.apk | sed 's/package://')" base.apk
+"$(ls -d ~/Library/Android/sdk/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs base.apk | grep SHA-1
+```
+"V3.0 Signer" is what Android 16 and older use; "V3.2 Hybrid Classical Signer" is Android 17 and newer.
+Ours (2026-12-07): `3D:10:01:C1:46:3D:7B:A4:34:BD:A9:A1:BA:0D:23:0E:45:48:8D:65` (V3.0) and
+`4A:68:B8:16:3F:8D:F3:E1:9E:BF:E3:4B:0F:80:D1:56:CA:F2:C7:0C` (V3.2).
+
 ## If it fails
 - **"No upload key at ~/keys/salonstaff-upload.jks":** step 1.
 - **"Couldn't read "password" from 1Password item":** the item's name or field label differs from step 1, or the
@@ -105,4 +117,6 @@ adb install -r build/android/SalonStaff-*.apk
   debug key). Check the key file and the 1Password item (step 1).
 - **"Version code has already been used":** two builds in the same minute; build again.
 - **Google sign-in says `DEVELOPER_ERROR`:** the Android OAuth client's SHA-1 isn't the key the
-  installed build was signed with (step 3).
+  installed build was signed with (step 3: on Android 16 and older that's the V3.0 signer, not the
+  key Play Console shows), or the consent screen is still in Testing and the account
+  isn't a test user (set-up-sign-in.md, Google step 5).

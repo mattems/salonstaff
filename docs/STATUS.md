@@ -12,11 +12,16 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   Internal testing. The upload key's password comes from 1Password at build time (`play.sh`).
   Firebase project `salon-staff-3ecd7` sends Android pushes (`FCM_*` set in production); Google
   sign-in has a web client (`GOOGLE_CLIENT_ID`/`SECRET` in production) and Android clients for the
-  Play signing key and the upload key, their IDs in `apps/mobile/.env.production.local`. Not tried
-  on a phone yet. The consent screen's support email is Matt's own for now: support@ is a group in an
+  Play signing key and the upload key, their IDs in `apps/mobile/.env.production.local`. Installed from
+  Play on an Android 14 phone, where connecting Google works (2026-12-07). It first gave
+  `DEVELOPER_ERROR`: the consent screen was in Testing (now published), and the Android client had only
+  the SHA-1 Play Console shows, which is Play's key for Android 17 and newer; older phones see another,
+  which now has its own client (play-store.md §3). The consent screen's support email is Matt's own for now: support@ is a group in an
   old Google Workspace on the domain, still to be recovered. iOS Google sign-in: an iOS client, its ID in
-  the app's config, and the API accepts it as an ID-token audience (`GOOGLE_IOS_CLIENT_ID`); needs a
-  deploy and a new TestFlight build, then a try on a phone.
+  the app's config, and the API accepts it as an ID-token audience (`GOOGLE_IOS_CLIENT_ID`, deployed).
+  The first build crashed on tapping Google: Expo doesn't load `.env.production.local` for
+  `app.config.js`, so prebuild left out Google's URL scheme. `testflight.sh` and `play.sh` now load the
+  file themselves; needs a new TestFlight build, then a try on a phone.
 - App icon number: written again each time the app comes back, so a push's number no longer sticks
   after the message is read from the push (`use-app-icon-badge.ts`).
 - Optional status notices (D-39): changing an application's status asks whether to tell them (app:
