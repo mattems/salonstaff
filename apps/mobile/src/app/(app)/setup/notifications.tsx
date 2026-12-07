@@ -7,7 +7,7 @@ import { SetupScreen } from '@/components/setup-screen';
 import { Text } from '@/components/text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { askForPushLater, registerForPush } from '@/lib/push-notifications';
+import { askForPushLater, turnPushOn } from '@/lib/push-notifications';
 import { useSetup } from '@/lib/setup';
 
 const POINTS: { icon: IconName; text: string }[] = [
@@ -28,7 +28,7 @@ export default function SetupNotificationsScreen() {
   async function turnOn() {
     setAsking(true);
     try {
-      await registerForPush();
+      await turnPushOn();
     } catch {
       // Not allowed, or the API can't send them yet: every notice also goes by email.
     } finally {

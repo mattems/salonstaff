@@ -8,6 +8,7 @@ import { Icon, type IconName } from '@/components/icon';
 import { ListRow } from '@/components/list-row';
 import { ProfilePhoto } from '@/components/profile-photo';
 import { ProfileStrengthCard, StaleProfileCard } from '@/components/profile-strength';
+import { PushPrompt } from '@/components/push-prompt';
 import { Text } from '@/components/text';
 import { VerificationBadge } from '@/components/verification-badge';
 import { Spacing } from '@/constants/theme';
@@ -133,6 +134,8 @@ export default function ProfileScreen() {
           ) : null}
         </View>
       </View>
+
+      {profile ? <PushPrompt /> : null}
 
       {fullProfile ? (
         <>

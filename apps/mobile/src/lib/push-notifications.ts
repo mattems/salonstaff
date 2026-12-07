@@ -4,7 +4,7 @@ import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 import type { Href } from 'expo-router';
-import { Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
 
 import { api } from '@/lib/api';
 import { SITE_URL } from '@/lib/config';
@@ -25,6 +25,11 @@ const ANDROID_CHANNEL = 'default';
 
 /** Set when they say "Not now" to notifications while setting up (D-24). */
 const LATER_KEY = 'salonstaff.push-later';
+/** Set when they switch push notifications off in the app's Settings: this phone gets none. */
+const OFF_KEY = 'salonstaff.push-off';
+
+/** Where the phone's own notification switch is. */
+export const PHONE_SETTINGS = Platform.OS === 'ios' ? 'iPhone Settings' : 'the phone’s settings';
 
 if (pushAvailable) {
   // Show a push that arrives while the app is open, too, except a message: the app shows its own
@@ -51,7 +56,7 @@ if (pushAvailable) {
  * without an APNs or Firebase key, it can't: they go to Mailpit).
  */
 export async function registerForPush({ ask = true }: { ask?: boolean } = {}): Promise<boolean> {
-  if (!pushAvailable) return false;
+  if (!pushAvailable || (await pushSwitchedOff())) return false;
   if (Platform.OS === 'android') {
     // Android 13 and later only show the permission prompt once the app has a channel.
     await Notifications.setNotificationChannelAsync(ANDROID_CHANNEL, {
@@ -107,10 +112,61 @@ export async function pushWanted(): Promise<boolean> {
   return !(await tokenStore.get(LATER_KEY).catch(() => null));
 }
 
-/** Whether this phone still allows notifications (someone can turn them off in the phone's settings). */
+/** Whether this phone shows the app's pushes: allowed by the phone, and not switched off in the app. */
 export async function pushesAllowed(): Promise<boolean> {
-  if (!pushAvailable) return false;
-  return (await Notifications.getPermissionsAsync()).granted;
+  return (await pushStatus()) === 'on';
+}
+
+/**
+ * Whether this phone gets the app's pushes, and if not, why: switched off in the app's Settings
+ * (`off`), never asked (`not_asked`: iOS's prompt can still show), or turned off in the phone's
+ * settings (`blocked`: the app can't ask again, only open them).
+ */
+export type PushStatus = 'on' | 'off' | 'not_asked' | 'blocked' | 'unavailable';
+
+export async function pushStatus(): Promise<PushStatus> {
+  if (!pushAvailable) return 'unavailable';
+  if (await pushSwitchedOff()) return 'off';
+  const permission = await Notifications.getPermissionsAsync();
+  return permission.granted ? 'on' : permission.canAskAgain ? 'not_asked' : 'blocked';
+}
+
+async function pushSwitchedOff(): Promise<boolean> {
+  return !!(await tokenStore.get(OFF_KEY).catch(() => null));
+}
+
+/**
+ * Pushes on for this phone: iOS asks if it never has (its prompt shows only once). Once someone
+ * has said no there, the app can't ask again, so this opens the phone's settings instead, where
+ * they turn them on. Says where that leaves things.
+ */
+export async function turnPushOn(): Promise<PushStatus> {
+  if (!pushAvailable) return 'unavailable';
+  await tokenStore.remove(OFF_KEY).catch(() => {});
+  await tokenStore.remove(LATER_KEY).catch(() => {});
+  const permission = await Notifications.getPermissionsAsync();
+  if (!permission.granted && !permission.canAskAgain) {
+    await Linking.openSettings();
+    return 'blocked';
+  }
+  // Not reaching the API now is no reason to say no: the next launch sends the token again.
+  await registerForPush({ ask: true }).catch(() => false);
+  return pushStatus();
+}
+
+/**
+ * Pushes off for this phone, whatever the phone allows: the API forgets it, and the app won't send
+ * its token again until they're turned back on. Emails still come.
+ */
+export async function turnPushOff(): Promise<void> {
+  await tokenStore.set(OFF_KEY, 'yes');
+  try {
+    await api.removePushDevice();
+  } catch (error) {
+    // Still on at the API's end: say so, rather than showing off.
+    await tokenStore.remove(OFF_KEY).catch(() => {});
+    throw error;
+  }
 }
 
 /** The website pages notices link to, and the app's screen for each. */

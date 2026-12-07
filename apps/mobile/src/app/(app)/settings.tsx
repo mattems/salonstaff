@@ -2,13 +2,11 @@ import { NOTIFICATION_TOPICS, type NotificationTopic } from '@salonstaff/shared'
 import * as Application from 'expo-application';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Device from 'expo-device';
-import * as Notifications from 'expo-notifications';
-import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Linking,
   Platform,
   Pressable,
   Share,
@@ -26,6 +24,7 @@ import { RowDivider } from '@/components/swipe-row';
 import { Switch } from '@/components/switch';
 import { Text } from '@/components/text';
 import { Spacing } from '@/constants/theme';
+import { usePushStatus } from '@/hooks/use-push-status';
 import { useRequest } from '@/hooks/use-request';
 import { useTheme } from '@/hooks/use-theme';
 import { api, errorMessage, type NotificationPreferences } from '@/lib/api';
@@ -39,7 +38,12 @@ import { useUser } from '@/lib/auth';
 import { API_URL, SITE_URL } from '@/lib/config';
 import { useBiometricLock } from '@/lib/biometric-lock';
 import { useMode } from '@/lib/mode';
-import { pushAvailable, registerForPush } from '@/lib/push-notifications';
+import {
+  PHONE_SETTINGS,
+  type PushStatus,
+  turnPushOff,
+  turnPushOn,
+} from '@/lib/push-notifications';
 import { openSitePage } from '@/lib/site-page';
 
 /**
@@ -47,11 +51,11 @@ import { openSitePage } from '@/lib/site-page';
  * development).
  */
 export default function SettingsScreen() {
-  const push = usePushPermission();
+  const push = usePushStatus();
   return (
     <Screen>
-      <PushWarning {...push} />
-      <NotificationsCard permission={push.permission} />
+      <PushCard {...push} />
+      <NotificationsCard push={push.status} />
       <LockCard />
       <AppearanceCard />
       <AboutCard />
@@ -62,77 +66,59 @@ export default function SettingsScreen() {
 
 // ---------- Notifications ----------
 
-type Permission = 'granted' | 'denied' | 'undetermined' | 'unavailable';
-
-/** Whether this phone lets the app show notifications, re-read whenever the screen is opened. */
-function usePushPermission() {
-  const [permission, setPermission] = useState<Permission>(
-    pushAvailable ? 'undetermined' : 'unavailable',
-  );
-  const check = useCallback(async () => {
-    if (!pushAvailable) return;
-    const result = await Notifications.getPermissionsAsync();
-    setPermission(result.granted ? 'granted' : result.canAskAgain ? 'undetermined' : 'denied');
-  }, []);
-  useFocusEffect(
-    useCallback(() => {
-      void check();
-    }, [check]),
-  );
-  return { permission, check };
-}
-
-/**
- * Above the notification settings when this phone won't show the app's pushes: turned off in iOS
- * Settings (open them), or never asked (ask now). Without it the push switches do nothing.
- */
 /** Running in Expo Go rather than this app's own build. */
 const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 
-/** Where the phone's own notification switch is. */
-const PHONE_SETTINGS = Platform.OS === 'ios' ? 'iPhone Settings' : 'the phone’s settings';
-
-function PushWarning({ permission, check }: ReturnType<typeof usePushPermission>) {
-  const theme = useTheme();
+/**
+ * Push notifications on this phone, on or off, above the topics. On asks iOS if it never has; once
+ * someone has said no there the app can't ask again, so it opens the phone's settings. Off has the
+ * API forget this phone, whatever the phone allows.
+ */
+function PushCard({ status, check }: { status: PushStatus | null; check: () => void }) {
   const { mode } = useMode();
-  if (permission !== 'denied' && permission !== 'undetermined') return null;
+  const [busy, setBusy] = useState(false);
+  if (!status || status === 'unavailable') return null;
 
-  async function turnOn() {
+  async function change(on: boolean) {
+    setBusy(true);
     try {
-      await registerForPush();
+      if (on) await turnPushOn();
+      else await turnPushOff();
+    } catch (err) {
+      Alert.alert('Couldn’t change that', errorMessage(err));
     } finally {
-      await check();
+      setBusy(false);
+      check();
     }
   }
 
+  const why =
+    mode === 'salon'
+      ? 'Turn them on to hear the moment someone applies or writes back to your salon.'
+      : 'Turn them on to hear the moment a salon writes to you.';
+  const caption = {
+    on: null,
+    off: `Off on this phone. ${why}`,
+    not_asked: why,
+    blocked: `Turned off in ${PHONE_SETTINGS}. Turning this on opens them.`,
+  }[status];
+
   return (
-    <View
-      accessibilityRole="alert"
-      style={[styles.warning, { backgroundColor: theme.warningSoft }]}>
-      <View style={styles.warningHead}>
-        <Icon name="bell" size={18} color={theme.warning} />
-        <Text variant="bodyStrong" style={[styles.flex, { color: theme.warning }]}>
-          Notifications are off
+    <View style={styles.section}>
+      <Card style={styles.list}>
+        <Toggle label="Push notifications" value={status === 'on'} disabled={busy} onChange={change} />
+      </Card>
+      {caption ? (
+        <Text variant="caption" color="textMuted">
+          {caption}
         </Text>
-      </View>
-      <Text variant="small" color="textSecondary">
-        {permission === 'denied'
-          ? `They’re turned off in ${PHONE_SETTINGS}.`
-          : mode === 'salon'
-            ? 'Turn them on to hear the moment someone applies or writes back to your salon.'
-            : 'Hear the moment a salon writes to you.'}
-      </Text>
-      {permission === 'denied' ? (
-        <Button title={`Open ${PHONE_SETTINGS}`} size="sm" onPress={() => Linking.openSettings()} />
-      ) : (
-        <Button title="Turn on notifications" size="sm" icon="bell" onPress={turnOn} />
-      )}
+      ) : null}
     </View>
   );
 }
 
 /** The topics of the side of the app that's showing (D-20): a job seeker's, or a salon team's. */
-function NotificationsCard({ permission }: { permission: Permission }) {
+function NotificationsCard({ push }: { push: PushStatus | null }) {
   const theme = useTheme();
   const { mode } = useMode();
   const topics = NOTIFICATION_TOPICS.filter((topic) => topic.side === mode);
@@ -161,7 +147,7 @@ function NotificationsCard({ permission }: { permission: Permission }) {
 
   return (
     <>
-      {permission === 'unavailable' ? (
+      {push === 'unavailable' ? (
         <Text variant="caption" color="textMuted">
           {Platform.OS === 'android' && !isExpoGo
             ? 'This build can’t receive pushes: it was made without Firebase’s google-services.json. Emails still come.'
@@ -176,10 +162,11 @@ function NotificationsCard({ permission }: { permission: Permission }) {
               {topic.label}
             </Text>
             <Card style={styles.list}>
+              {/* With push notifications off on this phone, its switches can't send anything. */}
               <Toggle
                 label="Push"
-                value={data[topic.value].push}
-                disabled={saving}
+                value={push === 'on' && data[topic.value].push}
+                disabled={saving || push !== 'on'}
                 onChange={(on) => change(topic.value, 'push', on)}
               />
               <RowDivider />
@@ -362,7 +349,7 @@ function buildKind() {
 
 function DeveloperCard() {
   const user = useUser();
-  const { permission } = usePushPermission();
+  const { status: push } = usePushStatus();
   const details: [string, string][] = [
     ['Build', buildKind()],
     ['API', API_URL],
@@ -373,7 +360,7 @@ function DeveloperCard() {
       'Device',
       `${Device.modelName ?? 'Unknown'} · ${Platform.OS === 'ios' ? 'iOS' : 'Android'} ${Platform.Version}`,
     ],
-    ['Push permission', permission],
+    ['Push', push ?? '?'],
     ['User', `${user.id} (${user.role})`],
   ];
   const text = details.map(([label, value]) => `${label}: ${value}`).join('\n');
@@ -410,8 +397,6 @@ function Detail({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
-  warning: { gap: Spacing.two, padding: Spacing.four, borderRadius: 16 },
-  warningHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   flex: { flex: 1 },
   section: { gap: Spacing.two },
   notice: { gap: Spacing.two },

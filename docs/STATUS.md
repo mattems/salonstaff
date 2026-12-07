@@ -290,9 +290,13 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   - **No email, no email notices:** on an account with no email the app's email switches are off
     and can't be turned on, with "Add an email". A topic's notices (messages, applications…) no
     longer come by text instead; only notices that always go do (`notify`).
-  - **Push warning:** when the phone won't show the app's pushes (never asked, or turned off in iOS
-    Settings), Settings opens with a "Notifications are off" warning above the notification
-    switches, with "Turn on notifications" or "Open iPhone Settings".
+  - **Push switch (2026-12-07):** Settings starts with "Push notifications", on or off for this
+    phone, above the topics (whose push switches go dim while it's off). Off has the API forget the
+    phone (`DELETE /v1/me/push-device`) and stays off on this phone across launches. On asks iOS if
+    it never has; once someone has said no there, iOS won't ask again, so it opens iPhone Settings,
+    and the app sends its token when they come back. While pushes are off, Profile shows "Turn on
+    notifications"; closing it hides it for 30 days (`components/push-prompt.tsx`). Replaces the
+    "Notifications are off" warning.
   - **Verification badge:** "Level n of 2" is gone. It shows the two checks it counts (your ID, then
     right to work) as ticks, and what to do next.
   - **Pay:** the least someone would take is no longer shown to salons. The candidate view leaves it
