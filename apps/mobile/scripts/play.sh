@@ -4,6 +4,9 @@
 #
 #   npm run play              # build the .aab for Play Console
 #   npm run play -- --apk     # build an .apk to install on a phone or emulator (adb install)
+#
+# Signs with the upload key at ~/keys/salonstaff-upload.jks, its password read from the 1Password
+# item "Salon Staff Upload Key (Google)" (its "password" field: the key file's and the key's, which are one).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -19,9 +22,25 @@ export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 [[ -d "$ANDROID_HOME" ]] || { echo "No Android SDK at $ANDROID_HOME: install it from Android Studio." >&2; exit 1; }
 
 # Google Play only takes bundles signed with the upload key (plugins/android-release-signing.js).
-if [[ "$kind" == aab ]] && ! grep -qs '^SALONSTAFF_UPLOAD_STORE_FILE=' "$HOME/.gradle/gradle.properties"; then
-  echo "No upload key in ~/.gradle/gradle.properties: see docs/runbooks/play-store.md §1." >&2
+# The key file stays on this Mac; its password stays in 1Password and reaches Gradle only as
+# environment variables for this build (ORG_GRADLE_PROJECT_* become Gradle properties).
+key_file="${SALONSTAFF_UPLOAD_STORE_FILE:-$HOME/keys/salonstaff-upload.jks}"
+key_item="${SALONSTAFF_UPLOAD_KEY_ITEM:-Salon Staff Upload Key (Google)}"
+if [[ -f "$key_file" ]]; then
+  command -v op >/dev/null || { echo "Install the 1Password CLI (op) to read the upload key's password." >&2; exit 1; }
+  # keytool's keys (PKCS12) have one password for the file and the key.
+  password="$(op item get "$key_item" --fields label=password --reveal)" ||
+    { echo "Couldn't read \"password\" from 1Password item \"$key_item\" (play-store.md §1)." >&2; exit 1; }
+  export ORG_GRADLE_PROJECT_SALONSTAFF_UPLOAD_STORE_FILE="$key_file"
+  export ORG_GRADLE_PROJECT_SALONSTAFF_UPLOAD_STORE_PASSWORD="$password"
+  export ORG_GRADLE_PROJECT_SALONSTAFF_UPLOAD_KEY_ALIAS=upload
+  export ORG_GRADLE_PROJECT_SALONSTAFF_UPLOAD_KEY_PASSWORD="$password"
+  unset password
+elif [[ "$kind" == aab ]]; then
+  echo "No upload key at $key_file: see docs/runbooks/play-store.md §1." >&2
   exit 1
+else
+  echo "Note: no upload key at $key_file, so this APK is signed with the debug key (emulators only)." >&2
 fi
 if [[ ! -f google-services.json ]]; then
   echo "Note: no google-services.json, so this build won't get push notifications (play-store.md §2)." >&2

@@ -8,6 +8,14 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- Android on Google Play (2026-12-07): Studio 372's Play account, Play App Signing, released to
+  Internal testing. The upload key's password comes from 1Password at build time (`play.sh`).
+  Firebase project `salon-staff-3ecd7` sends Android pushes (`FCM_*` set in production); Google
+  sign-in has a web client (`GOOGLE_CLIENT_ID`/`SECRET` in production) and Android clients for the
+  Play signing key and the upload key, their IDs in `apps/mobile/.env.production.local`. Not tried
+  on a phone yet. The consent screen's support email is Matt's own for now: support@ is a group in an
+  old Google Workspace on the domain, still to be recovered. iOS Google sign-in needs an iOS client and
+  the API to accept its ID as an audience (not done).
 - App icon number: written again each time the app comes back, so a push's number no longer sticks
   after the message is read from the push (`use-app-icon-badge.ts`).
 - Optional status notices (D-39): changing an application's status asks whether to tell them (app:
@@ -120,11 +128,11 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   docs/runbooks/testflight.md. Production now sets `APPLE_BUNDLE_ID` for the app's Apple tokens. Not signed
   or uploaded yet: it needs Matt's Apple account in Xcode and the first deploy.
 - Android build ready for Google Play (D-14), the same way: `apps/mobile/scripts/play.sh` (`npm run play`)
-  prebuilds, builds an app bundle with Gradle signed with the upload key from Matt's own
-  `~/.gradle/gradle.properties` (`plugins/android-release-signing.js`), and refuses a bundle that doesn't
+  prebuilds, builds an app bundle with Gradle signed with the upload key (`~/keys/salonstaff-upload.jks`,
+  its password read from 1Password with `op`, never on disk; `plugins/android-release-signing.js`), and refuses a bundle that doesn't
   point at production; `-- --apk` builds an installable APK. The version code is the UTC time.
   `app.json` blocks the overlay, storage-write and microphone permissions. docs/runbooks/play-store.md.
-  Not signed or uploaded yet: it needs Matt's Play account and upload key. A release APK built with it
+  On Google Play's Internal testing since 2026-12-07 (see the Built line above). A release APK built with it
   runs on the Android 17 emulator: the welcome video, "What brings you", the mobile number screen and the
   back button work. A development build against the local API (2026-12-03), as the demo job seeker:
   Jobs (filters, search, the Saved jobs button), a job (save and unsave), Apply (Cancel), the Inbox and a
