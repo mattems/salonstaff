@@ -145,7 +145,9 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   docs/runbooks/push-notifications.md. First TestFlight build registered its phone as sandbox (a store
   build has no provisioning profile, so the app couldn't tell), so Apple refused its pushes and the API
   quietly forgot the phone: fixed 2026-12-07 (the app counts that as production; the API now logs the
-  refusal). Needs a new TestFlight build to try again.
+  refusal). Then the API still sent nothing until `APNS_KEY_ID`, `APNS_PRIVATE_KEY` and `APPLE_TEAM_ID`
+  were set again: pushes now reach the TestFlight build (an endorsement, 2026-12-07). Every push logs a
+  `push` line with each phone's outcome, or why it was skipped.
 - App fixes from the first TestFlight build (2026-12-07): the status bar follows the app's own
   Light/Dark (every stack sets `statusBarStyle`; "auto" used the phone's, so white text on light
   screens); the profile badge ticks ID and right to work each on its own; profile strength says
