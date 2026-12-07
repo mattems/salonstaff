@@ -8,7 +8,9 @@
   both set, an email-code sign-in for that address takes that code and nothing is sent. Unset (the
   default), there's no such account. Set them for a submission, remove them once it's approved. The
   usual limits on codes still apply (5 tries a code, codes per address an hour and a day), and its
-  sign-ins are in the audit log like anyone's.
+  sign-ins are in the audit log like anyone's. While they're set, the account counts as having a
+  verified mobile (2026-12-07), so the reviewer can apply for a job (D-08 needs one, and they can't
+  receive an SMS); salons see no number on its applications.
 - **Blocking a salon:** from a conversation (the app's menu, the website's inbox), or with
   `PUT /v1/me/blocked-salons/{salonId}`. A blocked salon is hidden from too, and even after an
   application it can't message the job seeker or see their number: it sees only the applications

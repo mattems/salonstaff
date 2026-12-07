@@ -76,6 +76,14 @@ export function reviewAccount(env: Env): { email: string; code: string } | undef
   return { email, code };
 }
 
+/**
+ * Whether this is App Review's account (D-28). It counts as having a verified mobile, so the
+ * reviewer can apply for a job: they can't receive an SMS code to add one.
+ */
+export function isReviewAccount(env: Env, email: string | null): boolean {
+  return email !== null && reviewAccount(env)?.email === email.trim().toLowerCase();
+}
+
 export async function authConfig(c: Context<AppEnv>, db: Db): Promise<AuthConfig> {
   const env = c.env;
   if (!env.AUTH_SECRET)
