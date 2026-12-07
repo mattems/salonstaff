@@ -3,6 +3,7 @@
 # key, to upload in Play Console. No Expo account or EAS. docs/runbooks/play-store.md
 #
 #   npm run play              # build the .aab for Play Console
+#   npm run play -- --upload  # build it and release it on Internal testing (play-store.md §6)
 #   npm run play -- --apk     # build an .apk to install on a phone or emulator (adb install)
 #
 # Signs with the upload key at ~/keys/salonstaff-upload.jks, its password read from the 1Password
@@ -11,7 +12,18 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 kind=aab
-[[ "${1:-}" == "--apk" ]] && kind=apk
+upload=false
+for arg in "$@"; do
+  case "$arg" in
+    --apk) kind=apk ;;
+    --upload) upload=true ;;
+    *) echo "Unknown option $arg (--apk, --upload)." >&2; exit 1 ;;
+  esac
+done
+if [[ "$upload" == true && "$kind" == apk ]]; then
+  echo "--upload sends an app bundle to Google Play; it doesn't go with --apk." >&2
+  exit 1
+fi
 
 # Android Studio's own Java and SDK, unless you've set others.
 if [[ -z "${JAVA_HOME:-}" && -d "/Applications/Android Studio.app/Contents/jbr/Contents/Home" ]]; then
@@ -41,6 +53,13 @@ elif [[ "$kind" == aab ]]; then
   exit 1
 else
   echo "Note: no upload key at $key_file, so this APK is signed with the debug key (emulators only)." >&2
+fi
+# The Play service account's key, for --upload: read now, so a locked 1Password stops the build
+# before it starts rather than after. It stays in this script's memory and goes only to play-upload.mjs.
+if [[ "$upload" == true ]]; then
+  play_item="${SALONSTAFF_PLAY_KEY_ITEM:-Salon Staff Play Upload (Google)}"
+  play_key="$(op document get "$play_item")" ||
+    { echo "Couldn't read the 1Password document \"$play_item\" (play-store.md §6)." >&2; exit 1; }
 fi
 if [[ ! -f google-services.json ]]; then
   echo "Note: no google-services.json, so this build won't get push notifications (play-store.md §2)." >&2
@@ -87,7 +106,9 @@ rm "$bundle"
 
 file="$out/SalonStaff-$version-$ANDROID_VERSION_CODE.$kind"
 cp "$built" "$file"
-if [[ "$kind" == aab ]]; then
+if [[ "$upload" == true ]]; then
+  PLAY_SERVICE_ACCOUNT_JSON="$play_key" node scripts/play-upload.mjs "$file" "$version ($ANDROID_VERSION_CODE)"
+elif [[ "$kind" == aab ]]; then
   echo "Built $file. Upload it in Play Console → Test and release → Internal testing → Create new release."
 else
   echo "Built $file. Install it with: adb install -r $file"

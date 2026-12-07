@@ -10,6 +10,8 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
 ### Built
 - Android on Google Play (2026-12-07): Studio 372's Play account, Play App Signing, released to
   Internal testing. The upload key's password comes from 1Password at build time (`play.sh`).
+  `npm run play -- --upload` uploads and releases on Internal testing through the Play Developer API
+  (`scripts/play-upload.mjs`, a service account; play-store.md §6). Not tried for real yet.
   Firebase project `salon-staff-3ecd7` sends Android pushes (`FCM_*` set in production); Google
   sign-in has a web client (`GOOGLE_CLIENT_ID`/`SECRET` in production) and Android clients for the
   Play signing key and the upload key, their IDs in `apps/mobile/.env.production.local`. Installed from
