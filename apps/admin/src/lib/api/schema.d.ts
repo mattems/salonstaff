@@ -3547,7 +3547,8 @@ export interface components {
       /** @description The salon whose team the referee is on here, when they wrote it. Their email address proved it. */
       onSalonStaff: {
         name: string;
-        path: string;
+        /** @description The salon's page, or null when it's unlisted (D-38): show its name alone. */
+        path: string | null;
       } | null;
       /** @description How to reach the referee: only for a salon the person applied to, and only if the referee agreed. */
       contact: {
@@ -3693,6 +3694,8 @@ export interface components {
       /** @description Claimed, with its ABN checked on the ABR. */
       verified: boolean;
       claimed: boolean;
+      /** @description Whether the salon has a page of its own (D-38). When false, `path` isn't found: show its name without a link. Its jobs still show. */
+      listed: boolean;
     };
     SavedJobs: {
       items: components["schemas"]["JobSummary"][];
@@ -4065,7 +4068,7 @@ export interface components {
        * @example 2
        */
       minYearsExperience: number | null;
-      /** @description Link the salon's name to its page (`salon.path`). The salon chooses, per job (D-34). */
+      /** @description Link the salon's name to its page (`salon.path`). The salon chooses, per job (D-34); always false when the salon is unlisted (D-38). */
       showSalonLink: boolean;
     };
     JobViewer: {
@@ -4142,6 +4145,8 @@ export interface components {
       /** @enum {string} */
       status: "active" | "suspended" | "removed";
       statusReason: string | null;
+      /** @description Whether the salon has a page in the directory (D-38). Owners turn it off with PATCH; its jobs still show, with its name and no link. */
+      listed: boolean;
       /** @enum {string} */
       source: "owner" | "directory";
       /**
@@ -5321,6 +5326,8 @@ export interface components {
       /** @enum {string} */
       status: "active" | "suspended" | "removed";
       status_reason: string | null;
+      /** @description Off when its owners took it out of the directory (D-38): no page of its own; its jobs still show. */
+      listed: boolean;
       /** @enum {string} */
       source: "owner" | "directory";
       claimed_at: string | null;

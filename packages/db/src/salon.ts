@@ -797,6 +797,8 @@ export function salonScope(db: Db, salonId: string) {
       applicationId: string,
       status: SalonApplicationStatus,
       actor: Actor,
+      /** Whether the applicant is told, kept in the audit. */
+      told?: boolean,
     ): Promise<{
       application: Application;
       before: ApplicationStatus;
@@ -835,7 +837,7 @@ export function salonScope(db: Db, salonId: string) {
             targetType: "application",
             targetId: applicationId,
             before: { status: row.application.status },
-            after: { status },
+            after: told === undefined ? { status } : { status, told },
           });
         }
         return {

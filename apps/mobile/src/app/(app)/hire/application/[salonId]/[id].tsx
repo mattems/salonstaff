@@ -1,20 +1,14 @@
-import {
-  RIGHT_TO_WORK,
-  SALON_APPLICATION_STATUSES,
-  type SalonApplicationStatus,
-  labelFor,
-} from '@salonstaff/shared';
+import { RIGHT_TO_WORK, type SalonApplicationStatus, labelFor } from '@salonstaff/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Linking, StyleSheet, View } from 'react-native';
 
+import { ApplicationStatusPicker } from '@/components/application-status';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Pill } from '@/components/pill';
 import { ProfilePhoto } from '@/components/profile-photo';
-import { APPLICATION_TONES, applicationLabel } from '@/components/salon';
 import { Screen } from '@/components/screen';
-import { SelectSheet } from '@/components/select-sheet';
 import { ErrorView, LoadingView } from '@/components/state-views';
 import { Text } from '@/components/text';
 import { Spacing } from '@/constants/theme';
@@ -23,22 +17,15 @@ import { api, errorMessage } from '@/lib/api';
 import { formatAuMobile, formatDate } from '@/lib/format';
 import { useMode } from '@/lib/mode';
 
-const STATUS_OPTIONS = SALON_APPLICATION_STATUSES.map((s) => ({
-  value: s.value,
-  label: s.value === 'submitted' ? 'New' : s.label,
-}));
-
 /**
- * One application (D-17): who applied and for what, moving it along (they're told when it's
- * shortlisted, interview, hired or not progressing), and getting in touch: the conversation, or
+ * One application (D-17): who applied and for what, moving it along (you choose whether they're
+ * told when it's shortlisted, interview, hired or not progressing), and getting in touch: the conversation, or
  * their number when they share it. Opening a new one makes it viewed.
  */
 export default function SalonApplicationScreen() {
   const { salonId, id } = useLocalSearchParams<{ salonId: string; id: string }>();
   const router = useRouter();
   const { refreshSalons } = useMode();
-  const [choosing, setChoosing] = useState(false);
-  const [saving, setSaving] = useState(false);
   const [looking, setLooking] = useState(false);
   const { data, error, loading, refreshing, reload, refresh, setData } = useRequest(
     async () => {
@@ -59,23 +46,8 @@ export default function SalonApplicationScreen() {
   const name = person ? `${person.firstName} ${person.lastName}` : 'Deleted account';
   const v = application.verification;
 
-  async function changeStatus(next: SalonApplicationStatus | undefined) {
-    setChoosing(false);
-    if (!next || next === application.status) return;
-    const before = application.status;
-    setData((prev) => (prev ? { ...prev, application: { ...prev.application, status: next } } : prev));
-    setSaving(true);
-    try {
-      await api.salon.setStatus(salonId, id, next);
-    } catch (err) {
-      setData((prev) =>
-        prev ? { ...prev, application: { ...prev.application, status: before } } : prev,
-      );
-      Alert.alert('Couldn’t change the status', errorMessage(err));
-    } finally {
-      setSaving(false);
-    }
-  }
+  const setStatus = (status: SalonApplicationStatus) =>
+    setData((prev) => (prev ? { ...prev, application: { ...prev.application, status } } : prev));
 
   async function showNumber() {
     setLooking(true);
@@ -158,17 +130,17 @@ export default function SalonApplicationScreen() {
           {application.salon.name} · {formatDate(application.createdAt)}
         </Text>
         <View style={styles.statusRow}>
-          <Pill label={applicationLabel(application.status)} tone={APPLICATION_TONES[application.status]} />
-          <Button
-            title="Change status"
-            size="sm"
-            variant="outline"
-            loading={saving}
-            onPress={() => setChoosing(true)}
+          <ApplicationStatusPicker
+            salonId={salonId}
+            applicationId={id}
+            status={application.status as SalonApplicationStatus}
+            firstName={person?.firstName ?? 'them'}
+            onChange={setStatus}
           />
         </View>
         <Text variant="caption" color="textMuted">
-          They’re told when it’s shortlisted, interview, hired or not progressing.
+          Tap the status to change it. For shortlisted, interview, hired or not progressing, you choose
+          whether to tell them.
         </Text>
         {application.coverNote ? (
           <View style={styles.note}>
@@ -204,15 +176,6 @@ export default function SalonApplicationScreen() {
           ) : null}
         </View>
       ) : null}
-
-      <SelectSheet
-        visible={choosing}
-        title="Status"
-        options={STATUS_OPTIONS}
-        value={application.status as SalonApplicationStatus}
-        onSelect={(value) => void changeStatus(value)}
-        onClose={() => setChoosing(false)}
-      />
     </Screen>
   );
 }
@@ -222,7 +185,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   start: { alignSelf: 'flex-start' },
-  statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  statusRow: { flexDirection: 'row', alignItems: 'center' },
   note: { gap: Spacing.one },
   actions: { gap: Spacing.two },
 });

@@ -10,14 +10,17 @@ type Level = 0 | 1 | 2;
 
 /**
  * Big, prominent badge for the seeker's verification level. With `onPress`, it's a button (to
- * finish verifying) with a chevron.
+ * finish verifying) with a chevron. `checks` ticks each check on its own: the right to work can be
+ * verified before the ID, and the level (which needs the ID first) would leave it unticked.
  */
 export function VerificationBadge({
   level: raw,
+  checks,
   compact = false,
   onPress,
 }: {
   level: number;
+  checks?: { identity: boolean; rightToWork: boolean };
   compact?: boolean;
   onPress?: () => void;
 }) {
@@ -60,8 +63,12 @@ export function VerificationBadge({
         </Text>
         {/* The two checks behind the level, rather than a "level n of 2" to decode. */}
         <View style={styles.checks}>
-          <CheckMark done={level >= 1} label="Your ID" color={palette.fg} />
-          <CheckMark done={level >= 2} label="Right to work" color={palette.fg} />
+          <CheckMark done={checks?.identity ?? level >= 1} label="Your ID" color={palette.fg} />
+          <CheckMark
+            done={checks?.rightToWork ?? level >= 2}
+            label="Right to work"
+            color={palette.fg}
+          />
         </View>
       </View>
       {onPress ? <Icon name="chevronRight" size={14} color={theme.textMuted} /> : null}

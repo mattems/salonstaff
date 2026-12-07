@@ -383,6 +383,8 @@ export const salonUpdateSchema = salonSchema.partial().extend({
   instagram: clearableText(60),
   tiktok: clearableText(60),
   about: clearableText(2000),
+  /** Off: no page of its own, in the directory or anywhere; its jobs still show (D-38). */
+  listed: z.boolean().optional(),
 });
 export type SalonUpdate = z.infer<typeof salonUpdateSchema>;
 
@@ -424,4 +426,6 @@ export type JobInput = z.infer<typeof jobInputSchema>;
 
 export const applicationStatusSchema = z.object({
   status: z.enum(SALON_APPLICATION_STATUS_VALUES),
+  /** Tell the applicant, for a status in `NOTIFIED_APPLICATION_STATUSES`. Left out means yes. */
+  notify: z.boolean().optional(),
 });

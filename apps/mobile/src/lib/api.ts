@@ -529,11 +529,12 @@ export const api = {
           params: { path: { salonId, id } },
         }),
       ),
-    setStatus: async (salonId: string, id: string, status: SalonApplicationStatus) =>
+    /** `notify`: whether to tell them, for a status they're told about. */
+    setStatus: async (salonId: string, id: string, status: SalonApplicationStatus, notify: boolean) =>
       unwrap(
         await client.PATCH('/v1/employer/salons/{salonId}/applications/{id}', {
           params: { path: { salonId, id } },
-          body: { status },
+          body: { status, notify },
         }),
       ),
     candidate: async (salonId: string, userId: string) =>

@@ -1,6 +1,5 @@
 import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { setStatusBarStyle } from 'expo-status-bar';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useCallback, useEffect, useState } from 'react';
 import {
@@ -76,15 +75,11 @@ export default function WelcomeScreen() {
     };
   }, []);
 
-  // Plays only while this screen is in front, with light status bar text over it.
+  // Plays only while this screen is in front. (Its light status bar text: (auth)/_layout.tsx.)
   useFocusEffect(
     useCallback(() => {
-      setStatusBarStyle('light');
       if (!stillOnly) player.play();
-      return () => {
-        player.pause();
-        setStatusBarStyle('auto');
-      };
+      return () => player.pause();
     }, [player, stillOnly]),
   );
 

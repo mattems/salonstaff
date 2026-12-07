@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
 
-import { useTheme } from '@/hooks/use-theme';
+import { useStatusBarStyle, useTheme } from '@/hooks/use-theme';
 
 /**
  * One tab's own stack, so the tab keeps a title bar under the native tab bar (which has none).
@@ -8,9 +8,11 @@ import { useTheme } from '@/hooks/use-theme';
  */
 export function TabStack({ screen, title }: { screen: string; title: string }) {
   const theme = useTheme();
+  const statusBarStyle = useStatusBarStyle();
   return (
     <Stack
       screenOptions={{
+        statusBarStyle,
         headerStyle: { backgroundColor: theme.background },
         headerShadowVisible: false,
         headerTitleStyle: { color: theme.text, fontWeight: '700' },

@@ -468,6 +468,7 @@ export function SalonPage() {
         description={`${salon.suburb}, ${salon.state} ${salon.postcode} · added ${formatDate(salon.created_at)}`}
       >
         {salon.source === "directory" ? <Badge variant="outline">Directory listing</Badge> : null}
+        {salon.listed ? null : <Badge variant="outline">Unlisted by its owners</Badge>}
       </PageHeader>
       {salon.status !== "active" ? (
         <Alert variant="destructive">

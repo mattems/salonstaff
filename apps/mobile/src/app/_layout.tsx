@@ -10,7 +10,7 @@ import { Icon } from '@/components/icon';
 import { Text } from '@/components/text';
 import { Colors, Spacing } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { useTheme } from '@/hooks/use-theme';
+import { useStatusBarStyle, useTheme } from '@/hooks/use-theme';
 import { restoreAppearance } from '@/lib/appearance';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { BiometricLockProvider } from '@/lib/biometric-lock';
@@ -62,6 +62,7 @@ export default function RootLayout() {
 function RootNavigator() {
   const { status } = useAuth();
   const { mode } = useMode();
+  const statusBarStyle = useStatusBarStyle();
   const [iconsDrawn, setIconsDrawn] = useState(false);
 
   useEffect(() => {
@@ -79,7 +80,7 @@ function RootNavigator() {
 
   const signedIn = status === 'signedIn';
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    <Stack screenOptions={{ headerShown: false, statusBarStyle }}>
       <Stack.Protected guard={signedIn} redirectTo="/welcome">
         <Stack.Screen name="(app)" />
       </Stack.Protected>

@@ -46,7 +46,7 @@ import {
   users,
 } from "./schema";
 import { addMember, ownerContacts } from "./team";
-import { type Salon, visibleSalon } from "./visibility";
+import { listedSalon, type Salon } from "./visibility";
 
 export type Claim = typeof salonClaims.$inferSelect;
 
@@ -221,7 +221,7 @@ export function claims(db: Db) {
         const [salon] = await tx
           .select()
           .from(salons)
-          .where(and(eq(salons.id, input.salonId), visibleSalon()))
+          .where(and(eq(salons.id, input.salonId), listedSalon()))
           .for("update");
         if (!salon) {
           throw new ApiError("not_found", {

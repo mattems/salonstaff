@@ -2,19 +2,20 @@ import { useLastNotificationResponse } from 'expo-notifications';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { AppState, View } from 'react-native';
 
 import { MessageNotice } from '@/components/message-notice';
 import { useAppIconBadge } from '@/hooks/use-app-icon-badge';
 import { useFreshInbox } from '@/hooks/use-fresh-inbox';
 import { useHomeShortcuts } from '@/hooks/use-home-shortcuts';
-import { useTheme } from '@/hooks/use-theme';
+import { useStatusBarStyle, useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/lib/auth';
 import { useMode } from '@/lib/mode';
 import {
   type Destination,
   destinationOf,
   pushWanted,
+  pushStatus,
   registerForPush,
 } from '@/lib/push-notifications';
 
@@ -22,6 +23,7 @@ export const unstable_settings = { anchor: '(tabs)' };
 
 export default function AppLayout() {
   const theme = useTheme();
+  const statusBarStyle = useStatusBarStyle();
   const { user, refresh } = useAuth();
   const { mode, canUseSalon, setMode, refreshSalons, salonUnread } = useMode();
   const router = useRouter();
@@ -60,6 +62,22 @@ export default function AppLayout() {
         if (__DEV__) console.warn('Push notifications not set up:', error);
       });
   }, [hasProfile, settingUp]);
+
+  // Back from the phone's settings with notifications now allowed (or turned on in the app's own
+  // Settings): send the token then, not at the next launch.
+  useEffect(() => {
+    if (!hasProfile || settingUp) return;
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active' || pushReachesPhone) return;
+      void pushStatus().then((status) => {
+        if (status !== 'on') return;
+        registerForPush({ ask: false })
+          .then(setPushReachesPhone)
+          .catch(() => {});
+      });
+    });
+    return () => sub.remove();
+  }, [hasProfile, settingUp, pushReachesPhone]);
 
   // Keep the Inbox badge (or on the salon side, the Messages badge) current, without a socket.
   // Someone on a salon's team has both counts refreshed on either side: the app's icon adds them up.
@@ -102,6 +120,7 @@ export default function AppLayout() {
     <View style={{ flex: 1 }}>
       <Stack
         screenOptions={{
+          statusBarStyle,
           headerTintColor: theme.brand,
           // An explicit background keeps the header opaque on iOS 26 (no content under it).
           headerStyle: { backgroundColor: theme.background },

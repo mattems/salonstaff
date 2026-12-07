@@ -375,12 +375,14 @@ export function ProfileView({
                       )}
                     </p>
                     <div className="flex flex-wrap items-center gap-2 text-xs">
-                      {item.onSalonStaff ? (
+                      {item.onSalonStaff?.path ? (
                         <Badge variant="secondary" asChild>
                           <AppLink href={item.onSalonStaff.path}>
                             On Salon Staff: {item.onSalonStaff.name}
                           </AppLink>
                         </Badge>
+                      ) : item.onSalonStaff ? (
+                        <Badge variant="secondary">On Salon Staff: {item.onSalonStaff.name}</Badge>
                       ) : (
                         <span className="text-muted-foreground">Email address confirmed</span>
                       )}

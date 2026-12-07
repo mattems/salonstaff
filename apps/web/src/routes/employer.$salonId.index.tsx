@@ -37,9 +37,13 @@ function Dashboard() {
         description={
           <>
             {salon.suburb} {salon.state} ·{" "}
-            <AppLink href={salon.path} className="underline">
-              Your public page
-            </AppLink>
+            {salon.listed ? (
+              <AppLink href={salon.path} className="underline">
+                Your public page
+              </AppLink>
+            ) : (
+              "Not in the directory: your jobs show without a link to the salon"
+            )}
           </>
         }
         actions={

@@ -8,6 +8,7 @@ import { Icon, type IconName } from '@/components/icon';
 import { ListRow } from '@/components/list-row';
 import { ProfilePhoto } from '@/components/profile-photo';
 import { ProfileStrengthCard, StaleProfileCard } from '@/components/profile-strength';
+import { PushPrompt } from '@/components/push-prompt';
 import { Text } from '@/components/text';
 import { VerificationBadge } from '@/components/verification-badge';
 import { Spacing } from '@/constants/theme';
@@ -134,6 +135,8 @@ export default function ProfileScreen() {
         </View>
       </View>
 
+      {profile ? <PushPrompt /> : null}
+
       {fullProfile ? (
         <>
           <StaleProfileCard full={fullProfile} onConfirmed={(fresh) => full.setData(() => fresh)} />
@@ -144,6 +147,10 @@ export default function ProfileScreen() {
       {profile ? (
         <VerificationBadge
           level={user.verification.level}
+          checks={{
+            identity: user.verification.identity === 'verified',
+            rightToWork: user.verification.rightToWork === 'verified',
+          }}
           onPress={user.verification.level < 2 ? () => router.push('/verification') : undefined}
         />
       ) : null}

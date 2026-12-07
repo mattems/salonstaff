@@ -108,6 +108,15 @@ export const SALON_APPLICATION_STATUS_VALUES = SALON_APPLICATION_STATUSES.map((s
   ...SalonApplicationStatus[],
 ];
 
+/** Statuses the applicant is told about when a salon moves their application there, unless the salon
+ * chooses not to tell them (`notify: false`). */
+export const NOTIFIED_APPLICATION_STATUSES: readonly SalonApplicationStatus[] = [
+  "shortlisted",
+  "interview",
+  "hired",
+  "declined",
+];
+
 /** Where an applicant can still withdraw from: not once it's decided (D-27). */
 export const WITHDRAWABLE_STATUSES: readonly ApplicationStatus[] = [
   "submitted",

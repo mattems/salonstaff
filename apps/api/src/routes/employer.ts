@@ -13,7 +13,6 @@ import {
 import {
   APPLICATION_STATUSES,
   ApiError,
-  type ApplicationStatus,
   abnNameMatches,
   applicationStatusSchema,
   decodeId,
@@ -22,6 +21,7 @@ import {
   type JobInput,
   jobInputSchema,
   labelFor,
+  NOTIFIED_APPLICATION_STATUSES,
   PRICING,
   type SalonInput,
   type SalonUpdate,
@@ -155,6 +155,7 @@ function previewSalon(input: SalonInput): Salon {
     subscriptionCurrentPeriodEnd: null,
     status: "active",
     statusReason: null,
+    listed: true,
     source: "owner",
     claimedAt: null,
     latitude: null,
@@ -267,7 +268,7 @@ employerRoutes.openapi(
     path: "/v1/employer/salons/{salonId}",
     summary: "Change a salon's details",
     description:
-      "Owners only. Send only what changes; a blank or null website, Instagram or about clears it. A new name, suburb or state gives the salon (and its jobs) a new address; the old ones redirect. A new ABN is checked again.",
+      "Owners only. Send only what changes; a blank or null website, Instagram or about clears it. A new name, suburb or state gives the salon (and its jobs) a new address; the old ones redirect. A new ABN is checked again. `listed: false` takes the salon's page out of the directory (D-38); its jobs still show.",
     tags: TAGS,
     request: { params: SalonParams, ...jsonBody(salonUpdateSchema) },
     responses: {
@@ -773,16 +774,13 @@ employerRoutes.openapi(
   },
 );
 
-/** Statuses the applicant is told about. */
-const NOTIFY: ApplicationStatus[] = ["shortlisted", "interview", "hired", "declined"];
-
 employerRoutes.openapi(
   createRoute({
     method: "patch",
     path: "/v1/employer/salons/{salonId}/applications/{id}",
     summary: "Move an application along",
     description:
-      "The applicant is told (email, or SMS for a mobile-only account) when it becomes shortlisted, interview, hired or declined.",
+      "The applicant is told (push and email, or SMS for a mobile-only account, as their settings allow) when it becomes shortlisted, interview, hired or declined, unless you send `notify: false`. Moving it without telling them is for tidying up, such as marking someone declined after you've already told them yourself.",
     tags: TAGS,
     request: {
       params: SalonParams.extend({ id: pathParam("id", "app_01k6q2x8h4f7tbn3m9vz5cdr0e") }),
@@ -809,13 +807,14 @@ employerRoutes.openapi(
       "application",
       "List a job's applicants with GET /v1/employer/salons/{salonId}/jobs/{id}/applicants.",
     );
-    const { status } = c.req.valid("json");
+    const { status, notify: tell } = c.req.valid("json");
     if (c.get("dryRun")) {
       await scope.application(id);
       return c.json({ id: param, status }, 200);
     }
-    const result = await scope.setApplicationStatus(id, status, actor);
-    if (NOTIFY.includes(status) && result.before !== status) {
+    const told = tell !== false && NOTIFIED_APPLICATION_STATUSES.includes(status);
+    const result = await scope.setApplicationStatus(id, status, actor, told);
+    if (told && result.before !== status) {
       notify(c, result.contact, {
         topic: "applications",
         subject: `Update on your application: ${result.job.title}`,

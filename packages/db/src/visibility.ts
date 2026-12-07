@@ -33,6 +33,12 @@ export const visibleSalon = (): SQL =>
     ),
   ) as SQL;
 
+/**
+ * A visible salon that shows its own page (D-38): in the directory, the sitemap, and links to it.
+ * Its jobs still show when it's unlisted (`liveJob` doesn't ask).
+ */
+export const listedSalon = (): SQL => and(visibleSalon(), eq(salons.listed, true)) as SQL;
+
 /** Published, not expired, at a visible salon. Needs `jobs` joined to `salons`. */
 export const liveJob = (): SQL =>
   and(eq(jobs.status, "published"), gt(jobs.expiresAt, sql`now()`), visibleSalon()) as SQL;

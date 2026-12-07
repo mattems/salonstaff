@@ -1,18 +1,17 @@
 import { fillQuickReply, QUICK_REPLIES } from "@salonstaff/shared";
-import { Badge } from "@salonstaff/ui/components/badge";
 import { Button } from "@salonstaff/ui/components/button";
 import { Card, CardContent } from "@salonstaff/ui/components/card";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useRefresh } from "@/components/account-profile";
+import { StatusSelect } from "@/components/applicants";
 import { ContactActions } from "@/components/contact-actions";
 import { Conversation } from "@/components/conversation";
 import { ConversationList } from "@/components/conversation-list";
 import { EmptyState, PageHeader } from "@/components/page";
 import { PersonAvatar } from "@/components/person-avatar";
 import { api, type Schemas, unwrap } from "@/lib/api";
-import { applicationStatusLabel } from "@/lib/format";
 import { privatePage } from "@/lib/seo";
 
 interface MessagesSearch {
@@ -188,20 +187,27 @@ function Thread({
             {thread.name || "Deleted account"}
           </Link>
           {several && salon && <p className="text-muted-foreground text-sm">With {salon.name}</p>}
-          <div className="flex flex-wrap gap-2 text-sm">
+          <div className="flex flex-col gap-2 text-sm">
             {thread.applications.length === 0 ? (
               <span className="text-muted-foreground">Hasn't applied to your salon</span>
             ) : (
               thread.applications.map((application) => (
-                <Link
-                  key={application.id}
-                  to="/employer/$salonId/applications/$id"
-                  params={{ salonId, id: application.id }}
-                  className="flex items-center gap-1.5 hover:underline"
-                >
-                  {application.jobTitle}
-                  <Badge variant="secondary">{applicationStatusLabel(application.status)}</Badge>
-                </Link>
+                <div key={application.id} className="flex flex-wrap items-center gap-2">
+                  <Link
+                    to="/employer/$salonId/applications/$id"
+                    params={{ salonId, id: application.id }}
+                    className="hover:underline"
+                  >
+                    {application.jobTitle}
+                  </Link>
+                  <StatusSelect
+                    key={application.status}
+                    salonId={salonId}
+                    applicationId={application.id}
+                    status={application.status}
+                    bare
+                  />
+                </div>
               ))
             )}
           </div>

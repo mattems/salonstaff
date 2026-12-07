@@ -1,14 +1,13 @@
-import { fillQuickReply, QUICK_REPLIES } from '@salonstaff/shared';
+import { fillQuickReply, QUICK_REPLIES, type SalonApplicationStatus } from '@salonstaff/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
+import { ApplicationStatusPicker } from '@/components/application-status';
 import { CatchUpCard } from '@/components/catch-up-card';
 import { Chat } from '@/components/chat';
 import { useToolbarIcon } from '@/components/header-items';
-import { Pill } from '@/components/pill';
 import { ProfilePhoto } from '@/components/profile-photo';
-import { APPLICATION_TONES, applicationLabel } from '@/components/salon';
 import { ErrorView, LoadingView } from '@/components/state-views';
 import { Text } from '@/components/text';
 import { Radius, Spacing } from '@/constants/theme';
@@ -163,7 +162,26 @@ export default function SalonConversationScreen() {
             : `No messages yet. Introduce your salon: ${firstName} can reply once you write.`
         }
         send={(body) => api.salon.send(salonId, userId, body, latest?.id)}
-        header={<About thread={data} salonId={salonId} salonName={salon?.name} />}
+        header={
+          <About
+            thread={data}
+            salonId={salonId}
+            salonName={salon?.name}
+            firstName={firstName}
+            onStatus={(applicationId, status) =>
+              setData((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      applications: prev.applications.map((a) =>
+                        a.id === applicationId ? { ...a, status } : a,
+                      ),
+                    }
+                  : prev,
+              )
+            }
+          />
+        }
         after={{
           nodes: Object.fromEntries(Object.entries(after).map(([id, nodes]) => [id, <>{nodes}</>])),
           key: afterKey,
@@ -177,15 +195,19 @@ export default function SalonConversationScreen() {
 /** A catch-up needs this many written messages (the API's minimum). */
 const CATCH_UP_FROM = 2;
 
-/** Which salon, and their applications to it. */
+/** Which salon, and their applications to it: tap one to open it, or its status to change it. */
 function About({
   thread,
   salonId,
   salonName,
+  firstName,
+  onStatus,
 }: {
   thread: CandidateConversation;
   salonId: string;
   salonName: string | undefined;
+  firstName: string;
+  onStatus: (applicationId: string, status: SalonApplicationStatus) => void;
 }) {
   const theme = useTheme();
   const router = useRouter();
@@ -228,7 +250,13 @@ function About({
             <Text variant="bodyStrong" numberOfLines={1} style={styles.flex}>
               {application.jobTitle}
             </Text>
-            <Pill label={applicationLabel(application.status)} tone={APPLICATION_TONES[application.status]} />
+            <ApplicationStatusPicker
+              salonId={salonId}
+              applicationId={application.id}
+              status={application.status as SalonApplicationStatus}
+              firstName={firstName}
+              onChange={(status) => onStatus(application.id, status)}
+            />
           </Pressable>
         ))
       ) : (

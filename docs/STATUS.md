@@ -8,6 +8,15 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- App icon number: written again each time the app comes back, so a push's number no longer sticks
+  after the message is read from the push (`use-app-icon-badge.ts`).
+- Optional status notices (D-39): changing an application's status asks whether to tell them (app:
+  a "Tell {name}?" alert; website: a "Tell them" checkbox), and salons can change it from the
+  conversation too (app header, website messages page). Tested in `salon.test.ts` (not yet run).
+- Unlisted salons (D-38, migration 0026): owners can take their salon out of the directory under
+  "Directory listing" on its details page. Its page, directory and search entries, sitemap entry and
+  matches are gone; its jobs still show, with its name and no link. Admin shows "Unlisted by its
+  owners". Table-tested in `public.test.ts` (not yet run: local Postgres was down).
 - Holding page (D-37): deployed, `salonstaff.com.au` shows a plain holding page (the name and a line about it) and redirects
   everything else to it, except `/privacy`, `/terms`, `/api/*`, `/p/…` and `/endorse/…` (`openWhileHolding`,
   table-tested). `?preview=<HOLDING_PREVIEW_KEY>` shows one browser the whole site. Tried on a local
@@ -148,6 +157,10 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   refusal). Then the API still sent nothing until `APNS_KEY_ID`, `APNS_PRIVATE_KEY` and `APPLE_TEAM_ID`
   were set again: pushes now reach the TestFlight build (an endorsement, 2026-12-07). Every push logs a
   `push` line with each phone's outcome, or why it was skipped.
+- App fixes from the first TestFlight build (2026-12-07): the status bar follows the app's own
+  Light/Dark (every stack sets `statusBarStyle`; "auto" used the phone's, so white text on light
+  screens); the profile badge ticks ID and right to work each on its own; profile strength says
+  "Show an endorsement" when one is written but not on the profile (only shown ones count).
 - The app on your own iPhone against the local API: `bun run ios:device` (a development build, as in the
   other apps, with `expo-dev-client`; signed with Studio 372 Pty Ltd's team, N2TR84P2TD, in app.json) or `bun run phone`
   (Expo Go). Both open the API and site to the Wi-Fi on :8891/:8892 while they run and point the app at
@@ -286,9 +299,13 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   - **No email, no email notices:** on an account with no email the app's email switches are off
     and can't be turned on, with "Add an email". A topic's notices (messages, applications…) no
     longer come by text instead; only notices that always go do (`notify`).
-  - **Push warning:** when the phone won't show the app's pushes (never asked, or turned off in iOS
-    Settings), Settings opens with a "Notifications are off" warning above the notification
-    switches, with "Turn on notifications" or "Open iPhone Settings".
+  - **Push switch (2026-12-07):** Settings starts with "Push notifications", on or off for this
+    phone, above the topics (whose push switches go dim while it's off). Off has the API forget the
+    phone (`DELETE /v1/me/push-device`) and stays off on this phone across launches. On asks iOS if
+    it never has; once someone has said no there, iOS won't ask again, so it opens iPhone Settings,
+    and the app sends its token when they come back. While pushes are off, Profile shows "Turn on
+    notifications"; closing it hides it for 30 days (`components/push-prompt.tsx`). Replaces the
+    "Notifications are off" warning.
   - **Verification badge:** "Level n of 2" is gone. It shows the two checks it counts (your ID, then
     right to work) as ticks, and what to do next.
   - **Pay:** the least someone would take is no longer shown to salons. The candidate view leaves it
