@@ -8,7 +8,7 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
-- Holding page (D-37): deployed, `salonstaff.com.au` shows a plain "on its way" page and redirects
+- Holding page (D-37): deployed, `salonstaff.com.au` shows a plain holding page (the name and a line about it) and redirects
   everything else to it, except `/privacy`, `/terms`, `/api/*`, `/p/…` and `/endorse/…` (`openWhileHolding`,
   table-tested). `?preview=<HOLDING_PREVIEW_KEY>` shows one browser the whole site. Tried on a local
   production build. The API, admin portal and apps run as usual; salons can't post until the site opens.
