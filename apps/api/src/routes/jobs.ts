@@ -17,8 +17,9 @@ import {
   parseJobsPath,
 } from "@salonstaff/shared";
 import type { Context } from "hono";
-import type { AppEnv } from "../env";
+import type { AppEnv, Env } from "../env";
 import { userActor } from "../lib/actor";
+import { isReviewAccount } from "../lib/auth-config";
 import { NearQuery, nearFrom, roundedKm } from "../lib/near";
 import { appUrl, notify } from "../lib/notify";
 import { orNull, problemResponse } from "../lib/openapi";
@@ -216,7 +217,7 @@ const BLOCKED_BY: Record<
 };
 
 /** Whether the signed-in person could apply for this job, and if not, why. */
-async function eligibility(db: Db, session: CurrentSession, row: JobWithSalon) {
+async function eligibility(env: Env, db: Db, session: CurrentSession, row: JobWithSalon) {
   const me = seeker(db, session.user.id);
   const [state, profile, summary] = await Promise.all([
     me.viewerState(row.job.id),
@@ -228,7 +229,8 @@ async function eligibility(db: Db, session: CurrentSession, row: JobWithSalon) {
     role: session.user.role,
     hasProfile: profile !== null,
     // Only a code-verified flow sets an account's mobile (sign-in by SMS, POST /v1/me/mobile).
-    hasMobile: Boolean(session.user.phoneNumber),
+    // App Review's account counts as having one: the reviewer can't receive an SMS (D-28).
+    hasMobile: Boolean(session.user.phoneNumber) || isReviewAccount(env, session.user.email),
     qualification: summary.qualification,
     alreadyApplied: state.applied,
     requireQualification: row.job.requireQualification,
@@ -239,7 +241,7 @@ async function eligibility(db: Db, session: CurrentSession, row: JobWithSalon) {
 async function viewerFor(c: Context<AppEnv>, db: Db, row: JobWithSalon, live: boolean) {
   const session = await c.get("session")();
   if (!session) return null;
-  const { state, result } = await eligibility(db, session, row);
+  const { state, result } = await eligibility(c.env, db, session, row);
   if (!live) {
     return { ...state, canApply: false, blocker: "closed" as const, reason: "This job has closed" };
   }
@@ -394,7 +396,7 @@ jobsRoutes.openapi(
     const input = c.req.valid("json");
     const row = await liveJobFrom(c, c.req.valid("param").id);
     const db = await c.get("db")();
-    const { result } = await eligibility(db, session, row);
+    const { result } = await eligibility(c.env, db, session, row);
     if (!result.canApply) {
       const { code, hint } = BLOCKED_BY[result.blocker];
       throw new ApiError(code, { detail: result.reason, hint });

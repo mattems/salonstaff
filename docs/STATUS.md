@@ -497,7 +497,8 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   they were for. Ignored deployed. Not yet tried against Twilio (tests fake it).
 - App Review and safety (D-28; migration 0018):
   - **App Review's account:** with `APP_REVIEW_EMAIL` and `APP_REVIEW_CODE` set, that address signs in
-    with that six-digit code and nothing is emailed. Unset, no such account. docs/runbooks/testflight.md.
+    with that six-digit code and nothing is emailed. It counts as having a verified mobile, so the
+    reviewer can apply for a job (2026-12-07). Unset, no such account. docs/runbooks/testflight.md.
   - **Blocking a salon:** from a conversation's menu (app and website). It's hidden from too, and
     can't message the job seeker or see their number even after an application. The hidden-salons
     lists say which are blocked.

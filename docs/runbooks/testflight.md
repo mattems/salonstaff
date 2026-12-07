@@ -106,7 +106,8 @@ address as the user name and the code as the password, with this note: "Tap Get 
 I'm looking for work. On the sign-in screen open Other ways to sign in, enter the address under
 Email and tap Email me a code. Enter the password as the code. No email is sent to this address."
 
-Sign in with it once yourself and set up the profile, so the reviewer sees a full one. Once the
+Sign in with it once yourself and set up the profile, so the reviewer sees a full one. It can apply
+for jobs without a mobile (D-28), so leave that empty. Once the
 build is approved, delete both secrets (`bunx wrangler secret delete …`); set them again, with a
 new code, for the next submission.
 

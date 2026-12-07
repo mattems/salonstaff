@@ -1,6 +1,14 @@
 import { LIMITS } from "@salonstaff/shared";
 import { describe, expect, it } from "vitest";
-import { APPLY, addMobile, postJob, readySeeker, salonOwner, seekerWithProfile } from "./fixtures";
+import {
+  APPLY,
+  addMobile,
+  postJob,
+  profileInput,
+  readySeeker,
+  salonOwner,
+  seekerWithProfile,
+} from "./fixtures";
 import { createTestApp } from "./helpers";
 
 interface JobAd {
@@ -140,6 +148,27 @@ describe("applying for a job", () => {
     const limited = await seeker.api<{ code: string }>("POST", `/v1/jobs/${last.id}/apply`, APPLY);
     expect(limited.status).toBe(429);
     expect(limited.body.code).toBe("rate_limited");
+  });
+});
+
+describe("App Review's account (D-28)", () => {
+  it("can apply without a mobile, as the reviewer can't receive an SMS", async () => {
+    const reviewEmail = `review-${crypto.randomUUID().slice(0, 8)}@example.test`;
+    const review = { APP_REVIEW_EMAIL: reviewEmail, APP_REVIEW_CODE: "246810" };
+    const app = createTestApp({ env: review });
+    const { owner } = await salonOwner(app);
+    const job = await postJob(owner);
+
+    const reviewer = await app.person("Reviewer", { email: reviewEmail });
+    expect((await reviewer.api("PUT", "/v1/me/profile", profileInput())).status).toBe(200);
+    const ad = await reviewer.api<JobAd>("GET", `/v1/jobs/by-path?path=${job.path}`);
+    expect(ad.body.viewer).toMatchObject({ canApply: true, blocker: null });
+    expect((await reviewer.api("POST", `/v1/jobs/${job.id}/apply`, APPLY)).status).toBe(201);
+
+    // Anyone else still needs a mobile.
+    const other = await seekerWithProfile(app, "NotReview");
+    const theirs = await other.api<JobAd>("GET", `/v1/jobs/by-path?path=${job.path}`);
+    expect(theirs.body.viewer).toMatchObject({ canApply: false, blocker: "mobile" });
   });
 });
 
