@@ -27,3 +27,8 @@ Email codes need only Resend ([resend.md](resend.md)); SMS codes need Twilio ([t
 3. Secrets: `APPLE_CLIENT_ID` (the Services ID), `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` (the `.p8`
    contents). The API makes Apple's client-secret JWT from these itself.
 4. Apple needs HTTPS and a verified domain, so it can't be tried on localhost.
+5. **Hide My Email:** people who sign in with Apple can give us a `…@privaterelay.appleid.com` address,
+   and Apple drops mail to it unless we're registered. Apple Developer → Certificates, Identifiers &
+   Profiles → Services → **Sign in with Apple for Email Communication** → add the domain
+   `salonstaff.com.au` and the sender `hello@salonstaff.com.au` (`EMAIL_FROM`). Apple checks SPF, which
+   Resend's records already pass. Without it they get no email codes or notification emails.
