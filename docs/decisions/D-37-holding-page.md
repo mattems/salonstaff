@@ -4,8 +4,8 @@
 
 **Decision.** Production runs the API, the admin portal and the apps for real, but `salonstaff.com.au`
 shows a plain holding page until the website is finished. The website Worker checks `HOLDING_PAGE`
-(`"on"` in `apps/web/wrangler.jsonc`, production only): every path goes to `/` (302), which says the site
-is on its way, except what the app stores, the app and referees need (`openWhileHolding` in
+(`"on"` in `apps/web/wrangler.jsonc`, production only): every path goes to `/` (302), a plain page with the name and a line about
+it, except what the app stores, the app and referees need (`openWhileHolding` in
 `packages/shared/src/urls.ts`): `/privacy`, `/terms`, `/api/*`, shared profiles `/p/…`, endorsements
 `/endorse/…`, the site's own files and `/.well-known/*`. `robots.txt` lets search engines see only those.
 Opening any page with `?preview=<HOLDING_PREVIEW_KEY>` (a secret) leaves a 90-day cookie, holding the key's

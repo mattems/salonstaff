@@ -1,7 +1,7 @@
 /**
  * The holding page (D-37). While `HOLDING_PAGE` is "on" (production, until the website is
  * finished), every page but the few the app, the app stores and referees need
- * (`openWhileHolding`) goes to a plain page at `/` saying the site is on its way. The API, the app
+ * (`openWhileHolding`) goes to a plain holding page at `/`. The API, the app
  * and the admin portal run as usual.
  *
  * Matt sees the whole site anyway: opening any page with `?preview=<HOLDING_PREVIEW_KEY>` once
@@ -86,14 +86,16 @@ function page(): Response {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${BRAND.name}</title>
-<meta name="description" content="Hair and beauty jobs across Australia. Our website is on its way.">
+<meta name="description" content="Hair and beauty jobs across Australia.">
 <style>
   :root { color-scheme: light dark; --fg: #09090b; --muted: #71717a; --bg: #ffffff; }
   @media (prefers-color-scheme: dark) { :root { --fg: #fafafa; --muted: #a1a1aa; --bg: #09090b; } }
   body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg);
     color: var(--fg); font: 16px/1.5 ui-sans-serif, system-ui, sans-serif; }
-  main { max-width: 32rem; padding: 2rem; text-align: center; }
-  h1 { font-size: 1.875rem; font-weight: 600; letter-spacing: -0.025em; margin: 0 0 0.5rem; }
+  main { max-width: 40rem; padding: 2rem; text-align: center; }
+  h1 { font-size: clamp(3rem, 13vw, 6rem); font-weight: 700; line-height: 1; letter-spacing: -0.04em;
+    margin: 0 0 1rem; }
+  .tagline { font-size: 1.25rem; margin-bottom: 2rem; }
   p { margin: 0 0 1rem; color: var(--muted); }
   a { color: inherit; text-underline-offset: 4px; }
   nav { margin-top: 2rem; font-size: 0.875rem; color: var(--muted); }
@@ -103,7 +105,7 @@ function page(): Response {
 <body>
 <main>
   <h1>${BRAND.name}</h1>
-  <p>Hair and beauty jobs across Australia. Our website is on its way.</p>
+  <p class="tagline">Hair and beauty jobs across Australia.</p>
   <p>Questions? <a href="mailto:${BRAND.supportEmail}">${BRAND.supportEmail}</a></p>
   <nav><a href="/privacy">Privacy</a> <a href="/terms">Terms</a></nav>
 </main>
