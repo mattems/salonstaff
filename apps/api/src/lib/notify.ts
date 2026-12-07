@@ -162,7 +162,19 @@ async function pushTo(
         logFailure(c, error);
         return true;
       });
-    if (!delivered) await devices.forget(device.token);
+    if (!delivered) {
+      // Worth seeing in the logs: a phone that stops getting pushes leaves no other trace.
+      console.warn(
+        JSON.stringify({
+          level: "warn",
+          event: "push_device_forgotten",
+          request_id: c.get("requestId"),
+          platform: device.platform,
+          sandbox: device.sandbox,
+        }),
+      );
+      await devices.forget(device.token);
+    }
   }
 }
 

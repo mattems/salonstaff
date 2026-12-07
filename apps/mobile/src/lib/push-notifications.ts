@@ -1,5 +1,6 @@
 import * as Application from 'expo-application';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
+import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 import type { Href } from 'expo-router';
@@ -74,16 +75,26 @@ export async function registerForPush({ ask = true }: { ask?: boolean } = {}): P
     return delivered;
   }
   const { data: token } = await Notifications.getDevicePushTokenAsync();
-  // Development builds (and the simulator, which says null) use Apple's sandbox.
   const environment = await Application.getIosPushNotificationServiceEnvironmentAsync().catch(
     () => null,
   );
   const { delivered } = await api.registerPushDevice({
     platform: 'ios',
     token: String(token),
-    sandbox: environment !== 'production',
+    sandbox: usesApnsSandbox(environment, Device.isDevice),
   });
   return delivered;
+}
+
+/**
+ * Whether this build's push tokens are for Apple's sandbox: development builds (their provisioning
+ * profile says `development`) and the simulator. TestFlight and App Store builds carry no
+ * provisioning profile, so the environment reads null on a phone too: those are production. Marking
+ * them sandbox sent their pushes to the wrong server, which refused the token.
+ */
+export function usesApnsSandbox(environment: string | null, isDevice: boolean): boolean {
+  if (environment) return environment === 'development';
+  return !isDevice;
 }
 
 /** "Not now" to notifications while setting up (D-24): the app won't ask by itself again. */

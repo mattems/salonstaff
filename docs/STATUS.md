@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-06_
+_Last updated: 2026-12-07_
 
 ## Where things stand
 
@@ -142,7 +142,10 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   0008) has one row per signed-in app session (`PUT`/`DELETE /v1/me/push-device`), deleted with the session.
   `Contact` now carries `userId`. Background notices finish before the request's database connection
   closes. The app asks once there's a profile and opens the matching screen when a push is tapped.
-  docs/runbooks/push-notifications.md. Not tried against Apple yet: needs Matt's APNs key.
+  docs/runbooks/push-notifications.md. First TestFlight build registered its phone as sandbox (a store
+  build has no provisioning profile, so the app couldn't tell), so Apple refused its pushes and the API
+  quietly forgot the phone: fixed 2026-12-07 (the app counts that as production; the API now logs the
+  refusal). Needs a new TestFlight build to try again.
 - The app on your own iPhone against the local API: `bun run ios:device` (a development build, as in the
   other apps, with `expo-dev-client`; signed with Studio 372 Pty Ltd's team, N2TR84P2TD, in app.json) or `bun run phone`
   (Expo Go). Both open the API and site to the Wi-Fi on :8891/:8892 while they run and point the app at

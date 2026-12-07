@@ -73,7 +73,18 @@ function apnsSender(env: Env): PushSender["send"] | null {
     });
     if (res.ok) return true;
     const reason = ((await res.json().catch(() => ({}))) as { reason?: string }).reason ?? "";
-    if (res.status === 410 || GONE.has(reason)) return false;
+    if (res.status === 410 || GONE.has(reason)) {
+      console.warn(
+        JSON.stringify({
+          level: "warn",
+          event: "apns_token_refused",
+          host,
+          status: res.status,
+          reason,
+        }),
+      );
+      return false;
+    }
     throw new Error(`APNs refused the push (${res.status} ${reason})`);
   };
 }
