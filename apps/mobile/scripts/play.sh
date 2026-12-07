@@ -47,8 +47,13 @@ if [[ ! -f google-services.json ]]; then
 fi
 
 export NODE_ENV=production
-# Production URLs, over anything in .env (that's for local development). Google client IDs, if
-# any, go in .env.production.local.
+# Google client IDs, if any, are in .env.production.local (git ignores it). Expo reads .env files
+# only for the app's JavaScript, not for app.config.js, which needs the iOS client ID for the URL
+# scheme Google's sign-in returns to: without the scheme, tapping Google crashes the iOS app.
+if [[ -f .env.production.local ]]; then
+  set -a && . ./.env.production.local && set +a
+fi
+# Production URLs, over anything in .env (that's for local development).
 export EXPO_PUBLIC_API_URL=https://api.salonstaff.com.au
 export EXPO_PUBLIC_SITE_URL=https://salonstaff.com.au
 # Google Play refuses a version code it has seen, so use the time (UTC): yyDDDHHMM, e.g. 263371530.

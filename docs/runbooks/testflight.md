@@ -85,6 +85,9 @@ App Store Connect → the app → **TestFlight**:
   EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=<the API's GOOGLE_CLIENT_ID>
   ```
   The web client ID must be the API's `GOOGLE_CLIENT_ID`: the app's Google tokens are issued for it.
+  `npm run testflight` loads the file before `expo prebuild`, which adds the iOS client's URL scheme to
+  the app (Expo itself reads it only for the JavaScript). A build without the scheme crashes when
+  Google is tapped.
 - **Push notifications** need the APNs key ([push-notifications.md](push-notifications.md)). TestFlight builds
   use Apple's production push service.
 - The demo login and the other local stand-ins aren't in release builds.
