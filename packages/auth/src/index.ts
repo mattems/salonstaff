@@ -50,7 +50,11 @@ export interface AuthConfig {
   /** Origins of our web apps: the only places a sign-in may redirect to. */
   trustedOrigins: string[];
   environment: "local" | "production";
-  google?: OAuthCredentials | undefined;
+  /**
+   * `appClientIds`: the apps' own client IDs (iOS), accepted as the audience of the ID tokens the
+   * apps send, as well as `clientId`. Android's tokens are issued for `clientId` (the web client).
+   */
+  google?: (OAuthCredentials & { appClientIds?: string[] | undefined }) | undefined;
   /** `clientSecret` is the short-lived JWT from `appleClientSecret`. */
   apple?: (OAuthCredentials & { appBundleIdentifier?: string | undefined }) | undefined;
   /** `change-email` when the code proves a new address for the account. */
@@ -107,7 +111,17 @@ export function createAuth(config: AuthConfig) {
     }),
 
     socialProviders: {
-      ...(config.google ? { google: { ...config.google, prompt: "select_account" as const } } : {}),
+      ...(config.google
+        ? {
+            google: {
+              // The first is the web client, used for the website's sign-in; the rest are
+              // accepted as ID-token audiences from the apps.
+              clientId: [config.google.clientId, ...(config.google.appClientIds ?? [])],
+              clientSecret: config.google.clientSecret,
+              prompt: "select_account" as const,
+            },
+          }
+        : {}),
       ...(config.apple ? { apple: config.apple } : {}),
     },
     plugins: [

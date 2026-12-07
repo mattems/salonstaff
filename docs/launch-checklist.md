@@ -73,7 +73,7 @@ Follow docs/runbooks/first-deploy.md, then each service's runbook.
       `ANTHROPIC_API_KEY`, `ABR_GUID`. Google sign-in and Stripe can wait.
       Set (2026-12-07): `AUTH_SECRET`, `RESEND_API_KEY`, `ABR_GUID`, Twilio (the "Salon Staff Production"
       subaccount; an SMS sign-in against production works), and the website's `HOLDING_PREVIEW_KEY`.
-- [ ] Twilio geo permissions (Australia, and New Zealand for SMS) and a spend cap (S-04).
+- [ ] Twilio geo permissions (Australia, and New Zealand for SMS) and a spend cap (S-04). Geo permissions set 2026-12-07.
 - [ ] Twilio sender ID `SalonStaff` registered for Australia (ACMA's register, up to 15 business days;
       submitted 2026-12-07). Until it's approved, codes come from Twilio's `TWVerify` without our name.
       Once approved: select it in the Verify service, and consider it as `TWILIO_FROM` (twilio.md).
@@ -99,11 +99,11 @@ Follow docs/runbooks/first-deploy.md, then each service's runbook.
 
 Follow docs/runbooks/play-store.md.
 
-- [ ] Play developer account for Studio 372 (D-U-N-S verified); the app created in Play Console.
-- [ ] Upload key made at `~/keys/salonstaff-upload.jks`, its password and a copy in the 1Password item "Salon Staff Upload Key (Google)" (play-store.md §1).
-- [ ] Firebase project: `google-services.json` in `apps/mobile/`, the three `FCM_*` secrets set.
-- [ ] Google sign-in: an Android OAuth client with the app signing key's SHA-1 (optional at launch).
-- [ ] `npm run play`; internal testing with a few Android phones.
+- [x] Play developer account for Studio 372 (D-U-N-S verified); the app created in Play Console.
+- [x] Upload key made at `~/keys/salonstaff-upload.jks`, its password and a copy in the 1Password item "Salon Staff Upload Key (Google)" (play-store.md §1).
+- [x] Firebase project: `google-services.json` in `apps/mobile/`, the three `FCM_*` secrets set.
+- [x] Google sign-in: an Android OAuth client with the app signing key's SHA-1 (optional at launch).
+- [ ] `npm run play`; internal testing with a few Android phones. Released to Internal testing 2026-12-07; not on a phone yet.
 - [ ] Store listing, data safety form (as Apple's privacy label), content rating, app access (the
       review account, §2), target audience 16 and over (as the terms say).
 

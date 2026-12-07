@@ -76,6 +76,8 @@ export interface Env {
   TWILIO_LOCAL_REDIRECT?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
+  /** The iOS app's Google client ID: its ID tokens carry it as their audience. Not a secret. */
+  GOOGLE_IOS_CLIENT_ID?: string;
   APPLE_CLIENT_ID?: string;
   APPLE_TEAM_ID?: string;
   APPLE_KEY_ID?: string;

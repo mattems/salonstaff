@@ -7,7 +7,13 @@ Email codes need only Resend ([resend.md](resend.md)); SMS codes need Twilio ([t
 2. Authorised redirect URI: `https://salonstaff.com.au/api/v1/auth/callback/google`
    (locally: `http://localhost:5300/api/v1/auth/callback/google`).
 3. Secrets: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (`wrangler secret put … --env production`; locally `apps/api/.dev.vars`).
-4. For the mobile app later: iOS and Android OAuth clients; their client IDs are accepted as ID-token audiences.
+4. The apps (2026-12-07, project `salon-staff-3ecd7`): an **iOS** client (bundle ID `au.com.salonstaff.app`)
+   and **Android** clients for package `au.com.salonstaff.app` with the Play app signing key's SHA-1 and
+   the upload key's (play-store.md §3). Their IDs go in `apps/mobile/.env.production.local`
+   (`EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`, `_ANDROID_CLIENT_ID`, `_IOS_CLIENT_ID`). Android's ID tokens are
+   issued for the web client; iOS's may carry the iOS client, so the API accepts `GOOGLE_IOS_CLIENT_ID`
+   (a var in `wrangler.jsonc`, not a secret) as an audience too. A new iOS client ID needs a deploy and a
+   new TestFlight build (the app's URL scheme is made from it).
 
 ## Apple
 1. Apple Developer → Identifiers: an App ID (`au.com.salonstaff.app`) with Sign in with Apple, and a **Services ID**
