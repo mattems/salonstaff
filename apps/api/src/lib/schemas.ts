@@ -226,10 +226,18 @@ export const EndorsementSchema = z
     relationship: EndorsementRelationshipSchema.nullable(),
     body: z.string(),
     writtenAt: Timestamp,
-    onSalonStaff: z.object({ name: z.string(), path: z.string() }).nullable().openapi({
-      description:
-        "The salon whose team the referee is on here, when they wrote it. Their email address proved it.",
-    }),
+    onSalonStaff: z
+      .object({
+        name: z.string(),
+        path: z.string().nullable().openapi({
+          description: "The salon's page, or null when it's unlisted (D-38): show its name alone.",
+        }),
+      })
+      .nullable()
+      .openapi({
+        description:
+          "The salon whose team the referee is on here, when they wrote it. Their email address proved it.",
+      }),
     contact: z.object({ email: z.string(), phone: z.string().nullable() }).nullable().openapi({
       description:
         "How to reach the referee: only for a salon the person applied to, and only if the referee agreed.",
@@ -339,6 +347,10 @@ export const SalonSummarySchema = z
     }),
     verified: z.boolean().openapi({ description: "Claimed, with its ABN checked on the ABR." }),
     claimed: z.boolean(),
+    listed: z.boolean().openapi({
+      description:
+        "Whether the salon has a page of its own (D-38). When false, `path` isn't found: show its name without a link. Its jobs still show.",
+    }),
   })
   .openapi("SalonSummary");
 
@@ -384,7 +396,7 @@ export const JobDetailSchema = JobSummarySchema.extend({
   }),
   showSalonLink: z.boolean().openapi({
     description:
-      "Link the salon's name to its page (`salon.path`). The salon chooses, per job (D-34).",
+      "Link the salon's name to its page (`salon.path`). The salon chooses, per job (D-34); always false when the salon is unlisted (D-38).",
   }),
 }).openapi("JobDetail");
 
@@ -568,6 +580,10 @@ export const MySalonSchema = z
     }),
     status: z.enum(["active", "suspended", "removed"]),
     statusReason: z.string().nullable(),
+    listed: z.boolean().openapi({
+      description:
+        "Whether the salon has a page in the directory (D-38). Owners turn it off with PATCH; its jobs still show, with its name and no link.",
+    }),
     source: z.enum(["owner", "directory"]),
     freeUntil: Timestamp.nullable(),
     listingCredits: z.number().int(),

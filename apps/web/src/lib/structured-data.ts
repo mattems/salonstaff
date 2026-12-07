@@ -63,7 +63,8 @@ export function jobPosting(job: Schemas["JobDetail"]) {
     hiringOrganization: {
       "@type": "Organization",
       name: job.salon.name,
-      sameAs: absolute(job.salon.path),
+      // An unlisted salon (D-38) has no page to point to.
+      ...(job.salon.listed ? { sameAs: absolute(job.salon.path) } : {}),
       ...(job.salon.logoUrl ? { logo: job.salon.logoUrl } : {}),
     },
     jobLocation: {

@@ -67,6 +67,10 @@ const Salon = z
     abn_status: z.enum(VERIFICATION_STATUSES),
     status: z.enum(STATUSES),
     status_reason: z.string().nullable(),
+    listed: z.boolean().openapi({
+      description:
+        "Off when its owners took it out of the directory (D-38): no page of its own; its jobs still show.",
+    }),
     source: z.enum(["owner", "directory"]),
     claimed_at: z.string().nullable(),
     live_jobs: z.number().int(),
@@ -222,6 +226,7 @@ function salonJson(row: {
     abn_status: salon.abnStatus,
     status: salon.status,
     status_reason: salon.statusReason,
+    listed: salon.listed,
     source: salon.source,
     claimed_at: iso(salon.claimedAt),
     live_jobs: Number(row.liveJobs),

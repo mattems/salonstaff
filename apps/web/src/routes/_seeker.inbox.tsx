@@ -163,9 +163,13 @@ function Thread({ thread }: { thread: Schemas["MyConversationThread"] }) {
             <ArrowLeft aria-hidden />
             Inbox
           </Button>
-          <AppLink href={salon.path} className="block font-semibold text-lg hover:underline">
-            {salon.name}
-          </AppLink>
+          {salon.listed ? (
+            <AppLink href={salon.path} className="block font-semibold text-lg hover:underline">
+              {salon.name}
+            </AppLink>
+          ) : (
+            <p className="font-semibold text-lg">{salon.name}</p>
+          )}
           {thread.applications.length > 0 && (
             <div className="flex flex-wrap gap-2 text-sm">
               {thread.applications.map((application) => (

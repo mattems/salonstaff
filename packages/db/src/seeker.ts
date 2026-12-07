@@ -67,7 +67,7 @@ export interface FullProfile {
 
 export interface ShownEndorsement {
   endorsement: Endorsement;
-  refereeSalon: Pick<Salon, "name" | "state" | "suburbSlug" | "slug"> | null;
+  refereeSalon: Pick<Salon, "name" | "state" | "suburbSlug" | "slug" | "listed"> | null;
 }
 
 /** Shown endorsements for a profile, newest first. */
@@ -83,6 +83,7 @@ export async function shownEndorsementsOf(
         state: salons.state,
         suburbSlug: salons.suburbSlug,
         slug: salons.slug,
+        listed: salons.listed,
       },
     })
     .from(seekerEndorsements)

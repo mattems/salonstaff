@@ -155,6 +155,7 @@ function previewSalon(input: SalonInput): Salon {
     subscriptionCurrentPeriodEnd: null,
     status: "active",
     statusReason: null,
+    listed: true,
     source: "owner",
     claimedAt: null,
     latitude: null,
@@ -267,7 +268,7 @@ employerRoutes.openapi(
     path: "/v1/employer/salons/{salonId}",
     summary: "Change a salon's details",
     description:
-      "Owners only. Send only what changes; a blank or null website, Instagram or about clears it. A new name, suburb or state gives the salon (and its jobs) a new address; the old ones redirect. A new ABN is checked again.",
+      "Owners only. Send only what changes; a blank or null website, Instagram or about clears it. A new name, suburb or state gives the salon (and its jobs) a new address; the old ones redirect. A new ABN is checked again. `listed: false` takes the salon's page out of the directory (D-38); its jobs still show.",
     tags: TAGS,
     request: { params: SalonParams, ...jsonBody(salonUpdateSchema) },
     responses: {

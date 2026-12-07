@@ -65,9 +65,13 @@ export function JobCard({ job, action }: { job: ListedJob; action?: React.ReactN
           </AppLink>
         </CardTitle>
         <CardDescription>
-          <AppLink preload href={job.salon.path} className="hover:underline">
-            {job.salon.name}
-          </AppLink>{" "}
+          {job.salon.listed ? (
+            <AppLink preload href={job.salon.path} className="hover:underline">
+              {job.salon.name}
+            </AppLink>
+          ) : (
+            job.salon.name
+          )}{" "}
           · {job.suburb} {job.state}
           {distanceText(job.distanceKm) && ` · ${distanceText(job.distanceKm)}`}
         </CardDescription>

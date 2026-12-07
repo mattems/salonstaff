@@ -564,6 +564,11 @@ export const salons = pgTable(
     subscriptionCurrentPeriodEnd: ts("subscription_current_period_end"),
     status: text("status").$type<SalonStatus>().notNull().default("active"),
     statusReason: text("status_reason"),
+    /**
+     * Off (D-38): the salon's page, its place in the directory and the sitemap are gone, but its jobs
+     * still show, with its name and no link to it. Its team turns it off on the salon's details.
+     */
+    listed: boolean("listed").notNull().default(true),
     /** `owner`: made by its owner. `directory`: added by us, claimable. */
     source: text("source").$type<"owner" | "directory">().notNull().default("owner"),
     claimedAt: ts("claimed_at"),

@@ -8,6 +8,10 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- Unlisted salons (D-38, migration 0026): owners can take their salon out of the directory under
+  "Directory listing" on its details page. Its page, directory and search entries, sitemap entry and
+  matches are gone; its jobs still show, with its name and no link. Admin shows "Unlisted by its
+  owners". Table-tested in `public.test.ts` (not yet run: local Postgres was down).
 - App icon number: written again each time the app comes back, so a push's number no longer sticks
   after the message is read from the push (`use-app-icon-badge.ts`).
 - Holding page (D-37): deployed, `salonstaff.com.au` shows a plain holding page (the name and a line about it) and redirects

@@ -113,10 +113,13 @@ export default function ConversationScreen() {
       <Stack.Screen options={{ title: salon.name }} />
       <Stack.Toolbar placement="right">
         <Stack.Toolbar.Menu icon={moreIcon} accessibilityLabel="More">
-          <Stack.Toolbar.MenuAction
-            onPress={() => void WebBrowser.openBrowserAsync(siteUrl(salon.path))}>
-            View salon
-          </Stack.Toolbar.MenuAction>
+          {/* An unlisted salon (D-38) has no page to open. */}
+          {salon.listed ? (
+            <Stack.Toolbar.MenuAction
+              onPress={() => void WebBrowser.openBrowserAsync(siteUrl(salon.path))}>
+              View salon
+            </Stack.Toolbar.MenuAction>
+          ) : null}
           <Stack.Toolbar.MenuAction
             destructive
             disabled={data.hidden || hiding}

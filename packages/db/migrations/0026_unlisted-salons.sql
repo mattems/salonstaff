@@ -1,0 +1,1 @@
+ALTER TABLE "salons" ADD COLUMN "listed" boolean DEFAULT true NOT NULL;

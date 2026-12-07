@@ -383,6 +383,8 @@ export const salonUpdateSchema = salonSchema.partial().extend({
   instagram: clearableText(60),
   tiktok: clearableText(60),
   about: clearableText(2000),
+  /** Off: no page of its own, in the directory or anywhere; its jobs still show (D-38). */
+  listed: z.boolean().optional(),
 });
 export type SalonUpdate = z.infer<typeof salonUpdateSchema>;
 

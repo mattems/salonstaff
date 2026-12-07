@@ -8,7 +8,7 @@ import {
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { AbnBadge, readSalonForm, SalonFields, SalonStatusBanner } from "@/components/employer";
-import { FormMessage, SubmitButton, useAction } from "@/components/form";
+import { CheckboxField, FormMessage, SubmitButton, useAction } from "@/components/form";
 import { PageHeader } from "@/components/page";
 import { SalonPictures } from "@/components/salon-pictures";
 import { api, unwrap } from "@/lib/api";
@@ -30,6 +30,7 @@ function Settings() {
   const salon = Route.useLoaderData();
   const salonId = salon.id;
   const action = useAction();
+  const listing = useAction();
   const router = useRouter();
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -86,6 +87,40 @@ function Settings() {
             <SalonFields salon={salon} errors={action.errors} />
             <FormMessage message={action.message} />
             <SubmitButton pending={action.pending}>Save</SubmitButton>
+          </form>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Directory listing</CardTitle>
+          <CardDescription>
+            Unlisted, your salon has no page of its own: it's not in the directory, search or links.
+            Your jobs still show, with the salon's name.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form
+            className="space-y-4"
+            onSubmit={listing.submit(async (form) => {
+              unwrap(
+                await api.PATCH("/v1/employer/salons/{salonId}", {
+                  params: { path: { salonId } },
+                  body: { listed: form.get("listed") === "on" },
+                }),
+              );
+              forgetMe();
+              toast.success("Saved");
+              await router.invalidate();
+            })}
+          >
+            <CheckboxField
+              key={String(salon.listed)}
+              label="Show my salon's page in the directory"
+              name="listed"
+              defaultChecked={salon.listed}
+            />
+            <FormMessage message={listing.message} />
+            <SubmitButton pending={listing.pending}>Save</SubmitButton>
           </form>
         </CardContent>
       </Card>

@@ -22,12 +22,12 @@ import {
   isClaimed as isClaimedSalon,
   isLive,
   type JobWithSalon,
+  listedSalon,
   liveJob,
   liveJobCount,
   type PageOf,
   publicJob,
   type Salon,
-  visibleSalon,
 } from "./visibility";
 
 const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -292,7 +292,7 @@ export function publicSite(db: Db) {
 
     /** The directory: salons with live jobs first, then the nearest (when near a point), then by name. */
     async salons(search: SalonSearch): Promise<PageOf<DirectoryEntry>> {
-      const conditions: (SQL | undefined)[] = [visibleSalon()];
+      const conditions: (SQL | undefined)[] = [listedSalon()];
       if (search.near) conditions.push(within(salons, search.near));
       if (search.state) conditions.push(eq(salons.state, search.state));
       if (search.suburbSlug) conditions.push(eq(salons.suburbSlug, search.suburbSlug));
@@ -330,7 +330,7 @@ export function publicSite(db: Db) {
     /**
      * Listed salons that may be the one someone is adding (D-22): a name like theirs, near the
      * place they gave (its postcode, or within `MATCH_KM` of it), best first. Without a place,
-     * anywhere. Every visible salon counts, claimed or not.
+     * anywhere. Every listed salon counts, claimed or not (an unlisted one, D-38, isn't offered).
      */
     async salonMatches(input: {
       name: string;
@@ -351,7 +351,7 @@ export function publicSite(db: Db) {
         .from(salons)
         .where(
           and(
-            visibleSalon(),
+            listedSalon(),
             place.length > 0 ? or(...place) : undefined,
             // A word of theirs at the start of a word of the listing's ("bella" finds "Bellas").
             or(...words.map((w) => sql`${salons.name} ~* ${`(^|[^a-z0-9])${escapeRegex(w)}`}`)),
@@ -385,7 +385,7 @@ export function publicSite(db: Db) {
             eq(salons.state, place.state),
             eq(salons.suburbSlug, place.suburbSlug),
             eq(salons.slug, place.slug),
-            visibleSalon(),
+            listedSalon(),
           ),
         );
       if (!salon) return null;
@@ -398,16 +398,16 @@ export function publicSite(db: Db) {
       return { salon, jobs: live };
     },
 
-    /** A salon anyone can see, by ID (claims start from one). */
+    /** A salon anyone can see, by ID (claims start from one). Not an unlisted one (D-38). */
     async salon(salonId: string): Promise<Salon | null> {
       const [row] = await db
         .select()
         .from(salons)
-        .where(and(eq(salons.id, salonId), visibleSalon()));
+        .where(and(eq(salons.id, salonId), listedSalon()));
       return row ?? null;
     },
 
-    /** Everything the sitemap lists: live jobs, visible salons, and the places that have them. */
+    /** Everything the sitemap lists: live jobs, listed salons (D-38), and the places that have them. */
     async sitemap(): Promise<SitemapData> {
       const [liveJobs, visibleSalons, jobPlaces, salonPlaces] = await Promise.all([
         db
@@ -429,7 +429,7 @@ export function publicSite(db: Db) {
             lastmod: salons.updatedAt,
           })
           .from(salons)
-          .where(visibleSalon())
+          .where(listedSalon())
           .orderBy(asc(salons.state), asc(salons.suburbSlug), asc(salons.slug)),
         db
           .select({
@@ -449,7 +449,7 @@ export function publicSite(db: Db) {
             lastmod: max(salons.updatedAt),
           })
           .from(salons)
-          .where(visibleSalon())
+          .where(listedSalon())
           .groupBy(salons.state, salons.suburbSlug),
       ]);
       const epoch = new Date(0);

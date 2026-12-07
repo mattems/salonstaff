@@ -190,6 +190,57 @@ describe("resolving public addresses", () => {
   });
 });
 
+describe("an unlisted salon (D-38)", () => {
+  it("has no page, directory entry or sitemap entry, but its jobs still show without a link", async () => {
+    const app = createTestApp();
+    const suburb = testSuburb();
+    const { owner, salon } = await salonOwner(app, { suburb });
+    const job = await postJob(owner, { suburb });
+    const [, , state, suburbSlug] = salon.path.split("/");
+
+    const unlisted = await owner.api<{ listed: boolean }>("PATCH", owner.at(""), { listed: false });
+    expect(unlisted.status).toBe(200);
+    expect(unlisted.body.listed).toBe(false);
+
+    expect((await get(app, `/v1/salons/by-path?path=${salon.path}`)).status).toBe(404);
+    const listing = await get<{ salons: { items: { id: string }[] } }>(
+      app,
+      `/v1/salons/by-path?path=/salons/${state}/${suburbSlug}`,
+    );
+    expect(listing.body.salons?.items.map((s) => s.id) ?? []).not.toContain(salon.id);
+    const search = await get<{ items: { id: string }[] }>(
+      app,
+      `/v1/salons?q=${encodeURIComponent(salon.name)}`,
+    );
+    expect(search.body.items.map((s) => s.id)).not.toContain(salon.id);
+    const sitemap = await get<{ entries: { path: string }[] }>(app, "/v1/site/sitemap");
+    const paths = sitemap.body.entries.map((e) => e.path);
+    expect(paths).not.toContain(salon.path);
+    expect(paths).toContain(job.path);
+
+    // The ad stays, with the salon's name and no link to it.
+    const ad = await get<{
+      job: { showSalonLink: boolean; salon: { name: string; listed: boolean } };
+    }>(app, `/v1/jobs/by-path?path=${job.path}`);
+    expect(ad.status).toBe(200);
+    expect(ad.body.job).toMatchObject({
+      showSalonLink: false,
+      salon: { name: salon.name, listed: false },
+    });
+    const feed = await get<{ items: { id: string }[] }>(
+      app,
+      `/v1/jobs?state=${state?.toUpperCase()}&suburb=${suburbSlug}`,
+    );
+    expect(feed.body.items.map((j) => j.id)).toContain(job.id);
+    // The job's own setting is kept, for when the salon is listed again.
+    const own = await owner.api<{ showSalonLink: boolean }>("GET", owner.at(`/jobs/${job.id}`));
+    expect(own.body.showSalonLink).toBe(true);
+
+    expect((await owner.api("PATCH", owner.at(""), { listed: true })).status).toBe(200);
+    expect((await get(app, `/v1/salons/by-path?path=${salon.path}`)).status).toBe(200);
+  });
+});
+
 describe("the sitemap", () => {
   it("lists live jobs, visible salons and the listing pages that have them", async () => {
     const app = createTestApp();

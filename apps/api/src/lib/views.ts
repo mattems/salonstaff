@@ -131,7 +131,9 @@ export const endorsementJson = (
   relationship: e.relationship,
   body: e.body ?? "",
   writtenAt: iso(e.writtenAt) ?? e.createdAt.toISOString(),
-  onSalonStaff: refereeSalon ? { name: refereeSalon.name, path: salonPath(refereeSalon) } : null,
+  onSalonStaff: refereeSalon
+    ? { name: refereeSalon.name, path: refereeSalon.listed ? salonPath(refereeSalon) : null }
+    : null,
   contact: withContact && e.contactOk ? { email: e.refereeEmail, phone: e.refereePhone } : null,
 });
 
@@ -252,6 +254,7 @@ export const salonSummaryJson = (env: Env, salon: Salon) => ({
   heroUrl: mediaUrl(env, salon.heroKey),
   verified: isClaimed(salon) && salon.abnStatus === "verified",
   claimed: isClaimed(salon),
+  listed: salon.listed,
 });
 
 /** A job's pay as its salon set it, whether or not it's hidden. */
@@ -289,7 +292,8 @@ export const jobDetailJson = (env: Env, row: JobWithSalon) => ({
   requireQualification: row.job.requireQualification,
   // A hidden minimum is left out, as hidden pay is (D-35).
   minYearsExperience: row.job.hideMinYearsExperience ? null : row.job.minYearsExperience,
-  showSalonLink: row.job.showSalonLink,
+  // An unlisted salon has no page to link to (D-38).
+  showSalonLink: row.job.showSalonLink && row.salon.listed,
 });
 
 export function effectiveStatus(job: Job): "draft" | "published" | "expired" | "closed" {
@@ -303,6 +307,8 @@ export const salonJobJson = (env: Env, salon: Salon, job: SalonJob) => ({
   hidePay: job.hidePay,
   minYearsExperience: job.minYearsExperience,
   hideMinYearsExperience: job.hideMinYearsExperience,
+  // The job's own choice, for its form: the ad also needs the salon listed (D-38).
+  showSalonLink: job.showSalonLink,
   showOtherJobs: job.showOtherJobs,
   status: effectiveStatus(job),
   paidVia: job.paidVia,
@@ -353,6 +359,7 @@ export const mySalonJson = (env: Env, freeListings: boolean, salon: Salon, role:
   heroUrl: mediaUrl(env, salon.heroKey),
   status: salon.status,
   statusReason: salon.statusReason,
+  listed: salon.listed,
   source: salon.source,
   freeUntil: iso(salon.freeUntil),
   listingCredits: salon.listingCredits,
