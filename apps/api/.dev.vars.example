@@ -16,6 +16,8 @@ ABR_GUID=
 # Google / Apple sign-in. Without them those buttons say they're not set up yet.
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
+# The iOS app's Google client ID, for Google sign-in from a development build on the simulator.
+GOOGLE_IOS_CLIENT_ID=
 APPLE_CLIENT_ID=
 APPLE_TEAM_ID=
 APPLE_KEY_ID=

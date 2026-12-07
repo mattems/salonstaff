@@ -14,8 +14,9 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   sign-in has a web client (`GOOGLE_CLIENT_ID`/`SECRET` in production) and Android clients for the
   Play signing key and the upload key, their IDs in `apps/mobile/.env.production.local`. Not tried
   on a phone yet. The consent screen's support email is Matt's own for now: support@ is a group in an
-  old Google Workspace on the domain, still to be recovered. iOS Google sign-in needs an iOS client and
-  the API to accept its ID as an audience (not done).
+  old Google Workspace on the domain, still to be recovered. iOS Google sign-in: an iOS client, its ID in
+  the app's config, and the API accepts it as an ID-token audience (`GOOGLE_IOS_CLIENT_ID`); needs a
+  deploy and a new TestFlight build, then a try on a phone.
 - App icon number: written again each time the app comes back, so a push's number no longer sticks
   after the message is read from the push (`use-app-icon-badge.ts`).
 - Optional status notices (D-39): changing an application's status asks whether to tell them (app:
@@ -467,7 +468,7 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   in themselves; `aboutDraftReadiness`). It fills both fields to edit and save; before then it
   says what's still to add. `POST /v1/me/profile/about-draft` calls Claude Opus 5.5 with only the
   work facts (never last name, contact details, pay or work rights), saves nothing, and allows 10
-  a day (audit entries `profile.about_drafted`). Needs `ANTHROPIC_API_KEY` (Matt); locally without
+  a day (audit entries `profile.about_drafted`). Needs `ANTHROPIC_API_KEY` (set in production 2026-12-07); locally without
   it a template stands in. Not yet tried against Anthropic or in the app.
 - Withdrawing an application (D-27): the applicant can withdraw an undecided application from its page
   on the website or in the app (`POST /v1/me/applications/{id}/withdraw`). It becomes `withdrawn`

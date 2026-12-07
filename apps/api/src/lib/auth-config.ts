@@ -100,7 +100,11 @@ export async function authConfig(c: Context<AppEnv>, db: Db): Promise<AuthConfig
     environment: isLocal(env) ? "local" : "production",
     google:
       env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
-        ? { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET }
+        ? {
+            clientId: env.GOOGLE_CLIENT_ID,
+            clientSecret: env.GOOGLE_CLIENT_SECRET,
+            appClientIds: env.GOOGLE_IOS_CLIENT_ID ? [env.GOOGLE_IOS_CLIENT_ID] : [],
+          }
         : undefined,
     apple: await apple(env),
     reviewAccount: reviewAccount(env),
