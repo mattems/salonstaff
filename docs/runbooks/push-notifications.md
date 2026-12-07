@@ -41,7 +41,10 @@ xcrun simctl push booted au.com.salonstaff.app /tmp/push.apns
 Expo Go can't receive this app's pushes: use a development build (`npx expo run:ios`).
 
 ## If pushes don't arrive
-- The API logs `notification_failed` with Apple's or Firebase's reason (Workers logs).
+- Every push logs one `push` line (Workers logs) listing the person's phones and what became of each:
+  `sent` (Apple or Google took it), `failed` (`notification_failed` has the reason) or `forgotten`
+  (the token was refused: `apns_token_refused`). No phones: the app hasn't registered this account.
+  `sent` and still nothing on the phone: check its notification settings and Focus.
 - Android: `SENDER_ID_MISMATCH` means `google-services.json` and the `FCM_*` secrets are from different
   Firebase projects; `PERMISSION_DENIED`, a wrong service account. No row in `push_devices` from an
   Android phone: the build had no `google-services.json`.
@@ -49,8 +52,6 @@ Expo Go can't receive this app's pushes: use a development build (`npx expo run:
   and App Store builds are production; builds from `expo run:ios` are sandbox. The app decides with
   `usesApnsSandbox` (`apps/mobile/src/lib/push-notifications.ts`): a store build has no provisioning
   profile to read, so on a phone that counts as production. Apple's refusal is logged as
-  `apns_token_refused` (with the host and reason), and the device as `push_device_forgotten`: the API
-  forgets a token Apple refuses, and the phone registers again next time the app opens.
+  `apns_token_refused` (with the host and reason): the API forgets a token Apple refuses, and the phone
+  registers again next time the app opens.
 - `InvalidProviderToken`: wrong key ID, team ID or `.p8`.
-- Nothing logged: the person has no row in `push_devices` (notifications turned off on the phone, or the app
-  not opened since signing in).
