@@ -71,7 +71,12 @@ Follow docs/runbooks/first-deploy.md, then each service's runbook.
       (push-notifications.md), Apple sign-in (set-up-sign-in.md), Vericheck production keys (vericheck.md;
       later: the ID check is off at launch, D-29),
       `ANTHROPIC_API_KEY`, `ABR_GUID`. Google sign-in and Stripe can wait.
+      Set (2026-12-07): `AUTH_SECRET`, `RESEND_API_KEY`, `ABR_GUID`, Twilio (the "Salon Staff Production"
+      subaccount; an SMS sign-in against production works), and the website's `HOLDING_PREVIEW_KEY`.
 - [ ] Twilio geo permissions (Australia, and New Zealand for SMS) and a spend cap (S-04).
+- [ ] Twilio sender ID `SalonStaff` registered for Australia (ACMA's register, up to 15 business days;
+      submitted 2026-12-07). Until it's approved, codes come from Twilio's `TWVerify` without our name.
+      Once approved: select it in the Verify service, and consider it as `TWILIO_FROM` (twilio.md).
 - [ ] `bun run deploy` (first run 2026-12-06; the script now builds the website for production); first
       staff member; directory import.
 - [ ] Checks in first-deploy.md pass. 2026-12-06: `/readyz` ok, the holding page and the paths that stay
