@@ -56,5 +56,6 @@ const styles = StyleSheet.create({
     borderRadius: Radius.pill,
     borderWidth: 1,
   },
-  input: { flex: 1, fontSize: 16, paddingVertical: 0 },
+  // letterSpacing 0: see text-field.tsx (iOS reuses inputs and keeps an old spacing).
+  input: { flex: 1, fontSize: 16, paddingVertical: 0, letterSpacing: 0 },
 });

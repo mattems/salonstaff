@@ -130,6 +130,7 @@ const styles = StyleSheet.create({
     borderRightWidth: StyleSheet.hairlineWidth,
   },
   input: {
+    letterSpacing: 0, // See text-field.tsx: iOS reuses inputs and keeps an old spacing.
     flex: 1,
     height: '100%',
     paddingHorizontal: Spacing.four,

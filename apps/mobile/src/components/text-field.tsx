@@ -60,6 +60,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.four,
     paddingVertical: Spacing.three,
     fontSize: 16,
+    // iOS reuses native inputs between screens and keeps a letter spacing set before (the sign-in
+    // code box's): say none, or a placeholder can come out spaced.
+    letterSpacing: 0,
   },
   multiline: { minHeight: 120, textAlignVertical: 'top' },
 });

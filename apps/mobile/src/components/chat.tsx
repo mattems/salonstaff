@@ -423,6 +423,7 @@ const styles = StyleSheet.create({
   // The box and Send share a height; Send stays at the bottom as a long reply grows the box.
   inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.two },
   input: {
+    letterSpacing: 0, // See text-field.tsx: iOS reuses inputs and keeps an old spacing.
     flex: 1,
     minHeight: COMPOSER_HEIGHT,
     maxHeight: 140,
