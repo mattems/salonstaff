@@ -10,12 +10,25 @@
  */
 import { serverHooks } from "./server-context";
 
+/** `?preview=off` on any page leaves the preview (src/lib/holding.ts). */
+export const PREVIEW_OFF = "off";
+
 const MARK = "data-holding";
+const PREVIEW_MARK = "data-preview";
 
 export function isHolding(): boolean {
   if (typeof document !== "undefined") return document.documentElement.hasAttribute(MARK);
   return serverHooks()?.current()?.holding === true;
 }
 
-/** Spread on <html>: the mark the browser reads. */
-export const holdingMark = (): Record<string, string> => (isHolding() ? { [MARK]: "" } : {});
+/** The whole site, shown through the holding page by the preview cookie: it says so, with an exit. */
+export function isPreview(): boolean {
+  if (typeof document !== "undefined") return document.documentElement.hasAttribute(PREVIEW_MARK);
+  return serverHooks()?.current()?.preview === true;
+}
+
+/** Spread on <html>: the marks the browser reads. */
+export const holdingMark = (): Record<string, string> => ({
+  ...(isHolding() ? { [MARK]: "" } : {}),
+  ...(isPreview() ? { [PREVIEW_MARK]: "" } : {}),
+});

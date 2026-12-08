@@ -60,8 +60,9 @@ export default {
     const nonce = newNonce();
     const held = await holdingResponse(request);
     if (held instanceof Response) return withSecurityHeaders(request, held, nonce);
-    const response = await context.run({ request, nonce, holding: held.holding }, () =>
-      handler.fetch(request),
+    const response = await context.run(
+      { request, nonce, holding: held.holding, preview: held.preview },
+      () => handler.fetch(request),
     );
     return withSecurityHeaders(request, response, nonce);
   },

@@ -81,7 +81,8 @@ Website Worker (from `apps/web`): the key that shows you the whole site past the
 ```bash
 bunx wrangler secret put HOLDING_PREVIEW_KEY --env production   # openssl rand -hex 24
 ```
-Then open `https://salonstaff.com.au/?preview=<that key>` once in each browser you test in.
+Then open `https://salonstaff.com.au/?preview=<that key>` once in each browser you test in. "Exit" on
+the Preview badge (or `?preview=off`) leaves the preview.
 
 ## 6. Deploy
 `.envrc` loads `PRODUCTION_DATABASE_URL` (the `migrator` role's direct URL, port 5432) from 1Password:

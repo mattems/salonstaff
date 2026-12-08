@@ -15,6 +15,7 @@ import {
 } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { NotFound, PageError } from "@/components/page";
+import { PreviewBadge } from "@/components/preview-badge";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { holdingMark, isHolding } from "@/lib/holding-mode";
 import { currentUser } from "@/lib/session";
@@ -113,6 +114,7 @@ function RootLayout() {
         <Outlet />
         <Toaster />
         <EnvironmentBadge />
+        <PreviewBadge />
       </TooltipProvider>
     );
   }
@@ -125,6 +127,7 @@ function RootLayout() {
       <SiteFooter />
       <Toaster />
       <EnvironmentBadge />
+      <PreviewBadge />
     </TooltipProvider>
   );
 }
