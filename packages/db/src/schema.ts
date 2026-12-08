@@ -125,6 +125,10 @@ export const users = pgTable("users", {
   /** E.164, e.g. +61412345678. Kept by the phone-number sign-in plugin. */
   phoneNumber: text("phone_number").unique(),
   phoneNumberVerified: boolean("phone_number_verified").notNull().default(false),
+  /**
+   * No longer read or written: an account's sides come from its mobile, profile and salons (D-41,
+   * `sidesOf`). Kept until the deployed code stops writing it; a later migration drops it.
+   */
   role: text("role").$type<UserRole>().notNull().default("seeker"),
   /** Set by staff (a ban). A banned person can't sign in; salons stop seeing their applications. */
   suspendedAt: ts("suspended_at"),

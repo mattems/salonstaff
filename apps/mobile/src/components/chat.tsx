@@ -181,15 +181,15 @@ export function Chat({
               style={[
                 styles.toNewest,
                 newBelow
-                  ? { backgroundColor: theme.brand }
+                  ? { backgroundColor: theme.brandFill }
                   : { backgroundColor: theme.surface, borderColor: theme.border },
               ]}>
               {newBelow ? (
-                <Text variant="smallStrong" style={{ color: theme.onBrand }}>
+                <Text variant="smallStrong" style={{ color: theme.onBrandFill }}>
                   {newMessagesLabel(newBelow)}
                 </Text>
               ) : null}
-              <Icon name="chevronDown" size={14} color={newBelow ? theme.onBrand : theme.text} />
+              <Icon name="chevronDown" size={14} color={newBelow ? theme.onBrandFill : theme.text} />
             </Pressable>
           )}
         </View>
@@ -344,11 +344,11 @@ function Bubble({
         style={[
           styles.bubble,
           {
-            backgroundColor: mine ? theme.brand : theme.surface,
-            borderColor: mine ? theme.brand : theme.border,
+            backgroundColor: mine ? theme.brandFill : theme.surface,
+            borderColor: mine ? theme.brandFill : theme.border,
           },
         ]}>
-        <Text style={{ color: mine ? theme.onBrand : theme.text }} selectable>
+        <Text style={{ color: mine ? theme.onBrandFill : theme.text }} selectable>
           {message.body}
         </Text>
       </View>
@@ -423,6 +423,7 @@ const styles = StyleSheet.create({
   // The box and Send share a height; Send stays at the bottom as a long reply grows the box.
   inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.two },
   input: {
+    letterSpacing: 0, // See text-field.tsx: iOS reuses inputs and keeps an old spacing.
     flex: 1,
     minHeight: COMPOSER_HEIGHT,
     maxHeight: 140,

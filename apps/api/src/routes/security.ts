@@ -8,7 +8,7 @@ import {
   SOCIAL_PROVIDERS,
   type SocialProvider,
 } from "@salonstaff/auth";
-import { seeker, signIns } from "@salonstaff/db";
+import { salonsFor, seeker, signIns } from "@salonstaff/db";
 import {
   ApiError,
   BRAND,
@@ -18,16 +18,19 @@ import {
   encodeId,
   mobileChangeConfirmSchema,
   mobileChangeSchema,
+  signInAllowed,
 } from "@salonstaff/shared";
 import type { Context } from "hono";
 import type { AppEnv } from "../env";
 import { userActor } from "../lib/actor";
-import { providersAvailable } from "../lib/auth-config";
+import { isReviewAccount, providersAvailable } from "../lib/auth-config";
+import { requireRealMobile } from "../lib/line-type";
 import { appUrl, sendEmail, sendSms } from "../lib/notify";
 import { problemResponse } from "../lib/openapi";
 import { createRouter } from "../lib/router";
 import { errors, json, jsonBody, MeSchema, pathParam } from "../lib/schemas";
 import { idFrom, requireUser } from "../lib/session";
+import { requireHuman } from "../lib/turnstile";
 import { localNumberRefused, mayReach } from "../lib/verify";
 import { withinCodeLimit, withinDestinationLimit } from "./auth";
 import { meJson } from "./me";
@@ -95,7 +98,7 @@ securityRoutes.openapi(
     method: "post",
     path: "/v1/me/email",
     summary: "Change your email: send a code",
-    description: `Sends a 6-digit code to the new address; it lasts 10 minutes. Confirm the change with POST /v1/me/email/confirm. For an account made with a mobile number, this adds its first email. If the address already belongs to another account, nothing is sent (the answer is the same, so nobody can find out who has an account). Shares the sign-in codes' rate limit.`,
+    description: `Sends a 6-digit code to the new address; it lasts 10 minutes. Confirm the change with POST /v1/me/email/confirm. For an account made with a mobile number, this adds its first email. If the address already belongs to another account, no code is sent: that address is told how to sign in to its account and add a mobile there instead (D-41), and the answer is the same, so nobody can find out who has an account. Shares the sign-in codes' rate limit.`,
     tags: TAGS,
     request: jsonBody(emailChangeSchema),
     responses: {
@@ -112,7 +115,22 @@ securityRoutes.openapi(
     if (email === session.user.email) throw emailChangeError("same");
     if (c.get("dryRun")) return c.json({ sentTo: email }, 200);
     await requireCodeAllowance(c);
+    await requireHuman(c);
     if (!(await withinDestinationLimit(c, email))) throw tooFast();
+    const db = await c.get("db")();
+    // Another account's address: no code, but its owner is told how to keep one account (D-41).
+    // The answer is the same, so nobody can find out who has an account.
+    if (await signIns(db, session.user.id).emailTakenByOther(email)) {
+      sendEmail(c, email, {
+        subject: `This email is already on a ${BRAND.name} account`,
+        title: "This email already has an account",
+        body: `Someone tried to add this address to another ${BRAND.name} account, so we didn't send a code. If it was you, keep one account: sign in with this email (Salon sign in), then add your mobile under Sign-in and security. If your mobile is on the account you just made, delete that one first (in the app: Profile, then Delete account). If it wasn't you, you can ignore this.`,
+        action: "Sign in",
+        url: appUrl(c, "/sign-in?as=employer"),
+        footer: `You received this because this address is on a ${BRAND.name} account.`,
+      });
+      return c.json({ sentTo: email }, 200);
+    }
     const result = await requestEmailChange(await c.get("auth")(), c.req.raw.headers, email);
     if (!result.ok) throw emailChangeError(result.problem);
     return c.json({ sentTo: email }, 200);
@@ -164,18 +182,18 @@ securityRoutes.openapi(
       session.session.id,
       userActor(c, session.user.id),
     );
+    const account = await me.account();
+    if (!account) throw new ApiError("unauthenticated", { hint: "Sign in again." });
     if (before) {
       sendEmail(c, before, {
         subject: `Your ${BRAND.name} email was changed`,
         title: "Your email address was changed",
         body: `The email on your ${BRAND.name} account is now ${email}, and sign-in codes go there. If you didn't do this, contact ${BRAND.supportEmail} straight away.`,
         action: "Go to your account",
-        url: appUrl(c, session.user.role === "employer" ? "/employer/account" : "/account"),
+        url: appUrl(c, account.salons.length > 0 ? "/employer/account" : "/account"),
         footer: `You received this because this address was on a ${BRAND.name} account.`,
       });
     }
-    const account = await me.account();
-    if (!account) throw new ApiError("unauthenticated", { hint: "Sign in again." });
     return c.json(meJson(c, account), 200);
   },
 );
@@ -238,12 +256,15 @@ securityRoutes.openapi(
     if (phoneNumber === session.user.phoneNumber) throw mobileChangeError("same");
     if (c.get("dryRun")) return c.json({ sentTo: phoneNumber }, 200);
     await requireCodeAllowance(c);
+    await requireHuman(c);
     const db = await c.get("db")();
     // Someone else's number: say a code went, so nobody can find out who has an account.
     if (await signIns(db, session.user.id).mobileTakenByOther(phoneNumber)) {
       return c.json({ sentTo: phoneNumber }, 200);
     }
     if (!(await withinDestinationLimit(c, phoneNumber))) throw tooFast();
+    // A number on no account yet: only a real mobile (D-41).
+    await requireRealMobile(c, phoneNumber);
     // Locally with Twilio Verify, only your own numbers get a real text (D-23).
     if (c.get("phoneVerify")() && !mayReach(c.env, phoneNumber)) {
       throw localNumberRefused(phoneNumber);
@@ -323,6 +344,10 @@ const SignInMethodsSchema = z
       description: "Codes by email go here. Null for an account made with a mobile number.",
     }),
     phoneNumber: z.string().nullable().openapi({ description: "Codes by SMS go here." }),
+    mobileOnly: z.boolean().openapi({
+      description:
+        "You sign in with a code to your mobile only: a job seeker who isn't on a salon's team (D-41). Google, Apple and email codes are refused, and Google and Apple can't be connected.",
+    }),
     providers: z.array(
       z.object({
         provider: ProviderSchema,
@@ -339,11 +364,21 @@ const SignInMethodsSchema = z
 
 async function signInMethodsJson(c: Context<AppEnv>, userId: string) {
   const session = await requireUser(c);
-  const connected = await signIns(await c.get("db")(), userId).providers();
+  const db = await c.get("db")();
+  const [connected, salons] = await Promise.all([
+    signIns(db, userId).providers(),
+    salonsFor(db).ofUser(userId),
+  ]);
   const available = providersAvailable(c.env);
   return {
     email: session.user.email,
     phoneNumber: session.user.phoneNumber,
+    mobileOnly: !signInAllowed({
+      method: "google",
+      hasMobile: Boolean(session.user.phoneNumber),
+      salons: salons.length,
+      review: isReviewAccount(c.env, session.user.email),
+    }),
     providers: SOCIAL_PROVIDERS.map((provider) => {
       const row = connected.find((item) => item.provider === provider);
       return {

@@ -64,8 +64,8 @@ function AcceptInvite() {
                 <>
                   <p className="text-muted-foreground text-sm">
                     You're signed in as {me.email ?? me.phoneNumber}.
-                    {me.role === "seeker" &&
-                      " Accepting makes this an employer account, which can't apply for jobs."}
+                    {me.sides.seeker &&
+                      " You can still look for work from this account; your profile is hidden from this salon."}
                   </p>
                   <FormMessage message={action.message} />
                   <Button

@@ -969,7 +969,8 @@ export interface paths {
           /** @description The `next_cursor` from the previous page. Omit for the first page. */
           cursor?: string;
           q?: string;
-          role?: "seeker" | "employer";
+          /** @description Only people with this side. */
+          side?: "seeker" | "salon";
           banned?: "true" | "false";
           flagged?: "true" | "false";
         };
@@ -1125,57 +1126,7 @@ export interface paths {
     };
     options?: never;
     head?: never;
-    /**
-     * Change a person's role
-     * @description Job seeker or employer: what they see when they sign in.
-     */
-    patch: {
-      parameters: {
-        query?: never;
-        header?: never;
-        path: {
-          id: string;
-        };
-        cookie?: never;
-      };
-      requestBody: {
-        content: {
-          "application/json": {
-            /** @enum {string} */
-            role: "seeker" | "employer";
-          };
-        };
-      };
-      responses: {
-        /** @description The person */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": components["schemas"]["AdminUser"];
-          };
-        };
-        /** @description Not through Cloudflare Access, not staff, the staff role does not allow this, or it needs confirming with a passkey (`confirmation_required`) */
-        403: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description Nothing with that ID */
-        404: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-      };
-    };
+    patch?: never;
     trace?: never;
   };
   "/admin/v1/users/{id}/flags": {
@@ -3331,8 +3282,20 @@ export interface components {
       name: string;
       /** @description Null for an account made with a mobile number and no email yet. */
       email: string | null;
+      /** @description Your verified mobile. Null until you've added one. */
       phoneNumber: string | null;
-      /** @enum {string} */
+      /** @description Which sides of Salon Staff you have (D-41). One account can have both: a manager can also be looking for work. */
+      sides: {
+        /** @description Looking for work: a profile, applications and conversations with salons. Needs a verified mobile (or a profile made before mobiles were required). */
+        seeker: boolean;
+        /** @description On a salon's team (`salons`). */
+        salon: boolean;
+      };
+      /**
+       * @deprecated
+       * @description Use `sides`. `employer` when you're on a salon's team, else `seeker`.
+       * @enum {string}
+       */
       role: "seeker" | "employer";
       /** @description Your picture (D-31): your job seeker profile's photo if you have a profile, otherwise your account's. Null: show your initials. Set it with POST /v1/me/photo. */
       photoUrl: string | null;
@@ -3454,6 +3417,15 @@ export interface components {
        * @example VEVO
        */
       rightToWorkCheckedVia: string | null;
+      /** @description The account has a verified mobile. */
+      mobile: boolean;
+      /** @description The account has a verified email. */
+      email: boolean;
+      /**
+       * @description Verification score out of 100 (D-41). Mobile 20, email 15, ID 30, right to work 25, a qualification 10; only checks passed count. Separate from `level` (the badge).
+       * @example 65
+       */
+      score: number;
     };
     OwnSalonSummary: {
       /** @example sln_01k6q2x8h4f7tbn3m9vz5cdr0e */
@@ -3791,6 +3763,8 @@ export interface components {
       email: string | null;
       /** @description Codes by SMS go here. */
       phoneNumber: string | null;
+      /** @description You sign in with a code to your mobile only: a job seeker who isn't on a salon's team (D-41). Google, Apple and email codes are refused, and Google and Apple can't be connected. */
+      mobileOnly: boolean;
       providers: {
         /** @enum {string} */
         provider: "google" | "apple";
@@ -4081,7 +4055,7 @@ export interface components {
        */
       blocker:
         | "login"
-        | "employer"
+        | "own_salon"
         | "applied"
         | "profile"
         | "mobile"
@@ -5129,6 +5103,7 @@ export interface components {
     AdminOverview: {
       seekers: number;
       id_verified_seekers: number;
+      /** @description People on at least one salon's team (D-41). */
       employers: number;
       salons: {
         total: number;
@@ -5150,8 +5125,10 @@ export interface components {
         id: string;
         name: string;
         email: string | null;
-        /** @enum {string} */
-        role: "seeker" | "employer";
+        sides: {
+          seeker: boolean;
+          salon: boolean;
+        };
         created_at: string;
       }[];
     };
@@ -5212,8 +5189,11 @@ export interface components {
       /** @description Null for a mobile sign-up with no email yet. */
       email: string | null;
       phone: string | null;
-      /** @enum {string} */
-      role: "seeker" | "employer";
+      /** @description Job seeker (a verified mobile, or a profile from before mobiles were required) and salon (on a salon's team); one person can have both (D-41). */
+      sides: {
+        seeker: boolean;
+        salon: boolean;
+      };
       banned_at: string | null;
       banned_reason: string | null;
       open_flags: number;

@@ -8,6 +8,7 @@ import {
   nextApplicationStatus,
   SALON_APPLICATION_STATUSES,
   type SalonApplicationStatus,
+  VERIFICATION_SCORE_PARTS,
 } from "@salonstaff/shared";
 import {
   AlertDialog,
@@ -86,8 +87,16 @@ const CHECK_LABELS = [
 /** Which checks passed, as small badges: short in lists, spelt out in the panel. */
 export function Checks({ applicant, long = false }: { applicant: Applicant; long?: boolean }) {
   const features = useFeatures();
+  const score = applicant.verification.score;
   return (
     <div className={cn("flex gap-1", long && "flex-wrap")}>
+      <Badge
+        variant="outline"
+        title={`Verification score out of 100. ${VERIFICATION_SCORE_PARTS}.`}
+        className="tabular-nums"
+      >
+        {long ? `Verification score ${score}/100` : `${score}/100`}
+      </Badge>
       {CHECK_LABELS.filter((c) => c.key !== "identity" || features.idCheck).map((check) => {
         const passed = applicant.verification[check.key] === "verified";
         if (long && !passed) return null;

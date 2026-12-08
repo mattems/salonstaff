@@ -23,8 +23,8 @@ import { forgetMe } from "@/lib/session";
  */
 export const Route = createFileRoute("/employer/account")({
   beforeLoad: ({ context }) => {
-    // A job seeker's account is their profile.
-    if (context.me.role !== "employer") throw redirect({ to: "/account" });
+    // Someone who isn't on a salon's team has their profile instead.
+    if (!context.me.sides.salon) throw redirect({ to: "/account" });
   },
   loader: () => loadAccountSecurity(),
   head: () => privatePage("Your account"),

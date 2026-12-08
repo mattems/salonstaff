@@ -20,7 +20,14 @@ import {
 } from "@salonstaff/shared";
 import { and, asc, count, desc, eq, gt, ne, sql } from "drizzle-orm";
 import { type Actor, type Executor, recordAudit } from "./audit";
-import { type CheckSummary, type EducationCheck, educationChecks, summarise } from "./checks";
+import {
+  type CheckSummary,
+  type EducationCheck,
+  educationChecks,
+  summarise,
+  verifiedContactFor,
+  verifiedContactOf,
+} from "./checks";
 import { blockSalon, seekerConversations, seekerUnreadSql } from "./conversations";
 import type { Db } from "./index";
 import { type MySalon, salonsFor } from "./salon";
@@ -30,6 +37,7 @@ import {
   jobs,
   portfolioItems,
   type profileContacts,
+  salonMembers,
   salons,
   savedJobs,
   seekerChecks,
@@ -96,7 +104,7 @@ export async function shownEndorsementsOf(
 export async function fullProfileOf(db: Executor, userId: string): Promise<FullProfile | null> {
   const [profile] = await db.select().from(seekerProfiles).where(eq(seekerProfiles.userId, userId));
   if (!profile) return null;
-  const [experience, education, portfolio, checkRows, endorsements] = await Promise.all([
+  const [experience, education, portfolio, checkRows, endorsements, contact] = await Promise.all([
     db.select().from(seekerExperience).where(eq(seekerExperience.userId, userId)),
     db
       .select()
@@ -110,6 +118,7 @@ export async function fullProfileOf(db: Executor, userId: string): Promise<FullP
       .orderBy(asc(portfolioItems.sortOrder), asc(portfolioItems.createdAt)),
     db.select().from(seekerChecks).where(eq(seekerChecks.userId, userId)),
     shownEndorsementsOf(db, userId),
+    verifiedContactFor(db, userId),
   ]);
   // Current roles (no end month) first, then the most recent.
   experience.sort(
@@ -124,7 +133,7 @@ export async function fullProfileOf(db: Executor, userId: string): Promise<FullP
     experience,
     education: education.map((e) => ({ ...e, check: checkOf.get(e.id) ?? null })),
     portfolio,
-    checks: summarise(checkRows),
+    checks: summarise(checkRows, contact),
     endorsements,
   };
 }
@@ -214,7 +223,7 @@ export function seeker(db: Db, userId: string) {
       return {
         user,
         profile,
-        checks: summarise(checkRows),
+        checks: summarise(checkRows, verifiedContactOf(user)),
         salons: mySalons,
         // The inbox: their conversations with salons (D-19).
         unreadMessages,
@@ -638,7 +647,15 @@ export function seeker(db: Db, userId: string) {
         const [user] = await tx.select().from(users).where(eq(users.id, userId)).for("update");
         if (!user) throw new ApiError("unauthenticated", { hint: "Sign in again." });
         const profile = await profileRow(tx);
-        if (!profile && user.role === "seeker") throw noProfile();
+        if (!profile) {
+          // Without a profile it's the account's picture, for someone on a salon's team.
+          const [member] = await tx
+            .select({ salonId: salonMembers.salonId })
+            .from(salonMembers)
+            .where(eq(salonMembers.userId, userId))
+            .limit(1);
+          if (!member) throw noProfile();
+        }
         if (profile) {
           await tx
             .update(seekerProfiles)

@@ -54,6 +54,14 @@ export const initials = (name: string) =>
     .toUpperCase() || "?";
 
 /** `pending_review` → `Pending review` */
+/** Which sides someone has (D-41): one person can be a job seeker and on a salon's team. */
+export function sidesLabel(sides: { seeker: boolean; salon: boolean }): string {
+  if (sides.seeker && sides.salon) return "Job seeker and salon";
+  if (sides.salon) return "Salon";
+  if (sides.seeker) return "Job seeker";
+  return "Not set up";
+}
+
 export const humanize = (value: string | null | undefined) =>
   value ? (value.charAt(0).toUpperCase() + value.slice(1)).replaceAll("_", " ") : "–";
 

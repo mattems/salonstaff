@@ -22,11 +22,11 @@ export function WeekStrip({
             style={[
               styles.day,
               {
-                backgroundColor: on ? theme.brand : theme.surfaceMuted,
-                borderColor: on ? theme.brand : theme.border,
+                backgroundColor: on ? theme.brandFill : theme.surfaceMuted,
+                borderColor: on ? theme.brandFill : theme.border,
               },
             ]}>
-            <Text variant="caption" style={{ color: on ? theme.onBrand : theme.textMuted, fontWeight: '700' }}>
+            <Text variant="caption" style={{ color: on ? theme.onBrandFill : theme.textMuted, fontWeight: '700' }}>
               {d.label.slice(0, onToggle ? 3 : 1)}
             </Text>
           </View>

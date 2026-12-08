@@ -116,14 +116,19 @@ describe("changing your email", () => {
     expect(signedIn.status).toBe(200);
   });
 
-  it("sends nothing to an address that's another account's, and never changes to it", async () => {
+  it("sends no code to an address that's another account's, and never changes to it", async () => {
     const app = createTestApp();
     const me = await app.person("Mover", { role: "employer" });
     const other = await app.person("Taken", { role: "employer" });
     const before = app.sent.length;
     const asked = await me.api("POST", "/v1/me/email", { email: other.email });
     expect(asked.status).toBe(200);
-    expect(app.sent.slice(before).some((m) => m.to === other.email)).toBe(false);
+    // The same answer as for a free address; the address's owner is told how to keep one account.
+    const told = app.sent.slice(before).filter((m) => m.to === other.email);
+    expect(told).toHaveLength(1);
+    expect(told[0]?.subject).toContain("already on a");
+    expect(told[0]?.text).toContain("add your mobile");
+    expect(told[0]?.text).not.toMatch(/\b\d{6}\b/);
     const guessed = await me.api("POST", "/v1/me/email/confirm", {
       email: other.email,
       code: "123456",

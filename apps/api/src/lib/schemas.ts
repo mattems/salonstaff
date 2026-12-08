@@ -15,6 +15,7 @@ import {
   RIGHT_TO_WORK_BASIS_VALUES,
   RIGHT_TO_WORK_VALUES,
   SALON_APPLICATION_STATUS_VALUES,
+  VERIFICATION_SCORE_PARTS,
   VERIFICATION_STATUSES,
 } from "@salonstaff/shared";
 import { orNull, problemResponse } from "./openapi";
@@ -136,6 +137,17 @@ export const VerificationSchema = z
       example: "VEVO",
       description: "Once right to work is verified: how (`VEVO` for a visa, else `ID document`).",
     }),
+    mobile: z.boolean().openapi({ description: "The account has a verified mobile." }),
+    email: z.boolean().openapi({ description: "The account has a verified email." }),
+    score: z
+      .number()
+      .int()
+      .min(0)
+      .max(100)
+      .openapi({
+        example: 65,
+        description: `Verification score out of 100 (D-41). ${VERIFICATION_SCORE_PARTS}; only checks passed count. Separate from \`level\` (the badge).`,
+      }),
   })
   .openapi("Verification");
 
@@ -310,8 +322,26 @@ export const MeSchema = z
       .string()
       .nullable()
       .openapi({ description: "Null for an account made with a mobile number and no email yet." }),
-    phoneNumber: z.string().nullable(),
-    role: z.enum(["seeker", "employer"]),
+    phoneNumber: z
+      .string()
+      .nullable()
+      .openapi({ description: "Your verified mobile. Null until you've added one." }),
+    sides: z
+      .object({
+        seeker: z.boolean().openapi({
+          description:
+            "Looking for work: a profile, applications and conversations with salons. Needs a verified mobile (or a profile made before mobiles were required).",
+        }),
+        salon: z.boolean().openapi({ description: "On a salon's team (`salons`)." }),
+      })
+      .openapi({
+        description:
+          "Which sides of Salon Staff you have (D-41). One account can have both: a manager can also be looking for work.",
+      }),
+    role: z.enum(["seeker", "employer"]).openapi({
+      deprecated: true,
+      description: "Use `sides`. `employer` when you're on a salon's team, else `seeker`.",
+    }),
     photoUrl: z.string().nullable().openapi({
       description:
         "Your picture (D-31): your job seeker profile's photo if you have a profile, otherwise your account's. Null: show your initials. Set it with POST /v1/me/photo.",
@@ -402,7 +432,7 @@ export const JobDetailSchema = JobSummarySchema.extend({
 
 export const ApplyBlockerSchema = z.enum([
   "login",
-  "employer",
+  "own_salon",
   "applied",
   "profile",
   "mobile",

@@ -16,7 +16,7 @@ const GROUPS = [
   { group: 'salon', label: 'Salon' },
 ] as const;
 
-/** Step 2: the roles they're after, and how long they've been doing it. */
+/** Step 3: the roles they're after, and how long they've been doing it. */
 export default function SetupWorkScreen() {
   const { draft, update, next } = useSetup();
 

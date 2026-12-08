@@ -1,6 +1,7 @@
 # D-24 The app's first launch: welcome, who you are, mobile sign-up
 
-**Status:** Accepted (2026-11-28). Being built in steps; see "Steps" below.
+**Status:** Accepted (2026-11-28). Being built in steps; see "Steps" below. D-41 changes the front door
+(a separate Salon sign in; job seekers by mobile only, enforced by the API) and adds an email step.
 
 **Decision.** What someone sees in the app before they have an account. Job seekers come first; the
 salon side's own sign-up comes later.

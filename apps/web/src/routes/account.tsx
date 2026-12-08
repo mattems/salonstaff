@@ -8,16 +8,19 @@ import { requireSignedIn } from "@/lib/session";
 
 /**
  * A job seeker's profile and account: the sections on the left, the one chosen on the right. Their
- * inbox and jobs are pages of their own (`/inbox`, `/applications`). Employer accounts have their
- * dashboard instead. The profile is loaded once here for every section.
+ * inbox and jobs are pages of their own (`/inbox`, `/applications`). Someone only on a salon's team
+ * has the salon area instead (D-41). The profile is loaded once here for every section.
  */
 export const Route = createFileRoute("/account")({
   beforeLoad: ({ context, location }) => {
     const me = requireSignedIn(context.me, location.href);
-    if (me.role === "employer") throw redirect({ to: "/employer" });
+    if (!me.sides.seeker && me.sides.salon) throw redirect({ to: "/employer" });
     return { me };
   },
-  loader: async () => ({ profile: orNull(await api.GET("/v1/me/profile")) }),
+  // Without the job seeker side there's no profile yet: Basics asks for a mobile first.
+  loader: async ({ context }) => ({
+    profile: context.me.sides.seeker ? orNull(await api.GET("/v1/me/profile")) : null,
+  }),
   component: AccountLayout,
 });
 

@@ -281,6 +281,20 @@ export const LIMITS = {
    */
   otpDestinationPerHour: 20,
   otpDestinationPerDay: 60,
+  /**
+   * A mobile gets fewer (D-41): every text costs money, and bots ask for texts to numbers they're
+   * paid for (SMS pumping). A stranger can use up someone's allowance for a day, a price worth it.
+   */
+  otpMobilePerHour: 3,
+  otpMobilePerDay: 5,
+  /**
+   * Codes one IP address may have sent at all, and new accounts it may make (D-41). Generous:
+   * mobile networks put many people behind one address.
+   */
+  otpSendsPerIpPerHour: 30,
+  otpSendsPerIpPerDay: 100,
+  newAccountsPerIpPerHour: 10,
+  newAccountsPerIpPerDay: 30,
   otpMaxAttempts: 5,
   otpTtlMinutes: 10,
   sessionDays: 60,

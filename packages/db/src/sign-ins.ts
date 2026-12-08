@@ -121,6 +121,15 @@ export function signIns(db: Db, userId: string) {
       });
     },
 
+    /** Whether another account has this email (each address is on one account). */
+    async emailTakenByOther(email: string): Promise<boolean> {
+      const [row] = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(and(eq(users.email, email.toLowerCase()), ne(users.id, userId)));
+      return Boolean(row);
+    },
+
     /** Whether another account signs in with this mobile (each number is on one account, D-08). */
     async mobileTakenByOther(phoneNumber: string): Promise<boolean> {
       const [row] = await db
@@ -128,6 +137,35 @@ export function signIns(db: Db, userId: string) {
         .from(users)
         .where(and(eq(users.phoneNumber, phoneNumber), ne(users.id, userId)));
       return Boolean(row);
+    },
+
+    /**
+     * "Lost your number?" (D-41): takes the mobile off the account and signs it out everywhere,
+     * once a code to its email is proven. The job seeker side stays closed until they verify a
+     * mobile again. Returns the number taken off, or null when there was none.
+     */
+    async loseMobile(actor: Actor): Promise<string | null> {
+      return db.transaction(async (tx) => {
+        const [before] = await tx
+          .select({ phoneNumber: users.phoneNumber })
+          .from(users)
+          .where(eq(users.id, userId))
+          .for("update");
+        if (!before?.phoneNumber) return null;
+        await tx
+          .update(users)
+          .set({ phoneNumber: null, phoneNumberVerified: false, updatedAt: new Date() })
+          .where(eq(users.id, userId));
+        await tx.delete(sessions).where(eq(sessions.userId, userId));
+        await recordAudit(tx, actor, {
+          action: "user.mobile_removed",
+          targetType: "user",
+          targetId: userId,
+          before: { phoneNumber: before.phoneNumber },
+          after: { reason: "Lost their number" },
+        });
+        return before.phoneNumber;
+      });
     },
 
     /** Better Auth has changed the mobile (D-13); this records it. */

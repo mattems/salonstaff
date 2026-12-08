@@ -12,7 +12,17 @@
  * address may sign in with a fixed code. Only when both are set as secrets.
  */
 import { type Db, schema } from "@salonstaff/db";
-import { BRAND, isAccountMobile, LIMITS, uuidv7 } from "@salonstaff/shared";
+import {
+  BRAND,
+  isAccountMobile,
+  isStandInEmail,
+  LIMITS,
+  MOBILE_ONLY_MESSAGE,
+  PHONE_EMAIL_DOMAIN,
+  type SignInMethod,
+  signInAllowed,
+  uuidv7,
+} from "@salonstaff/shared";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
@@ -23,9 +33,8 @@ import { importPKCS8, SignJWT } from "jose";
 /** Where the sign-in endpoints live on the API. */
 export const AUTH_PATH = "/v1/auth";
 
-/** People who sign up by mobile get this stand-in address until they add a real one. */
-export const PHONE_EMAIL_DOMAIN = `phone.${BRAND.slug}.invalid`;
-export const isStandInEmail = (email: string) => email.endsWith(`@${PHONE_EMAIL_DOMAIN}`);
+/** People who sign up by mobile get a stand-in address until they add a real one (shared). */
+export { isStandInEmail, PHONE_EMAIL_DOMAIN } from "@salonstaff/shared";
 
 const DAY_SECONDS = 24 * 60 * 60;
 
@@ -75,12 +84,25 @@ export interface AuthConfig {
    * sent by email. Nothing is sent to it.
    */
   reviewAccount?: { email: string; code: string } | undefined;
+  /**
+   * Asked before an account is made, with the caller's IP address (`CF-Connecting-IP`, null when
+   * there's none): false refuses it as too many (D-41's cap on new accounts per address).
+   */
+  allowSignUp?: ((caller: { ip: string | null }) => Promise<boolean>) | undefined;
   /** Called once an account exists, for the audit log. */
   onSignUp?: ((person: { userId: string }) => Promise<void>) | undefined;
   /** Called when Google or Apple is connected to an account, for the audit log. */
   onLink?: ((event: { userId: string; provider: string }) => Promise<void>) | undefined;
   /** Called each time a session starts, for the audit log. */
   onSignIn?: ((event: { userId: string; ip: string | null }) => Promise<void>) | undefined;
+  /** How many salons' teams the account is on: someone on one may sign in any way (D-41). */
+  salonCount?: ((userId: string) => Promise<number>) | undefined;
+  /**
+   * Only for "Lost your number?" (D-41, `POST /v1/auth/recover`): an email code then signs in a
+   * job seeker who'd otherwise be refused it, and `onLostMobile` runs first, once the code is
+   * proven, to take their mobile off the account. An unknown address makes no account.
+   */
+  recovery?: { onLostMobile: (userId: string) => Promise<void> } | undefined;
 }
 
 const suspended = () =>
@@ -89,11 +111,63 @@ const suspended = () =>
     message: `This account has been suspended. Contact ${BRAND.supportEmail} if you think this is a mistake.`,
   });
 
+const mobileOnly = () =>
+  new APIError("FORBIDDEN", { code: "MOBILE_ONLY", message: MOBILE_ONLY_MESSAGE });
+
+/** Which way someone is signing in (or connecting), from the endpoint doing it; null for others. */
+function signInMethodOf(context: unknown): SignInMethod | null {
+  const ctx = context as {
+    path?: string;
+    params?: { id?: unknown };
+    body?: { provider?: unknown };
+  } | null;
+  const provider = (value: unknown) => (value === "google" || value === "apple" ? value : null);
+  switch (ctx?.path) {
+    case "/phone-number/verify":
+      return "mobile";
+    case "/sign-in/email-otp":
+      return "email";
+    case "/sign-in/social":
+    case "/link-social":
+      return provider(ctx.body?.provider);
+    case "/callback/:id":
+      return provider(ctx.params?.id);
+    default:
+      return null;
+  }
+}
+
 export function createAuth(config: AuthConfig) {
   const codeTtl = LIMITS.otpTtlMinutes * 60;
   const review = config.reviewAccount;
   const isReviewSignIn = (email: string, type: string) =>
     review !== undefined && type === "sign-in" && email.toLowerCase() === review.email;
+  /**
+   * Refuses a job seeker signing in, or connecting Google or Apple, any way but their mobile
+   * (D-41, `signInAllowed`). Ways the library has no endpoint for (local dev login) aren't checked.
+   */
+  async function requireAllowedMethod(userId: string, context: unknown) {
+    const method = signInMethodOf(context);
+    if (!method) return;
+    const ctx = context as {
+      context?: { internalAdapter?: { findUserById(id: string): Promise<unknown> } };
+    };
+    const user = (await ctx.context?.internalAdapter?.findUserById(userId)) as {
+      email?: string | null;
+      phoneNumber?: string | null;
+      phoneNumberVerified?: boolean | null;
+    } | null;
+    if (!user) return;
+    const allowed = signInAllowed({
+      method,
+      hasMobile: Boolean(user.phoneNumber && user.phoneNumberVerified),
+      salons: (await config.salonCount?.(userId)) ?? 0,
+      review: review !== undefined && user.email?.toLowerCase() === review.email,
+    });
+    if (allowed) return;
+    if (method === "email" && config.recovery) return config.recovery.onLostMobile(userId);
+    throw mobileOnly();
+  }
   return betterAuth({
     appName: BRAND.name,
     baseURL: config.baseUrl,
@@ -130,6 +204,8 @@ export function createAuth(config: AuthConfig) {
         expiresIn: codeTtl,
         allowedAttempts: LIMITS.otpMaxAttempts,
         storeOTP: "hashed",
+        // Recovery is for accounts that exist.
+        disableSignUp: config.recovery !== undefined,
         // The review account's code is fixed and never sent; everyone else's is random.
         generateOTP: ({ email, type }) => (isReviewSignIn(email, type) ? review?.code : undefined),
         sendVerificationOTP: async ({ email, otp, type }) => {
@@ -167,7 +243,6 @@ export function createAuth(config: AuthConfig) {
 
     user: {
       additionalFields: {
-        role: { type: "string", required: false, defaultValue: "seeker", input: true },
         suspendedAt: { type: "date", required: false, input: false },
         suspendedReason: { type: "string", required: false, input: false },
       },
@@ -193,6 +268,11 @@ export function createAuth(config: AuthConfig) {
     databaseHooks: {
       account: {
         create: {
+          // Connecting Google or Apple (or a first sign-in with one joining an account by email).
+          before: async (account, context) => {
+            await requireAllowedMethod(account.userId, context);
+            return { data: account };
+          },
           after: async (account) => {
             if (SOCIAL_PROVIDERS.includes(account.providerId as SocialProvider)) {
               await config.onLink?.({ userId: account.userId, provider: account.providerId });
@@ -202,9 +282,20 @@ export function createAuth(config: AuthConfig) {
       },
       user: {
         create: {
-          before: async (user) => ({
-            data: { ...user, role: user.role === "employer" ? "employer" : "seeker" },
-          }),
+          before: async (user, context) => {
+            if (config.allowSignUp) {
+              const ip =
+                context?.headers?.get("cf-connecting-ip") ??
+                context?.request?.headers.get("cf-connecting-ip") ??
+                null;
+              if (!(await config.allowSignUp({ ip }))) {
+                throw new APIError("TOO_MANY_REQUESTS", {
+                  message: "Too many new accounts from here. Try again later.",
+                });
+              }
+            }
+            return { data: user };
+          },
           after: async (user) => {
             await config.onSignUp?.({ userId: user.id });
           },
@@ -215,6 +306,7 @@ export function createAuth(config: AuthConfig) {
           before: async (session, context) => {
             const user = await context?.context.internalAdapter.findUserById(session.userId);
             if ((user as { suspendedAt?: Date | null } | null)?.suspendedAt) throw suspended();
+            await requireAllowedMethod(session.userId, context);
             return { data: session };
           },
           after: async (session) => {
@@ -244,8 +336,8 @@ export interface SessionUser {
   name: string;
   /** Null when the account has only the stand-in address from a mobile sign-up. */
   email: string | null;
+  /** Set only by a code-verified flow: an SMS sign-in or POST /v1/me/mobile. */
   phoneNumber: string | null;
-  role: "seeker" | "employer";
   suspendedAt: Date | null;
   createdAt: Date;
 }
@@ -261,7 +353,7 @@ export async function getSession(auth: Auth, headers: Headers): Promise<CurrentS
   if (!result) return null;
   const user = result.user as typeof result.user & {
     phoneNumber?: string | null;
-    role?: string | null;
+    phoneNumberVerified?: boolean | null;
     suspendedAt?: Date | null;
   };
   if (user.suspendedAt) return null;
@@ -270,8 +362,7 @@ export async function getSession(auth: Auth, headers: Headers): Promise<CurrentS
       id: user.id,
       name: user.name,
       email: isStandInEmail(user.email) ? null : user.email,
-      phoneNumber: user.phoneNumber ?? null,
-      role: user.role === "employer" ? "employer" : "seeker",
+      phoneNumber: user.phoneNumberVerified ? (user.phoneNumber ?? null) : null,
       suspendedAt: user.suspendedAt ?? null,
       createdAt: user.createdAt,
     },
@@ -413,7 +504,8 @@ export async function appleClientSecret(options: {
  */
 export async function signInWithoutCode(
   config: AuthConfig,
-  person: { email: string; name: string; role: "seeker" | "employer" },
+  /** `phoneNumber`: a verified mobile for a new account (a demo job seeker, D-41). */
+  person: { email: string; name: string; phoneNumber?: string | undefined },
   /** Kept with the session, as a real sign-in keeps them, for "Where you're signed in". */
   device: { ipAddress?: string | undefined; userAgent?: string | undefined } = {},
 ): Promise<string> {
@@ -426,7 +518,14 @@ export async function signInWithoutCode(
   const user =
     existing?.user ??
     (await context.internalAdapter.createUser(
-      { email, name: person.name, emailVerified: true, role: person.role },
+      {
+        email,
+        name: person.name,
+        emailVerified: true,
+        ...(person.phoneNumber
+          ? { phoneNumber: person.phoneNumber, phoneNumberVerified: true }
+          : {}),
+      },
       { method: "email-otp" },
     ));
   const session = await context.internalAdapter.createSession(user.id, false, {

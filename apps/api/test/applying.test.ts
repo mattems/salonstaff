@@ -3,11 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
   APPLY,
   addMobile,
+  legacySeeker,
   postJob,
   profileInput,
   readySeeker,
   salonOwner,
-  seekerWithProfile,
 } from "./fixtures";
 import { createTestApp } from "./helpers";
 
@@ -41,7 +41,7 @@ describe("applying for a job", () => {
     expect(noProfile.status).toBe(403);
     expect(noProfile.body.code).toBe("cannot_apply");
 
-    const seeker = await seekerWithProfile(app, "NoMobile");
+    const seeker = await legacySeeker(app, "NoMobile");
     const ad = await seeker.api<JobAd>("GET", `/v1/jobs/by-path?path=${job.path}`);
     expect(ad.body.viewer).toMatchObject({ canApply: false, blocker: "mobile" });
     const noMobile = await seeker.api<{ code: string; hint: string }>(
@@ -106,13 +106,23 @@ describe("applying for a job", () => {
     ]);
   });
 
-  it("refuses employer accounts and jobs that need a verified qualification", async () => {
+  it("refuses your own salon's jobs but not others' (D-41), and jobs that need a verified qualification", async () => {
     const app = createTestApp();
     const { owner } = await salonOwner(app);
     const job = await postJob(owner, { requireQualification: true });
+    // A manager elsewhere who is also looking for work.
+    const { owner: other } = await salonOwner(app);
+    const theirs = await postJob(other);
+    await addMobile(app, other);
+    expect((await other.api("PUT", "/v1/me/profile", profileInput())).status).toBe(200);
+    const own = await other.api<JobAd>("GET", `/v1/jobs/by-path?path=${theirs.path}`);
+    expect(own.body.viewer).toMatchObject({ canApply: false, blocker: "own_salon" });
     expect(
-      (await owner.api<{ code: string }>("POST", `/v1/jobs/${job.id}/apply`, APPLY)).body.code,
+      (await other.api<{ code: string }>("POST", `/v1/jobs/${theirs.id}/apply`, APPLY)).body.code,
     ).toBe("forbidden");
+    const elsewhere = await postJob(owner);
+    expect((await other.api("POST", `/v1/jobs/${elsewhere.id}/apply`, APPLY)).status).toBe(201);
+
     const seeker = await readySeeker(app);
     const refused = await seeker.api<{ code: string; detail: string }>(
       "POST",
@@ -159,14 +169,15 @@ describe("App Review's account (D-28)", () => {
     const { owner } = await salonOwner(app);
     const job = await postJob(owner);
 
-    const reviewer = await app.person("Reviewer", { email: reviewEmail });
+    // Signed in by email, with no mobile: it still has the job seeker side (D-41).
+    const reviewer = await app.person("Reviewer", { email: reviewEmail, role: "employer" });
     expect((await reviewer.api("PUT", "/v1/me/profile", profileInput())).status).toBe(200);
     const ad = await reviewer.api<JobAd>("GET", `/v1/jobs/by-path?path=${job.path}`);
     expect(ad.body.viewer).toMatchObject({ canApply: true, blocker: null });
     expect((await reviewer.api("POST", `/v1/jobs/${job.id}/apply`, APPLY)).status).toBe(201);
 
     // Anyone else still needs a mobile.
-    const other = await seekerWithProfile(app, "NotReview");
+    const other = await legacySeeker(app, "NotReview");
     const theirs = await other.api<JobAd>("GET", `/v1/jobs/by-path?path=${job.path}`);
     expect(theirs.body.viewer).toMatchObject({ canApply: false, blocker: "mobile" });
   });

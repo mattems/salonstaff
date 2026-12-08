@@ -137,6 +137,9 @@ export function ProfileView({
             ))}
           </View>
         ) : null}
+        <Text variant="small" color="textSecondary">
+          Verification score <Text variant="smallStrong">{v.score}/100</Text>
+        </Text>
 
         <Divider />
         <View style={styles.facts}>

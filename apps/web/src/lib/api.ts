@@ -86,10 +86,14 @@ export function errorMessage(error: unknown): string {
 }
 
 /** Better Auth's endpoints (/v1/auth/*) aren't in the OpenAPI description: plain JSON calls. */
-export async function authCall<T = unknown>(path: string, body?: unknown): Promise<T> {
+export async function authCall<T = unknown>(
+  path: string,
+  body?: unknown,
+  headers: Record<string, string> = {},
+): Promise<T> {
   const response = await fetch(`/api/v1/auth/${path}`, {
     method: body === undefined ? "GET" : "POST",
-    headers: body === undefined ? {} : { "Content-Type": "application/json" },
+    headers: body === undefined ? headers : { "Content-Type": "application/json", ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
     credentials: "same-origin",
   });

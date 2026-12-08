@@ -16,7 +16,7 @@ import { useSetup } from '@/lib/setup';
 type Place = { suburb: string; state: AuState };
 
 /**
- * Step 3: their postcode, and nothing else to type. Its suburb (and state) come from it; a postcode
+ * Step 4: their postcode, and nothing else to type. Its suburb (and state) come from it; a postcode
  * covering several suburbs asks which. Then how far they'd travel.
  */
 export default function SetupWhereScreen() {

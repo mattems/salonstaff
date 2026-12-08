@@ -9,6 +9,7 @@
  */
 import {
   ApiError,
+  isStandInEmail,
   nameMatches,
   RIGHT_TO_WORK_BASIS_VALUES,
   type RightToWorkBasis,
@@ -16,6 +17,7 @@ import {
   type VerificationStatus,
   verificationLevel,
   verificationReference,
+  verificationScore,
 } from "@salonstaff/shared";
 import { and, asc, count, desc, eq, gt, inArray, isNotNull, lt, sql } from "drizzle-orm";
 import { type Actor, type Executor, recordAudit } from "./audit";
@@ -46,6 +48,45 @@ export interface CheckSummary {
   /** For a passed right-to-work check: the basis staff checked, and how (`VEVO`, `ID document`). */
   rightToWorkBasis: RightToWorkBasis | null;
   rightToWorkCheckedVia: string | null;
+  /** A verified mobile and a verified (real) email on the account. */
+  mobile: boolean;
+  email: boolean;
+  /** `verificationScore`, out of 100 (D-41). */
+  score: number;
+}
+
+/** What the account itself has verified, besides the checks: its mobile and its email. */
+export interface VerifiedContact {
+  mobile: boolean;
+  email: boolean;
+}
+
+const NOTHING_VERIFIED: VerifiedContact = { mobile: false, email: false };
+
+/** From a `users` row: a stand-in email from a mobile sign-up isn't a verified email. */
+export function verifiedContactOf(user: {
+  phoneNumber: string | null;
+  phoneNumberVerified: boolean;
+  email: string;
+  emailVerified: boolean;
+}): VerifiedContact {
+  return {
+    mobile: Boolean(user.phoneNumber && user.phoneNumberVerified),
+    email: user.emailVerified && !isStandInEmail(user.email),
+  };
+}
+
+const contactColumns = {
+  phoneNumber: users.phoneNumber,
+  phoneNumberVerified: users.phoneNumberVerified,
+  email: users.email,
+  emailVerified: users.emailVerified,
+};
+
+/** One account's verified mobile and email. */
+export async function verifiedContactFor(db: Db, userId: string): Promise<VerifiedContact> {
+  const [row] = await db.select(contactColumns).from(users).where(eq(users.id, userId));
+  return row ? verifiedContactOf(row) : NOTHING_VERIFIED;
 }
 
 const basisOf = (value: unknown): RightToWorkBasis | null =>
@@ -70,7 +111,10 @@ function latestByKind(rows: Check[]): Partial<Record<CheckKind, Check>> {
   return latest;
 }
 
-export function summarise(rows: Check[]): CheckSummary {
+export function summarise(
+  rows: Check[],
+  contact: VerifiedContact = NOTHING_VERIFIED,
+): CheckSummary {
   const latest = latestByKind(rows);
   const status = (kind: CheckKind): VerificationStatus => latest[kind]?.status ?? "not_started";
   const passed = (kind: CheckKind) =>
@@ -84,10 +128,11 @@ export function summarise(rows: Check[]): CheckSummary {
   if (qual?.reference) references.qualification = qual.reference;
   const identity = status("identity");
   const rightToWork = status("right_to_work");
+  const qualification = status("qualification");
   return {
     identity,
     rightToWork,
-    qualification: status("qualification"),
+    qualification,
     level: verificationLevel(identity, rightToWork),
     references,
     nameMatched: typeof id?.result.nameMatched === "boolean" ? id.result.nameMatched : null,
@@ -96,6 +141,9 @@ export function summarise(rows: Check[]): CheckSummary {
     rightToWorkBasis: basisOf(rtw?.result.basis),
     rightToWorkCheckedVia:
       typeof rtw?.result.checkedVia === "string" ? rtw.result.checkedVia : null,
+    mobile: contact.mobile,
+    email: contact.email,
+    score: verificationScore({ ...contact, identity, rightToWork, qualification }),
   };
 }
 
@@ -126,10 +174,24 @@ export function educationChecks(rows: Check[]): Map<string, EducationCheck> {
 
 /** Summaries for several people at once (applicant lists). */
 export async function summariesFor(db: Db, userIds: string[]): Promise<Map<string, CheckSummary>> {
-  const rows = userIds.length
-    ? await db.select().from(seekerChecks).where(inArray(seekerChecks.userId, userIds))
-    : [];
-  return new Map(userIds.map((id) => [id, summarise(rows.filter((r) => r.userId === id))]));
+  if (userIds.length === 0) return new Map();
+  const [rows, people] = await Promise.all([
+    db.select().from(seekerChecks).where(inArray(seekerChecks.userId, userIds)),
+    db
+      .select({ id: users.id, ...contactColumns })
+      .from(users)
+      .where(inArray(users.id, userIds)),
+  ]);
+  const contactOf = new Map(people.map((p) => [p.id, verifiedContactOf(p)]));
+  return new Map(
+    userIds.map((id) => [
+      id,
+      summarise(
+        rows.filter((r) => r.userId === id),
+        contactOf.get(id),
+      ),
+    ]),
+  );
 }
 
 /** What stays of a decided check: never a document number or a file (D-03). */
@@ -255,7 +317,11 @@ export function checks(db: Db) {
     },
 
     async summaryFor(userId: string): Promise<CheckSummary> {
-      return summarise(await this.listFor(userId));
+      const [rows, contact] = await Promise.all([
+        this.listFor(userId),
+        verifiedContactFor(db, userId),
+      ]);
+      return summarise(rows, contact);
     },
 
     async find(checkId: string): Promise<Check | null> {

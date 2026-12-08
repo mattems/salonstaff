@@ -31,6 +31,9 @@ One flow for sign-in and sign-up — an account is made the first time:
 - a 6-digit code by email (Better Auth `emailOTP`)
 - a 6-digit code by SMS (`phoneNumber`; a mobile-only account has a stand-in `…@phone.salonstaff.invalid` email)
 
+Job seekers use the SMS code only (D-41); `POST /v1/auth/recover` ("Lost your number?") signs one in
+by an email code and takes the lost mobile off the account.
+
 The website uses a session cookie; the mobile app sends the session token as `Authorization: Bearer`.
 Banned (suspended) people can't start a session and their existing ones stop working.
 

@@ -164,7 +164,7 @@ export function ApplicantRow({
         <Text variant="caption" color="textMuted" numberOfLines={1}>
           {person?.headline ? `${person.headline} · ` : ''}
           {person ? `${person.yearsExperience ?? 0} yrs · ` : ''}
-          Applied {timeAgo(applicant.createdAt)}
+          Score {v.score}/100 · Applied {timeAgo(applicant.createdAt)}
           {applicant.unreadMessages > 0
             ? ` · ${applicant.unreadMessages} unread ${applicant.unreadMessages === 1 ? 'reply' : 'replies'}`
             : ''}

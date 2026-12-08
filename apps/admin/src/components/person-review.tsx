@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { DetailList, FormError } from "@/components/page";
 import { errorMessage } from "@/lib/api";
-import { CHECK_KINDS, formatDate, humanize } from "@/lib/format";
+import { CHECK_KINDS, formatDate, humanize, sidesLabel } from "@/lib/format";
 import { userQuery } from "@/lib/queries";
 
 export function StatusBadge({ status }: { status: string }) {
@@ -68,7 +68,7 @@ export function PersonReview(props: {
           ],
           ["Email", person.email],
           ["Mobile", person.phone],
-          ["Account", d ? (d.user.role === "employer" ? "Employer" : "Job seeker") : null],
+          ["Account", d ? sidesLabel(d.user.sides) : null],
           ["Lives in", profile ? `${profile.suburb} ${profile.state} ${profile.postcode}` : null],
           ["Says they can work", profile ? labelFor(RIGHT_TO_WORK, profile.right_to_work) : null],
           [

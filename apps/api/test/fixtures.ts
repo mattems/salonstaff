@@ -1,7 +1,8 @@
 /** Ready-made people, salons and jobs for the API tests. Every name, email and ABN is unique. */
 import { isValidAbn } from "@salonstaff/shared";
+import { sql } from "drizzle-orm";
 import { expect } from "vitest";
-import { APP_ORIGIN, codeFor, type createTestApp } from "./helpers";
+import { APP_ORIGIN, codeFor, type createTestApp, query } from "./helpers";
 
 type App = ReturnType<typeof createTestApp>;
 export type Person = Awaited<ReturnType<App["person"]>>;
@@ -79,6 +80,18 @@ export async function seekerWithProfile(app: App, name = "Seeker") {
   const person = await app.person(name);
   const saved = await person.api("PUT", "/v1/me/profile", profileInput());
   expect(saved.status).toBe(200);
+  return person;
+}
+
+/**
+ * A job seeker from before mobiles were required (D-41): a profile and no mobile. New job seekers
+ * always have one, so this takes it away after the profile is made.
+ */
+export async function legacySeeker(app: App, name = "Legacy") {
+  const person = await seekerWithProfile(app, name);
+  await query(
+    sql`update users set phone_number = null, phone_number_verified = false where email = ${person.email.toLowerCase()}`,
+  );
   return person;
 }
 

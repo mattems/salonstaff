@@ -29,8 +29,8 @@ function nextStep(blocker: string, jobPath: string): { label: string; href: stri
   switch (blocker) {
     case "login":
       return { label: "Sign in to apply", href: signInPath(jobPath) };
-    case "employer":
-      return { label: "Sign in as a job seeker", href: signInPath(jobPath) };
+    case "own_salon":
+      return null;
     case "profile":
       return { label: "Make your profile", href: `/account?next=${encodeURIComponent(jobPath)}` };
     case "mobile":

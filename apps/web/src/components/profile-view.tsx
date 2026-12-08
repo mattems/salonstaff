@@ -7,6 +7,7 @@ import {
   formatPay,
   labelFor,
   RIGHT_TO_WORK_BASES,
+  VERIFICATION_SCORE_PARTS,
   WEEKDAYS,
 } from "@salonstaff/shared";
 import { Avatar, AvatarFallback, AvatarImage } from "@salonstaff/ui/components/avatar";
@@ -79,6 +80,10 @@ export interface ViewableProfile {
     rightToWorkCheckedVia: Schemas["Verification"]["rightToWorkCheckedVia"];
     /** Verification IDs: for salons and the person themselves, never on the share page. */
     references?: Schemas["Verification"]["references"];
+    /** The verification score and what's in it (D-41): for salons and the person, not the share page. */
+    score?: number;
+    mobile?: boolean;
+    email?: boolean;
   };
 }
 
@@ -132,9 +137,21 @@ function VerificationPanel({
       </span>
     </li>
   );
+  const done = (passed: boolean | undefined): Status => (passed ? "verified" : "not_started");
   return (
     <div className="space-y-4 text-sm">
+      {v.score !== undefined && (
+        <p className="flex items-baseline justify-between gap-3">
+          <span className="font-medium">Verification score</span>
+          <span title={VERIFICATION_SCORE_PARTS}>
+            <span className="font-semibold text-base">{v.score}</span>
+            <span className="text-muted-foreground">/100</span>
+          </span>
+        </p>
+      )}
       <ul className="space-y-3">
+        {v.mobile !== undefined && row("Mobile", done(v.mobile))}
+        {v.email !== undefined && row("Email", done(v.email))}
         {showsIdCheck(features, v.identity) &&
           row("Identity", v.identity, null, v.references?.identity)}
         {row(

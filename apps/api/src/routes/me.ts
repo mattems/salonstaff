@@ -5,6 +5,7 @@ import {
   type Db,
   profileValues,
   type SeekerProfile,
+  salonsFor,
   seeker,
   summarise,
 } from "@salonstaff/db";
@@ -16,10 +17,12 @@ import {
   profileDetailsSchema,
   salonPath,
   seekerProfileSchema,
+  sidesOf,
 } from "@salonstaff/shared";
 import type { Context } from "hono";
 import type { AppEnv } from "../env";
 import { userActor } from "../lib/actor";
+import { isReviewAccount } from "../lib/auth-config";
 import { problemResponse } from "../lib/openapi";
 import { createRouter } from "../lib/router";
 import {
@@ -63,12 +66,20 @@ const TAGS = ["Me"];
 /** The `Me` answer for an account. */
 export function meJson(c: Context<AppEnv>, account: Account) {
   const { user, profile, checks, salons, unreadMessages, features } = account;
+  const sides = sidesOf({
+    hasMobile:
+      Boolean(user.phoneNumber && user.phoneNumberVerified) ||
+      isReviewAccount(c.env, realEmail(user.email)),
+    salons: salons.length,
+  });
   return {
     id: encodeId("user", user.id),
     name: user.name,
     email: realEmail(user.email),
-    phoneNumber: user.phoneNumber,
-    role: user.role,
+    phoneNumber: user.phoneNumberVerified ? user.phoneNumber : null,
+    sides,
+    // For apps from before D-41, which started someone on a salon's team on the salon side.
+    role: sides.salon ? ("employer" as const) : ("seeker" as const),
     photoUrl: mediaUrl(c.env, profile ? profile.photoKey : user.photoKey),
     createdAt: user.createdAt.toISOString(),
     profile: profile ? profileJson(c.env, profile) : null,
@@ -97,6 +108,8 @@ async function fullProfile(c: Context<AppEnv>, db: Db, userId: string) {
 }
 
 const emptyChecks = () => summarise([]);
+
+const onATeam = async (db: Db, userId: string) => (await salonsFor(db).ofUser(userId)).length > 0;
 
 const notYours = (what: string) =>
   new ApiError("not_found", {
@@ -321,8 +334,10 @@ meRoutes.openapi(
   async (c) => {
     const session = await requireUser(c);
     const { file } = c.req.valid("form");
-    const scope = seeker(await c.get("db")(), session.user.id);
-    if (session.user.role === "seeker") await scope.requireProfile();
+    const db = await c.get("db")();
+    const scope = seeker(db, session.user.id);
+    // Without a profile it's the account's picture, for someone on a salon's team (D-31).
+    if (!(await onATeam(db, session.user.id))) await scope.requireProfile();
     // Before the dry run too: it reads the whole file like the real thing.
     await requireUploadAllowance(c.env, session.user.id);
     if (c.get("dryRun")) {
@@ -395,9 +410,10 @@ meRoutes.openapi(
   }),
   async (c) => {
     const session = await requireUser(c);
-    const scope = seeker(await c.get("db")(), session.user.id);
+    const db = await c.get("db")();
+    const scope = seeker(db, session.user.id);
     if (c.get("dryRun")) {
-      if (session.user.role === "seeker") await scope.requireProfile();
+      if (!(await onATeam(db, session.user.id))) await scope.requireProfile();
       return c.json({ photoUrl: null }, 200);
     }
     const { previousKey } = await scope.setPhoto(null, userActor(c, session.user.id));

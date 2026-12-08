@@ -188,7 +188,10 @@ const Overview = z
   .object({
     seekers: z.number().int(),
     id_verified_seekers: z.number().int(),
-    employers: z.number().int(),
+    employers: z
+      .number()
+      .int()
+      .openapi({ description: "People on at least one salon's team (D-41)." }),
     salons: z.object({
       total: z.number().int(),
       claimed: z.number().int(),
@@ -208,7 +211,7 @@ const Overview = z
         id: z.string(),
         name: z.string(),
         email: z.string().nullable(),
-        role: z.enum(["seeker", "employer"]),
+        sides: z.object({ seeker: z.boolean(), salon: z.boolean() }),
         created_at: z.string(),
       }),
     ),
@@ -258,7 +261,7 @@ admin.openapi(
           id: encodeId("user", u.id),
           name: u.name,
           email: realEmail(u.email),
-          role: u.role,
+          sides: u.sides,
           created_at: u.createdAt.toISOString(),
         })),
       },

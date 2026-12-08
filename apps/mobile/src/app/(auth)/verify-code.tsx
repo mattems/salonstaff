@@ -24,8 +24,14 @@ const RESEND_SECONDS = 30;
 export default function VerifyCodeScreen() {
   const theme = useTheme();
   const router = useRouter();
-  const { email, phone } = useLocalSearchParams<{ email?: string; phone?: string }>();
-  const target: CodeTarget = phone ? { phone } : { email: email ?? '' };
+  const { email, phone, recover } = useLocalSearchParams<{
+    email?: string;
+    phone?: string;
+    recover?: '1';
+  }>();
+  const target: CodeTarget = phone
+    ? { phone }
+    : { email: email ?? '', recover: recover === '1' };
   const destination = phone ? formatAuMobile(phone) : (email ?? '');
   const { verifyCode, sendCode } = useAuth();
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);

@@ -151,7 +151,7 @@ describe("claiming a directory listing", () => {
     const salonId = encodeId("salon", salon.id);
 
     // No name or phone on the account: they're needed in the claim.
-    const nameless = await app.person("Nameless");
+    const nameless = await app.person("Nameless", { role: "employer" });
     const missing = await nameless.api<{ errors: { path: string }[] }>(
       "POST",
       `/v1/salons/${salonId}/claims`,
@@ -267,7 +267,7 @@ describe("claiming a directory listing", () => {
     const app = createTestApp();
     const salon = await listing({ abn: null });
     const salonId = encodeId("salon", salon.id);
-    const original = await app.person("Original");
+    const original = await app.person("Original", { role: "employer" });
     const first = await original.api<Claim>(
       "POST",
       `/v1/salons/${salonId}/claims`,

@@ -108,8 +108,6 @@ export const requestCodeSchema = z
   .object({
     email: emailField.optional(),
     phone: phoneField.optional(),
-    /** Which side of the market is signing up. Ignored for existing accounts. */
-    role: z.enum(["seeker", "employer"]).default("seeker"),
   })
   .refine((v) => Boolean(v.email) !== Boolean(v.phone), {
     message: "Enter an email or a mobile number",
@@ -158,7 +156,6 @@ export const oauthTokenSchema = z.object({
   idToken: z.string().min(10).max(8000),
   /** Apple only returns the name on the very first sign-in, so the app passes it along. */
   name: z.string().trim().max(120).optional(),
-  role: z.enum(["seeker", "employer"]).default("seeker"),
 });
 export type OAuthTokenInput = z.infer<typeof oauthTokenSchema>;
 

@@ -35,11 +35,11 @@ export function ProfilePhoto({
     );
   }
   return (
-    <View style={[shape, styles.fallback, { backgroundColor: theme.brand }]}>
+    <View style={[shape, styles.fallback, { backgroundColor: theme.brandFill }]}>
       {/* Its own line height: the body text's fixed one clips large initials. */}
       <Text
         style={{
-          color: theme.onBrand,
+          color: theme.onBrandFill,
           fontSize: size * 0.36,
           lineHeight: size * 0.44,
           fontWeight: '700',

@@ -10,7 +10,7 @@ import { useFreshInbox } from '@/hooks/use-fresh-inbox';
 import { useHomeShortcuts } from '@/hooks/use-home-shortcuts';
 import { useStatusBarStyle, useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/lib/auth';
-import { useMode } from '@/lib/mode';
+import { sidesOf, useMode } from '@/lib/mode';
 import {
   type Destination,
   destinationOf,
@@ -31,7 +31,8 @@ export default function AppLayout() {
   const settingUp = (segments as string[]).includes('setup');
   const nudged = useRef(false);
   const salonSide = mode === 'salon';
-  const needsProfile = !!user && !user.profile && !salonSide;
+  // Only with the job seeker side (D-41): without a verified mobile, Profile asks for one first.
+  const needsProfile = !!user && !user.profile && !salonSide && sidesOf(user).seeker;
 
   // A long press on the app's icon offers their profile and sharing it, once they have one.
   useHomeShortcuts(!!user?.profile);

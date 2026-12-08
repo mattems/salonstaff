@@ -2,8 +2,9 @@ import type { CurrentSession } from "@salonstaff/auth";
 import { type Salon, salonScope, salonsFor, salonTeam } from "@salonstaff/db";
 import { ApiError, decodeId, type IdKind } from "@salonstaff/shared";
 import type { Context } from "hono";
-import type { AppEnv } from "../env";
+import type { AppEnv, Env } from "../env";
 import { userActor } from "./actor";
+import { isReviewAccount } from "./auth-config";
 
 /** The signed-in person, or a 401. */
 export async function requireUser(c: Context<AppEnv>): Promise<CurrentSession> {
@@ -16,16 +17,26 @@ export async function requireUser(c: Context<AppEnv>): Promise<CurrentSession> {
   return session;
 }
 
-/** A signed-in job seeker. Employer accounts manage a salon instead. */
+/**
+ * Whether the account has a verified Australian or NZ mobile. Only a code-verified flow sets one
+ * (sign-in by SMS, POST /v1/me/mobile). App Review's account counts as having one: the reviewer
+ * can't receive an SMS (D-28).
+ */
+export function hasVerifiedMobile(env: Env, user: CurrentSession["user"]): boolean {
+  return Boolean(user.phoneNumber) || isReviewAccount(env, user.email);
+}
+
+/**
+ * Someone with the job seeker side (D-41, `sidesOf`): a verified mobile. Being on a salon's team
+ * doesn't take it away; losing their number (`POST /v1/auth/recover`) does, until they add one.
+ */
 export async function requireSeeker(c: Context<AppEnv>): Promise<CurrentSession> {
   const session = await requireUser(c);
-  if (session.user.role !== "seeker") {
-    throw new ApiError("forbidden", {
-      detail: "This is for job seeker accounts",
-      hint: "Employer accounts manage their salons under /v1/employer/salons. Sign in with a job seeker account to do this.",
-    });
-  }
-  return session;
+  if (hasVerifiedMobile(c.env, session.user)) return session;
+  throw new ApiError("forbidden", {
+    detail: "Add your mobile to look for work",
+    hint: "Job seekers need a verified Australian or NZ mobile. Add one with POST /v1/me/mobile and confirm its code with POST /v1/me/mobile/confirm.",
+  });
 }
 
 /**

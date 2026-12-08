@@ -16,6 +16,7 @@ import {
   formatDistance,
   hourIn,
   isValidAbn,
+  lineTypeAllowed,
   maskEmail,
   maskPhone,
   messageBlockerOf,
@@ -36,8 +37,12 @@ import {
   sameEmail,
   samePhone,
   shareLinkWorks,
+  sidesOf,
+  signInAllowed,
   spokenCode,
+  VERIFICATION_SCORE_WEIGHTS,
   verificationLevel,
+  verificationScore,
   withinCallingHours,
 } from "./rules";
 import { webAddress } from "./schemas";
@@ -81,10 +86,53 @@ describe("entitlementOf", () => {
   );
 });
 
+describe("sidesOf", () => {
+  it.each([
+    // A mobile sign-up, before setting up.
+    [
+      { hasMobile: true, salons: 0 },
+      { seeker: true, salon: false },
+    ],
+    // Signed up by Google, Apple or email to set up a salon; or a job seeker from before mobiles
+    // were required, or one who lost their number (D-41: they add a mobile first).
+    [
+      { hasMobile: false, salons: 0 },
+      { seeker: false, salon: false },
+    ],
+    [
+      { hasMobile: false, salons: 2 },
+      { seeker: false, salon: true },
+    ],
+    // A manager who's also looking for work.
+    [
+      { hasMobile: true, salons: 1 },
+      { seeker: true, salon: true },
+    ],
+  ])("%o", (input, sides) => expect(sidesOf(input)).toEqual(sides));
+});
+
+describe("signInAllowed", () => {
+  const seeker = { hasMobile: true, salons: 0 };
+  it.each([
+    // A job seeker: their mobile only.
+    [{ ...seeker, method: "mobile" as const }, true],
+    [{ ...seeker, method: "email" as const }, false],
+    [{ ...seeker, method: "google" as const }, false],
+    [{ ...seeker, method: "apple" as const }, false],
+    // On a salon's team: any way, mobile or not.
+    [{ ...seeker, salons: 1, method: "google" as const }, true],
+    [{ hasMobile: false, salons: 2, method: "email" as const }, true],
+    // No mobile yet: setting up a salon, or a job seeker from before mobiles were required.
+    [{ hasMobile: false, salons: 0, method: "apple" as const }, true],
+    // App Review's account signs in by email with a fixed code (D-28).
+    [{ ...seeker, review: true, method: "email" as const }, true],
+  ])("%o → %s", (input, allowed) => expect(signInAllowed(input)).toBe(allowed));
+});
+
 describe("eligibilityOf", () => {
   const ready = {
     signedIn: true,
-    role: "seeker" as const,
+    ownSalon: false,
     hasProfile: true,
     hasMobile: true,
     qualification: "not_started" as const,
@@ -93,7 +141,7 @@ describe("eligibilityOf", () => {
   };
   it.each([
     [{ ...ready, signedIn: false }, "login"],
-    [{ ...ready, role: "employer" as const }, "employer"],
+    [{ ...ready, ownSalon: true }, "own_salon"],
     [{ ...ready, alreadyApplied: true }, "applied"],
     [{ ...ready, hasProfile: false }, "profile"],
     [{ ...ready, hasMobile: false }, "mobile"],
@@ -110,11 +158,61 @@ describe("eligibilityOf", () => {
   });
 });
 
+describe("lineTypeAllowed", () => {
+  it.each([
+    ["mobile", true],
+    ["personal", true],
+    [null, true],
+    [undefined, true],
+    ["unknown", true],
+    ["landline", false],
+    ["nonFixedVoip", false],
+    ["fixedVoip", false],
+    ["tollFree", false],
+    ["premium", false],
+  ])("%s → %s", (type, allowed) => expect(lineTypeAllowed(type)).toBe(allowed));
+});
+
 describe("verification", () => {
   it("levels", () => {
     expect(verificationLevel("pending", "verified")).toBe(0);
     expect(verificationLevel("verified", "pending")).toBe(1);
     expect(verificationLevel("verified", "verified")).toBe(2);
+  });
+
+  const none = {
+    mobile: false,
+    email: false,
+    identity: "not_started",
+    rightToWork: "not_started",
+    qualification: "not_started",
+  } as const;
+  it.each([
+    [none, 0],
+    [{ ...none, mobile: true }, 20],
+    [{ ...none, mobile: true, email: true }, 35],
+    [{ ...none, mobile: true, email: true, identity: "verified" }, 65],
+    [{ ...none, mobile: true, identity: "verified", rightToWork: "verified" }, 75],
+    [
+      {
+        mobile: true,
+        email: true,
+        identity: "verified",
+        rightToWork: "verified",
+        qualification: "verified",
+      },
+      100,
+    ],
+    // Only passed checks count.
+    [{ ...none, mobile: true, identity: "pending", rightToWork: "failed" }, 20],
+    [{ ...none, qualification: "verified" }, 10],
+  ] as const)("verificationScore %j is %d", (input, score) =>
+    expect(verificationScore(input)).toBe(score),
+  );
+
+  it("weights add up to 100", () => {
+    const total = Object.values(VERIFICATION_SCORE_WEIGHTS).reduce((a, b) => a + b, 0);
+    expect(total).toBe(100);
   });
 
   it.each([

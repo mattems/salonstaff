@@ -5,6 +5,8 @@ import type { SQL } from "drizzle-orm";
 import type { JWTVerifyGetKey } from "jose";
 import { createApp } from "../src/app";
 import type { Env } from "../src/env";
+import type { LineTypeLookup } from "../src/lib/line-type";
+import type { HumanCheck } from "../src/lib/turnstile";
 import type { PhoneVerify } from "../src/lib/verify";
 
 export const APP_ORIGIN = "http://localhost:5300";
@@ -22,6 +24,7 @@ export const NO_BILLING = {
  */
 export const NO_OUTSIDE_SERVICES = {
   ABR_GUID: undefined,
+  TURNSTILE_SECRET_KEY: undefined,
   TWILIO_ACCOUNT_SID: undefined,
   TWILIO_AUTH_TOKEN: undefined,
   TWILIO_FROM: undefined,
@@ -55,6 +58,10 @@ export function createTestApp(
     env?: Partial<Env>;
     /** Stands in for Twilio Verify. */
     phoneVerify?: PhoneVerify;
+    /** Stands in for Twilio Lookup's line type. */
+    lineType?: LineTypeLookup;
+    /** Stands in for Cloudflare Turnstile. */
+    humanCheck?: HumanCheck;
     /** Answers the Vericheck SDK's calls instead of the network (`fakeVericheck`). */
     vericheckFetch?: typeof fetch;
     /** Answers the Anthropic SDK's calls instead of the network. */
@@ -65,6 +72,8 @@ export function createTestApp(
   const app = createApp({
     ...(options.accessKeys ? { accessKeys: options.accessKeys } : {}),
     ...(options.phoneVerify ? { phoneVerify: options.phoneVerify } : {}),
+    ...(options.lineType ? { lineType: options.lineType } : {}),
+    ...(options.humanCheck ? { humanCheck: options.humanCheck } : {}),
     ...(options.vericheckFetch ? { vericheckFetch: options.vericheckFetch } : {}),
     ...(options.anthropicFetch ? { anthropicFetch: options.anthropicFetch } : {}),
     emailSender: {

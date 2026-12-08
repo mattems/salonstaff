@@ -1,6 +1,14 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import type { CurrentSession } from "@salonstaff/auth";
-import { checks, type Db, type JobWithSalon, publicSite, salonScope, seeker } from "@salonstaff/db";
+import {
+  checks,
+  type Db,
+  type JobWithSalon,
+  publicSite,
+  salonScope,
+  salonsFor,
+  seeker,
+} from "@salonstaff/db";
 import {
   ApiError,
   type ApplyBlocker,
@@ -19,7 +27,6 @@ import {
 import type { Context } from "hono";
 import type { AppEnv, Env } from "../env";
 import { userActor } from "../lib/actor";
-import { isReviewAccount } from "../lib/auth-config";
 import { NearQuery, nearFrom, roundedKm } from "../lib/near";
 import { appUrl, notify } from "../lib/notify";
 import { orNull, problemResponse } from "../lib/openapi";
@@ -43,7 +50,7 @@ import {
   RedirectSchema,
   ViewerSchema,
 } from "../lib/schemas";
-import { idFrom, requireUser } from "../lib/session";
+import { hasVerifiedMobile, idFrom, requireUser } from "../lib/session";
 import { jobDetailJson, jobSummaryJson, pageJson } from "../lib/views";
 
 /** The public job feed and job ads, applying and saving. */
@@ -200,9 +207,9 @@ const BLOCKED_BY: Record<
   }
 > = {
   login: { code: "unauthenticated", hint: "Sign in, then apply." },
-  employer: {
+  own_salon: {
     code: "forbidden",
-    hint: "Employer accounts can't apply. Sign in with a job seeker account.",
+    hint: "You can't apply to a salon whose team you're on. Leave its team first if you're moving on.",
   },
   applied: { code: "conflict", hint: "See where it's up to with GET /v1/me/applications." },
   profile: { code: "cannot_apply", hint: "Save your profile with PUT /v1/me/profile, then apply." },
@@ -219,18 +226,17 @@ const BLOCKED_BY: Record<
 /** Whether the signed-in person could apply for this job, and if not, why. */
 async function eligibility(env: Env, db: Db, session: CurrentSession, row: JobWithSalon) {
   const me = seeker(db, session.user.id);
-  const [state, profile, summary] = await Promise.all([
+  const [state, profile, summary, team] = await Promise.all([
     me.viewerState(row.job.id),
     me.profile(),
     checks(db).summaryFor(session.user.id),
+    salonsFor(db).membership(session.user.id, row.job.salonId),
   ]);
   const result = eligibilityOf({
     signedIn: true,
-    role: session.user.role,
+    ownSalon: team !== null,
     hasProfile: profile !== null,
-    // Only a code-verified flow sets an account's mobile (sign-in by SMS, POST /v1/me/mobile).
-    // App Review's account counts as having one: the reviewer can't receive an SMS (D-28).
-    hasMobile: Boolean(session.user.phoneNumber) || isReviewAccount(env, session.user.email),
+    hasMobile: hasVerifiedMobile(env, session.user),
     qualification: summary.qualification,
     alreadyApplied: state.applied,
     requireQualification: row.job.requireQualification,

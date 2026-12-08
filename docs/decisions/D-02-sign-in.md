@@ -1,6 +1,7 @@
 # D-02 Sign-in methods
 
-**Status:** Accepted (2026-11-25)
+**Status:** Accepted (2026-11-25). Job seekers sign in by mobile code only; Google, Apple and email
+are for salon teams (D-41).
 
 **Decision.** No passwords. People sign in, or sign up on first use, with Google, Apple, a 6-digit email code
 or a 6-digit SMS code (Twilio). Better Auth plugins: `emailOTP`, `phoneNumber`, social providers, `bearer` for

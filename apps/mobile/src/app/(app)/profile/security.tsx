@@ -45,7 +45,10 @@ export default function SecurityScreen() {
     <Screen refreshing={refreshing} onRefresh={refresh}>
       <CodeChange kind="email" current={data.methods.email} onChanged={changed} />
       <CodeChange kind="mobile" current={data.methods.phoneNumber} onChanged={changed} />
-      <Providers methods={data.methods} onChange={reload} />
+      {/* D-41: job seekers sign in with their mobile only, so Google and Apple are for salon teams. */}
+      {!data.methods.mobileOnly || data.methods.providers.some((p) => p.connected) ? (
+        <Providers methods={data.methods} onChange={reload} />
+      ) : null}
       <Sessions sessions={data.sessions} onChange={reload} />
     </Screen>
   );
@@ -60,7 +63,7 @@ const COPY = {
     none: 'Add one to sign in with a code and get notices by email.',
     current: (value: string) => value,
     caption: null,
-    sent: 'It lasts 10 minutes. Not arriving? That address may be on another account.',
+    sent: 'It lasts 10 minutes. Not arriving? If that address is on another account, we’ve emailed it how to sign in there instead.',
     done: (has: boolean) => (has ? 'Email changed' : 'Email added'),
   },
   mobile: {
@@ -275,13 +278,16 @@ function Providers({ methods, onChange }: { methods: SignInMethods; onChange: ()
     }
   }
 
+  // A job seeker sees only what they connected before D-41, to disconnect it.
+  const shown = methods.mobileOnly ? methods.providers.filter((p) => p.connected) : methods.providers;
+
   return (
     <View style={styles.section}>
       <Text variant="overline" color="textMuted">
         Google and Apple
       </Text>
       <Card style={styles.list}>
-        {methods.providers.map((item, i) => (
+        {shown.map((item, i) => (
           <Fragment key={item.provider}>
             {i > 0 ? <RowDivider /> : null}
             <View style={styles.item}>
@@ -319,6 +325,12 @@ function Providers({ methods, onChange }: { methods: SignInMethods; onChange: ()
           </Fragment>
         ))}
       </Card>
+      {methods.mobileOnly ? (
+        // D-41: job seekers sign in with their mobile only.
+        <Text variant="caption" color="textMuted">
+          Job seekers sign in with a code to their mobile, so you can disconnect this.
+        </Text>
+      ) : null}
     </View>
   );
 }

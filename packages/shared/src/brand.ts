@@ -6,3 +6,8 @@ export const BRAND = {
   domain: "salonstaff.com.au",
   supportEmail: "support@salonstaff.com.au",
 } as const;
+
+/** People who sign up by mobile get an address at this domain until they add a real one. */
+export const PHONE_EMAIL_DOMAIN = `phone.${BRAND.slug}.invalid`;
+/** Whether an account's email is only the stand-in from a mobile sign-up. */
+export const isStandInEmail = (email: string) => email.endsWith(`@${PHONE_EMAIL_DOMAIN}`);

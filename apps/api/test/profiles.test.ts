@@ -5,6 +5,7 @@ import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
   addMobile,
+  legacySeeker,
   type Person,
   randomMobile,
   salonOwner,
@@ -76,16 +77,14 @@ describe("profile visibility and the share link", () => {
     expect((await app.call(`/v1/profiles/${renewed.body.shareCode}`)).status).toBe(200);
   });
 
-  it("only offers contact by a way the account has", async () => {
+  it("asks a job seeker with no mobile for one before anything else (D-41)", async () => {
     const app = createTestApp();
-    const seeker = await seekerWithProfile(app, "NoMobile");
-    const refused = await seeker.api<{ errors: { path: string }[] }>(
-      "PATCH",
-      "/v1/me/profile/settings",
-      { contactBy: "phone" },
-    );
-    expect(refused.status).toBe(400);
-    expect(refused.body.errors[0]?.path).toBe("contactBy");
+    const seeker = await legacySeeker(app, "NoMobile");
+    const refused = await seeker.api<{ hint: string }>("PATCH", "/v1/me/profile/settings", {
+      contactBy: "phone",
+    });
+    expect(refused.status).toBe(403);
+    expect(refused.body.hint).toContain("/v1/me/mobile");
     await addMobile(app, seeker);
     expect(
       (await seeker.api("PATCH", "/v1/me/profile/settings", { contactBy: "phone" })).status,
@@ -326,9 +325,13 @@ describe("salons contacting a job seeker", () => {
 
   it("tells a salon's team on a share page how they can make contact", async () => {
     const app = createTestApp();
+    // Messages only, no calls.
     const seeker = await seekerWithProfile(app, "Posted");
     const { shareCode } = (
-      await seeker.api<Settings>("PATCH", "/v1/me/profile/settings", { visibility: "public" })
+      await seeker.api<Settings>("PATCH", "/v1/me/profile/settings", {
+        visibility: "public",
+        contactBy: "email",
+      })
     ).body;
     const { owner, salon } = await salonOwner(app);
     const seen = await owner.api<{

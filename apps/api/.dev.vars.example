@@ -24,7 +24,12 @@ APPLE_KEY_ID=
 APPLE_PRIVATE_KEY=
 APPLE_BUNDLE_ID=au.com.salonstaff.app
 
-# Twilio (docs/runbooks/twilio.md): without it, SMS codes and calls go to Mailpit.
+# Cloudflare Turnstile (D-41, docs/runbooks/turnstile.md): the website's code requests need a
+# person's token. This is Cloudflare's test secret, which always passes (empty: no check).
+TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
+
+# Twilio (docs/runbooks/twilio.md): without it, SMS codes and calls go to Mailpit. With it, new
+# mobiles are also looked up (line type, D-41): locally only yours, in TWILIO_LOCAL_ALLOW.
 TWILIO_ACCOUNT_SID=
 TWILIO_AUTH_TOKEN=
 # Twilio Verify (VA…): sends and checks sign-in codes and claim codes by SMS or call.

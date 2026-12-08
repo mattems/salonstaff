@@ -16,7 +16,7 @@ type ChipProps = {
 
 export function Chip({ label, selected, onPress, icon, trailingIcon, disabled }: ChipProps) {
   const theme = useTheme();
-  const fg = selected ? theme.onBrand : theme.text;
+  const fg = selected ? theme.onBrandFill : theme.text;
   return (
     <Pressable
       onPress={onPress}
@@ -26,8 +26,8 @@ export function Chip({ label, selected, onPress, icon, trailingIcon, disabled }:
       style={({ pressed }) => [
         styles.chip,
         {
-          backgroundColor: selected ? theme.brand : theme.surface,
-          borderColor: selected ? theme.brand : theme.border,
+          backgroundColor: selected ? theme.brandFill : theme.surface,
+          borderColor: selected ? theme.brandFill : theme.border,
           opacity: disabled ? 0.4 : pressed ? 0.75 : 1,
         },
       ]}>
