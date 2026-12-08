@@ -2810,12 +2810,16 @@
             "type": "integer",
             "description": "How many match, whatever their status."
           },
+          "needsAction": {
+            "type": "integer",
+            "description": "How many of them are waiting on you (new or viewed, or with unread replies), whatever their status."
+          },
           "truncated": {
             "type": "boolean",
             "description": "More match than were returned: narrow the filters."
           }
         },
-        "required": ["items", "counts", "total", "truncated"]
+        "required": ["items", "counts", "total", "needsAction", "truncated"]
       },
       "SalonApplicant": {
         "allOf": [
@@ -9457,10 +9461,11 @@
           {
             "schema": {
               "type": "string",
-              "description": "Only this job's applicants."
+              "description": "Only these jobs' applicants: one job ID, or several comma-separated.",
+              "example": "job_01k6q2x8h4f7tbn3m9vz5cdr0e"
             },
             "required": false,
-            "description": "Only this job's applicants.",
+            "description": "Only these jobs' applicants: one job ID, or several comma-separated.",
             "name": "jobId",
             "in": "query"
           },
@@ -9471,6 +9476,17 @@
             },
             "required": false,
             "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["true", "false"],
+              "description": "`true`: only those waiting on you: new or viewed (not yet decided), or with replies your team hasn't read. The response's `needsAction` counts them under the other filters."
+            },
+            "required": false,
+            "description": "`true`: only those waiting on you: new or viewed (not yet decided), or with replies your team hasn't read. The response's `needsAction` counts them under the other filters.",
+            "name": "needsAction",
             "in": "query"
           },
           {
@@ -9514,6 +9530,19 @@
             },
             "required": false,
             "name": "minYears",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 365,
+              "description": "Only those who applied in the last this many days.",
+              "example": 7
+            },
+            "required": false,
+            "description": "Only those who applied in the last this many days.",
+            "name": "appliedWithin",
             "in": "query"
           },
           {
@@ -10630,11 +10659,11 @@
           {
             "schema": {
               "type": "string",
-              "description": "Only this salon's, of yours.",
+              "description": "Only these salons', of yours: one salon ID, or several comma-separated.",
               "example": "sln_01k6q2x8h4f7tbn3m9vz5cdr0e"
             },
             "required": false,
-            "description": "Only this salon's, of yours.",
+            "description": "Only these salons', of yours: one salon ID, or several comma-separated.",
             "name": "salonId",
             "in": "query"
           }
@@ -10676,16 +10705,17 @@
     "/v1/employer/applicants": {
       "get": {
         "summary": "Everyone who applied, at all your salons",
-        "description": "As GET /v1/employer/salons/{salonId}/applicants, across every salon you're on the team of (or one, with `salonId`). Each applicant's `salon` says which. New applications shown become viewed.",
+        "description": "As GET /v1/employer/salons/{salonId}/applicants, across every salon you're on the team of (or some, with `salonId`). Each applicant's `salon` says which. New applications shown become viewed.",
         "tags": ["Applicants"],
         "parameters": [
           {
             "schema": {
               "type": "string",
-              "description": "Only this job's applicants."
+              "description": "Only these jobs' applicants: one job ID, or several comma-separated.",
+              "example": "job_01k6q2x8h4f7tbn3m9vz5cdr0e"
             },
             "required": false,
-            "description": "Only this job's applicants.",
+            "description": "Only these jobs' applicants: one job ID, or several comma-separated.",
             "name": "jobId",
             "in": "query"
           },
@@ -10696,6 +10726,17 @@
             },
             "required": false,
             "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["true", "false"],
+              "description": "`true`: only those waiting on you: new or viewed (not yet decided), or with replies your team hasn't read. The response's `needsAction` counts them under the other filters."
+            },
+            "required": false,
+            "description": "`true`: only those waiting on you: new or viewed (not yet decided), or with replies your team hasn't read. The response's `needsAction` counts them under the other filters.",
+            "name": "needsAction",
             "in": "query"
           },
           {
@@ -10743,6 +10784,19 @@
           },
           {
             "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 365,
+              "description": "Only those who applied in the last this many days.",
+              "example": 7
+            },
+            "required": false,
+            "description": "Only those who applied in the last this many days.",
+            "name": "appliedWithin",
+            "in": "query"
+          },
+          {
+            "schema": {
               "type": "string",
               "maxLength": 100,
               "description": "Part of their name."
@@ -10765,11 +10819,11 @@
           {
             "schema": {
               "type": "string",
-              "description": "Only this salon's, of yours.",
+              "description": "Only these salons', of yours: one salon ID, or several comma-separated.",
               "example": "sln_01k6q2x8h4f7tbn3m9vz5cdr0e"
             },
             "required": false,
-            "description": "Only this salon's, of yours.",
+            "description": "Only these salons', of yours: one salon ID, or several comma-separated.",
             "name": "salonId",
             "in": "query"
           }
@@ -10827,11 +10881,11 @@
           {
             "schema": {
               "type": "string",
-              "description": "Only this salon's, of yours.",
+              "description": "Only these salons', of yours: one salon ID, or several comma-separated.",
               "example": "sln_01k6q2x8h4f7tbn3m9vz5cdr0e"
             },
             "required": false,
-            "description": "Only this salon's, of yours.",
+            "description": "Only these salons', of yours: one salon ID, or several comma-separated.",
             "name": "salonId",
             "in": "query"
           }

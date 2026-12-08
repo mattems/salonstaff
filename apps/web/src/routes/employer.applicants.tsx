@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
   ApplicantsBrowser,
+  applicantDeps,
   loadApplicants,
   validateApplicantSearch,
 } from "@/components/applicants";
@@ -11,7 +12,7 @@ import { privatePage } from "@/lib/seo";
 /** Everyone who applied for any job at any of your salons, filtered (D-17, D-20). */
 export const Route = createFileRoute("/employer/applicants")({
   validateSearch: validateApplicantSearch,
-  loaderDeps: ({ search }) => search,
+  loaderDeps: ({ search }) => applicantDeps(search),
   loader: async ({ deps }) => {
     const [applicants, jobs] = await Promise.all([
       loadApplicants(deps),
@@ -32,7 +33,7 @@ function Applicants() {
     <div className="space-y-6">
       <PageHeader
         title="Applicants"
-        description="Everyone who applied for your jobs. Move them along, open their profile or message them."
+        description="Everyone who applied for your jobs, and who's waiting on you."
       />
       <ApplicantsBrowser
         data={applicants}

@@ -117,6 +117,12 @@ export const NOTIFIED_APPLICATION_STATUSES: readonly SalonApplicationStatus[] = 
   "declined",
 ];
 
+/** Applications still waiting on the salon's decision: they count towards "Needs action". */
+export const AWAITING_DECISION_STATUSES: readonly SalonApplicationStatus[] = [
+  "submitted",
+  "viewed",
+];
+
 /** Where an applicant can still withdraw from: not once it's decided (D-27). */
 export const WITHDRAWABLE_STATUSES: readonly ApplicationStatus[] = [
   "submitted",

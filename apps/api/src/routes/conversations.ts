@@ -90,8 +90,15 @@ const flag = z
   .transform((v) => (v === undefined ? undefined : v === "true"));
 
 export const ApplicantsQuery = z.object({
-  jobId: z.string().optional().openapi({ description: "Only this job's applicants." }),
+  jobId: z.string().optional().openapi({
+    description: "Only these jobs' applicants: one job ID, or several comma-separated.",
+    example: "job_01k6q2x8h4f7tbn3m9vz5cdr0e",
+  }),
   status: z.enum(SALON_APPLICATION_STATUS_VALUES).optional(),
+  needsAction: flag.openapi({
+    description:
+      "`true`: only those waiting on you: new or viewed (not yet decided), or with replies your team hasn't read. The response's `needsAction` counts them under the other filters.",
+  }),
   unread: flag.openapi({ description: "`true`: only those with replies your team hasn't read." }),
   verified: z.string().optional().openapi({
     description:
@@ -100,6 +107,10 @@ export const ApplicantsQuery = z.object({
   }),
   openToWork: flag.openapi({ description: "`true`: only those open to work." }),
   minYears: z.coerce.number().int().min(0).max(60).optional(),
+  appliedWithin: z.coerce.number().int().min(1).max(365).optional().openapi({
+    description: "Only those who applied in the last this many days.",
+    example: 7,
+  }),
   q: z.string().trim().max(100).optional().openapi({ description: "Part of their name." }),
   sort: z.enum(APPLICANT_SORT_VALUES).default("newest"),
 });
@@ -107,11 +118,15 @@ export const ApplicantsQuery = z.object({
 const CHECKS = ["identity", "right_to_work", "qualification"] as const;
 
 /** The search an applicants query asks for (its `jobId` is the caller's to check). */
-export function applicantFilters(query: z.infer<typeof ApplicantsQuery>) {
-  const verified = (query.verified ?? "")
+/** A comma-separated list in a query: its values, trimmed, without blanks. */
+export const listOf = (value: string | undefined) =>
+  (value ?? "")
     .split(",")
     .map((v) => v.trim())
     .filter(Boolean);
+
+export function applicantFilters(query: z.infer<typeof ApplicantsQuery>) {
+  const verified = listOf(query.verified);
   const unknown = verified.filter((v) => !(CHECKS as readonly string[]).includes(v));
   if (unknown.length) {
     throw new ApiError("validation_failed", {
@@ -120,12 +135,14 @@ export function applicantFilters(query: z.infer<typeof ApplicantsQuery>) {
       errors: [{ path: "verified", message: "Not a check" }],
     });
   }
-  const jobId = query.jobId
-    ? idFrom("job", query.jobId, "job", "List your jobs with GET /v1/employer/jobs.")
-    : undefined;
+  const jobIds = listOf(query.jobId).map((id) =>
+    idFrom("job", id, "job", "List your jobs with GET /v1/employer/jobs."),
+  );
   return {
-    jobId,
+    jobIds,
     status: query.status,
+    needsAction: query.needsAction,
+    appliedWithinDays: query.appliedWithin,
     unread: query.unread,
     verified: verified as (typeof CHECKS)[number][],
     openToWork: query.openToWork,
@@ -144,6 +161,7 @@ export const applicantsJson = (
   items: result.items.slice(0, MAX_APPLICANTS).map((row) => salonApplicantJson(env, row)),
   counts: result.counts,
   total: result.total,
+  needsAction: result.needsAction,
   truncated: result.items.length > MAX_APPLICANTS,
 });
 

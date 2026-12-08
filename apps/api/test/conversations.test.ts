@@ -26,6 +26,7 @@ interface Applicants {
   }[];
   counts: Record<string, number>;
   total: number;
+  needsAction: number;
   truncated: boolean;
 }
 
@@ -76,6 +77,10 @@ describe("a salon's applicants", () => {
 
     const oneJob = await list(owner, `?jobId=${barber.id}`);
     expect(oneJob.body.items.map((i) => i.job.title)).toEqual([barber.title]);
+    expect((await list(owner, `?jobId=${barber.id},${colour.id}`)).body.total).toBe(3);
+    expect((await list(owner, "?appliedWithin=7")).body.total).toBe(3);
+    // Viewed but not decided: all three still wait on the salon.
+    expect(again.body.needsAction).toBe(3);
 
     const benName = all.body.items.find((i) => i.candidate?.yearsExperience === 12)?.candidate
       ?.lastName as string;
@@ -95,6 +100,11 @@ describe("a salon's applicants", () => {
     const shortlisted = await list(owner, "?status=shortlisted");
     expect(shortlisted.body.items.map((i) => i.id)).toEqual([anaApp]);
     expect(shortlisted.body.counts).toMatchObject({ shortlisted: 1, viewed: 2 });
+    // Decided on: no longer waiting on the salon.
+    const waiting = await list(owner, "?needsAction=true");
+    expect(waiting.body.needsAction).toBe(2);
+    expect(waiting.body.items.map((i) => i.id)).not.toContain(anaApp);
+    expect(waiting.body.items).toHaveLength(2);
 
     // Another salon sees none of them.
     const other = await salonOwner(app);

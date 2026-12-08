@@ -5066,9 +5066,11 @@ export interface paths {
     get: {
       parameters: {
         query?: {
-          /** @description Only this job's applicants. */
+          /** @description Only these jobs' applicants: one job ID, or several comma-separated. */
           jobId?: string;
           status?: "submitted" | "viewed" | "shortlisted" | "interview" | "hired" | "declined";
+          /** @description `true`: only those waiting on you: new or viewed (not yet decided), or with replies your team hasn't read. The response's `needsAction` counts them under the other filters. */
+          needsAction?: "true" | "false";
           /** @description `true`: only those with replies your team hasn't read. */
           unread?: "true" | "false";
           /** @description Checks that must have passed, comma-separated: `identity`, `right_to_work`, `qualification`. */
@@ -5076,6 +5078,8 @@ export interface paths {
           /** @description `true`: only those open to work. */
           openToWork?: "true" | "false";
           minYears?: number | null;
+          /** @description Only those who applied in the last this many days. */
+          appliedWithin?: number;
           /** @description Part of their name. */
           q?: string;
           sort?: "newest" | "oldest" | "experience" | "message";
@@ -6190,7 +6194,7 @@ export interface paths {
     get: {
       parameters: {
         query?: {
-          /** @description Only this salon's, of yours. */
+          /** @description Only these salons', of yours: one salon ID, or several comma-separated. */
           salonId?: string;
         };
         header?: never;
@@ -6245,14 +6249,16 @@ export interface paths {
     };
     /**
      * Everyone who applied, at all your salons
-     * @description As GET /v1/employer/salons/{salonId}/applicants, across every salon you're on the team of (or one, with `salonId`). Each applicant's `salon` says which. New applications shown become viewed.
+     * @description As GET /v1/employer/salons/{salonId}/applicants, across every salon you're on the team of (or some, with `salonId`). Each applicant's `salon` says which. New applications shown become viewed.
      */
     get: {
       parameters: {
         query?: {
-          /** @description Only this job's applicants. */
+          /** @description Only these jobs' applicants: one job ID, or several comma-separated. */
           jobId?: string;
           status?: "submitted" | "viewed" | "shortlisted" | "interview" | "hired" | "declined";
+          /** @description `true`: only those waiting on you: new or viewed (not yet decided), or with replies your team hasn't read. The response's `needsAction` counts them under the other filters. */
+          needsAction?: "true" | "false";
           /** @description `true`: only those with replies your team hasn't read. */
           unread?: "true" | "false";
           /** @description Checks that must have passed, comma-separated: `identity`, `right_to_work`, `qualification`. */
@@ -6260,10 +6266,12 @@ export interface paths {
           /** @description `true`: only those open to work. */
           openToWork?: "true" | "false";
           minYears?: number | null;
+          /** @description Only those who applied in the last this many days. */
+          appliedWithin?: number;
           /** @description Part of their name. */
           q?: string;
           sort?: "newest" | "oldest" | "experience" | "message";
-          /** @description Only this salon's, of yours. */
+          /** @description Only these salons', of yours: one salon ID, or several comma-separated. */
           salonId?: string;
         };
         header?: never;
@@ -6332,7 +6340,7 @@ export interface paths {
     get: {
       parameters: {
         query?: {
-          /** @description Only this salon's, of yours. */
+          /** @description Only these salons', of yours: one salon ID, or several comma-separated. */
           salonId?: string;
         };
         header?: never;
@@ -9428,6 +9436,8 @@ export interface components {
       };
       /** @description How many match, whatever their status. */
       total: number;
+      /** @description How many of them are waiting on you (new or viewed, or with unread replies), whatever their status. */
+      needsAction: number;
       /** @description More match than were returned: narrow the filters. */
       truncated: boolean;
     };

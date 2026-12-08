@@ -4511,6 +4511,8 @@ export interface components {
       };
       /** @description How many match, whatever their status. */
       total: number;
+      /** @description How many of them are waiting on you (new or viewed, or with unread replies), whatever their status. */
+      needsAction: number;
       /** @description More match than were returned: narrow the filters. */
       truncated: boolean;
     };

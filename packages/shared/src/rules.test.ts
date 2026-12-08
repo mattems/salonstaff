@@ -23,6 +23,8 @@ import {
   nameChangeExpiresIdentity,
   nameMatches,
   nameMatchScore,
+  needsAction,
+  nextApplicationStatus,
   plainLine,
   profileIsStale,
   profileStrength,
@@ -651,5 +653,31 @@ describe("claimRejectionMessage", () => {
     ["other needs words", "other", " ", null],
   ] as const)("%s", (_, reason, note, expected) => {
     expect(claimRejectionMessage(reason, note)).toBe(expected);
+  });
+});
+
+describe("needsAction", () => {
+  it.each([
+    ["new", "submitted", 0, true],
+    ["viewed but undecided", "viewed", 0, true],
+    ["shortlisted", "shortlisted", 0, false],
+    ["shortlisted with a reply", "shortlisted", 2, true],
+    ["hired", "hired", 0, false],
+    ["not progressing, but wrote", "declined", 1, true],
+  ] as const)("%s", (_, status, unreadMessages, expected) => {
+    expect(needsAction({ status, unreadMessages })).toBe(expected);
+  });
+});
+
+describe("nextApplicationStatus", () => {
+  it.each([
+    ["submitted", "shortlisted"],
+    ["viewed", "shortlisted"],
+    ["shortlisted", "interview"],
+    ["interview", "hired"],
+    ["hired", null],
+    ["declined", null],
+  ] as const)("%s → %s", (status, expected) => {
+    expect(nextApplicationStatus(status)).toBe(expected);
   });
 });

@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-07_
+_Last updated: 2026-12-08_
 
 ## Where things stand
 
@@ -8,6 +8,11 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- Applicants page reworked (D-40, 2026-12-08): opens on Needs action (undecided, or unread replies), full
+  width beside the sidebar (not centred), a stage menu that stays put, kaybee's filter chips, applicants as rows with a next-step button, a side
+  panel to move them along (J/K, S, X), bulk moves, and a Board view to drag them between stages
+  (`?view=board`; the list is the default). API: `needsAction` filter and count, several `jobId`s and
+  desk `salonId`s, `appliedWithin`. Tested in `conversations.test.ts`, `desk.test.ts`, `rules.test.ts`.
 - Android on Google Play (2026-12-07): Studio 372's Play account, Play App Signing, released to
   Internal testing. The upload key's password comes from 1Password at build time (`play.sh`).
   `npm run play -- --upload` uploads and releases on Internal testing through the Play Developer API

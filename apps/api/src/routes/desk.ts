@@ -15,7 +15,7 @@ import {
 } from "../lib/schemas";
 import { idFrom, requireUser } from "../lib/session";
 import { salonConversationSummaryJson, salonJobJson } from "../lib/views";
-import { ApplicantsQuery, applicantFilters, applicantsJson } from "./conversations";
+import { ApplicantsQuery, applicantFilters, applicantsJson, listOf } from "./conversations";
 
 /**
  * Every salon you're on the team of, in one place (D-20): jobs, applicants and conversations across
@@ -28,21 +28,21 @@ const TAGS = ["Salon"];
 
 const SalonFilter = z.object({
   salonId: z.string().optional().openapi({
-    description: "Only this salon's, of yours.",
+    description: "Only these salons', of yours: one salon ID, or several comma-separated.",
     example: "sln_01k6q2x8h4f7tbn3m9vz5cdr0e",
   }),
 });
 
-/** Your salons, and the one asked for (checked to be yours). */
+/** Your salons, and the ones asked for (checked to be yours). */
 async function deskFor(c: Context<AppEnv>, salonParam: string | undefined) {
   const session = await requireUser(c);
   const desk = await employerDesk(await c.get("db")(), session.user.id);
   const hint = "List your salons with GET /v1/employer/salons and use an `id` from there.";
-  const salonId = salonParam ? idFrom("salon", salonParam, "salon you manage", hint) : undefined;
-  if (salonId && !desk.salons.some((m) => m.salon.id === salonId)) {
+  const salonIds = listOf(salonParam).map((id) => idFrom("salon", id, "salon you manage", hint));
+  if (salonIds.some((id) => !desk.salons.some((m) => m.salon.id === id))) {
     throw new ApiError("not_found", { detail: "You don't manage a salon with that ID", hint });
   }
-  return { session, desk, salonId, actor: userActor(c, session.user.id) };
+  return { session, desk, salonIds, actor: userActor(c, session.user.id) };
 }
 
 deskRoutes.openapi(
@@ -61,9 +61,9 @@ deskRoutes.openapi(
     },
   }),
   async (c) => {
-    const { desk, salonId } = await deskFor(c, c.req.valid("query").salonId);
+    const { desk, salonIds } = await deskFor(c, c.req.valid("query").salonId);
     const salons = new Map(desk.salons.map((m) => [m.salon.id, m.salon]));
-    const jobs = await desk.jobs(salonId);
+    const jobs = await desk.jobs(salonIds);
     return c.json(
       {
         items: jobs.flatMap((job) => {
@@ -82,7 +82,7 @@ deskRoutes.openapi(
     path: "/v1/employer/applicants",
     summary: "Everyone who applied, at all your salons",
     description:
-      "As GET /v1/employer/salons/{salonId}/applicants, across every salon you're on the team of (or one, with `salonId`). Each applicant's `salon` says which. New applications shown become viewed.",
+      "As GET /v1/employer/salons/{salonId}/applicants, across every salon you're on the team of (or some, with `salonId`). Each applicant's `salon` says which. New applications shown become viewed.",
     tags: ["Applicants"],
     request: { query: ApplicantsQuery.extend(SalonFilter.shape) },
     responses: {
@@ -94,8 +94,8 @@ deskRoutes.openapi(
   }),
   async (c) => {
     const query = c.req.valid("query");
-    const { desk, salonId, actor } = await deskFor(c, query.salonId);
-    const result = await desk.search({ ...applicantFilters(query), salonId }, actor);
+    const { desk, salonIds, actor } = await deskFor(c, query.salonId);
+    const result = await desk.search({ ...applicantFilters(query), salonIds }, actor);
     return c.json(applicantsJson(c.env, result), 200);
   },
 );
@@ -121,8 +121,8 @@ deskRoutes.openapi(
     },
   }),
   async (c) => {
-    const { desk, salonId } = await deskFor(c, c.req.valid("query").salonId);
-    const rows = await desk.conversations(salonId);
+    const { desk, salonIds } = await deskFor(c, c.req.valid("query").salonId);
+    const rows = await desk.conversations(salonIds);
     return c.json({ items: rows.map((row) => salonConversationSummaryJson(c.env, row)) }, 200);
   },
 );
