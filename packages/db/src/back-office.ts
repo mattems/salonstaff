@@ -43,6 +43,7 @@ import type { Db } from "./index";
 import { contains } from "./like";
 import { type SalonChanges, salonScope } from "./salon";
 import {
+  accounts,
   applications,
   conversationReports,
   jobs,
@@ -53,12 +54,14 @@ import {
   salonMembers,
   salons,
   seekerChecks,
+  seekerEndorsements,
   seekerProfiles,
   sessions,
   siteSettings,
   userFlags,
   users,
 } from "./schema";
+import { fullProfileOf } from "./seeker";
 import { readSiteSettings } from "./site-settings";
 import { staffOffice } from "./staff-office";
 import { releaseSalonsOf, salonTeam, unclaimSalon } from "./team";
@@ -545,49 +548,80 @@ export function backOffice(db: Db) {
           .where(eq(users.id, id))
           .limit(1);
         if (!row) return null;
-        const [checks, applied, owned, flags, [active]] = await Promise.all([
-          db
-            .select()
-            .from(seekerChecks)
-            .where(eq(seekerChecks.userId, id))
-            .orderBy(desc(seekerChecks.createdAt)),
-          db
-            .select({
-              id: applications.id,
-              status: applications.status,
-              createdAt: applications.createdAt,
-              job: {
-                id: jobs.id,
-                title: jobs.title,
-                state: jobs.state,
-                suburbSlug: jobs.suburbSlug,
-                slug: jobs.slug,
-              },
-              salon: { id: salons.id, name: salons.name },
-            })
-            .from(applications)
-            .innerJoin(jobs, eq(jobs.id, applications.jobId))
-            .innerJoin(salons, eq(salons.id, jobs.salonId))
-            .where(eq(applications.seekerId, id))
-            .orderBy(desc(applications.createdAt)),
-          db
-            .select({ salon: salons, role: salonMembers.role })
-            .from(salonMembers)
-            .innerJoin(salons, eq(salons.id, salonMembers.salonId))
-            .where(eq(salonMembers.userId, id))
-            .orderBy(salonMembers.createdAt),
-          db
-            .select()
-            .from(userFlags)
-            .where(eq(userFlags.userId, id))
-            .orderBy(desc(userFlags.createdAt)),
-          db
-            .select({ n: count() })
-            .from(sessions)
-            .where(and(eq(sessions.userId, id), gt(sessions.expiresAt, sql`now()`))),
-        ]);
+        const [checks, applied, owned, flags, [active], full, endorsements, signIns, recent] =
+          await Promise.all([
+            db
+              .select()
+              .from(seekerChecks)
+              .where(eq(seekerChecks.userId, id))
+              .orderBy(desc(seekerChecks.createdAt)),
+            db
+              .select({
+                id: applications.id,
+                status: applications.status,
+                createdAt: applications.createdAt,
+                job: {
+                  id: jobs.id,
+                  title: jobs.title,
+                  state: jobs.state,
+                  suburbSlug: jobs.suburbSlug,
+                  slug: jobs.slug,
+                },
+                salon: { id: salons.id, name: salons.name },
+              })
+              .from(applications)
+              .innerJoin(jobs, eq(jobs.id, applications.jobId))
+              .innerJoin(salons, eq(salons.id, jobs.salonId))
+              .where(eq(applications.seekerId, id))
+              .orderBy(desc(applications.createdAt)),
+            db
+              .select({ salon: salons, role: salonMembers.role })
+              .from(salonMembers)
+              .innerJoin(salons, eq(salons.id, salonMembers.salonId))
+              .where(eq(salonMembers.userId, id))
+              .orderBy(salonMembers.createdAt),
+            db
+              .select()
+              .from(userFlags)
+              .where(eq(userFlags.userId, id))
+              .orderBy(desc(userFlags.createdAt)),
+            db
+              .select({ n: count() })
+              .from(sessions)
+              .where(and(eq(sessions.userId, id), gt(sessions.expiresAt, sql`now()`))),
+            // The whole profile, as the salons they applied to see it.
+            fullProfileOf(db, id),
+            // Every endorsement, asked for or written, shown or hidden: staff see them all.
+            db
+              .select()
+              .from(seekerEndorsements)
+              .where(eq(seekerEndorsements.userId, id))
+              .orderBy(desc(seekerEndorsements.createdAt)),
+            // Google or Apple connected (an email or mobile code makes no row).
+            db
+              .select({ provider: accounts.providerId, createdAt: accounts.createdAt })
+              .from(accounts)
+              .where(eq(accounts.userId, id))
+              .orderBy(accounts.createdAt),
+            // Where they signed in from, newest first. Never the token.
+            db
+              .select({
+                ipAddress: sessions.ipAddress,
+                userAgent: sessions.userAgent,
+                createdAt: sessions.createdAt,
+                expiresAt: sessions.expiresAt,
+              })
+              .from(sessions)
+              .where(eq(sessions.userId, id))
+              .orderBy(desc(sessions.createdAt))
+              .limit(10),
+          ]);
         return {
           ...row,
+          full,
+          endorsements,
+          signIns,
+          recentSessions: recent,
           sides: sidesOf({
             hasMobile: Boolean(row.user.phoneNumber && row.user.phoneNumberVerified),
             salons: owned.length,

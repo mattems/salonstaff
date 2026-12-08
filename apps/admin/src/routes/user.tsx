@@ -1,4 +1,3 @@
-import { labelFor, RIGHT_TO_WORK } from "@salonstaff/shared";
 import { CardTable } from "@salonstaff/ui/card-table";
 import { Alert, AlertDescription, AlertTitle } from "@salonstaff/ui/components/alert";
 import { Badge } from "@salonstaff/ui/components/badge";
@@ -17,6 +16,7 @@ import { toast } from "sonner";
 import { ActionDialog } from "@/components/action-dialog";
 import { CopyButton } from "@/components/copy-button";
 import { DetailList, EmptyList, FormError, PageHeader, Section } from "@/components/page";
+import { ProfileSheet, SignIns } from "@/components/seeker-profile";
 import { api, errorMessage, unwrap } from "@/lib/api";
 import { confirmWithPasskey } from "@/lib/confirm";
 import { CHECK_KINDS, formatDate, formatRelative, humanize, sidesLabel } from "@/lib/format";
@@ -330,7 +330,7 @@ export function UserPage() {
 
       <div className="grid gap-5 xl:grid-cols-[1fr_320px]">
         <div className="flex min-w-0 flex-col gap-5">
-          <Section title="Account">
+          <Section title="Account" action={<ProfileSheet detail={d} />}>
             <DetailList
               items={[
                 [
@@ -341,32 +341,10 @@ export function UserPage() {
                   </span>,
                 ],
                 ["Open sessions", d.active_sessions],
-                ...(profile
-                  ? ([
-                      ["Profile name", `${profile.first_name} ${profile.last_name}`],
-                      [
-                        "Profile visible to",
-                        {
-                          public: "Everyone with the share link, and salons",
-                          salons: "Salons",
-                          hidden: "Only salons they apply to",
-                        }[profile.visibility],
-                      ],
-                      [
-                        "Salons contact them by",
-                        { both: "Email and phone", email: "Email", phone: "Phone" }[
-                          profile.contact_by
-                        ],
-                      ],
-                      ["Location", `${profile.suburb}, ${profile.state} ${profile.postcode}`],
-                      ["Headline", profile.headline],
-                      ["Experience", `${profile.years_experience} years`],
-                      ["Work rights", labelFor(RIGHT_TO_WORK, profile.right_to_work)],
-                      ["Instagram", profile.instagram ? `@${profile.instagram}` : null],
-                      ["TikTok", profile.tiktok ? `@${profile.tiktok}` : null],
-                      ["Open to work", profile.open_to_work ? "Yes" : "No"],
-                    ] as [string, string | null][])
-                  : ([["Profile", "None yet"]] as [string, string][])),
+                [
+                  "Job seeker profile",
+                  profile ? `${profile.first_name} ${profile.last_name}` : "None yet",
+                ],
               ]}
             />
           </Section>
@@ -487,6 +465,8 @@ export function UserPage() {
             </CardTable>
             {d.applications.length === 0 ? <EmptyList>No applications.</EmptyList> : null}
           </Section>
+
+          <SignIns detail={d} />
 
           <Section title="History">
             <div className="flex flex-col gap-3 p-4">

@@ -137,6 +137,68 @@ describe("finding people", () => {
       (await admin(support, "GET", `/users/${encodeId("user", crypto.randomUUID())}`)).status,
     ).toBe(404);
   });
+
+  it("shows their whole profile, every endorsement, and how and where they sign in", async () => {
+    const support = await staffMember("support");
+    const cam = await someone("Cam");
+    await withDb(async (db) => {
+      await db.insert(schema.seekerProfiles).values({
+        userId: cam.uuid,
+        firstName: "Cam",
+        lastName: "Ng",
+        about: "Colourist for eight years.",
+        suburb: "Fitzroy",
+        state: "VIC",
+        postcode: "3065",
+        rightToWork: "citizen",
+        specialties: ["Balayage"],
+        payMin: 35,
+      });
+      await db.insert(schema.seekerExperience).values({
+        userId: cam.uuid,
+        salonName: "Cut Above",
+        title: "Senior stylist",
+        startMonth: "2020-02",
+      });
+      await db
+        .insert(schema.seekerEducation)
+        .values({ userId: cam.uuid, qualification: "Cert III in Hairdressing" });
+      // Asked for and not written: salons never see it, staff do.
+      await db.insert(schema.seekerEndorsements).values({
+        userId: cam.uuid,
+        refereeEmail: "ref@example.test",
+        refereeName: "Ref",
+      });
+    });
+
+    const { status, body } = await admin<
+      Body & {
+        profile: Body & { experience: Body[]; education: Body[] };
+        endorsements: Body[];
+        sign_in: Body & { recent_sessions: Body[] };
+      }
+    >(support, "GET", `/users/${cam.id}`);
+    expect(status).toBe(200);
+    expect(body.profile).toMatchObject({
+      about: "Colourist for eight years.",
+      specialties: ["Balayage"],
+      pay_min: 35,
+      share_path: null,
+    });
+    expect(body.profile.experience[0]).toMatchObject({ salon_name: "Cut Above", end_month: null });
+    expect(body.profile.education[0]).toMatchObject({
+      qualification: "Cert III in Hairdressing",
+      check_status: null,
+    });
+    expect(body.endorsements[0]).toMatchObject({ status: "requested", referee_name: "Ref" });
+    expect(body.sign_in).toMatchObject({ providers: [], mobile_verified: true });
+    expect(body.sign_in.recent_sessions[0]).toMatchObject({ active: true });
+    // Never a session token.
+    const [session] = await withDb((db) =>
+      db.select().from(schema.sessions).where(eq(schema.sessions.userId, cam.uuid)),
+    );
+    expect(JSON.stringify(body)).not.toContain(session?.token);
+  });
 });
 
 describe("flags", () => {

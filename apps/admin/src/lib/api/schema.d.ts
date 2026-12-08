@@ -1020,7 +1020,7 @@ export interface paths {
     };
     /**
      * A person's page
-     * @description Their account, profile, checks (verification IDs and minimal results only), applications, any salon they own, flags and how many sessions are open.
+     * @description Their account, whole profile (experience, qualifications, portfolio, every endorsement), checks (verification IDs and minimal results only), applications, any salon they own, flags, how they sign in and their recent sessions.
      */
     get: {
       parameters: {
@@ -5220,7 +5220,75 @@ export interface components {
         instagram: string | null;
         tiktok: string | null;
         photo_url: string | null;
+        about: string | null;
+        specialties: string[];
+        brands: string[];
+        available_days: string[];
+        employment_types: string[];
+        /** @description YYYY-MM-DD; null for now. */
+        available_from: string | null;
+        travel_km: number | null;
+        pay_min: number | null;
+        pay_period: string;
+        /** @description Their share link (`/p/…`), only while the profile is public. */
+        share_path: string | null;
+        /** @description Out of 100 (D-41). */
+        verification_score: number;
+        updated_at: string;
+        experience: {
+          id: string;
+          salon_name: string;
+          title: string;
+          location: string | null;
+          start_month: string;
+          end_month: string | null;
+          description: string | null;
+        }[];
+        education: {
+          id: string;
+          qualification: string;
+          institution: string | null;
+          year: number | null;
+          check_status: string | null;
+          check_reference: string | null;
+        }[];
+        portfolio: {
+          id: string;
+          image_url: string;
+          caption: string | null;
+        }[];
       } | null;
+      /** @description Every endorsement, asked for or written, shown or hidden. */
+      endorsements: {
+        id: string;
+        /** @enum {string} */
+        status: "requested" | "received" | "shown" | "hidden";
+        referee_name: string;
+        referee_email: string;
+        referee_title: string | null;
+        salon_name: string | null;
+        relationship: string | null;
+        body: string | null;
+        written_at: string | null;
+        created_at: string;
+      }[];
+      /** @description How they sign in and where from: for spotting made-up accounts. */
+      sign_in: {
+        /** @description Google or Apple connected. Email and mobile codes aren't here. */
+        providers: {
+          provider: string;
+          connected_at: string;
+        }[];
+        email_verified: boolean;
+        mobile_verified: boolean;
+        /** @description Their last 10 sessions, newest first (ended ones are deleted). */
+        recent_sessions: {
+          ip: string | null;
+          user_agent: string | null;
+          created_at: string;
+          active: boolean;
+        }[];
+      };
       checks: components["schemas"]["AdminUserCheck"][];
       applications: {
         id: string;

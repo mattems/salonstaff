@@ -5,7 +5,14 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { signSessionToken } from "@salonstaff/auth";
 import type { AdminFlag, AdminUser, BackOffice, FilesToDelete } from "@salonstaff/db";
-import { ApiError, encodeId, jobPath, salonPath } from "@salonstaff/shared";
+import {
+  ApiError,
+  encodeId,
+  jobPath,
+  profilePath,
+  salonPath,
+  shareLinkWorks,
+} from "@salonstaff/shared";
 import type { Context } from "hono";
 import type { AppEnv } from "../env";
 import { authConfig } from "../lib/auth-config";
@@ -105,8 +112,84 @@ const UserDetail = z
         instagram: z.string().nullable(),
         tiktok: z.string().nullable(),
         photo_url: z.string().nullable(),
+        about: z.string().nullable(),
+        specialties: z.array(z.string()),
+        brands: z.array(z.string()),
+        available_days: z.array(z.string()),
+        employment_types: z.array(z.string()),
+        available_from: z.string().nullable().openapi({ description: "YYYY-MM-DD; null for now." }),
+        travel_km: z.number().int().nullable(),
+        pay_min: z.number().nullable(),
+        pay_period: z.string(),
+        share_path: z
+          .string()
+          .nullable()
+          .openapi({ description: "Their share link (`/p/…`), only while the profile is public." }),
+        verification_score: z.number().int().openapi({ description: "Out of 100 (D-41)." }),
+        updated_at: z.string(),
+        experience: z.array(
+          z.object({
+            id: z.string(),
+            salon_name: z.string(),
+            title: z.string(),
+            location: z.string().nullable(),
+            start_month: z.string(),
+            end_month: z.string().nullable(),
+            description: z.string().nullable(),
+          }),
+        ),
+        education: z.array(
+          z.object({
+            id: z.string(),
+            qualification: z.string(),
+            institution: z.string().nullable(),
+            year: z.number().int().nullable(),
+            check_status: z.string().nullable(),
+            check_reference: z.string().nullable(),
+          }),
+        ),
+        portfolio: z.array(
+          z.object({ id: z.string(), image_url: z.string(), caption: z.string().nullable() }),
+        ),
       })
       .nullable(),
+    endorsements: z
+      .array(
+        z.object({
+          id: z.string(),
+          status: z.enum(["requested", "received", "shown", "hidden"]),
+          referee_name: z.string(),
+          referee_email: z.string(),
+          referee_title: z.string().nullable(),
+          salon_name: z.string().nullable(),
+          relationship: z.string().nullable(),
+          body: z.string().nullable(),
+          written_at: z.string().nullable(),
+          created_at: z.string(),
+        }),
+      )
+      .openapi({ description: "Every endorsement, asked for or written, shown or hidden." }),
+    sign_in: z
+      .object({
+        providers: z.array(z.object({ provider: z.string(), connected_at: z.string() })).openapi({
+          description: "Google or Apple connected. Email and mobile codes aren't here.",
+        }),
+        email_verified: z.boolean(),
+        mobile_verified: z.boolean(),
+        recent_sessions: z
+          .array(
+            z.object({
+              ip: z.string().nullable(),
+              user_agent: z.string().nullable(),
+              created_at: z.string(),
+              active: z.boolean(),
+            }),
+          )
+          .openapi({
+            description: "Their last 10 sessions, newest first (ended ones are deleted).",
+          }),
+      })
+      .openapi({ description: "How they sign in and where from: for spotting made-up accounts." }),
     checks: z.array(UserCheck),
     applications: z.array(
       z.object({
@@ -242,7 +325,7 @@ admin.openapi(
     path: `${LIST}/{id}`,
     summary: "A person's page",
     description:
-      "Their account, profile, checks (verification IDs and minimal results only), applications, any salon they own, flags and how many sessions are open.",
+      "Their account, whole profile (experience, qualifications, portfolio, every endorsement), checks (verification IDs and minimal results only), applications, any salon they own, flags, how they sign in and their recent sessions.",
     tags: ["Admin"],
     request: { params: IdParams },
     responses: { 200: ok(UserDetail, "The person"), ...errors, ...notFound },
@@ -279,8 +362,71 @@ admin.openapi(
               instagram: d.profile.instagram,
               tiktok: d.profile.tiktok,
               photo_url: mediaUrl(c.env, d.profile.photoKey),
+              about: d.profile.about,
+              specialties: d.profile.specialties,
+              brands: d.profile.brands,
+              available_days: d.profile.availableDays,
+              employment_types: d.profile.employmentTypes,
+              available_from: d.profile.availableFrom,
+              travel_km: d.profile.travelKm,
+              pay_min: d.profile.payMin,
+              pay_period: d.profile.payPeriod,
+              share_path:
+                d.profile.shareCode && shareLinkWorks(d.profile.visibility)
+                  ? profilePath(d.profile.shareCode)
+                  : null,
+              verification_score: d.full?.checks.score ?? 0,
+              updated_at: d.profile.updatedAt.toISOString(),
+              experience: (d.full?.experience ?? []).map((e) => ({
+                id: encodeId("experience", e.id),
+                salon_name: e.salonName,
+                title: e.title,
+                location: e.location,
+                start_month: e.startMonth,
+                end_month: e.endMonth,
+                description: e.description,
+              })),
+              education: (d.full?.education ?? []).map((e) => ({
+                id: encodeId("education", e.id),
+                qualification: e.qualification,
+                institution: e.institution,
+                year: e.year,
+                check_status: e.check?.status ?? null,
+                check_reference: e.check?.reference ?? null,
+              })),
+              portfolio: (d.full?.portfolio ?? []).map((item) => ({
+                id: encodeId("portfolioItem", item.id),
+                image_url: mediaUrl(c.env, item.imageKey) as string,
+                caption: item.caption,
+              })),
             }
           : null,
+        endorsements: d.endorsements.map((e) => ({
+          id: encodeId("endorsement", e.id),
+          status: e.status,
+          referee_name: e.refereeName,
+          referee_email: e.refereeEmail,
+          referee_title: e.refereeTitle,
+          salon_name: e.salonName,
+          relationship: e.relationship,
+          body: e.body,
+          written_at: iso(e.writtenAt),
+          created_at: e.createdAt.toISOString(),
+        })),
+        sign_in: {
+          providers: d.signIns.map((a) => ({
+            provider: a.provider,
+            connected_at: a.createdAt.toISOString(),
+          })),
+          email_verified: Boolean(realEmail(d.user.email) && d.user.emailVerified),
+          mobile_verified: Boolean(d.user.phoneNumber && d.user.phoneNumberVerified),
+          recent_sessions: d.recentSessions.map((s) => ({
+            ip: s.ipAddress,
+            user_agent: s.userAgent,
+            created_at: s.createdAt.toISOString(),
+            active: s.expiresAt.getTime() > Date.now(),
+          })),
+        },
         checks: d.checks.map((ch) => ({
           id: encodeId("check", ch.id),
           kind: ch.kind,
