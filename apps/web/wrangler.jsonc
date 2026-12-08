@@ -33,7 +33,7 @@
       // it. HOLDING_PREVIEW_KEY (a secret) lets Matt see the whole site meanwhile.
       // TURNSTILE_SITE_KEY (not a secret) goes here once the Turnstile widget is made, with
       // TURNSTILE_SECRET_KEY on the API (docs/runbooks/turnstile.md). Until both, it's off.
-      "vars": { "HOLDING_PAGE": "on" },
+      "vars": { "HOLDING_PAGE": "on", "TURNSTILE_SITE_KEY": "0x4AAAAAAGmuCa0mghM84zIQ" },
       "services": [{ "binding": "API", "service": "salonstaff-api" }]
     }
   }
