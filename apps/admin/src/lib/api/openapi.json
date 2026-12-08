@@ -4676,6 +4676,10 @@
             "required": ["seeker", "salon"],
             "description": "Job seeker (a verified mobile, or a profile from before mobiles were required) and salon (on a salon's team); one person can have both (D-41)."
           },
+          "app_review": {
+            "type": "boolean",
+            "description": "App Review's account (D-28, `APP_REVIEW_EMAIL`): a job seeker without a mobile, since the reviewer can't receive an SMS."
+          },
           "banned_at": {
             "type": ["string", "null"]
           },
@@ -4698,6 +4702,7 @@
           "email",
           "phone",
           "sides",
+          "app_review",
           "banned_at",
           "banned_reason",
           "open_flags",

@@ -3,7 +3,7 @@ import { ApiError, type StaffPermission, staffCan } from "@salonstaff/shared";
 import type { Context } from "hono";
 import { createRemoteJWKSet, type JWTVerifyGetKey, jwtVerify } from "jose";
 import type { AppEnv } from "../env";
-import { ConfigurationError } from "./auth-config";
+import { ConfigurationError, reviewAccount } from "./auth-config";
 
 export interface StaffContext {
   staff: Staff;
@@ -96,7 +96,8 @@ export async function requireStaff(
     });
   }
 
-  const data = backOffice(await c.get("db")());
+  // App Review's account counts as a job seeker, as it does in the API (D-28).
+  const data = backOffice(await c.get("db")(), { reviewEmail: reviewAccount(c.env)?.email });
   const staff = await data.staff.findActive(email);
   if (!staff) {
     throw new ApiError("forbidden", {

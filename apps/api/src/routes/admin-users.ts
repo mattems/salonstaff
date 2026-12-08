@@ -55,6 +55,10 @@ const User = z
       .openapi({ description: "Null for a mobile sign-up with no email yet." }),
     phone: z.string().nullable(),
     sides: Sides,
+    app_review: z.boolean().openapi({
+      description:
+        "App Review's account (D-28, `APP_REVIEW_EMAIL`): a job seeker without a mobile, since the reviewer can't receive an SMS.",
+    }),
     banned_at: z.string().nullable(),
     banned_reason: z.string().nullable(),
     open_flags: z.number().int(),
@@ -222,6 +226,7 @@ type SearchRow = Awaited<ReturnType<BackOffice["users"]["search"]>>[number];
 function userJson(row: {
   user: AdminUser;
   sides: { seeker: boolean; salon: boolean };
+  appReview: boolean;
   firstName: string | null;
   lastName: string | null;
   openFlags: number;
@@ -235,6 +240,7 @@ function userJson(row: {
     email: realEmail(user.email),
     phone: user.phoneNumber,
     sides: row.sides,
+    app_review: row.appReview,
     banned_at: iso(user.suspendedAt),
     banned_reason: user.suspendedReason,
     open_flags: Number(row.openFlags),
@@ -261,6 +267,7 @@ async function userRow(data: BackOffice, user: AdminUser) {
   return userJson({
     user,
     sides: detail?.sides ?? { seeker: false, salon: false },
+    appReview: detail?.appReview ?? false,
     firstName: detail?.profile?.firstName ?? null,
     lastName: detail?.profile?.lastName ?? null,
     openFlags: detail?.flags.filter((f) => !f.resolvedAt).length ?? 0,
@@ -340,6 +347,7 @@ admin.openapi(
         user: userJson({
           user: d.user,
           sides: d.sides,
+          appReview: d.appReview,
           firstName: d.profile?.firstName ?? null,
           lastName: d.profile?.lastName ?? null,
           openFlags: d.flags.filter((f) => !f.resolvedAt).length,

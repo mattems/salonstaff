@@ -5194,6 +5194,8 @@ export interface components {
         seeker: boolean;
         salon: boolean;
       };
+      /** @description App Review's account (D-28, `APP_REVIEW_EMAIL`): a job seeker without a mobile, since the reviewer can't receive an SMS. */
+      app_review: boolean;
       banned_at: string | null;
       banned_reason: string | null;
       open_flags: number;
