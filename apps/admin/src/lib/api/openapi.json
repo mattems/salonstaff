@@ -4763,6 +4763,147 @@
               },
               "photo_url": {
                 "type": ["string", "null"]
+              },
+              "about": {
+                "type": ["string", "null"]
+              },
+              "specialties": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "brands": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "available_days": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "employment_types": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "available_from": {
+                "type": ["string", "null"],
+                "description": "YYYY-MM-DD; null for now."
+              },
+              "travel_km": {
+                "type": ["integer", "null"]
+              },
+              "pay_min": {
+                "type": ["number", "null"]
+              },
+              "pay_period": {
+                "type": "string"
+              },
+              "share_path": {
+                "type": ["string", "null"],
+                "description": "Their share link (`/p/…`), only while the profile is public."
+              },
+              "verification_score": {
+                "type": "integer",
+                "description": "Out of 100 (D-41)."
+              },
+              "updated_at": {
+                "type": "string"
+              },
+              "experience": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "salon_name": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "location": {
+                      "type": ["string", "null"]
+                    },
+                    "start_month": {
+                      "type": "string"
+                    },
+                    "end_month": {
+                      "type": ["string", "null"]
+                    },
+                    "description": {
+                      "type": ["string", "null"]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "salon_name",
+                    "title",
+                    "location",
+                    "start_month",
+                    "end_month",
+                    "description"
+                  ]
+                }
+              },
+              "education": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "qualification": {
+                      "type": "string"
+                    },
+                    "institution": {
+                      "type": ["string", "null"]
+                    },
+                    "year": {
+                      "type": ["integer", "null"]
+                    },
+                    "check_status": {
+                      "type": ["string", "null"]
+                    },
+                    "check_reference": {
+                      "type": ["string", "null"]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "qualification",
+                    "institution",
+                    "year",
+                    "check_status",
+                    "check_reference"
+                  ]
+                }
+              },
+              "portfolio": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "image_url": {
+                      "type": "string"
+                    },
+                    "caption": {
+                      "type": ["string", "null"]
+                    }
+                  },
+                  "required": ["id", "image_url", "caption"]
+                }
               }
             },
             "required": [
@@ -4780,8 +4921,126 @@
               "open_to_work",
               "instagram",
               "tiktok",
-              "photo_url"
+              "photo_url",
+              "about",
+              "specialties",
+              "brands",
+              "available_days",
+              "employment_types",
+              "available_from",
+              "travel_km",
+              "pay_min",
+              "pay_period",
+              "share_path",
+              "verification_score",
+              "updated_at",
+              "experience",
+              "education",
+              "portfolio"
             ]
+          },
+          "endorsements": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": ["requested", "received", "shown", "hidden"]
+                },
+                "referee_name": {
+                  "type": "string"
+                },
+                "referee_email": {
+                  "type": "string"
+                },
+                "referee_title": {
+                  "type": ["string", "null"]
+                },
+                "salon_name": {
+                  "type": ["string", "null"]
+                },
+                "relationship": {
+                  "type": ["string", "null"]
+                },
+                "body": {
+                  "type": ["string", "null"]
+                },
+                "written_at": {
+                  "type": ["string", "null"]
+                },
+                "created_at": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "status",
+                "referee_name",
+                "referee_email",
+                "referee_title",
+                "salon_name",
+                "relationship",
+                "body",
+                "written_at",
+                "created_at"
+              ]
+            },
+            "description": "Every endorsement, asked for or written, shown or hidden."
+          },
+          "sign_in": {
+            "type": "object",
+            "properties": {
+              "providers": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "provider": {
+                      "type": "string"
+                    },
+                    "connected_at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["provider", "connected_at"]
+                },
+                "description": "Google or Apple connected. Email and mobile codes aren't here."
+              },
+              "email_verified": {
+                "type": "boolean"
+              },
+              "mobile_verified": {
+                "type": "boolean"
+              },
+              "recent_sessions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "ip": {
+                      "type": ["string", "null"]
+                    },
+                    "user_agent": {
+                      "type": ["string", "null"]
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "active": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["ip", "user_agent", "created_at", "active"]
+                },
+                "description": "Their last 10 sessions, newest first (ended ones are deleted)."
+              }
+            },
+            "required": ["providers", "email_verified", "mobile_verified", "recent_sessions"],
+            "description": "How they sign in and where from: for spotting made-up accounts."
           },
           "checks": {
             "type": "array",
@@ -4882,6 +5141,8 @@
         "required": [
           "user",
           "profile",
+          "endorsements",
+          "sign_in",
           "checks",
           "applications",
           "salons",
@@ -7051,7 +7312,7 @@
     "/admin/v1/users/{id}": {
       "get": {
         "summary": "A person's page",
-        "description": "Their account, profile, checks (verification IDs and minimal results only), applications, any salon they own, flags and how many sessions are open.",
+        "description": "Their account, whole profile (experience, qualifications, portfolio, every endorsement), checks (verification IDs and minimal results only), applications, any salon they own, flags, how they sign in and their recent sessions.",
         "tags": ["Admin"],
         "parameters": [
           {

@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-08_
+_Last updated: 2026-12-09_
 
 ## Where things stand
 
@@ -8,6 +8,13 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- Whole profile in admin (2026-12-09): "View full profile" on a person's page opens their whole job
+  seeker profile in a side sheet
+  (photo, about, roles, specialties, brands, availability, pay, experience, qualifications with
+  their checks, portfolio, the share link while public) and every endorsement, shown, hidden or
+  only asked for. A Sign-in section lists how they can sign in (mobile code, email code, Google
+  or Apple) and their last 10 sessions' IP and device, for spotting made-up accounts. Tested in
+  `admin-users.test.ts`; checked in the local admin.
 - App icon and splash (2026-12-08): the Salon Staff mark (an S of concentric rings) replaces Expo's
   placeholders. App icon: the 3-ring mark in white on berry `#9d174d`, for iOS (`assets/expo.icon`,
   Icon Composer: solid berry fill, one PNG layer; compiles with `actool`), Android (adaptive icon on
