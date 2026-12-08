@@ -201,6 +201,50 @@ describe("finding people", () => {
   });
 });
 
+describe("App Review's account (D-28)", () => {
+  it("counts as a job seeker without a mobile, as it does in the API", async () => {
+    const support = await staffMember("support");
+    const reviewEmail = `review-${crypto.randomUUID().slice(0, 8)}@example.test`;
+    const review = { APP_REVIEW_EMAIL: reviewEmail, APP_REVIEW_CODE: "246810" };
+    await person("Jane", { email: reviewEmail, role: "employer" });
+    const id = encodeId("user", await userIdOf(reviewEmail));
+
+    const page = await admin<Body & { user: User & { app_review: boolean } }>(
+      support,
+      "GET",
+      `/users/${id}`,
+      undefined,
+      review,
+    );
+    expect(page.body.user).toMatchObject({
+      phone: null,
+      app_review: true,
+      sides: { seeker: true, salon: false },
+    });
+    const found = await admin<Page<User & { app_review: boolean }>>(
+      support,
+      "GET",
+      `/users?q=${encodeURIComponent(reviewEmail)}&side=seeker`,
+      undefined,
+      review,
+    );
+    expect(found.body.data).toEqual([
+      expect.objectContaining({ id, app_review: true, sides: { seeker: true, salon: false } }),
+    ]);
+
+    // Anyone else, or with no review account set, still needs a verified mobile.
+    const without = await admin<Body & { user: User & { app_review: boolean } }>(
+      support,
+      "GET",
+      `/users/${id}`,
+    );
+    expect(without.body.user).toMatchObject({
+      app_review: false,
+      sides: { seeker: false, salon: false },
+    });
+  });
+});
+
 describe("flags", () => {
   it("adds and resolves a flag, each audited", async () => {
     const support = await staffMember("support");

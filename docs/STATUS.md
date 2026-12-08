@@ -8,6 +8,10 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- App Review's account in admin (2026-12-09): the admin counts it as a job seeker, as the API
+  does (D-28): `backOffice` takes `reviewEmail` (from `APP_REVIEW_EMAIL`) for its sides, the Side
+  filter and the overview's job seeker count, and the list and person page badge it "App Review".
+  Before, it showed "Not set up" since D-41 (no verified mobile). Tested in `admin-users.test.ts`.
 - Whole profile in admin (2026-12-09): "View full profile" on a person's page opens their whole job
   seeker profile in a side sheet
   (photo, about, roles, specialties, brands, availability, pay, experience, qualifications with

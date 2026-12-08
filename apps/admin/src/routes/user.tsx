@@ -313,6 +313,14 @@ export function UserPage() {
           .join(" · ")}
       >
         <Badge variant="outline">{sidesLabel(user.sides)}</Badge>
+        {user.app_review ? (
+          <Badge
+            variant="outline"
+            title="App Review's account: a job seeker without a mobile, since the reviewer can't get an SMS"
+          >
+            App Review account
+          </Badge>
+        ) : null}
         {user.id_verified ? <Badge variant="secondary">ID checked</Badge> : null}
       </PageHeader>
       {user.banned_at ? (

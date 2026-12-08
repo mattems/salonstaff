@@ -121,14 +121,21 @@ const live = () => and(eq(jobs.status, "published"), gt(jobs.expiresAt, sql`now(
 const applicantCount = sql<number>`(select count(*)::int from ${applications} where ${applications.jobId} = ${jobs.id})`;
 const openFlagCount = sql<number>`(select count(*)::int from ${userFlags} where ${userFlags.userId} = ${users.id} and ${userFlags.resolvedAt} is null)`;
 // What decides someone's sides (D-41, `sidesOf`): a verified mobile, a salon's team.
-const hasMobile = sql<boolean>`(${users.phoneNumber} is not null and ${users.phoneNumberVerified})`;
 const teamCount = sql<number>`(select count(*)::int from ${salonMembers} where ${salonMembers.userId} = ${users.id})`;
-const seekerSide = hasMobile;
-const sideColumns = { hasMobile, teamCount };
+/**
+ * A verified mobile, in SQL. App Review's account counts as having one (D-28): the reviewer can't
+ * receive an SMS, and the API treats it as a job seeker.
+ */
+function hasMobileSql(reviewEmail: string | null) {
+  const verified = sql`(${users.phoneNumber} is not null and ${users.phoneNumberVerified})`;
+  return reviewEmail
+    ? sql<boolean>`(${verified} or lower(${users.email}) = ${reviewEmail})`
+    : sql<boolean>`${verified}`;
+}
 /** A row selected with `sideColumns`, with its sides in place of them. */
 function withSides<T extends { hasMobile: boolean; teamCount: number }>(
   row: T,
-): Omit<T, keyof typeof sideColumns> & { sides: Sides } {
+): Omit<T, "hasMobile" | "teamCount"> & { sides: Sides } {
   const { hasMobile, teamCount, ...rest } = row;
   return {
     ...rest,
@@ -302,7 +309,19 @@ const firstOwnerId = sql`(select m.user_id from salon_members m where m.salon_id
 
 // ---------------------------------------------------------------------------
 
-export function backOffice(db: Db) {
+export interface BackOfficeOptions {
+  /** App Review's account (D-28, `APP_REVIEW_EMAIL`), counted as having a verified mobile. */
+  reviewEmail?: string | null | undefined;
+}
+
+export function backOffice(db: Db, options: BackOfficeOptions = {}) {
+  const reviewEmail = options.reviewEmail?.trim().toLowerCase() || null;
+  const hasMobile = hasMobileSql(reviewEmail);
+  const seekerSide = hasMobile;
+  const sideColumns = { hasMobile, teamCount };
+  const isAppReview = (email: string) =>
+    reviewEmail !== null && email.toLowerCase() === reviewEmail;
+
   async function userById(id: string): Promise<AdminUser | null> {
     const [row] = await db.select().from(users).where(eq(users.id, id)).limit(1);
     return row ?? null;
@@ -536,7 +555,7 @@ export function backOffice(db: Db) {
           .where(where)
           .orderBy(desc(users.id))
           .limit(options.limit);
-        return rows.map(withSides);
+        return rows.map((row) => ({ ...withSides(row), appReview: isAppReview(row.user.email) }));
       },
 
       /** Everything staff see on a person's page. */
@@ -622,8 +641,11 @@ export function backOffice(db: Db) {
           endorsements,
           signIns,
           recentSessions: recent,
+          appReview: isAppReview(row.user.email),
           sides: sidesOf({
-            hasMobile: Boolean(row.user.phoneNumber && row.user.phoneNumberVerified),
+            hasMobile:
+              Boolean(row.user.phoneNumber && row.user.phoneNumberVerified) ||
+              isAppReview(row.user.email),
             salons: owned.length,
           }),
           checks,

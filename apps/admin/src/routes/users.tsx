@@ -137,6 +137,7 @@ export function UsersPage() {
                   <TableCell>
                     <div className="flex flex-wrap gap-1">
                       {user.banned_at ? <Badge variant="destructive">Banned</Badge> : null}
+                      {user.app_review ? <Badge variant="outline">App Review</Badge> : null}
                       {user.open_flags > 0 ? (
                         <Badge variant="outline">Flagged ({user.open_flags})</Badge>
                       ) : null}
