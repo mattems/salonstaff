@@ -5,12 +5,14 @@
  * and the admin portal run as usual.
  *
  * Matt sees the whole site anyway: opening any page with `?preview=<HOLDING_PREVIEW_KEY>` once
- * leaves a cookie in that browser. Without the secret set, nobody can.
+ * leaves a cookie in that browser. Without the secret set, nobody can. `?preview=off` (the
+ * "Exit" on the preview badge) takes the cookie away again.
  *
  * Server-only: imported by src/server.ts alone.
  */
 import { env } from "cloudflare:workers";
 import { BRAND, openWhileHolding, sha256Hex } from "@salonstaff/shared";
+import { PREVIEW_OFF } from "./holding-mode";
 
 interface HoldingSettings {
   HOLDING_PAGE?: string;
@@ -19,6 +21,9 @@ interface HoldingSettings {
 
 const PREVIEW_COOKIE = `${BRAND.slug}_preview`;
 const PREVIEW_DAYS = 90;
+
+const previewCookie = (value: string, maxAge: number) =>
+  `${PREVIEW_COOKIE}=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`;
 
 function cookie(request: Request, name: string): string | undefined {
   for (const part of request.headers.get("Cookie")?.split(";") ?? []) {
@@ -29,36 +34,37 @@ function cookie(request: Request, name: string): string | undefined {
 }
 
 /**
- * What answers instead of the website; otherwise whether the website answers in holding mode: an
- * open page, rendered on its own (src/lib/holding-mode.ts).
+ * What answers instead of the website; otherwise whether the website answers in holding mode (an
+ * open page, rendered on its own: src/lib/holding-mode.ts), or as a preview of the whole site.
  */
-export async function holdingResponse(request: Request): Promise<Response | { holding: boolean }> {
+export async function holdingResponse(
+  request: Request,
+): Promise<Response | { holding: boolean; preview: boolean }> {
   const { HOLDING_PAGE: holding, HOLDING_PREVIEW_KEY: key } = env as HoldingSettings;
-  if (holding !== "on") return { holding: false };
+  if (holding !== "on") return { holding: false, preview: false };
 
   const url = new URL(request.url);
+  const offered = url.searchParams.get("preview");
+  if (offered !== null) url.searchParams.delete("preview");
+  const back = (setCookie: string) =>
+    new Response(null, {
+      status: 303,
+      headers: {
+        Location: `${url.pathname}${url.search}`,
+        "Set-Cookie": setCookie,
+        "Cache-Control": "no-store",
+      },
+    });
+  if (offered === PREVIEW_OFF) return back(previewCookie("", 0));
   if (key) {
     // The cookie holds the key's hash, not the key.
     const pass = await sha256Hex(key);
-    const offered = url.searchParams.get("preview");
-    if (offered !== null) {
-      url.searchParams.delete("preview");
-      if (offered === key) {
-        return new Response(null, {
-          status: 303,
-          headers: {
-            Location: `${url.pathname}${url.search}`,
-            "Set-Cookie": `${PREVIEW_COOKIE}=${pass}; Path=/; Max-Age=${PREVIEW_DAYS * 86400}; HttpOnly; Secure; SameSite=Lax`,
-            "Cache-Control": "no-store",
-          },
-        });
-      }
-    }
-    if (cookie(request, PREVIEW_COOKIE) === pass) return { holding: false };
+    if (offered === key) return back(previewCookie(pass, PREVIEW_DAYS * 86400));
+    if (cookie(request, PREVIEW_COOKIE) === pass) return { holding: false, preview: true };
   }
 
   if (url.pathname === "/robots.txt") return robots();
-  if (openWhileHolding(url.pathname)) return { holding: true };
+  if (openWhileHolding(url.pathname)) return { holding: true, preview: false };
   if (url.pathname !== "/") return Response.redirect(new URL("/", url).toString(), 302);
   return page();
 }

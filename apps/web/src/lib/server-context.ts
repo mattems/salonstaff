@@ -15,6 +15,8 @@ export interface ServerContext {
    * stay open: it renders on its own, with no way into the rest of the site (src/lib/holding-mode.ts).
    */
   holding: boolean;
+  /** The holding page is on, but this browser has the preview cookie: it sees the whole site (D-37). */
+  preview: boolean;
 }
 
 export interface ServerHooks {
