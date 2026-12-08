@@ -2810,12 +2810,16 @@
             "type": "integer",
             "description": "How many match, whatever their status."
           },
+          "needsAction": {
+            "type": "integer",
+            "description": "How many of them are waiting on you (new or viewed, or with unread replies), whatever their status."
+          },
           "truncated": {
             "type": "boolean",
             "description": "More match than were returned: narrow the filters."
           }
         },
-        "required": ["items", "counts", "total", "truncated"]
+        "required": ["items", "counts", "total", "needsAction", "truncated"]
       },
       "SalonApplicant": {
         "allOf": [

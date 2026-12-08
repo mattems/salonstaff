@@ -1,95 +1,149 @@
 /**
- * Applicants (D-17): filters, status counts and the list. Used by the Applicants page (every job
- * at every salon you're on, D-20) and each job's page.
+ * Applicants (D-17): who's waiting on you, where everyone is in the funnel, and moving them along.
+ * Used by the Applicants page (every job at every salon you're on, D-20) and each job's page.
+ *
+ * A stage menu down the left (it stays put as the list scrolls), a search and filter chips like
+ * kaybee's lists, and the applicants as rows; clicking one opens it beside the list. The board
+ * shows the same applicants as a column per stage, dragged between them.
  */
 import {
   APPLICANT_SORTS,
   type ApplicantSort,
   NOTIFIED_APPLICATION_STATUSES,
   SALON_APPLICATION_STATUSES,
-  type SalonApplicationStatus,
 } from "@salonstaff/shared";
-import { Badge } from "@salonstaff/ui/components/badge";
 import { Button } from "@salonstaff/ui/components/button";
+import { Checkbox } from "@salonstaff/ui/components/checkbox";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@salonstaff/ui/components/card";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@salonstaff/ui/components/dropdown-menu";
 import { Input } from "@salonstaff/ui/components/input";
+import { Kbd } from "@salonstaff/ui/components/kbd";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@salonstaff/ui/components/table";
+import { ToggleGroup, ToggleGroupItem } from "@salonstaff/ui/components/toggle-group";
 import { cn } from "@salonstaff/ui/lib/utils";
 import { Link, useRouter } from "@tanstack/react-router";
-import { type FormEvent, useState } from "react";
+import { Kanban, List, MoreHorizontal, Search } from "lucide-react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import {
+  type Applicant,
+  Checks,
+  MoveDialog,
+  NEXT_STEP_LABEL,
+  nameOf,
+  needsLabel,
+  nextStepOf,
+  type PendingMove,
+  StageBadge,
+  type Status,
+  stageLabel,
+} from "@/components/applicant-bits";
+import { ApplicantBoard } from "@/components/applicant-board";
+import { ApplicantPanel } from "@/components/applicant-panel";
+import { FilterBar, type FilterDefinition } from "@/components/filter-bar";
 import { selectClass } from "@/components/form";
 import { EmptyState } from "@/components/page";
 import { PersonAvatar } from "@/components/person-avatar";
-import { SalonFilter } from "@/components/salon-jobs";
 import { api, errorMessage, type Schemas, unwrap } from "@/lib/api";
 import { useFeatures } from "@/lib/features";
-import { formatDate, rightToWorkLabel } from "@/lib/format";
+import { ago } from "@/lib/format";
 
-/** What a salon sees and sets: never `withdrawn` (D-27). */
-type Status = SalonApplicationStatus;
 type Check = "identity" | "right_to_work" | "qualification";
 
-/** The filters, as they sit in the page's address. */
+/** The stage menu's choices: a status, everyone, or (when none is chosen) those needing action. */
+type Stage = Status | "all";
+
+/** The filters, as they sit in the page's address. Lists are comma-separated. */
 export interface ApplicantSearch {
-  /** One of your salons, on the page across all of them. */
+  /** Some of your salons, on the page across all of them. */
   salon?: string | undefined;
-  status?: Status | undefined;
+  /** Left out: those who need action. */
+  status?: Stage | undefined;
   job?: string | undefined;
   unread?: boolean | undefined;
   verified?: string | undefined;
   openToWork?: boolean | undefined;
   minYears?: number | undefined;
+  /** Applied in the last this many days. */
+  applied?: number | undefined;
   q?: string | undefined;
   sort?: ApplicantSort | undefined;
+  /** The board instead of the list. */
+  view?: "board" | undefined;
+  /** The application open beside the list. */
+  open?: string | undefined;
 }
 
-const STATUS_VALUES = new Set<string>(SALON_APPLICATION_STATUSES.map((s) => s.value));
+const STAGE_VALUES = new Set<string>(["all", ...SALON_APPLICATION_STATUSES.map((s) => s.value)]);
 const SORT_VALUES = new Set<string>(APPLICANT_SORTS.map((s) => s.value));
 const CHECKS: { value: Check; label: string }[] = [
   { value: "identity", label: "ID verified" },
   { value: "right_to_work", label: "Work rights checked" },
   { value: "qualification", label: "Qualification verified" },
 ];
+const YEARS = [1, 2, 3, 5, 10];
+const APPLIED_DAYS = [7, 30];
 
 const text = (value: unknown) =>
   typeof value === "string" && value.trim() ? value.trim() : undefined;
+const listOf = (value: string | undefined) => (value ?? "").split(",").filter(Boolean);
+const joined = (values: string[]) => (values.length ? values.join(",") : undefined);
+const whole = (value: unknown, max: number) => {
+  const n = Number(value);
+  return Number.isInteger(n) && n > 0 && n <= max ? n : undefined;
+};
 
 export function validateApplicantSearch(search: Record<string, unknown>): ApplicantSearch {
-  const years = Number(search.minYears);
   return {
     salon: text(search.salon),
-    status: STATUS_VALUES.has(String(search.status)) ? (search.status as Status) : undefined,
+    status: STAGE_VALUES.has(String(search.status)) ? (search.status as Stage) : undefined,
     job: text(search.job),
     unread: search.unread === true || search.unread === "true" ? true : undefined,
     verified: text(search.verified),
     openToWork: search.openToWork === true || search.openToWork === "true" ? true : undefined,
-    minYears: Number.isInteger(years) && years > 0 && years <= 60 ? years : undefined,
+    minYears: whole(search.minYears, 60),
+    applied: whole(search.applied, 365),
     q: text(search.q),
     sort: SORT_VALUES.has(String(search.sort)) ? (search.sort as ApplicantSort) : undefined,
+    view: search.view === "board" ? "board" : undefined,
+    open: text(search.open),
   };
 }
 
+/** What the list loads from: everything but which applicant is open beside it. */
+export const applicantDeps = ({ open: _, ...search }: ApplicantSearch) => search;
+
 /**
  * Loads the applicants the filters match: one job's (on its page), or every job's at all your
- * salons (or the one in `search.salon`).
+ * salons (or those in `search.salon`). The board loads every stage.
  */
 export async function loadApplicants(
   search: ApplicantSearch,
   job?: { salonId: string; jobId: string },
 ) {
+  const board = search.view === "board";
   const query = {
     jobId: job?.jobId ?? search.job,
-    status: search.status,
+    status: board || !search.status || search.status === "all" ? undefined : search.status,
+    needsAction: !board && !search.status ? ("true" as const) : undefined,
     unread: search.unread ? ("true" as const) : undefined,
     verified: search.verified,
     openToWork: search.openToWork ? ("true" as const) : undefined,
     minYears: search.minYears,
+    appliedWithin: search.applied,
     q: search.q,
     sort: search.sort ?? "newest",
   };
@@ -125,193 +179,546 @@ export function ApplicantsBrowser({
 }) {
   const features = useFeatures();
   const several = (salons?.length ?? 0) > 1;
-  const jobChoices = jobs?.filter((job) => !search.salon || job.salonId === search.salon);
+  const chosenSalons = listOf(search.salon);
+  const showSalon = several && chosenSalons.length !== 1;
+  const board = search.view === "board";
   const set = (patch: Partial<ApplicantSearch>) => onSearch({ ...search, ...patch });
-  const verified = new Set((search.verified ?? "").split(",").filter(Boolean));
-  const filtered =
-    search.job ||
-    search.unread ||
-    search.verified ||
-    search.openToWork ||
-    search.minYears ||
-    search.q;
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [pending, setPending] = useState<PendingMove | null>(null);
+  const [q, setQ] = useState(search.q ?? "");
 
-  function toggleCheck(check: Check, on: boolean) {
-    const next = new Set(verified);
-    if (on) next.add(check);
-    else next.delete(check);
-    set({ verified: [...next].join(",") || undefined });
-  }
+  // Searching as they type, a moment after they stop.
+  useEffect(() => {
+    const typed = q.trim() || undefined;
+    if (typed === search.q) return;
+    const timer = setTimeout(() => onSearch({ ...search, q: typed }), 300);
+    return () => clearTimeout(timer);
+  }, [q, search, onSearch]);
 
-  function searchName(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const q = new FormData(event.currentTarget).get("q");
-    set({ q: typeof q === "string" && q.trim() ? q.trim() : undefined });
-  }
+  // A ticked applicant who's left the list is no longer ticked.
+  const items = data.items;
+  const chosen = items.filter((a) => selected.has(a.id));
+  useEffect(() => {
+    setSelected((current) => {
+      const ids = new Set(items.map((a) => a.id));
+      const kept = new Set([...current].filter((id) => ids.has(id)));
+      return kept.size === current.size ? current : kept;
+    });
+  }, [items]);
 
-  const statuses: { value: Status | undefined; label: string; count: number }[] = [
-    { value: undefined, label: "All", count: data.total },
-    ...SALON_APPLICATION_STATUSES.map((s) => ({
-      value: s.value,
-      label: s.value === "submitted" ? "New" : s.label,
-      count: data.counts[s.value] ?? 0,
-    })),
+  const definitions: FilterDefinition[] = [
+    ...(several && salons
+      ? [
+          {
+            key: "salon",
+            label: "Salon",
+            options: salons.map((s) => ({ value: s.id, label: s.name })),
+          },
+        ]
+      : []),
+    ...(jobs
+      ? [
+          {
+            key: "job",
+            label: "Job",
+            options: jobs
+              .filter((job) => !chosenSalons.length || chosenSalons.includes(job.salonId))
+              .map((job) => ({ value: job.id, label: job.title })),
+            empty: "No jobs yet",
+          },
+        ]
+      : []),
+    {
+      key: "verified",
+      label: "Verified",
+      options: CHECKS.filter((c) => c.value !== "identity" || features.idCheck).map((c) => ({
+        value: c.value,
+        label: c.label,
+      })),
+    },
+    {
+      key: "experience",
+      label: "Experience",
+      options: YEARS.map((y) => ({ value: String(y), label: `${y}+ years` })),
+    },
+    {
+      key: "applied",
+      label: "Applied",
+      options: APPLIED_DAYS.map((d) => ({ value: String(d), label: `In the last ${d} days` })),
+    },
+    {
+      key: "only",
+      label: "Only",
+      options: [
+        { value: "unread", label: "Unread replies" },
+        { value: "openToWork", label: "Open to work" },
+      ],
+    },
   ];
 
-  // Statuses down the left from tablet width up, a row above the list on a phone.
-  return (
-    <div className="space-y-4 md:grid md:grid-cols-[12rem_minmax(0,1fr)] md:items-start md:gap-6 md:space-y-0">
-      <nav aria-label="Status" className="flex flex-wrap gap-1 md:flex-col">
-        {statuses.map((s) => {
-          const selected = search.status === s.value;
-          return (
-            <Button
-              key={s.value ?? "all"}
-              size="sm"
-              variant={selected ? "secondary" : "ghost"}
-              aria-pressed={selected}
-              onClick={() => set({ status: s.value })}
-              className="md:w-full md:justify-between"
-            >
-              {s.label} <span className="text-muted-foreground">{s.count}</span>
-            </Button>
-          );
-        })}
-      </nav>
+  const values: Record<string, string[]> = {
+    salon: chosenSalons,
+    job: listOf(search.job),
+    verified: listOf(search.verified),
+    experience: search.minYears ? [String(search.minYears)] : [],
+    applied: search.applied ? [String(search.applied)] : [],
+    only: [...(search.unread ? ["unread"] : []), ...(search.openToWork ? ["openToWork"] : [])],
+  };
 
-      <div className="min-w-0 space-y-4">
-        <div className="flex flex-wrap items-center gap-3 text-sm">
-          <form onSubmit={searchName} className="flex gap-2">
+  function setFilter(key: string, chosenValues: string[]) {
+    const numbers = chosenValues.map(Number);
+    switch (key) {
+      case "salon": {
+        // Jobs at salons no longer chosen go too.
+        const salonIds = new Set(chosenValues);
+        const keptJobs = listOf(search.job).filter((id) => {
+          const job = jobs?.find((j) => j.id === id);
+          return !chosenValues.length || (job && salonIds.has(job.salonId));
+        });
+        return set({ salon: joined(chosenValues), job: joined(keptJobs) });
+      }
+      case "job":
+        return set({ job: joined(chosenValues) });
+      case "verified":
+        return set({ verified: joined(chosenValues) });
+      // Any of several ticked matches: the fewest years, the most days.
+      case "experience":
+        return set({ minYears: numbers.length ? Math.min(...numbers) : undefined });
+      case "applied":
+        return set({ applied: numbers.length ? Math.max(...numbers) : undefined });
+      case "only":
+        return set({
+          unread: chosenValues.includes("unread") || undefined,
+          openToWork: chosenValues.includes("openToWork") || undefined,
+        });
+    }
+  }
+
+  const filtered = Object.values(values).some((v) => v.length > 0) || !!search.q;
+  const stage: Stage | "action" = search.status ?? "action";
+  const open = (id: string | undefined) => onSearch({ ...search, open: id });
+
+  return (
+    <div
+      className={cn(
+        "space-y-4",
+        !board && "md:grid md:grid-cols-[11rem_minmax(0,1fr)] md:items-start md:gap-6 md:space-y-0",
+      )}
+    >
+      {!board && (
+        <StageMenu
+          data={data}
+          stage={stage}
+          onStage={(next) => {
+            setSelected(new Set());
+            set({ status: next === "action" ? undefined : next });
+          }}
+        />
+      )}
+
+      <div className="min-w-0 space-y-3">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div className="relative w-56">
+            <Search className="pointer-events-none absolute top-2 left-2.5 size-3.5 text-muted-foreground" />
             <Input
-              name="q"
-              defaultValue={search.q ?? ""}
-              placeholder="Search by name"
-              className="w-48"
               aria-label="Search by name"
+              placeholder="Search by name"
+              className="h-7 rounded-md pl-7 text-xs md:text-xs"
+              value={q}
+              onChange={(event) => setQ(event.target.value)}
             />
-          </form>
-          {salons && (
-            <SalonFilter
-              salons={salons}
-              value={search.salon}
-              onChange={(salon) => set({ salon, job: undefined })}
-            />
-          )}
-          {jobChoices && (
+          </div>
+          <FilterBar definitions={definitions} values={values} onChange={setFilter} />
+          <div className="ml-auto flex items-center gap-2">
+            <span className="text-muted-foreground text-xs">
+              {items.length} {items.length === 1 ? "applicant" : "applicants"}
+            </span>
             <select
-              className={cn(selectClass, "w-auto")}
-              value={search.job ?? ""}
-              onChange={(e) => set({ job: e.target.value || undefined })}
-              aria-label="Job"
+              className={cn(selectClass, "h-7 w-auto py-0 text-xs md:text-xs")}
+              value={search.sort ?? "newest"}
+              onChange={(e) => set({ sort: e.target.value as ApplicantSort })}
+              aria-label="Sort"
             >
-              <option value="">All jobs</option>
-              {jobChoices.map((job) => (
-                <option key={job.id} value={job.id}>
-                  {job.title}
+              {APPLICANT_SORTS.map((s) => (
+                <option key={s.value} value={s.value}>
+                  {s.label}
                 </option>
               ))}
             </select>
-          )}
-          <select
-            className={cn(selectClass, "w-auto")}
-            value={search.sort ?? "newest"}
-            onChange={(e) => set({ sort: e.target.value as ApplicantSort })}
-            aria-label="Sort"
-          >
-            {APPLICANT_SORTS.map((s) => (
-              <option key={s.value} value={s.value}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-          <select
-            className={cn(selectClass, "w-auto")}
-            value={search.minYears ?? ""}
-            onChange={(e) => set({ minYears: e.target.value ? Number(e.target.value) : undefined })}
-            aria-label="Experience"
-          >
-            <option value="">Any experience</option>
-            {[1, 2, 3, 5, 10].map((y) => (
-              <option key={y} value={y}>
-                {y}+ years
-              </option>
-            ))}
-          </select>
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              size="sm"
+              value={board ? "board" : "list"}
+              onValueChange={(value) => {
+                if (!value) return;
+                setSelected(new Set());
+                set({ view: value === "board" ? "board" : undefined });
+              }}
+              aria-label="View"
+            >
+              <ToggleGroupItem value="list" aria-label="List" title="List" className="h-7">
+                <List />
+              </ToggleGroupItem>
+              <ToggleGroupItem value="board" aria-label="Board" title="Board" className="h-7">
+                <Kanban />
+              </ToggleGroupItem>
+            </ToggleGroup>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-4 text-sm">
-          <Check
-            label="Unread replies"
-            checked={!!search.unread}
-            onChange={(on) => set({ unread: on || undefined })}
-          />
-          <Check
-            label="Open to work"
-            checked={!!search.openToWork}
-            onChange={(on) => set({ openToWork: on || undefined })}
-          />
-          {CHECKS.filter((check) => check.value !== "identity" || features.idCheck).map((check) => (
-            <Check
-              key={check.value}
-              label={check.label}
-              checked={verified.has(check.value)}
-              onChange={(on) => toggleCheck(check.value, on)}
-            />
-          ))}
-          {filtered && (
+        {chosen.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 rounded-lg bg-muted px-3 py-2 text-sm">
+            <span className="font-medium">{chosen.length} selected</span>
+            <MoveMenu label="Move to…" onMove={(to) => setPending({ applicants: chosen, to })} />
+            <Button
+              size="sm"
+              variant="outline"
+              className="text-destructive"
+              onClick={() => setPending({ applicants: chosen, to: "declined" })}
+            >
+              Not progressing…
+            </Button>
             <Button
               size="sm"
               variant="ghost"
-              onClick={() =>
-                onSearch({ salon: search.salon, status: search.status, sort: search.sort })
-              }
+              className="ml-auto"
+              onClick={() => setSelected(new Set())}
             >
-              Clear filters
+              Clear
             </Button>
-          )}
-        </div>
-
-        {data.items.length === 0 ? (
-          <EmptyState
-            title={filtered || search.status ? "Nobody matches" : "No applicants yet"}
-            description={filtered || search.status ? "Try fewer filters." : emptyMessage}
-          />
-        ) : (
-          <div className="grid gap-3">
-            {data.items.map((applicant) => (
-              <ApplicantCard
-                key={applicant.id}
-                applicant={applicant}
-                showJob={!!jobs}
-                showSalon={several && !search.salon}
-              />
-            ))}
-            {data.truncated && (
-              <p className="text-muted-foreground text-sm">
-                Showing the first {data.items.length}. Narrow the filters to see the rest.
-              </p>
-            )}
           </div>
         )}
+
+        {items.length === 0 ? (
+          <EmptyState
+            title={
+              stage === "action" && !filtered
+                ? "Nobody is waiting on you"
+                : filtered || stage !== "all"
+                  ? "Nobody matches"
+                  : "No applicants yet"
+            }
+            description={
+              stage === "action" && !filtered
+                ? data.total
+                  ? "Everyone has been decided on and all replies are read. See them all under All."
+                  : emptyMessage
+                : filtered
+                  ? "Try fewer filters."
+                  : stage === "all"
+                    ? emptyMessage
+                    : "Nobody is at this stage."
+            }
+          />
+        ) : board ? (
+          <ApplicantBoard items={items} showJob={!!jobs} onOpen={open} onMove={setPending} />
+        ) : (
+          <ApplicantTable
+            items={items}
+            showJob={!!jobs}
+            showSalon={showSalon}
+            selected={selected}
+            onSelect={setSelected}
+            onOpen={open}
+            onMove={setPending}
+          />
+        )}
+        {data.truncated && (
+          <p className="text-muted-foreground text-sm">
+            Showing the first {items.length}. Narrow the filters to see the rest.
+          </p>
+        )}
+        {!board && items.length > 0 && (
+          <p className="hidden text-muted-foreground text-xs md:block">
+            Click someone to open them. <Kbd>J</Kbd> and <Kbd>K</Kbd> step through the list,{" "}
+            <Kbd>S</Kbd> moves them on, <Kbd>X</Kbd> marks them not progressing.
+          </p>
+        )}
       </div>
+
+      <ApplicantPanel openId={search.open} items={items} onOpen={open} showSalon={showSalon} />
+      <MoveDialog
+        pending={pending}
+        onClose={(moved) => {
+          if (moved) setSelected(new Set());
+          setPending(null);
+        }}
+      />
     </div>
   );
 }
 
-function Check({
-  label,
-  checked,
-  onChange,
+/** Needs action, everyone, and each stage, with how many: it stays put as the list scrolls. */
+function StageMenu({
+  data,
+  stage,
+  onStage,
 }: {
-  label: string;
-  checked: boolean;
-  onChange: (on: boolean) => void;
+  data: Schemas["SalonApplicants"];
+  stage: Stage | "action";
+  onStage: (stage: Stage | "action") => void;
 }) {
+  const item = (value: Stage | "action", label: string, count: number, strong = false) => {
+    const on = stage === value;
+    return (
+      <Button
+        key={value}
+        size="sm"
+        variant={on ? "secondary" : "ghost"}
+        aria-pressed={on}
+        onClick={() => onStage(value)}
+        className="md:w-full md:justify-between"
+      >
+        {label}
+        <span
+          className={cn(
+            "text-muted-foreground tabular-nums",
+            strong &&
+              count > 0 &&
+              "rounded-full bg-primary px-1.5 font-semibold text-primary-foreground text-xs",
+          )}
+        >
+          {count}
+        </span>
+      </Button>
+    );
+  };
   return (
-    <label className="flex items-center gap-2">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-      {label}
-    </label>
+    <nav aria-label="Stage" className="flex flex-wrap gap-1 md:sticky md:top-4 md:flex-col">
+      {item("action", "Needs action", data.needsAction, true)}
+      <hr className="hidden md:my-1 md:block" />
+      {item("all", "All", data.total)}
+      {SALON_APPLICATION_STATUSES.map((s) =>
+        item(s.value, stageLabel(s.value), data.counts[s.value] ?? 0),
+      )}
+    </nav>
+  );
+}
+
+function MoveMenu({ label, onMove }: { label: string; onMove: (to: Status) => void }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button size="sm" variant="outline">
+          {label}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        {SALON_APPLICATION_STATUSES.filter((s) => s.value !== "declined").map((s) => (
+          <DropdownMenuItem key={s.value} onSelect={() => onMove(s.value)}>
+            {stageLabel(s.value)}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** The applicants as rows: tick some to move them together, click one to open it. */
+function ApplicantTable({
+  items,
+  showJob,
+  showSalon,
+  selected,
+  onSelect,
+  onOpen,
+  onMove,
+}: {
+  items: Applicant[];
+  showJob: boolean;
+  showSalon: boolean;
+  selected: Set<string>;
+  onSelect: (ids: Set<string>) => void;
+  onOpen: (id: string) => void;
+  onMove: (move: PendingMove) => void;
+}) {
+  const all = items.length > 0 && items.every((a) => selected.has(a.id));
+  const some = items.some((a) => selected.has(a.id));
+  const tick = (id: string, on: boolean) => {
+    const next = new Set(selected);
+    if (on) next.add(id);
+    else next.delete(id);
+    onSelect(next);
+  };
+  return (
+    <div className="overflow-x-auto rounded-lg border">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="w-0">
+              <Checkbox
+                aria-label="Select everyone shown"
+                checked={all ? true : some ? "indeterminate" : false}
+                onCheckedChange={(on) =>
+                  onSelect(on === true ? new Set(items.map((a) => a.id)) : new Set())
+                }
+              />
+            </TableHead>
+            <TableHead>Applicant</TableHead>
+            {showJob && <TableHead className="hidden lg:table-cell">Job</TableHead>}
+            <TableHead className="hidden md:table-cell">Exp</TableHead>
+            <TableHead className="hidden xl:table-cell">Checks</TableHead>
+            <TableHead>Stage</TableHead>
+            <TableHead className="hidden md:table-cell">Applied</TableHead>
+            <TableHead>
+              <span className="sr-only">Actions</span>
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {items.map((applicant) => {
+            const person = applicant.candidate;
+            const step = nextStepOf(applicant);
+            const needs = needsLabel(applicant);
+            const declined = applicant.status === "declined";
+            return (
+              <TableRow
+                key={applicant.id}
+                data-state={selected.has(applicant.id) ? "selected" : undefined}
+                onClick={(event) => {
+                  if ((event.target as HTMLElement).closest("button, a, input, [role=checkbox]"))
+                    return;
+                  onOpen(applicant.id);
+                }}
+                className="cursor-pointer"
+              >
+                <TableCell>
+                  <Checkbox
+                    aria-label={`Select ${nameOf(applicant)}`}
+                    checked={selected.has(applicant.id)}
+                    onCheckedChange={(on) => tick(applicant.id, on === true)}
+                  />
+                </TableCell>
+                <TableCell className={cn("max-w-72", declined && "opacity-60")}>
+                  <div className="flex items-center gap-3">
+                    <div className="relative">
+                      <PersonAvatar name={nameOf(applicant)} photoUrl={person?.photoUrl} />
+                      {needs && (
+                        <span
+                          className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full border-2 border-background bg-primary"
+                          aria-hidden
+                        />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <button
+                        type="button"
+                        className="block truncate font-medium hover:underline"
+                        onClick={() => onOpen(applicant.id)}
+                      >
+                        {nameOf(applicant)}
+                      </button>
+                      {person && (
+                        <p className="truncate text-muted-foreground text-xs">
+                          {person.headline ? `${person.headline} · ` : ""}
+                          {person.suburb} {person.state}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </TableCell>
+                {showJob && (
+                  <TableCell
+                    className={cn("hidden max-w-48 lg:table-cell", declined && "opacity-60")}
+                  >
+                    <p className="truncate">{applicant.job.title}</p>
+                    {showSalon && (
+                      <p className="truncate text-muted-foreground text-xs">
+                        {applicant.salon.name}
+                      </p>
+                    )}
+                  </TableCell>
+                )}
+                <TableCell className="hidden whitespace-nowrap tabular-nums md:table-cell">
+                  {person ? `${person.yearsExperience} yrs` : ""}
+                </TableCell>
+                <TableCell className="hidden xl:table-cell">
+                  <Checks applicant={applicant} />
+                </TableCell>
+                <TableCell>
+                  <StageBadge status={applicant.status} />
+                  {needs && <p className="mt-0.5 font-medium text-primary text-xs">{needs}</p>}
+                </TableCell>
+                <TableCell className="hidden whitespace-nowrap text-muted-foreground md:table-cell">
+                  {ago(applicant.createdAt)}
+                </TableCell>
+                <TableCell>
+                  <div className="flex justify-end gap-1">
+                    {step && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="hidden sm:inline-flex"
+                        onClick={() => onMove({ applicants: [applicant], to: step })}
+                      >
+                        {NEXT_STEP_LABEL[step]}
+                      </Button>
+                    )}
+                    <RowMenu applicant={applicant} onOpen={onOpen} onMove={onMove} />
+                  </div>
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
+function RowMenu({
+  applicant,
+  onOpen,
+  onMove,
+}: {
+  applicant: Applicant;
+  onOpen: (id: string) => void;
+  onMove: (move: PendingMove) => void;
+}) {
+  const salonId = applicant.salon.id;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button size="icon" variant="ghost" className="size-8" aria-label="More">
+          <MoreHorizontal />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={() => onOpen(applicant.id)}>Open</DropdownMenuItem>
+        {applicant.candidate && (
+          <>
+            <DropdownMenuItem asChild>
+              <Link
+                to="/employer/messages"
+                search={{ salon: salonId, with: applicant.candidateId }}
+              >
+                {applicant.lastMessageAt ? "Messages" : "Message"}
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link
+                to="/employer/$salonId/candidates/$id"
+                params={{ salonId, id: applicant.candidateId }}
+              >
+                Full profile
+              </Link>
+            </DropdownMenuItem>
+          </>
+        )}
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel className="text-muted-foreground text-xs">Move to</DropdownMenuLabel>
+        {SALON_APPLICATION_STATUSES.filter((s) => s.value !== applicant.status).map((s) => (
+          <DropdownMenuItem
+            key={s.value}
+            className={cn(s.value === "declined" && "text-destructive")}
+            onSelect={() => onMove({ applicants: [applicant], to: s.value })}
+          >
+            {stageLabel(s.value)}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -385,94 +792,5 @@ export function StatusSelect({
         Tell them
       </label>
     </div>
-  );
-}
-
-/** One applicant: who they are, what's verified, where it's up to, and the conversation. */
-export function ApplicantCard({
-  applicant,
-  showJob,
-  showSalon = false,
-}: {
-  applicant: Schemas["SalonApplicant"];
-  showJob: boolean;
-  /** Which salon it's for, on the page across several. */
-  showSalon?: boolean;
-}) {
-  const salonId = applicant.salon.id;
-  const person = applicant.candidate;
-  const v = applicant.verification;
-  return (
-    <Card size="sm">
-      <CardHeader>
-        <CardTitle className="flex flex-wrap items-center gap-2">
-          {person ? (
-            <Link
-              to="/employer/$salonId/applications/$id"
-              params={{ salonId, id: applicant.id }}
-              className="flex items-center gap-2 hover:underline"
-            >
-              <PersonAvatar
-                name={`${person.firstName} ${person.lastName}`}
-                photoUrl={person.photoUrl}
-              />
-              {person.firstName} {person.lastName}
-            </Link>
-          ) : (
-            "Deleted account"
-          )}
-          {applicant.isNew && <Badge>New</Badge>}
-          {applicant.unreadMessages > 0 && (
-            <Badge>
-              {applicant.unreadMessages} unread{" "}
-              {applicant.unreadMessages === 1 ? "reply" : "replies"}
-            </Badge>
-          )}
-          {v.identity === "verified" && <Badge variant="secondary">ID verified</Badge>}
-          {v.rightToWork === "verified" && <Badge variant="secondary">Work rights checked</Badge>}
-          {v.qualification === "verified" && (
-            <Badge variant="secondary">Qualification verified</Badge>
-          )}
-        </CardTitle>
-        {person && (
-          <CardDescription>
-            {showSalon && `${applicant.salon.name} · `}
-            {showJob && `${applicant.job.title} · `}
-            {person.headline && `${person.headline} · `}
-            {person.suburb} {person.state} · {person.yearsExperience ?? 0} yrs ·{" "}
-            {rightToWorkLabel(person.rightToWork)}
-          </CardDescription>
-        )}
-      </CardHeader>
-      <CardContent className="space-y-3 text-sm">
-        {applicant.coverNote && (
-          <p className="line-clamp-3 whitespace-pre-line">{applicant.coverNote}</p>
-        )}
-        <div className="flex flex-wrap items-center gap-3">
-          <StatusSelect salonId={salonId} applicationId={applicant.id} status={applicant.status} />
-          <span className="text-muted-foreground">Applied {formatDate(applicant.createdAt)}</span>
-          {person && (
-            <div className="ml-auto flex gap-2">
-              <Button asChild size="sm" variant="outline">
-                <Link
-                  to="/employer/$salonId/candidates/$id"
-                  params={{ salonId, id: applicant.candidateId }}
-                >
-                  Full profile
-                </Link>
-              </Button>
-              <Button asChild size="sm">
-                <Link
-                  to="/employer/messages"
-                  search={{ salon: salonId, with: applicant.candidateId }}
-                >
-                  {applicant.lastMessageAt ? "Messages" : "Message"}
-                </Link>
-              </Button>
-            </div>
-          )}
-        </div>
-      </CardContent>
-    </Card>
   );
 }

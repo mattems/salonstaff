@@ -48,6 +48,7 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@salonstaff/ui/components/sidebar";
+import { cn } from "@salonstaff/ui/lib/utils";
 import { Logomark } from "@salonstaff/ui/logomark";
 import { useNoSidebarShortcut } from "@salonstaff/ui/sidebar-shortcut";
 import { Link, useLocation } from "@tanstack/react-router";
@@ -107,6 +108,13 @@ const SALON_PAGES = [
 ] as const;
 
 /** Where the address is: a page across all salons, or one of a salon's own. */
+/**
+ * Pages that use the whole width beside the sidebar instead of a centred column: the applicants
+ * list, on its own page and on each job's (D-40).
+ */
+const isWide = (pathname: string) =>
+  pathname === "/employer/applicants" || /^\/employer\/[^/]+\/jobs\/[^/]+\/?$/.test(pathname);
+
 function placeOf(pathname: string): { section: Section | null; salonId?: string; page?: string } {
   const [, , first, ...rest] = pathname.split("/");
   if (!first) return { section: "overview" };
@@ -144,12 +152,16 @@ export function SalonShell({
         <SidebarHeader>
           <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton size="lg" asChild tooltip={BRAND.name}>
+              <SidebarMenuButton
+                size="lg"
+                asChild
+                tooltip={BRAND.name}
+                className="group-data-[collapsible=icon]:justify-center"
+              >
                 <Link to="/employer">
                   <Logomark className="h-6! w-auto! group-data-[collapsible=icon]:h-5!" />
-                  <span className="grid flex-1 text-left leading-tight">
-                    <span className="truncate font-semibold">{BRAND.name}</span>
-                    <span className="truncate text-muted-foreground text-xs">Salon management</span>
+                  <span className="truncate font-semibold group-data-[collapsible=icon]:hidden">
+                    {BRAND.name}
                   </span>
                 </Link>
               </SidebarMenuButton>
@@ -252,10 +264,18 @@ export function SalonShell({
       <SidebarInset className="min-w-0">
         <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
           <SidebarTrigger className="-ml-1" />
-          <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
+          <Separator
+            orientation="vertical"
+            className="mr-2 data-vertical:h-4 data-vertical:self-center"
+          />
           <Crumbs place={place} salon={current} />
         </header>
-        <div className="mx-auto flex w-full max-w-6xl min-w-0 flex-1 flex-col p-4 md:p-6">
+        <div
+          className={cn(
+            "flex w-full min-w-0 flex-1 flex-col p-4 md:p-6",
+            !isWide(pathname) && "mx-auto max-w-6xl",
+          )}
+        >
           {children}
         </div>
       </SidebarInset>

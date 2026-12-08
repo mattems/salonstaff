@@ -7,6 +7,7 @@ import {
   ApiError,
   type ApplicantSort,
   type ApplicationStatus,
+  AWAITING_DECISION_STATUSES,
   contactLimitReached,
   type MessageBlocker,
   messageBlockerOf,
@@ -183,10 +184,15 @@ const BLOCKED: Record<MessageBlocker, () => ApiError> = {
 // ---------- The salon's side ----------
 
 export interface ApplicantFilters {
-  /** Only this salon's applicants (one the person is on the team of, for `employerDesk`). */
-  salonId?: string | undefined;
-  jobId?: string | undefined;
+  /** Only these salons' applicants (ones the person is on the team of, for `employerDesk`). */
+  salonIds?: string[] | undefined;
+  /** Only these jobs' applicants. */
+  jobIds?: string[] | undefined;
   status?: SalonApplicationStatus | undefined;
+  /** Only those waiting on the salon (`needsAction` in `@salonstaff/shared`). */
+  needsAction?: boolean | undefined;
+  /** Only those who applied in the last this many days. */
+  appliedWithinDays?: number | undefined;
   /** Only applicants with messages the team hasn't read. */
   unread?: boolean | undefined;
   /** Checks that must all have passed. */
@@ -275,14 +281,25 @@ async function catchUpsOf(db: Executor, conversationId: string, viewerId: string
 
 /** Applicants to the jobs of some salons: one salon's team, or everyone a person manages. */
 function applicantQueries(db: Db, salonIds: string[]) {
-  const base = (filters: Omit<ApplicantFilters, "status" | "sort" | "limit">): SQL[] => {
+  /** Waiting on the salon: undecided, or with replies the team hasn't read (`needsAction`). */
+  const waiting = sql`(${inArray(applications.status, [...AWAITING_DECISION_STATUSES])}
+    or ${unreadForApplication("seeker")} > 0)`;
+
+  const base = (
+    filters: Omit<ApplicantFilters, "status" | "needsAction" | "sort" | "limit">,
+  ): SQL[] => {
     const where: SQL[] = [
       salonIds.length ? inArray(jobs.salonId, salonIds) : sql`false`,
       isNull(users.suspendedAt),
       // Withdrawn applications are the applicant's alone (D-27).
       ne(applications.status, "withdrawn"),
     ];
-    if (filters.jobId) where.push(eq(applications.jobId, filters.jobId));
+    if (filters.jobIds?.length) where.push(inArray(applications.jobId, filters.jobIds));
+    if (filters.appliedWithinDays !== undefined) {
+      where.push(
+        sql`${applications.createdAt} > now() - make_interval(days => ${filters.appliedWithinDays})`,
+      );
+    }
     if (filters.unread) where.push(sql`${unreadForApplication("seeker")} > 0`);
     for (const kind of filters.verified ?? []) {
       where.push(
@@ -413,11 +430,20 @@ function applicantQueries(db: Db, salonIds: string[]) {
     items: SalonApplicant[];
     counts: Record<SalonApplicationStatus, number>;
     total: number;
+    needsAction: number;
   }> {
     const where = base(filters);
+    const only: SQL[] = [
+      ...(filters.status ? [eq(applications.status, filters.status)] : []),
+      ...(filters.needsAction ? [waiting] : []),
+    ];
     const [countRows, rows] = await Promise.all([
       db
-        .select({ status: applications.status, n: sql<number>`count(*)::int` })
+        .select({
+          status: applications.status,
+          n: sql<number>`count(*)::int`,
+          waiting: sql<number>`(count(*) filter (where ${waiting}))::int`,
+        })
         .from(applications)
         .innerJoin(jobs, eq(jobs.id, applications.jobId))
         .innerJoin(users, eq(users.id, applications.seekerId))
@@ -425,7 +451,7 @@ function applicantQueries(db: Db, salonIds: string[]) {
         .where(and(...where))
         .groupBy(applications.status),
       select()
-        .where(and(...where, ...(filters.status ? [eq(applications.status, filters.status)] : [])))
+        .where(and(...where, ...only))
         .orderBy(...ORDER[filters.sort])
         .limit(filters.limit),
     ]);
@@ -433,12 +459,17 @@ function applicantQueries(db: Db, salonIds: string[]) {
       SalonApplicationStatus,
       number
     >;
-    for (const row of countRows) counts[row.status as SalonApplicationStatus] = row.n;
+    let needsAction = 0;
+    for (const row of countRows) {
+      counts[row.status as SalonApplicationStatus] = row.n;
+      needsAction += row.waiting;
+    }
     const viewed = await markViewed(rows, actor);
     return {
       items: await toApplicants(rows, viewed),
       counts,
       total: Object.values(counts).reduce((a, b) => a + b, 0),
+      needsAction,
     };
   }
 
@@ -539,18 +570,18 @@ async function unreadBySalon(db: Db, salonIds: string[]): Promise<Map<string, nu
 export async function employerDesk(db: Db, userId: string) {
   const mine = await salonsFor(db).ofUser(userId);
   const salonIds = mine.map((m) => m.salon.id);
-  /** A salon of theirs, or none of them for any other ID. */
-  const only = (salonId: string | undefined) =>
-    salonId === undefined ? salonIds : salonIds.filter((id) => id === salonId);
+  /** Salons of theirs: all of them, or those of the IDs given (none for any other ID). */
+  const only = (wanted: string[] | undefined) =>
+    wanted?.length ? salonIds.filter((id) => wanted.includes(id)) : salonIds;
   return {
     salons: mine,
-    async jobs(salonId?: string): Promise<SalonJob[]> {
-      const ids = only(salonId);
+    async jobs(salonIds?: string[]): Promise<SalonJob[]> {
+      const ids = only(salonIds);
       return ids.length ? jobsWithCounts(db, inArray(jobs.salonId, ids)) : [];
     },
     search: (filters: ApplicantFilters, actor: Actor) =>
-      applicantQueries(db, only(filters.salonId)).search(filters, actor),
-    conversations: (salonId?: string) => conversationsOf(db, only(salonId)),
+      applicantQueries(db, only(filters.salonIds)).search(filters, actor),
+    conversations: (salonIds?: string[]) => conversationsOf(db, only(salonIds)),
     unreadBySalon: () => unreadBySalon(db, salonIds),
   };
 }

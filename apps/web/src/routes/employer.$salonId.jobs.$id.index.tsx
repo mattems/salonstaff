@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { AppLink } from "@/components/app-link";
 import {
   ApplicantsBrowser,
+  applicantDeps,
   loadApplicants,
   validateApplicantSearch,
 } from "@/components/applicants";
@@ -17,7 +18,7 @@ import { privatePage } from "@/lib/seo";
 
 export const Route = createFileRoute("/employer/$salonId/jobs/$id/")({
   validateSearch: validateApplicantSearch,
-  loaderDeps: ({ search }) => search,
+  loaderDeps: ({ search }) => applicantDeps(search),
   loader: async ({ params, deps }) => {
     const result = await api.GET("/v1/employer/salons/{salonId}/jobs/{id}", {
       params: { path: { salonId: params.salonId, id: params.id } },

@@ -4,6 +4,7 @@
  */
 import {
   type AuState,
+  AWAITING_DECISION_STATUSES,
   CHECK_REJECT_REASONS,
   type CheckRejectReason,
   CLAIM_REJECT_REASONS,
@@ -12,6 +13,7 @@ import {
   type ContactBy,
   type ProfileVisibility,
   type ReviewedCheckKind,
+  type SalonApplicationStatus,
   type VerificationStatus,
 } from "./constants";
 import { normaliseAuLandline, normaliseAuMobile } from "./schemas";
@@ -738,3 +740,31 @@ export const rejectionMessage = (
 /** A rejected claim on a directory listing. */
 export const claimRejectionMessage = (reason: ClaimRejectReason, note?: string | null) =>
   reasonMessage(CLAIM_REJECT_REASONS, reason, note);
+
+// ---------- Applicants ----------
+
+/**
+ * Whether an applicant is waiting on the salon: nobody has decided on them yet (new or viewed), or
+ * they've written and the team hasn't read it. The API's `needsAction` filter is the same rule in SQL.
+ */
+export const needsAction = (applicant: {
+  status: SalonApplicationStatus;
+  unreadMessages: number;
+}) => AWAITING_DECISION_STATUSES.includes(applicant.status) || applicant.unreadMessages > 0;
+
+/** The next step along the hiring funnel, or null once hired or not progressing. */
+export function nextApplicationStatus(
+  status: SalonApplicationStatus,
+): SalonApplicationStatus | null {
+  switch (status) {
+    case "submitted":
+    case "viewed":
+      return "shortlisted";
+    case "shortlisted":
+      return "interview";
+    case "interview":
+      return "hired";
+    default:
+      return null;
+  }
+}

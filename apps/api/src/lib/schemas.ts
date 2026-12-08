@@ -716,6 +716,10 @@ export const SalonApplicantsSchema = z
       .record(SalonApplicationStatusSchema, z.number().int())
       .openapi({ description: "How many of each status match the other filters." }),
     total: z.number().int().openapi({ description: "How many match, whatever their status." }),
+    needsAction: z.number().int().openapi({
+      description:
+        "How many of them are waiting on you (new or viewed, or with unread replies), whatever their status.",
+    }),
     truncated: z
       .boolean()
       .openapi({ description: "More match than were returned: narrow the filters." }),

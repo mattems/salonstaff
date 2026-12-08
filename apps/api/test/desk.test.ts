@@ -66,6 +66,16 @@ describe("all your salons in one place", () => {
       `/v1/employer/applicants?salonId=${first.id}`,
     );
     expect(firstOnly.body.items.map((a) => a.job.id)).toEqual([firstJob.id]);
+    const both = await owner.api<Applicants>(
+      "GET",
+      `/v1/employer/applicants?salonId=${first.id},${second.id}`,
+    );
+    expect(both.body.total).toBe(2);
+    const withStranger = await owner.api(
+      "GET",
+      `/v1/employer/applicants?salonId=${first.id},${stranger.salonId}`,
+    );
+    expect(withStranger.status).toBe(404);
 
     // A message from each salon: both conversations, each saying which salon.
     const candidateId = (
