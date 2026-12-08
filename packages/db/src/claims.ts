@@ -36,7 +36,7 @@ import {
 } from "drizzle-orm";
 import { type Actor, type Executor, recordAudit } from "./audit";
 import type { Db } from "./index";
-import { type AbnCheck, type Contact, makeEmployer } from "./salon";
+import type { AbnCheck, Contact } from "./salon";
 import {
   type ClaimProof,
   type ClaimStatus,
@@ -749,7 +749,6 @@ export function claims(db: Db) {
               )
               .returning({ id: salonClaims.id });
         await addMember(tx, salon.id, claim.userId, "owner", actor);
-        await makeEmployer(tx, claim.userId, actor);
         await recordAudit(tx, actor, {
           action: "claim.approved",
           targetType: "claim",

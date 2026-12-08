@@ -5,7 +5,9 @@ import type { TimingVariables } from "hono/timing";
 import type { JWTVerifyGetKey } from "jose";
 import type { AboutWriter } from "./lib/about-writer";
 import type { ConversationSummariser } from "./lib/conversation-summariser";
+import type { LineTypeLookup } from "./lib/line-type";
 import type { SmsSender } from "./lib/sms";
+import type { HumanCheck } from "./lib/turnstile";
 import type { Vericheck } from "./lib/vericheck";
 import type { PhoneVerify } from "./lib/verify";
 import type { ConversationRoom } from "./live/conversation-room";
@@ -56,6 +58,8 @@ export interface Env {
   RESEND_API_KEY?: string;
   /** Local only: Mailpit's HTTP API, which also receives SMS codes. */
   MAILPIT_URL?: string;
+  /** Cloudflare Turnstile's secret (D-41): the website's code requests need its token. Unset: off. */
+  TURNSTILE_SECRET_KEY?: string;
   TWILIO_ACCOUNT_SID?: string;
   TWILIO_AUTH_TOKEN?: string;
   TWILIO_FROM?: string;
@@ -136,6 +140,10 @@ export interface Variables extends TimingVariables {
   sms: () => SmsSender;
   /** Twilio Verify, when set up (D-23). */
   phoneVerify: () => PhoneVerify | null;
+  /** Twilio Lookup's line type (D-41), when Twilio is set up. */
+  lineType: () => LineTypeLookup | null;
+  /** Cloudflare Turnstile (D-41), when TURNSTILE_SECRET_KEY is set. */
+  humanCheck: () => HumanCheck | null;
   /** Vericheck, when VERICHECK_KEY is set (D-25). */
   vericheck: () => Vericheck | null;
   /** Writes headlines and abouts (D-26): Claude, or locally a template. */

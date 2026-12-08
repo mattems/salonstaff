@@ -61,6 +61,16 @@ Secrets on the API Worker (`wrangler secret put …`): `TWILIO_ACCOUNT_SID`, `TW
 an alphanumeric sender ID) is only for texts that aren't codes: notices to accounts with no email, and
 the note to an old number after a mobile change.
 
+## Line-type lookup (D-41)
+
+Before a code goes to a mobile that isn't on an account yet (signing up, adding or changing a
+mobile), the API asks **Twilio Lookup** for its line type and refuses landlines and VoIP or online
+numbers (`lineTypeAllowed` in `rules.ts`). It uses the same `TWILIO_ACCOUNT_SID` and
+`TWILIO_AUTH_TOKEN`; nothing to turn on in Twilio. Each lookup costs a little (Line Type
+Intelligence), so numbers already on an account aren't looked up. If the lookup fails, the code
+goes anyway. Locally, only numbers in `TWILIO_LOCAL_ALLOW` are looked up. Refusals are logged as
+`line_type_refused`.
+
 ## Without Verify
 
 Leave out `TWILIO_VERIFY_SERVICE_SID` and we make the codes ourselves: they're texted from `TWILIO_FROM`

@@ -24,6 +24,7 @@ export default function AuthLayout() {
       <Stack.Screen name="for-salons" options={{ headerBackTitle: 'Back' }} />
       <Stack.Screen name="sign-in" options={{ headerBackTitle: 'Back' }} />
       <Stack.Screen name="verify-code" options={{ headerBackTitle: 'Back' }} />
+      <Stack.Screen name="lost-number" options={{ headerBackTitle: 'Back' }} />
     </Stack>
   );
 }

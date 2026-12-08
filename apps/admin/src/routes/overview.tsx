@@ -13,7 +13,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { FormError, PageHeader, Section, Stat } from "@/components/page";
 import { errorMessage } from "@/lib/api";
-import { formatMoney, formatRelative } from "@/lib/format";
+import { formatMoney, formatRelative, sidesLabel } from "@/lib/format";
 import { overviewQuery } from "@/lib/queries";
 
 const n = (value: number) => value.toLocaleString("en-AU");
@@ -134,9 +134,7 @@ export function OverviewPage() {
                         ) : null}
                       </TableCell>
                       <TableCell>
-                        <Badge variant="outline">
-                          {user.role === "employer" ? "Employer" : "Job seeker"}
-                        </Badge>
+                        <Badge variant="outline">{sidesLabel(user.sides)}</Badge>
                       </TableCell>
                       <TableCell className="whitespace-nowrap text-muted-foreground">
                         {formatRelative(user.created_at)}

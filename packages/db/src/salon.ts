@@ -212,24 +212,6 @@ const notFoundApplication = () =>
     hint: "List a job's applicants with GET /v1/employer/salons/{salonId}/jobs/{id}/applicants.",
   });
 
-/** Makes the person an employer (a seeker becomes one by creating or claiming a salon). */
-export async function makeEmployer(tx: Executor, userId: string, actor: Actor): Promise<void> {
-  const changed = await tx
-    .update(users)
-    .set({ role: "employer" })
-    .where(and(eq(users.id, userId), eq(users.role, "seeker")))
-    .returning({ id: users.id });
-  if (changed.length > 0) {
-    await recordAudit(tx, actor, {
-      action: "user.role_changed",
-      targetType: "user",
-      targetId: userId,
-      before: { role: "seeker" },
-      after: { role: "employer" },
-    });
-  }
-}
-
 export function salonsFor(db: Db) {
   return {
     async byId(id: string): Promise<Salon | null> {
@@ -332,7 +314,6 @@ export function salonsFor(db: Db) {
             })
             .returning();
           const salon = row as Salon;
-          await makeEmployer(tx, ownerId, actor);
           await recordAudit(tx, actor, {
             action: "salon.created",
             targetType: "salon",

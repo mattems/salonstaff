@@ -4,7 +4,9 @@ import type { AppEnv } from "../env";
 import { aboutWriterFromEnv } from "../lib/about-writer";
 import { authFor, emailSenderFromEnv } from "../lib/auth-config";
 import { summariserFromEnv } from "../lib/conversation-summariser";
+import { type LineTypeLookup, lineTypeFromEnv } from "../lib/line-type";
 import { smsSenderFromEnv } from "../lib/sms";
+import { type HumanCheck, turnstileFromEnv } from "../lib/turnstile";
 import { vericheckFromEnv } from "../lib/vericheck";
 import { type PhoneVerify, phoneVerifyFromEnv } from "../lib/verify";
 
@@ -13,6 +15,10 @@ export interface AuthOptions {
   emailSender?: import("@salonstaff/email").EmailSender;
   /** Replaces Twilio Verify. Used by tests. */
   phoneVerify?: PhoneVerify;
+  /** Replaces Twilio Lookup's line type. Used by tests. */
+  lineType?: LineTypeLookup;
+  /** Replaces Cloudflare Turnstile. Used by tests. */
+  humanCheck?: HumanCheck;
   /** Where Vericheck's API calls go instead of the network. Used by tests. */
   vericheckFetch?: typeof fetch;
   /** Where Anthropic API calls go instead of the network. Used by tests. */
@@ -29,6 +35,8 @@ export function authContext(options: AuthOptions = {}): MiddlewareHandler<AppEnv
     });
     c.set("sms", () => smsSenderFromEnv(c.env, c.get("email")));
     c.set("phoneVerify", () => options.phoneVerify ?? phoneVerifyFromEnv(c.env));
+    c.set("lineType", () => options.lineType ?? lineTypeFromEnv(c.env));
+    c.set("humanCheck", () => options.humanCheck ?? turnstileFromEnv(c.env));
     c.set("vericheck", () => vericheckFromEnv(c.env, options.vericheckFetch));
     c.set("aboutWriter", () => aboutWriterFromEnv(c.env, options.anthropicFetch));
     c.set("summariser", () => summariserFromEnv(c.env, options.anthropicFetch));

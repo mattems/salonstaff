@@ -4,7 +4,7 @@
 profile, a verified **Australian or New Zealand** mobile on the account (NZ citizens may work in Australia) and a
 required tick box, "I live in Australia and have the right to work here", kept in the application's audit entry.
 The ID check is optional and earns the badge. The rest (Turnstile, the line-type lookup, work rights matched per job,
-My VEVO emails) is deferred until after the initial phase; it needs more thought before building (Matt).
+My VEVO emails) is deferred until after the initial phase; it needs more thought before building (Matt). **Turnstile and the line-type lookup move to D-41** (2026-12-08), built with mobile-only sign-in for job seekers.
 
 **Decision.** At launch we keep bots, spam and ineligible applicants away from salons with basic, cheap layers. The full plan is in `docs/applicant-trust.md`.
 - **Bot protection:** Cloudflare Turnstile on sign-up, profile and apply, plus caps on applications per account.

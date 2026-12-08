@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
+  addMobile,
   form,
   PDF,
   PNG,
@@ -29,11 +30,16 @@ interface FullProfile {
 }
 
 describe("a job seeker's profile", () => {
-  it("needs a sign-in, and a seeker account", async () => {
+  it("needs a sign-in, and a verified mobile (D-41)", async () => {
     const app = createTestApp();
     expect((await app.call("/v1/me")).status).toBe(401);
-    const owner = await app.person("Employer", { role: "employer" });
-    expect((await owner.api("PUT", "/v1/me/profile", profileInput())).status).toBe(403);
+    // Signed in by Google, Apple or email: no job seeker side until a mobile is verified.
+    const other = await app.person("Emailed", { role: "employer" });
+    const refused = await other.api<{ hint: string }>("PUT", "/v1/me/profile", profileInput());
+    expect(refused.status).toBe(403);
+    expect(refused.body.hint).toContain("/v1/me/mobile");
+    await addMobile(app, other);
+    expect((await other.api("PUT", "/v1/me/profile", profileInput())).status).toBe(200);
   });
 
   it("saves the basics, then the sections", async () => {

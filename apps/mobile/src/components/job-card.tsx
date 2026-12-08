@@ -68,14 +68,14 @@ export function JobCard({ job, showSalon = true }: { job: JobSummary; showSalon?
         featured && styles.featuredCard,
         {
           backgroundColor: featured ? theme.brandTint : theme.surface,
-          borderColor: featured ? theme.brand : theme.border,
+          borderColor: featured ? theme.brandFill : theme.border,
           opacity: pressed ? 0.85 : 1,
         },
       ]}>
       {featured ? (
-        <View style={[styles.featuredLabel, { backgroundColor: theme.brand }]}>
-          <Icon name="star" size={12} color={theme.onBrand} />
-          <Text variant="caption" style={[styles.featuredText, { color: theme.onBrand }]}>
+        <View style={[styles.featuredLabel, { backgroundColor: theme.brandFill }]}>
+          <Icon name="star" size={12} color={theme.onBrandFill} />
+          <Text variant="caption" style={[styles.featuredText, { color: theme.onBrandFill }]}>
             Featured
           </Text>
         </View>

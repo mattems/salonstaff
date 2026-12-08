@@ -226,7 +226,11 @@ async function upload<T>(method: 'POST', path: string, form: FormData): Promise<
 // ---------- Sign-in (Better Auth, /v1/auth/*) ----------
 
 /** Where a one-time sign-in code is sent. `phone` is E.164 (+614…). */
-export type CodeTarget = { email: string } | { phone: string };
+/**
+ * Where a sign-in code goes. `recover`: "Lost your number?" (D-41), a code to the account's email
+ * that takes the lost mobile off it (POST /v1/auth/recover).
+ */
+export type CodeTarget = { email: string; recover?: boolean } | { phone: string };
 
 export type OAuthProvider = 'google' | 'apple';
 
@@ -264,7 +268,10 @@ export const api = {
   verifyCode: async (target: CodeTarget, code: string) =>
     sessionToken(
       'email' in target
-        ? await authCall('sign-in/email-otp', { email: target.email, otp: code })
+        ? await authCall(target.recover ? 'recover' : 'sign-in/email-otp', {
+            email: target.email,
+            otp: code,
+          })
         : await authCall('phone-number/verify', { phoneNumber: target.phone, code }),
     ),
   /** Native Google / Apple: the provider's ID token. Apple sends the name on the first sign-in only. */

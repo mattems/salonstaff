@@ -14,7 +14,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
-import { Icon } from '@/components/icon';
 import { type MobileCountry, mobileE164, PhoneField } from '@/components/phone-field';
 import { SocialButton } from '@/components/social-button';
 import { ErrorBanner } from '@/components/state-views';
@@ -34,19 +33,20 @@ import {
 } from '@/lib/social-auth';
 
 /**
- * Signing up and signing in (D-24), both by a code texted to a mobile (Australian, or NZ from the
- * flag): the number is the whole screen. "I'm looking for work" opens it to sign up; "Sign in" opens
- * it to sign in, where email, Apple and Google are under "Other ways to sign in" for accounts that
- * already use them.
- * The code screen is the same for both: an existing number signs in, a new one gets an account.
+ * Signing up and signing in (D-24). Job seekers use a code texted to their mobile (Australian, or
+ * NZ from the flag) and nothing else (D-41): the number is the whole screen. "I'm looking for work"
+ * opens it to sign up; "Sign in" opens it to sign in. `as=salon` is the salon sign-in, for salon
+ * teams: the mobile, then Apple, Google and an email code.
+ * The code screen is the same for all: an existing number signs in, a new one gets an account.
  */
 export default function SignInScreen() {
   const theme = useTheme();
   const dark = useIsDark();
   const router = useRouter();
   const { sendCode, signInWithOAuth, devLogin } = useAuth();
-  const { intent, other } = useLocalSearchParams<{ intent?: 'signup' | 'signin'; other?: '1' }>();
-  const signingUp = intent === 'signup';
+  const { intent, as } = useLocalSearchParams<{ intent?: 'signup' | 'signin'; as?: 'salon' }>();
+  const salon = as === 'salon';
+  const signingUp = intent === 'signup' && !salon;
 
   const [digits, setDigits] = useState('');
   const [country, setCountry] = useState<MobileCountry>('au');
@@ -58,7 +58,6 @@ export default function SignInScreen() {
   const [busyProvider, setBusyProvider] = useState<
     OAuthProvider | 'dev' | 'dev-salon' | 'dev-new' | null
   >(null);
-  const [otherWays, setOtherWays] = useState(other === '1');
   const [appleNative, setAppleNative] = useState(false);
 
   useEffect(() => {
@@ -153,8 +152,14 @@ export default function SignInScreen() {
   function switchTo(next: 'signup' | 'signin') {
     setError(null);
     setPhoneError(null);
-    setOtherWays(false);
-    router.setParams({ intent: next });
+    router.setParams({ intent: next, as: undefined });
+  }
+
+  function toSalon(on: boolean) {
+    setError(null);
+    setPhoneError(null);
+    LayoutAnimation.easeInEaseOut();
+    router.setParams({ as: on ? 'salon' : undefined, intent: undefined });
   }
 
   return (
@@ -165,9 +170,13 @@ export default function SignInScreen() {
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.intro}>
             <Text variant="title" accessibilityRole="header">
-              {signingUp ? 'What’s your mobile number?' : 'Welcome back'}
+              {salon ? 'Salon sign in' : signingUp ? 'What’s your mobile number?' : 'Welcome back'}
             </Text>
-            <Text color="textSecondary">We’ll text you a code.</Text>
+            <Text color="textSecondary">
+              {salon
+                ? 'For salon owners and their teams. We’ll text you a code, or use another way below.'
+                : 'We’ll text you a code.'}
+            </Text>
           </View>
 
           <PhoneField
@@ -209,84 +218,94 @@ export default function SignInScreen() {
                 </Text>
               </Text>
             </View>
+          ) : salon ? (
+            <View style={styles.footer}>
+              <View style={styles.other}>
+                {showApple ? (
+                  <AppleAuthentication.AppleAuthenticationButton
+                    buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
+                    buttonStyle={
+                      dark
+                        ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE
+                        : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK
+                    }
+                    cornerRadius={25}
+                    style={styles.appleButton}
+                    onPress={() => void withProvider('apple')}
+                  />
+                ) : null}
+                {showGoogle ? (
+                  <SocialButton
+                    label="Sign in with Google"
+                    onPress={() => void withProvider('google')}
+                    loading={busyProvider === 'google'}
+                    disabled={busyProvider === 'apple'}
+                  />
+                ) : null}
+                <TextField
+                  label="Email"
+                  value={email}
+                  onChangeText={(t) => {
+                    setEmail(t);
+                    if (emailError) setEmailError(null);
+                  }}
+                  placeholder="you@example.com"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  autoComplete="email"
+                  keyboardType="email-address"
+                  textContentType="emailAddress"
+                  returnKeyType="go"
+                  onSubmitEditing={emailCode}
+                  error={emailError}
+                />
+                <Button
+                  title="Email me a code"
+                  variant="outline"
+                  onPress={emailCode}
+                  loading={sending === 'email'}
+                />
+              </View>
+              <Text variant="small" color="textSecondary" style={styles.center}>
+                Looking for work?{' '}
+                <Text variant="smallStrong" color="brand" onPress={() => toSalon(false)}>
+                  Sign in with your mobile
+                </Text>
+              </Text>
+              <Text variant="caption" color="textMuted" style={styles.center}>
+                New salons are set up at salonstaff.com.au.
+              </Text>
+            </View>
           ) : (
             <View style={styles.footer}>
-              <Pressable
-                onPress={() => {
-                  // Out of the way, so the other ways show.
-                  Keyboard.dismiss();
-                  LayoutAnimation.easeInEaseOut();
-                  setOtherWays((on) => !on);
-                }}
-                accessibilityRole="button"
-                accessibilityState={{ expanded: otherWays }}
-                style={styles.otherToggle}>
-                <Text variant="smallStrong" color="brand">
-                  Other ways to sign in
-                </Text>
-                <Icon
-                  name="chevronDown"
-                  size={12}
-                  color={theme.brand}
-                  style={otherWays ? styles.flipped : undefined}
-                />
-              </Pressable>
-
-              {otherWays ? (
-                <View style={styles.other}>
-                  {showApple ? (
-                    <AppleAuthentication.AppleAuthenticationButton
-                      buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
-                      buttonStyle={
-                        dark
-                          ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE
-                          : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK
-                      }
-                      cornerRadius={25}
-                      style={styles.appleButton}
-                      onPress={() => void withProvider('apple')}
-                    />
-                  ) : null}
-                  {showGoogle ? (
-                    <SocialButton
-                      label="Sign in with Google"
-                      onPress={() => void withProvider('google')}
-                      loading={busyProvider === 'google'}
-                      disabled={busyProvider === 'apple'}
-                    />
-                  ) : null}
-                  <TextField
-                    label="Email"
-                    value={email}
-                    onChangeText={(t) => {
-                      setEmail(t);
-                      if (emailError) setEmailError(null);
-                    }}
-                    placeholder="you@example.com"
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    autoComplete="email"
-                    keyboardType="email-address"
-                    textContentType="emailAddress"
-                    returnKeyType="go"
-                    onSubmitEditing={emailCode}
-                    error={emailError}
-                  />
-                  <Button
-                    title="Email me a code"
-                    variant="outline"
-                    onPress={emailCode}
-                    loading={sending === 'email'}
-                  />
-                </View>
-              ) : null}
-
               <Text variant="small" color="textSecondary" style={styles.center}>
                 New to Salon Staff?{' '}
                 <Text variant="smallStrong" color="brand" onPress={() => switchTo('signup')}>
                   Create an account
                 </Text>
               </Text>
+              <Text variant="small" color="textSecondary" style={styles.center}>
+                <Text
+                  variant="smallStrong"
+                  color="brand"
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    router.push('/lost-number');
+                  }}>
+                  Lost your number?
+                </Text>
+              </Text>
+              <Pressable
+                onPress={() => {
+                  Keyboard.dismiss();
+                  toSalon(true);
+                }}
+                accessibilityRole="button"
+                style={styles.otherToggle}>
+                <Text variant="smallStrong" color="brand">
+                  Salon sign in
+                </Text>
+              </Pressable>
             </View>
           )}
 
@@ -337,7 +356,6 @@ const styles = StyleSheet.create({
     gap: Spacing.one,
     paddingVertical: Spacing.one,
   },
-  flipped: { transform: [{ rotate: '180deg' }] },
   other: { gap: Spacing.three },
   appleButton: { height: 50, width: '100%' },
   dev: {

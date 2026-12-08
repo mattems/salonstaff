@@ -25,7 +25,7 @@ type ButtonProps = Omit<PressableProps, 'style' | 'children'> & {
 };
 
 const COLORS: Record<Variant, { bg: ThemeColor | null; fg: ThemeColor; border: ThemeColor | null }> = {
-  primary: { bg: 'brand', fg: 'onBrand', border: null },
+  primary: { bg: 'brandFill', fg: 'onBrandFill', border: null },
   secondary: { bg: 'brandSoft', fg: 'brand', border: null },
   outline: { bg: 'surface', fg: 'text', border: 'border' },
   ghost: { bg: null, fg: 'brand', border: null },
@@ -57,7 +57,7 @@ export function Button({
         size === 'sm' ? styles.sm : styles.md,
         {
           backgroundColor:
-            variant === 'primary' && pressed ? theme.brandPressed : c.bg ? theme[c.bg] : 'transparent',
+            variant === 'primary' && pressed ? theme.brandFillPressed : c.bg ? theme[c.bg] : 'transparent',
           borderColor: c.border ? theme[c.border] : 'transparent',
           opacity: isDisabled ? 0.5 : pressed && variant !== 'primary' ? 0.75 : 1,
         },

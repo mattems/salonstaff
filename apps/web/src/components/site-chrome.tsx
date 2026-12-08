@@ -50,15 +50,16 @@ export function SiteHeader({ me }: { me: Me | null }) {
         <div className="ml-auto flex items-center gap-1 text-sm">
           {me ? (
             <>
-              {me.role === "employer" ? (
-                <>
-                  <Button asChild variant="ghost" size="sm">
-                    <Link to="/employer">Dashboard</Link>
-                  </Button>
-                  <Button asChild variant="ghost" size="sm">
-                    <Link to="/employer/account">Account</Link>
-                  </Button>
-                </>
+              {/* One account can have both sides (D-41): a manager can also be looking for work. */}
+              {me.sides.salon && (
+                <Button asChild variant="ghost" size="sm">
+                  <Link to="/employer">Dashboard</Link>
+                </Button>
+              )}
+              {!me.sides.seeker ? (
+                <Button asChild variant="ghost" size="sm">
+                  <Link to={me.sides.salon ? "/employer/account" : "/account"}>Account</Link>
+                </Button>
               ) : (
                 <>
                   <InboxBell unread={me.unreadMessages} />

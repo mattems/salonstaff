@@ -17,7 +17,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { api, errorMessage } from '@/lib/api';
 import { useAuth, useUser } from '@/lib/auth';
 import { formatAuMobile } from '@/lib/format';
-import { useMode } from '@/lib/mode';
+import { sidesOf, useMode } from '@/lib/mode';
 import { strengthOfMyProfile } from '@/lib/profile-strength';
 
 export default function ProfileScreen() {
@@ -159,6 +159,16 @@ export default function ProfileScreen() {
           variant="outline"
           onPress={() => router.push('/profile/view')}
         />
+      ) : !sidesOf(user).seeker ? (
+        // Job seekers have a verified mobile (D-41): someone who signed in another way adds one first.
+        <Card>
+          <Text variant="subheading">Add your mobile to look for work</Text>
+          <Text variant="small" color="textSecondary">
+            Job seekers on Salon Staff have a verified Australian or NZ mobile. Add yours, then set
+            up your profile.
+          </Text>
+          <Button title="Add your mobile" onPress={() => router.push('/profile/security')} />
+        </Card>
       ) : (
         <Card>
           <Text variant="subheading">Complete your profile</Text>

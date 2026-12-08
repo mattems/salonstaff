@@ -8,6 +8,47 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- Keeping bots out (D-41 step 7, 2026-12-08): Cloudflare Turnstile on the website's code requests
+  and Google or Apple sign-in, checked by the API; **off until Matt sets `TURNSTILE_SITE_KEY` and
+  `TURNSTILE_SECRET_KEY`** (docs/runbooks/turnstile.md; locally, Cloudflare's test keys). Twilio
+  Lookup's line type refuses landlines and VoIP for a new mobile (docs/runbooks/twilio.md). Tighter
+  `LIMITS`: 3 codes an hour and 5 a day to one mobile; per IP, 30 codes an hour (100 a day) and 10
+  new accounts an hour (30 a day). Tested in `bots.test.ts`. The app isn't covered by Turnstile:
+  App Attest and Play Integrity are next.
+- Verification score (D-41 step 5, 2026-12-08): `verificationScore` in `rules.ts`, out of 100
+  (mobile 20, email 15, ID 30, right to work 25, a qualification 10; weights in
+  `VERIFICATION_SCORE_WEIGHTS`). Every `verification` in the API now has `mobile`, `email` and
+  `score` (not the share page). Salons see it on the website's applicant lists, applicant panel
+  and candidate profile, and in the app's applicant rows, application and profile; job seekers see
+  their own on their profile. `isStandInEmail` moved to `packages/shared` (re-exported by auth).
+- Email in setting up (D-41 step 4, 2026-12-08): a job seeker with no email is asked for one, and a
+  code to it, before their profile: the app's setting up has an email step after the name
+  (`/setup/email`), and the website's Basics shows "What's your email?" before the profile form.
+  Required by those screens, not by the API (the released app has no such step yet). An address
+  already on another account gets no code: `POST /v1/me/email` emails that address how to sign in
+  there and add the mobile instead, with the same answer. Basics nudges a job seeker with a profile
+  and no email to add one. Tried against the dev server (website); not tried: the app.
+- "Lost your number?" (D-41 step 3, 2026-12-08): `POST /v1/auth/recover` signs a job seeker in by a
+  code to their email; their mobile comes off the account, every session ends, it's audited
+  (`user.mobile_removed`) and the email is told. The job seeker side now needs a verified mobile only
+  (no allowance for a profile from before), so they add one before anything else. Unknown addresses
+  make no account. On the website's job seeker sign-in and the app's sign-in (`/lost-number`), then
+  to Sign-in and security (website) or the Profile tab's "Add your mobile" (app). Tested in
+  `auth.test.ts`; the website route tried against the dev server. Not tried: the app.
+- Job seekers sign in by mobile only (D-41 step 2, 2026-12-08): `signInAllowed` refuses Google,
+  Apple and email codes (`MOBILE_ONLY`) for a job seeker with a verified mobile who isn't on a salon's
+  team, when the session starts and when connecting Google or Apple. Website `/sign-in` is the mobile
+  alone with a "Salon sign in" link (`?as=employer`, every way); the app's sign-in is the mobile alone,
+  with "Salon sign in" on the welcome screen. Sign-in and security (website and app) leaves out Google and Apple when `mobileOnly`, except a connection made before D-41, to disconnect it. Tested in
+  `rules.test.ts` and `auth.test.ts`; the website's sign-in page checked locally. Not tried: the app,
+  and a refused Google or Apple sign-in (needs keys; the error is mapped on both).
+- Two sides on one account (D-41 step 1, 2026-12-08): the seeker/employer role is gone. The job
+  seeker side needs a verified mobile, the salon side a place on a team,
+  and one account can have both, so a job seeker who joins a team keeps their profile, hidden from
+  that salon, and can still apply elsewhere (not to their own salon). `GET /v1/me` has `sides`;
+  `role` stays, deprecated, for older apps. Admin shows and filters by sides; its role switch is gone.
+  `users.role` is no longer read or written; a later migration drops it. Tested in `rules.test.ts`,
+  `team.test.ts`, `seeker.test.ts`, `applying.test.ts`. Not yet tried in a browser or the app.
 - Applicants page reworked (D-40, 2026-12-08): opens on Needs action (undecided, or unread replies), full
   width beside the sidebar (not centred), a stage menu that stays put, kaybee's filter chips, applicants as rows with a next-step button, a side
   panel to move them along (J/K, S, X), bulk moves, and a Board view to drag them between stages
@@ -652,10 +693,13 @@ deploy, testing on a phone, growth).
 - Not yet tried on PlanetScale: migration 0003 creates a PL/pgSQL trigger function (plain Postgres; should work).
 
 ### Decided, deferred (not built)
+- The rest of D-41 (2026-12-08): App Attest and Play Integrity for the app's code requests, and the
+  migration that drops `users.role`. Everything else in D-41 is built. Job seekers who signed up by mobile
+  before step 4 have no email until they add one, so can't use "Lost your number?". Once the app
+  with the email step is what everyone has, the API could require an email for a new profile.
 - Passkeys (D-21): signing in with Face ID on a new phone or on the website. Needs Better Auth's passkey
   plugin, the domain linked to the app and a native module. Best done once the site is deployed.
-- The rest of applicant trust (D-08, docs/applicant-trust.md): Turnstile, Twilio's line-type lookup,
-  work rights matched per job, My VEVO emails, held applications. Deferred until after the initial phase;
+- The rest of applicant trust (D-08, docs/applicant-trust.md): work rights matched per job, My VEVO emails, held applications. Deferred until after the initial phase;
   needs more thought (Matt). Built for launch: a verified AU/NZ mobile and the work-rights tick box to
   apply, the ID check optional, and the daily application cap.
 - Identity provider for a later DVS check: research and shortlist in docs/idmatch-research.md.

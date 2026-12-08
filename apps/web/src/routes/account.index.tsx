@@ -5,9 +5,10 @@ import {
   RIGHT_TO_WORK,
   seekerProfileSchema,
 } from "@salonstaff/shared";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useRouteContext } from "@tanstack/react-router";
 import { AboutDraft } from "@/components/about-draft";
 import { SectionCard, useMyProfile, useRefresh } from "@/components/account-profile";
+import { EmailCard } from "@/components/account-security";
 import { AppLink } from "@/components/app-link";
 import {
   CheckboxField,
@@ -22,6 +23,7 @@ import {
   TextField,
   useAction,
 } from "@/components/form";
+import { HumanCheck } from "@/components/human-check";
 import { Notice } from "@/components/page";
 import { api, unwrap } from "@/lib/api";
 import { privatePage } from "@/lib/seo";
@@ -37,14 +39,49 @@ export const Route = createFileRoute("/account/")({
 
 function Basics() {
   const full = useMyProfile();
+  const { me } = useRouteContext({ from: "/account" });
   const { next } = Route.useSearch();
   const p = full?.profile;
   const idVerified = full?.verification.identity === "verified";
   const refresh = useRefresh();
   const action = useAction();
   const e = action.errors;
+  // Job seekers need a verified mobile before they make a profile (D-41).
+  if (!me.sides.seeker) {
+    return (
+      <Notice title="Add your mobile to look for work">
+        Job seekers on Salon Staff have a verified Australian or NZ mobile.{" "}
+        <AppLink href="/account/security" className="underline">
+          Add yours
+        </AppLink>
+        , then come back here to make your profile.
+      </Notice>
+    );
+  }
+  // Setting up asks for a verified email before the profile (D-41).
+  if (!full && !me.email) {
+    return (
+      <div className="space-y-6">
+        <Notice title="Make your profile">
+          First your email, then your name, where you are and the roles you're after.
+        </Notice>
+        <HumanCheck>
+          <EmailCard email={null} mobileOnly setup />
+        </HumanCheck>
+      </div>
+    );
+  }
   return (
     <div className="space-y-6">
+      {full && !me.email && (
+        <Notice title="Add your email">
+          Get notices by email, and let salons email you if you choose.{" "}
+          <AppLink href="/account/security" className="underline">
+            Add it under Sign-in and security
+          </AppLink>
+          .
+        </Notice>
+      )}
       {next && full && (
         <Notice title="Profile saved">
           <AppLink href={next} className="underline">

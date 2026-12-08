@@ -27,7 +27,7 @@ export interface PhoneVerify {
 export const VERIFY_CODE_MINUTES = 10;
 
 /** The E.164 numbers in a comma-separated list (spaces and other punctuation ignored). */
-const numbersIn = (list: string | undefined) =>
+export const numbersIn = (list: string | undefined) =>
   new Set(
     (list ?? "")
       .split(",")

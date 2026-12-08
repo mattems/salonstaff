@@ -17,6 +17,9 @@
   "workers_dev": false,
   "preview_urls": false,
   "services": [{ "binding": "API", "service": "salonstaff-api" }],
+  // Cloudflare Turnstile's site key (D-41). Locally, Cloudflare's test key, which always passes.
+  // Not a secret: it's in every page.
+  "vars": { "TURNSTILE_SITE_KEY": "1x00000000000000000000AA" },
 
   "env": {
     "production": {
@@ -28,6 +31,8 @@
       "placement": { "region": "aws:ap-southeast-2" },
       // The holding page (D-37) until the website is finished: remove this line and deploy to open
       // it. HOLDING_PREVIEW_KEY (a secret) lets Matt see the whole site meanwhile.
+      // TURNSTILE_SITE_KEY (not a secret) goes here once the Turnstile widget is made, with
+      // TURNSTILE_SECRET_KEY on the API (docs/runbooks/turnstile.md). Until both, it's off.
       "vars": { "HOLDING_PAGE": "on" },
       "services": [{ "binding": "API", "service": "salonstaff-api" }]
     }

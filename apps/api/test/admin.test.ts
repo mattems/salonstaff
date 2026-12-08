@@ -42,7 +42,6 @@ const ROUTES: [string, string, unknown?][] = [
   ["POST", `/users/${some.user}/ban`, { reason: "Testing" }],
   ["POST", `/users/${some.user}/unban`],
   ["POST", `/users/${some.user}/sign-out-everywhere`],
-  ["PATCH", `/users/${some.user}`, { role: "employer" }],
   ["DELETE", `/users/${some.user}`, {}],
   ["GET", "/salons"],
   ["GET", `/salons/${some.salon}`],

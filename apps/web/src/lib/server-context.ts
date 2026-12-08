@@ -17,6 +17,8 @@ export interface ServerContext {
   holding: boolean;
   /** The holding page is on, but this browser has the preview cookie: it sees the whole site (D-37). */
   preview: boolean;
+  /** Cloudflare Turnstile's site key (D-41), or null when it's off. */
+  turnstileSiteKey: string | null;
 }
 
 export interface ServerHooks {

@@ -4,12 +4,12 @@ import { requireSignedIn } from "@/lib/session";
 
 /**
  * A job seeker's own full-width pages, apart from their profile: the inbox and their jobs.
- * Employer accounts have their dashboard instead.
+ * Someone only on a salon's team has the salon area instead (D-41).
  */
 export const Route = createFileRoute("/_seeker")({
   beforeLoad: ({ context, location }) => {
     const me = requireSignedIn(context.me, location.href);
-    if (me.role === "employer") throw redirect({ to: "/employer" });
+    if (!me.sides.seeker) throw redirect({ to: me.sides.salon ? "/employer" : "/account" });
     return { me };
   },
   component: () => (

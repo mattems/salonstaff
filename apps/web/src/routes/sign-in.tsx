@@ -1,9 +1,9 @@
 /**
- * Sign in, or sign up on first use (D-02): Google, Apple, a code by email or by SMS, and
- * locally a dev login for the demo accounts. `?as=employer` is the salon side; `?next=` where
- * to go afterwards.
+ * Sign in, or sign up on first use (D-02). Job seekers use a code to their mobile only (D-41);
+ * `?as=employer` is the salon sign-in, with Google, Apple and codes by email or SMS. Locally, a
+ * dev login for the demo accounts. `?next=` is where to go afterwards.
  */
-import { BRAND, MOBILE_HINT, normaliseMobile } from "@salonstaff/shared";
+import { BRAND, MOBILE_HINT, MOBILE_ONLY_MESSAGE, normaliseMobile } from "@salonstaff/shared";
 import { Button } from "@salonstaff/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@salonstaff/ui/components/card";
 import { Separator } from "@salonstaff/ui/components/separator";
@@ -19,11 +19,13 @@ import {
   TextField,
   useAction,
 } from "@/components/form";
+import { HumanCheck, useHumanToken } from "@/components/human-check";
 import { Notice, Page } from "@/components/page";
 import { ApiProblem, authCall, errorMessage } from "@/lib/api";
 import { isLocalApi } from "@/lib/environment";
 import { privatePage } from "@/lib/seo";
 import { currentUser, forgetMe, landingAfterSignIn, safeNext } from "@/lib/session";
+import { humanHeaders } from "@/lib/turnstile";
 
 interface SignInSearch {
   next?: string | undefined;
@@ -48,72 +50,132 @@ export const Route = createFileRoute("/sign-in")({
 
 /** Better Auth's error codes after a Google or Apple sign-in, in words. */
 function providerError(code: string): string {
+  if (code.toLowerCase().includes("mobile_only")) return MOBILE_ONLY_MESSAGE;
   if (code === "ACCOUNT_SUSPENDED" || code.toLowerCase().includes("suspend")) {
     return `This account has been suspended. Contact ${BRAND.supportEmail} if you think this is a mistake.`;
   }
   return "That sign-in didn't work. Try again, or use an email or mobile code.";
 }
 
+/** Signs in and goes on: to `to` if given, otherwise where `landingAfterSignIn` says. */
 function useFinishSignIn() {
   const navigate = useNavigate();
   const router = useRouter();
   const { next, as } = Route.useSearch();
-  return async () => {
+  return async (to?: string) => {
     forgetMe();
     const me = await currentUser();
     if (!me) throw new FormError("Signed in, but the session didn't stick. Try again.");
-    await navigate({ href: landingAfterSignIn(me, next, as) });
+    await navigate({ href: to ?? landingAfterSignIn(me, next, as) });
     await router.invalidate();
   };
 }
 
 function SignIn() {
-  const { as, error } = Route.useSearch();
+  const { as, next, error } = Route.useSearch();
   const { local } = Route.useLoaderData();
-  const employer = as === "employer";
+  const salon = as === "employer";
+  // "Lost your number?" (D-41): a code to their email instead.
+  const [lost, setLost] = useState(false);
   return (
     <Page width="narrow">
       <Card className="mx-auto max-w-md">
         <CardHeader>
           <CardTitle className="text-xl">
-            {employer ? "Sign in to post jobs" : `Sign in to ${BRAND.name}`}
+            {salon ? "Salon sign in" : lost ? "Lost your number?" : `Sign in to ${BRAND.name}`}
           </CardTitle>
           <p className="text-muted-foreground text-sm">
-            New here? Signing in creates your account. There are no passwords.
+            {salon
+              ? "For salon owners and their teams. New here? Signing in creates your account. There are no passwords."
+              : lost
+                ? "Sign in with a code to the email on your account. We'll take your old mobile off it and sign it out everywhere else; then add your new one to keep looking for work."
+                : "Job seekers sign in with their mobile. New here? We'll text you a code and make your account."}
           </p>
         </CardHeader>
         <CardContent className="space-y-6">
-          {error && <Notice tone="destructive">{providerError(error)}</Notice>}
-          <SocialButtons />
-          <div className="flex items-center gap-3 text-muted-foreground text-xs">
-            <Separator className="flex-1" />
-            or get a code
-            <Separator className="flex-1" />
-          </div>
-          <Tabs defaultValue="email">
-            <TabsList className="w-full">
-              <TabsTrigger value="email">Email</TabsTrigger>
-              <TabsTrigger value="mobile">Mobile</TabsTrigger>
-            </TabsList>
-            <TabsContent value="email" className="pt-4">
-              <CodeSignIn channel="email" />
-            </TabsContent>
-            <TabsContent value="mobile" className="pt-4">
-              <CodeSignIn channel="mobile" />
-            </TabsContent>
-          </Tabs>
-          {local && <DevLogin />}
-          <p className="text-center text-muted-foreground text-xs">
-            By signing in you agree to our{" "}
-            <Link to="/terms" className="underline">
-              terms of use
-            </Link>{" "}
-            and{" "}
-            <Link to="/privacy" className="underline">
-              privacy policy
-            </Link>
-            .
-          </p>
+          <HumanCheck>
+            {error && <Notice tone="destructive">{providerError(error)}</Notice>}
+            {salon ? (
+              <>
+                <SocialButtons />
+                <div className="flex items-center gap-3 text-muted-foreground text-xs">
+                  <Separator className="flex-1" />
+                  or get a code
+                  <Separator className="flex-1" />
+                </div>
+                <Tabs defaultValue="email">
+                  <TabsList className="w-full">
+                    <TabsTrigger value="email">Email</TabsTrigger>
+                    <TabsTrigger value="mobile">Mobile</TabsTrigger>
+                  </TabsList>
+                  <TabsContent value="email" className="pt-4">
+                    <CodeSignIn channel="email" />
+                  </TabsContent>
+                  <TabsContent value="mobile" className="pt-4">
+                    <CodeSignIn channel="mobile" />
+                  </TabsContent>
+                </Tabs>
+              </>
+            ) : lost ? (
+              <>
+                <CodeSignIn channel="email" recover />
+                <p className="text-center text-sm">
+                  <Button
+                    type="button"
+                    variant="link"
+                    className="px-0"
+                    onClick={() => setLost(false)}
+                  >
+                    Sign in with your mobile
+                  </Button>
+                </p>
+              </>
+            ) : (
+              // Job seekers: their mobile only (D-41).
+              <>
+                <CodeSignIn channel="mobile" />
+                <p className="text-center text-sm">
+                  <Button
+                    type="button"
+                    variant="link"
+                    className="px-0"
+                    onClick={() => setLost(true)}
+                  >
+                    Lost your number?
+                  </Button>
+                </p>
+              </>
+            )}
+            <p className="text-center text-sm">
+              {salon ? (
+                <>
+                  Looking for work?{" "}
+                  <Link to="/sign-in" search={{ next }} className="underline">
+                    Sign in with your mobile
+                  </Link>
+                </>
+              ) : (
+                <>
+                  Hiring for a salon?{" "}
+                  <Link to="/sign-in" search={{ as: "employer", next }} className="underline">
+                    Salon sign in
+                  </Link>
+                </>
+              )}
+            </p>
+            {local && <DevLogin />}
+            <p className="text-center text-muted-foreground text-xs">
+              By signing in you agree to our{" "}
+              <Link to="/terms" className="underline">
+                terms of use
+              </Link>{" "}
+              and{" "}
+              <Link to="/privacy" className="underline">
+                privacy policy
+              </Link>
+              .
+            </p>
+          </HumanCheck>
         </CardContent>
       </Card>
     </Page>
@@ -122,6 +184,7 @@ function SignIn() {
 
 function SocialButtons() {
   const { next, as } = Route.useSearch();
+  const human = useHumanToken();
   const [pending, setPending] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   async function start(provider: "google" | "apple", label: string) {
@@ -131,11 +194,11 @@ function SocialButtons() {
     if (next) back.searchParams.set("next", next);
     if (as) back.searchParams.set("as", as);
     try {
-      const result = await authCall<{ url?: string }>("sign-in/social", {
-        provider,
-        callbackURL: back.toString(),
-        errorCallbackURL: back.toString(),
-      });
+      const result = await authCall<{ url?: string }>(
+        "sign-in/social",
+        { provider, callbackURL: back.toString(), errorCallbackURL: back.toString() },
+        humanHeaders(await human()),
+      );
       if (!result.url) throw new Error("No address to sign in at");
       window.location.href = result.url;
     } catch (error) {
@@ -178,20 +241,23 @@ const codeSchema = z.object({
     .regex(/^\d{6}$/, "Enter the 6-digit code"),
 });
 
-/** Two steps: send a code to an email or mobile, then enter it. */
-function CodeSignIn({ channel }: { channel: "email" | "mobile" }) {
-  const { as } = Route.useSearch();
+/**
+ * Two steps: send a code to an email or mobile, then enter it. With `recover`, an email code for
+ * "Lost your number?" (`/v1/auth/recover`, D-41), then on to add a mobile.
+ */
+function CodeSignIn({ channel, recover }: { channel: "email" | "mobile"; recover?: boolean }) {
   const finish = useFinishSignIn();
   const send = useAction();
   const verify = useAction();
   const [sentTo, setSentTo] = useState<string | null>(null);
-  const role = as === "employer" ? { role: "employer" } : {};
+  const human = useHumanToken();
 
   async function sendCode(to: string) {
+    const headers = humanHeaders(await human());
     if (channel === "email") {
-      await authCall("email-otp/send-verification-otp", { email: to, type: "sign-in" });
+      await authCall("email-otp/send-verification-otp", { email: to, type: "sign-in" }, headers);
     } else {
-      await authCall("phone-number/send-otp", { phoneNumber: to });
+      await authCall("phone-number/send-otp", { phoneNumber: to }, headers);
     }
     setSentTo(to);
   }
@@ -243,10 +309,14 @@ function CodeSignIn({ channel }: { channel: "email" | "mobile" }) {
       className="space-y-3"
       onSubmit={verify.submit(async (form) => {
         const { code } = parse(codeSchema, { code: String(form.get("code") ?? "") });
+        if (recover) {
+          await authCall("recover", { email: sentTo, otp: code });
+          return finish("/account/security");
+        }
         if (channel === "email") {
-          await authCall("sign-in/email-otp", { email: sentTo, otp: code, ...role });
+          await authCall("sign-in/email-otp", { email: sentTo, otp: code });
         } else {
-          await authCall("phone-number/verify", { phoneNumber: sentTo, code, ...role });
+          await authCall("phone-number/verify", { phoneNumber: sentTo, code });
         }
         await finish();
       })}

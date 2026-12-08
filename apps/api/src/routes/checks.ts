@@ -1,12 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import {
-  type Check,
-  checks,
-  seeker,
-  siteSettings,
-  summarise,
-  type VericheckEvent,
-} from "@salonstaff/db";
+import { type Check, checks, seeker, siteSettings, type VericheckEvent } from "@salonstaff/db";
 import { ApiError, encodeId, LIMITS, randomBase62, rightToWorkSchema } from "@salonstaff/shared";
 import type { Context } from "hono";
 import type { AppEnv } from "../env";
@@ -74,8 +67,9 @@ const checkJson = (row: Check) => ({
 });
 
 async function checksJson(c: Context<AppEnv>, userId: string) {
-  const rows = await checks(await c.get("db")()).listFor(userId);
-  return { verification: verificationJson(summarise(rows)), checks: rows.map(checkJson) };
+  const scope = checks(await c.get("db")());
+  const [rows, summary] = await Promise.all([scope.listFor(userId), scope.summaryFor(userId)]);
+  return { verification: verificationJson(summary), checks: rows.map(checkJson) };
 }
 
 const IdentityStartSchema = z

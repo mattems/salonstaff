@@ -431,7 +431,13 @@ describe("applicants", () => {
         isNew: boolean;
         status: string;
         candidateId: string;
-        verification: { level: number; references: { identity?: string } };
+        verification: {
+          level: number;
+          references: { identity?: string };
+          mobile: boolean;
+          email: boolean;
+          score: number;
+        };
       }[];
     }>("GET", a.owner.at(`/jobs/${jobA.id}/applicants`));
     expect(list.status).toBe(200);
@@ -440,6 +446,8 @@ describe("applicants", () => {
     expect(applicant).toMatchObject({ isNew: true, status: "viewed" });
     expect(applicant?.verification.level).toBe(1);
     expect(applicant?.verification.references.identity).toMatch(/^SSV-/);
+    // Verification score (D-41): mobile 20, email 15 and ID 30.
+    expect(applicant?.verification).toMatchObject({ mobile: true, email: true, score: 65 });
     const again = await a.owner.api<{ items: { isNew: boolean }[] }>(
       "GET",
       a.owner.at(`/jobs/${jobA.id}/applicants`),
@@ -454,12 +462,14 @@ describe("applicants", () => {
     const candidateId = applicant?.candidateId as string;
     const full = await a.owner.api<{
       contact: { message: boolean; phone: boolean };
+      verification: { score: number };
       profile: { firstName: string };
       applications: { jobId: string }[];
     }>("GET", a.owner.at(`/candidates/${candidateId}`));
     expect(full.status).toBe(200);
     // Applying needs a mobile (D-08), and their settings let salons call or text it.
     expect(full.body.contact).toEqual({ message: true, phone: true });
+    expect(full.body.verification.score).toBe(65);
     expect(JSON.stringify(full.body)).not.toContain(seeker.email);
     expect(full.body.applications.map((x) => x.jobId)).toEqual([jobA.id]);
     expect((await b.owner.api("GET", b.owner.at(`/candidates/${candidateId}`))).status).toBe(404);
@@ -521,8 +531,14 @@ describe("applicants", () => {
     });
     // No email to send it to, and a topic's notices don't come by text: push only.
     expect(app.sent.filter((m) => m.to === mobile.smsTo)).toHaveLength(before);
-    const me = await mobile.api<{ email: string | null; phoneNumber: string }>("GET", "/v1/me");
+    const me = await mobile.api<{
+      email: string | null;
+      phoneNumber: string;
+      verification: { email: boolean; score: number };
+    }>("GET", "/v1/me");
     expect(me.body).toMatchObject({ email: null, phoneNumber: mobile.phoneNumber });
+    // A stand-in email isn't a verified one: mobile 20 and ID 30.
+    expect(me.body.verification).toMatchObject({ email: false, score: 50 });
   });
 
   it("hides banned people's applications", async () => {

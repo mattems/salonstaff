@@ -3,8 +3,6 @@ import { CardTable } from "@salonstaff/ui/card-table";
 import { Alert, AlertDescription, AlertTitle } from "@salonstaff/ui/components/alert";
 import { Badge } from "@salonstaff/ui/components/badge";
 import { Button } from "@salonstaff/ui/components/button";
-import { Label } from "@salonstaff/ui/components/label";
-import { RadioGroup, RadioGroupItem } from "@salonstaff/ui/components/radio-group";
 import {
   Table,
   TableBody,
@@ -15,14 +13,13 @@ import {
 } from "@salonstaff/ui/components/table";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import { useState } from "react";
 import { toast } from "sonner";
 import { ActionDialog } from "@/components/action-dialog";
 import { CopyButton } from "@/components/copy-button";
 import { DetailList, EmptyList, FormError, PageHeader, Section } from "@/components/page";
 import { api, errorMessage, unwrap } from "@/lib/api";
 import { confirmWithPasskey } from "@/lib/confirm";
-import { CHECK_KINDS, formatDate, formatRelative, humanize } from "@/lib/format";
+import { CHECK_KINDS, formatDate, formatRelative, humanize, sidesLabel } from "@/lib/format";
 import {
   can,
   localStaffQuery,
@@ -34,8 +31,6 @@ import {
 import { AuditLog } from "./audit";
 
 const APP_URL = import.meta.env.VITE_APP_URL;
-type Role = "seeker" | "employer";
-const ROLE_NAMES: Record<Role, string> = { seeker: "Job seeker", employer: "Employer" };
 
 function Flags({ detail, canFlag }: { detail: UserDetail; canFlag: boolean }) {
   const resolve = useMutation({
@@ -189,7 +184,6 @@ function Actions({ detail }: { detail: UserDetail }) {
   const me = useQuery(meQuery).data;
   const navigate = useNavigate();
   const { user } = detail;
-  const [role, setRole] = useState<Role>(user.role);
   const userPath = { params: { path: { id: user.id } } };
 
   return (
@@ -240,33 +234,6 @@ function Actions({ detail }: { detail: UserDetail }) {
               }
               done="Signed out everywhere"
             />
-            <ActionDialog
-              label="Change role"
-              title="Change their role"
-              description="What they see when they sign in."
-              confirm="Save role"
-              run={async () =>
-                unwrap(await api.PATCH("/admin/v1/users/{id}", { ...userPath, body: { role } }))
-              }
-              done="Role changed"
-            >
-              <RadioGroup
-                value={role}
-                onValueChange={(value) => setRole(value as Role)}
-                aria-label="Role"
-              >
-                {(Object.keys(ROLE_NAMES) as Role[]).map((value) => (
-                  <Label
-                    key={value}
-                    htmlFor={`role-${value}`}
-                    className="flex items-center gap-3 font-normal"
-                  >
-                    <RadioGroupItem id={`role-${value}`} value={value} />
-                    {ROLE_NAMES[value]}
-                  </Label>
-                ))}
-              </RadioGroup>
-            </ActionDialog>
           </>
         ) : null}
         {can(me, "users:delete") ? (
@@ -345,7 +312,7 @@ export function UserPage() {
           .filter(Boolean)
           .join(" · ")}
       >
-        <Badge variant="outline">{ROLE_NAMES[user.role]}</Badge>
+        <Badge variant="outline">{sidesLabel(user.sides)}</Badge>
         {user.id_verified ? <Badge variant="secondary">ID checked</Badge> : null}
       </PageHeader>
       {user.banned_at ? (
@@ -353,9 +320,9 @@ export function UserPage() {
           <AlertTitle>Banned {formatDate(user.banned_at)}</AlertTitle>
           <AlertDescription>
             {user.banned_reason ? `${user.banned_reason}. ` : ""}They can't sign in
-            {user.role === "employer"
-              ? " and their jobs are hidden"
-              : " and salons no longer see their applications"}
+            {user.sides.salon && " and their salons' jobs are hidden"}
+            {user.sides.seeker &&
+              `${user.sides.salon ? "," : ""} and salons no longer see their applications`}
             .
           </AlertDescription>
         </Alert>

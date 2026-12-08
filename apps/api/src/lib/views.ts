@@ -77,6 +77,9 @@ export function verificationJson(checks: CheckSummary) {
     qualificationTitle: checks.qualificationTitle,
     rightToWorkBasis: checks.rightToWorkBasis,
     rightToWorkCheckedVia: checks.rightToWorkCheckedVia,
+    mobile: checks.mobile,
+    email: checks.email,
+    score: checks.score,
   };
 }
 

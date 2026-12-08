@@ -8,12 +8,13 @@ import { and, asc, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm";
 import { type Actor, type Executor, recordAudit } from "./audit";
 import { codeLimits } from "./code-limits";
 import type { Db } from "./index";
-import { type Contact, makeEmployer } from "./salon";
+import type { Contact } from "./salon";
 import {
   type SalonRole,
   salonInvites,
   salonMembers,
   salons,
+  seekerHiddenSalons,
   seekerProfiles,
   users,
 } from "./schema";
@@ -37,7 +38,11 @@ export interface TeamMember {
   photoKey: string | null;
 }
 
-/** Makes someone a member (or changes their role), recording it. */
+/**
+ * Makes someone a member (or changes their role), recording it. Joining also hides their job seeker
+ * profile from that salon (D-41), so the people they work with don't see them looking; they can
+ * show it again, and leaving keeps it hidden.
+ */
 export async function addMember(
   tx: Executor,
   salonId: string,
@@ -61,6 +66,20 @@ export async function addMember(
     before: before ? { userId, role: before.role } : undefined,
     after: { userId, role },
   });
+  if (before) return;
+  const hidden = await tx
+    .insert(seekerHiddenSalons)
+    .values({ userId, salonId })
+    .onConflictDoNothing()
+    .returning({ salonId: seekerHiddenSalons.salonId });
+  if (hidden.length > 0) {
+    await recordAudit(tx, actor, {
+      action: "profile.hidden_from_salon",
+      targetType: "salon",
+      targetId: salonId,
+      reason: "Joined its team",
+    });
+  }
 }
 
 /** The salon's owners' contact details (not banned), e.g. to tell them someone else joined. */
@@ -382,7 +401,7 @@ export function invites(db: Db) {
 
     /**
      * Accepts an invite as the signed-in person: they join the team (an existing manager invited as
-     * an owner becomes one) and their account becomes an employer account. The link is used up.
+     * an owner becomes one), and their profile is hidden from it (D-41). The link is used up.
      */
     async accept(
       token: string,
@@ -399,7 +418,6 @@ export function invites(db: Db) {
         // Never a step down: an owner who opens a manager's invite stays an owner.
         const role: SalonRole = current?.role === "owner" ? "owner" : row.invite.role;
         await addMember(tx, row.salon.id, userId, role, actor);
-        await makeEmployer(tx, userId, actor);
         await tx.delete(salonInvites).where(eq(salonInvites.id, row.invite.id));
         await recordAudit(tx, actor, {
           action: "salon.invite_accepted",

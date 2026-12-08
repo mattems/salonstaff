@@ -1,6 +1,6 @@
 /**
  * People in the admin portal: search, a person's page, flags, bans, signing out everywhere,
- * changing their role and deleting them. Each route starts with `requireStaff`.
+ * and deleting them. Each route starts with `requireStaff`.
  */
 import { createRoute, z } from "@hono/zod-openapi";
 import { signSessionToken } from "@salonstaff/auth";
@@ -31,7 +31,11 @@ import {
   realEmail,
 } from "./admin";
 
-const ROLES = ["seeker", "employer"] as const;
+const SIDES = ["seeker", "salon"] as const;
+const Sides = z.object({ seeker: z.boolean(), salon: z.boolean() }).openapi({
+  description:
+    "Job seeker (a verified mobile, or a profile from before mobiles were required) and salon (on a salon's team); one person can have both (D-41).",
+});
 const LIST = "/admin/v1/users";
 
 const User = z
@@ -43,7 +47,7 @@ const User = z
       .nullable()
       .openapi({ description: "Null for a mobile sign-up with no email yet." }),
     phone: z.string().nullable(),
-    role: z.enum(ROLES),
+    sides: Sides,
     banned_at: z.string().nullable(),
     banned_reason: z.string().nullable(),
     open_flags: z.number().int(),
@@ -134,6 +138,7 @@ type SearchRow = Awaited<ReturnType<BackOffice["users"]["search"]>>[number];
 
 function userJson(row: {
   user: AdminUser;
+  sides: { seeker: boolean; salon: boolean };
   firstName: string | null;
   lastName: string | null;
   openFlags: number;
@@ -146,7 +151,7 @@ function userJson(row: {
     name: profileName || user.name,
     email: realEmail(user.email),
     phone: user.phoneNumber,
-    role: user.role,
+    sides: row.sides,
     banned_at: iso(user.suspendedAt),
     banned_reason: user.suspendedReason,
     open_flags: Number(row.openFlags),
@@ -172,6 +177,7 @@ async function userRow(data: BackOffice, user: AdminUser) {
   const detail = await data.users.detail(user.id);
   return userJson({
     user,
+    sides: detail?.sides ?? { seeker: false, salon: false },
     firstName: detail?.profile?.firstName ?? null,
     lastName: detail?.profile?.lastName ?? null,
     openFlags: detail?.flags.filter((f) => !f.resolvedAt).length ?? 0,
@@ -205,7 +211,7 @@ admin.openapi(
     request: {
       query: PaginationQuery.extend({
         q: z.string().trim().max(200).optional(),
-        role: z.enum(ROLES).optional(),
+        side: z.enum(SIDES).optional().openapi({ description: "Only people with this side." }),
         banned: QueryBoolean.optional(),
         flagged: QueryBoolean.optional(),
       }),
@@ -214,12 +220,12 @@ admin.openapi(
   }),
   async (c) => {
     const { data } = await requireStaff(c, "users:read");
-    const { limit, cursor, q, role, banned, flagged } = c.req.valid("query");
+    const { limit, cursor, q, side, banned, flagged } = c.req.valid("query");
     const rows = await data.users.search({
       limit: limit + 1,
       before: decodeCursor(cursor),
       q,
-      role,
+      side,
       banned,
       flagged,
     });
@@ -250,6 +256,7 @@ admin.openapi(
       {
         user: userJson({
           user: d.user,
+          sides: d.sides,
           firstName: d.profile?.firstName ?? null,
           lastName: d.profile?.lastName ?? null,
           openFlags: d.flags.filter((f) => !f.resolvedAt).length,
@@ -552,25 +559,6 @@ admin.openapi(
     const { removed, evidenceKeys } = await data.users.resetVerifications(user, actor, reason);
     await deleteFiles(c, { media: [], private: evidenceKeys });
     return c.json({ checks_removed: removed }, 200);
-  },
-);
-
-admin.openapi(
-  createRoute({
-    method: "patch",
-    path: `${LIST}/{id}`,
-    summary: "Change a person's role",
-    description: "Job seeker or employer: what they see when they sign in.",
-    tags: ["Admin"],
-    request: { params: IdParams, body: body(z.object({ role: z.enum(ROLES) })) },
-    responses: { 200: ok(User, "The person"), ...errors, ...notFound },
-  }),
-  async (c) => {
-    const { data, actor } = await requireStaff(c, "users:ban");
-    const user = await findUser(c, data);
-    const { role } = c.req.valid("json");
-    if (c.get("dryRun")) return c.json(await userRow(data, { ...user, role }), 200);
-    return c.json(await userRow(data, await data.users.setRole(user, role, actor)), 200);
   },
 );
 

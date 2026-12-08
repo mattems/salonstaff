@@ -25,7 +25,7 @@ type User = {
   email: string | null;
   banned_at: string | null;
   open_flags: number;
-  role: string;
+  sides: { seeker: boolean; salon: boolean };
 };
 type Page<T> = { data: T[]; next_cursor: string | null };
 const { person, call, sent } = createTestApp();
@@ -88,12 +88,19 @@ describe("finding people", () => {
       expect(found.body.data.map((u) => u.id)).toEqual([bea.id]);
       expect(found.body.data[0]?.id_verified).toBe(true);
     }
-    const employers = await admin<Page<User>>(
+    // A job seeker, not on a salon's team (D-41).
+    const seekers = await admin<Page<User>>(
       support,
       "GET",
-      `/users?q=${encodeURIComponent(bea.email)}&role=employer`,
+      `/users?q=${encodeURIComponent(bea.email)}&side=seeker`,
     );
-    expect(employers.body.data).toEqual([]);
+    expect(seekers.body.data.map((u) => u.sides)).toEqual([{ seeker: true, salon: false }]);
+    const salons = await admin<Page<User>>(
+      support,
+      "GET",
+      `/users?q=${encodeURIComponent(bea.email)}&side=salon`,
+    );
+    expect(salons.body.data).toEqual([]);
     const paged = await admin<Page<User>>(support, "GET", "/users?limit=1");
     expect(paged.body.data).toHaveLength(1);
     expect(paged.body.next_cursor).toBeTruthy();
@@ -157,7 +164,8 @@ describe("flags", () => {
 describe("banning", () => {
   it("signs them out at once, stops them signing in again, and can be lifted", async () => {
     const support = await staffMember("support");
-    const bea = await someone();
+    // No mobile, so an email code signs them in (job seekers use their mobile, D-41).
+    const bea = await someone("Bea", "employer");
     expect(await sessionOf(bea.cookie)).toMatchObject({ user: { email: bea.email } });
 
     const unconfirmed = await admin<Body>(support, "POST", `/users/${bea.id}/ban`, {
@@ -228,14 +236,6 @@ describe("banning", () => {
     expect(page.body.checks).toEqual([]);
     const [audit] = await auditFor(bea.uuid, "user.verifications_reset");
     expect(audit?.reason).toBe("Testing verification again");
-  });
-
-  it("changes a person's role", async () => {
-    const support = await staffMember("support");
-    const bea = await someone();
-    const changed = await admin<User>(support, "PATCH", `/users/${bea.id}`, { role: "employer" });
-    expect(changed.body.role).toBe("employer");
-    expect(await auditFor(bea.uuid, "user.role_changed")).toHaveLength(1);
   });
 });
 

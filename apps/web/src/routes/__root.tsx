@@ -19,6 +19,7 @@ import { PreviewBadge } from "@/components/preview-badge";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { holdingMark, isHolding } from "@/lib/holding-mode";
 import { currentUser } from "@/lib/session";
+import { turnstileMark } from "@/lib/turnstile";
 import styles from "../styles.css?url";
 
 export const Route = createRootRoute({
@@ -64,7 +65,7 @@ export const Route = createRootRoute({
 
 function RootDocument({ children }: { children: ReactNode }) {
   return (
-    <html lang="en-AU" {...holdingMark()}>
+    <html lang="en-AU" {...holdingMark()} {...turnstileMark()}>
       <head>
         <HeadContent />
       </head>

@@ -1,9 +1,12 @@
+import { useEventListener } from 'expo';
 import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
+  Animated,
+  Easing,
   FlatList,
   Pressable,
   StyleSheet,
@@ -40,6 +43,13 @@ const SLIDES = [
   },
 ];
 
+/** Seconds the video takes to fade to black before it loops, and back in after. */
+const LOOP_FADE = 0.8;
+/** How often the player reports its time while it plays, in seconds. */
+const TICK = 0.1;
+/** Fully black this long either side of the loop, so the cut itself is never seen. */
+const HOLD = 0.25;
+
 const WHITE = '#ffffff';
 const SOFT_WHITE = 'rgba(255,255,255,0.78)';
 
@@ -54,12 +64,39 @@ export default function WelcomeScreen() {
   const { width } = useWindowDimensions();
   const [page, setPage] = useState(0);
   const [stillOnly, setStillOnly] = useState(false);
+  // The slides' words sit just above the dots and buttons, however tall they are.
+  const [footerHeight, setFooterHeight] = useState(insets.bottom + 240);
 
   const player = useVideoPlayer(VIDEO, (p) => {
     p.loop = true;
     p.muted = true;
     // Don't stop someone's music for a silent video.
     p.audioMixingMode = 'mixWithOthers';
+    p.timeUpdateEventInterval = TICK;
+  });
+
+  // The loop fades through black instead of jumping back to the start. The first play starts
+  // from the poster (its first frame), so only a loop fades in.
+  const black = useRef(new Animated.Value(0)).current;
+  const looped = useRef(false);
+  useEventListener(player, 'timeUpdate', ({ currentTime }) => {
+    const length = player.duration;
+    if (!length || length < (LOOP_FADE + HOLD) * 3) return;
+    const left = length - currentTime;
+    let target = 0;
+    if (left < LOOP_FADE + HOLD) {
+      looped.current = true;
+      target = 1 - (left - HOLD) / LOOP_FADE;
+    } else if (looped.current && currentTime < LOOP_FADE + HOLD) {
+      target = 1 - (currentTime - HOLD) / LOOP_FADE;
+    }
+    // Glide to it over one tick, so the fade is smooth between reports.
+    Animated.timing(black, {
+      toValue: Math.min(1, Math.max(0, target)),
+      duration: TICK * 1000,
+      easing: Easing.linear,
+      useNativeDriver: true,
+    }).start();
   });
 
   // Reduce Motion: the still only.
@@ -96,11 +133,17 @@ export default function WelcomeScreen() {
           accessible={false}
         />
       )}
+      {stillOnly ? null : (
+        <Animated.View
+          style={[StyleSheet.absoluteFill, styles.black, { opacity: black }]}
+          pointerEvents="none"
+        />
+      )}
       <View style={[StyleSheet.absoluteFill, styles.fade]} pointerEvents="none" />
 
       <View style={[styles.brand, { top: insets.top + Spacing.three }]} pointerEvents="none">
-        <View style={[styles.logo, { backgroundColor: theme.brand }]}>
-          <Text variant="smallStrong" style={{ color: theme.onBrand }}>
+        <View style={[styles.logo, { backgroundColor: theme.brandFill }]}>
+          <Text variant="smallStrong" style={{ color: theme.onBrandFill }}>
             S
           </Text>
         </View>
@@ -124,7 +167,7 @@ export default function WelcomeScreen() {
         }}
         scrollEventThrottle={32}
         renderItem={({ item }) => (
-          <View style={[styles.slide, { width, paddingBottom: insets.bottom + 168 }]}>
+          <View style={[styles.slide, { width, paddingBottom: footerHeight + Spacing.four }]}>
             <Text variant="display" style={[styles.white, styles.center]} accessibilityRole="header">
               {item.title}
             </Text>
@@ -137,6 +180,7 @@ export default function WelcomeScreen() {
 
       <View
         style={[styles.footer, { paddingBottom: insets.bottom + Spacing.four }]}
+        onLayout={(e) => setFooterHeight(e.nativeEvent.layout.height)}
         pointerEvents="box-none">
         <View
           style={styles.dots}
@@ -147,7 +191,7 @@ export default function WelcomeScreen() {
               key={s.title}
               style={[
                 styles.dot,
-                i === page ? { backgroundColor: theme.brand, width: 18 } : styles.dotIdle,
+                i === page ? { backgroundColor: theme.brandFill, width: 18 } : styles.dotIdle,
               ]}
             />
           ))}
@@ -162,6 +206,16 @@ export default function WelcomeScreen() {
             Already have an account? <Text variant="smallStrong" style={styles.white}>Sign in</Text>
           </Text>
         </Pressable>
+        {/* Salon teams sign in their own way (D-41): job seekers use their mobile only. */}
+        <Pressable
+          onPress={() => router.push({ pathname: '/sign-in', params: { as: 'salon' } })}
+          hitSlop={8}
+          accessibilityRole="button"
+          style={styles.signIn}>
+          <Text variant="smallStrong" style={styles.white}>
+            Salon sign in
+          </Text>
+        </Pressable>
       </View>
     </View>
   );
@@ -169,6 +223,7 @@ export default function WelcomeScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#000000' },
+  black: { backgroundColor: '#000000' },
   fade: {
     backgroundImage:
       'linear-gradient(to bottom, rgba(0,0,0,0.35) 0%, rgba(0,0,0,0) 22%, rgba(0,0,0,0) 38%, rgba(0,0,0,0.82) 62%, rgba(0,0,0,0.96) 100%)',

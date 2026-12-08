@@ -99,6 +99,7 @@ export default function SalonApplicationScreen() {
           </View>
         </View>
         <View style={styles.pills}>
+          <Pill label={`Verification score ${v.score}/100`} tone="neutral" />
           {v.identity === 'verified' ? <Pill label="ID verified" tone="success" icon="verified" /> : null}
           {v.rightToWork === 'verified' ? <Pill label="Work rights checked" tone="success" /> : null}
           {v.qualification === 'verified' ? (

@@ -2173,7 +2173,7 @@ export interface paths {
         put?: never;
         /**
          * Change your email: send a code
-         * @description Sends a 6-digit code to the new address; it lasts 10 minutes. Confirm the change with POST /v1/me/email/confirm. For an account made with a mobile number, this adds its first email. If the address already belongs to another account, nothing is sent (the answer is the same, so nobody can find out who has an account). Shares the sign-in codes' rate limit.
+         * @description Sends a 6-digit code to the new address; it lasts 10 minutes. Confirm the change with POST /v1/me/email/confirm. For an account made with a mobile number, this adds its first email. If the address already belongs to another account, no code is sent: that address is told how to sign in to its account and add a mobile there instead (D-41), and the answer is the same, so nobody can find out who has an account. Shares the sign-in codes' rate limit.
          */
         post: {
             parameters: {
@@ -8205,8 +8205,20 @@ export interface components {
             name: string;
             /** @description Null for an account made with a mobile number and no email yet. */
             email: string | null;
+            /** @description Your verified mobile. Null until you've added one. */
             phoneNumber: string | null;
-            /** @enum {string} */
+            /** @description Which sides of Salon Staff you have (D-41). One account can have both: a manager can also be looking for work. */
+            sides: {
+                /** @description Looking for work: a profile, applications and conversations with salons. Needs a verified mobile (or a profile made before mobiles were required). */
+                seeker: boolean;
+                /** @description On a salon's team (`salons`). */
+                salon: boolean;
+            };
+            /**
+             * @deprecated
+             * @description Use `sides`. `employer` when you're on a salon's team, else `seeker`.
+             * @enum {string}
+             */
             role: "seeker" | "employer";
             /** @description Your picture (D-31): your job seeker profile's photo if you have a profile, otherwise your account's. Null: show your initials. Set it with POST /v1/me/photo. */
             photoUrl: string | null;
@@ -8293,6 +8305,15 @@ export interface components {
              * @example VEVO
              */
             rightToWorkCheckedVia: string | null;
+            /** @description The account has a verified mobile. */
+            mobile: boolean;
+            /** @description The account has a verified email. */
+            email: boolean;
+            /**
+             * @description Verification score out of 100 (D-41). Mobile 20, email 15, ID 30, right to work 25, a qualification 10; only checks passed count. Separate from `level` (the badge).
+             * @example 65
+             */
+            score: number;
         };
         OwnSalonSummary: {
             /** @example sln_01k6q2x8h4f7tbn3m9vz5cdr0e */
@@ -8601,6 +8622,8 @@ export interface components {
             email: string | null;
             /** @description Codes by SMS go here. */
             phoneNumber: string | null;
+            /** @description You sign in with a code to your mobile only: a job seeker who isn't on a salon's team (D-41). Google, Apple and email codes are refused, and Google and Apple can't be connected. */
+            mobileOnly: boolean;
             providers: {
                 /** @enum {string} */
                 provider: "google" | "apple";
@@ -8851,7 +8874,7 @@ export interface components {
              * @description Why you can't apply, so the right next step can be shown.
              * @enum {string|null}
              */
-            blocker: "login" | "employer" | "applied" | "profile" | "mobile" | "qualification" | "closed" | null;
+            blocker: "login" | "own_salon" | "applied" | "profile" | "mobile" | "qualification" | "closed" | null;
             reason: string | null;
         };
         PathRedirect: {

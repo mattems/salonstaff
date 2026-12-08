@@ -54,7 +54,7 @@ export default function ForSalonsScreen() {
           title="Already on a salon team? Sign in"
           variant="ghost"
           // Opens with the other ways to sign in already showing.
-          onPress={() => router.push({ pathname: '/sign-in', params: { other: '1' } })}
+          onPress={() => router.push({ pathname: '/sign-in', params: { as: 'salon' } })}
         />
       </View>
     </SafeAreaView>

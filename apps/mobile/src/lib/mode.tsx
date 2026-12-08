@@ -19,6 +19,15 @@ import { useAuth } from '@/lib/auth';
 import { tokenStore } from '@/lib/token-store';
 
 export type AppMode = 'seeker' | 'salon';
+
+/**
+ * Which sides the account has (D-41): the job seeker's needs a verified mobile, the salon's a
+ * place on a salon's team, and one account can have both. An API from before D-41 sent only a role.
+ */
+export function sidesOf(user: Schemas['Me'] | null | undefined): Schemas['Me']['sides'] {
+  if (!user) return { seeker: false, salon: false };
+  return user.sides ?? { seeker: user.role !== 'employer', salon: user.salons.length > 0 };
+}
 export type MySalon = Schemas['MySalonWithInbox'];
 
 const KEY = 'salonstaff.mode';
@@ -57,9 +66,7 @@ export function ModeProvider({ children }: PropsWithChildren) {
 
   const canUseSalon = (user?.salons.length ?? 0) > 0;
   // Unchosen: a salon's team starts on the salon side. Nobody without a salon sees it.
-  const mode: AppMode = !canUseSalon
-    ? 'seeker'
-    : (saved ?? (user?.role === 'employer' ? 'salon' : 'seeker'));
+  const mode: AppMode = !canUseSalon ? 'seeker' : (saved ?? 'salon');
 
   const setMode = useCallback(async (next: AppMode) => {
     setSaved(next);

@@ -24,7 +24,7 @@ import { type FormEvent, useState } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { EmptyList, FormError, PageHeader, Section, useCursors } from "@/components/page";
 import { errorMessage } from "@/lib/api";
-import { formatDate } from "@/lib/format";
+import { formatDate, sidesLabel } from "@/lib/format";
 import { type UserFilters, usersQuery } from "@/lib/queries";
 
 const ALL = "all";
@@ -32,7 +32,7 @@ const ALL = "all";
 export function validateUsersSearch(search: Record<string, unknown>): UserFilters {
   return {
     ...(typeof search.q === "string" && search.q ? { q: search.q } : {}),
-    ...(search.role === "seeker" || search.role === "employer" ? { role: search.role } : {}),
+    ...(search.side === "seeker" || search.side === "salon" ? { side: search.side } : {}),
     ...(search.banned === "true" ? { banned: "true" as const } : {}),
     ...(search.flagged === "true" ? { flagged: "true" as const } : {}),
   };
@@ -71,18 +71,18 @@ export function UsersPage() {
           Search
         </Button>
         <Select
-          value={filters.role ?? ALL}
+          value={filters.side ?? ALL}
           onValueChange={(value) =>
-            set({ role: value === ALL ? undefined : (value as UserFilters["role"]) })
+            set({ side: value === ALL ? undefined : (value as UserFilters["side"]) })
           }
         >
-          <SelectTrigger className="w-40" aria-label="Role">
+          <SelectTrigger className="w-40" aria-label="Side">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={ALL}>Everyone</SelectItem>
             <SelectItem value="seeker">Job seekers</SelectItem>
-            <SelectItem value="employer">Employers</SelectItem>
+            <SelectItem value="salon">On a salon's team</SelectItem>
           </SelectContent>
         </Select>
         <Select
@@ -132,7 +132,7 @@ export function UsersPage() {
                     ) : null}
                   </TableCell>
                   <TableCell className="whitespace-nowrap">{user.phone ?? "–"}</TableCell>
-                  <TableCell>{user.role === "employer" ? "Employer" : "Job seeker"}</TableCell>
+                  <TableCell>{sidesLabel(user.sides)}</TableCell>
                   <TableCell className="whitespace-nowrap">{formatDate(user.created_at)}</TableCell>
                   <TableCell>
                     <div className="flex flex-wrap gap-1">

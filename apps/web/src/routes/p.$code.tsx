@@ -55,7 +55,7 @@ function Reach({ shared, me }: { shared: Schemas["SharedProfile"]; me: Me | null
   const here = useLocation({ select: (location) => location.pathname });
 
   if (!shared.viewer) {
-    if (me?.role === "seeker") return null;
+    if (me && !me.sides.salon) return null;
     return (
       <div className="space-y-3">
         <p className="text-sm">

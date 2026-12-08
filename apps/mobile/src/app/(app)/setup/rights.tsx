@@ -9,7 +9,7 @@ import { errorMessage } from '@/lib/api';
 import { useSetup } from '@/lib/setup';
 
 /**
- * Step 4: their right to work in Australia (D-08's declaration). The last thing a profile needs, so
+ * Step 5: their right to work in Australia (D-08's declaration). The last thing a profile needs, so
  * continuing saves it.
  */
 export default function SetupRightsScreen() {

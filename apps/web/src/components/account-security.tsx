@@ -6,6 +6,7 @@ import {
   BRAND,
   emailChangeConfirmSchema,
   emailChangeSchema,
+  MOBILE_ONLY_MESSAGE,
   mobileChangeConfirmSchema,
   mobileChangeSchema,
 } from "@salonstaff/shared";
@@ -32,9 +33,11 @@ import { Fragment, type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { CardTable } from "@/components/card-table";
 import { FormMessage, parse, SubmitButton, TextField, useAction } from "@/components/form";
+import { HumanCheck, useHumanToken } from "@/components/human-check";
 import { ApiProblem, api, authCall, errorMessage, type Schemas, unwrap } from "@/lib/api";
 import { ago, formatDate } from "@/lib/format";
 import { forgetMe } from "@/lib/session";
+import { humanHeaders } from "@/lib/turnstile";
 
 type Methods = Schemas["SignInMethods"];
 type Session = Schemas["SignInSession"];
@@ -50,12 +53,15 @@ export async function loadAccountSecurity() {
 
 export function AccountSecurity({ methods, sessions }: { methods: Methods; sessions: Session[] }) {
   return (
-    <>
-      <EmailCard email={methods.email} />
+    <HumanCheck>
+      <EmailCard email={methods.email} mobileOnly={methods.mobileOnly} />
       <MobileCard phoneNumber={methods.phoneNumber} />
-      <SignInMethods methods={methods} />
+      {/* D-41: job seekers sign in with their mobile only, so Google and Apple are for salon teams. */}
+      {(!methods.mobileOnly || methods.providers.some((p) => p.connected)) && (
+        <SignInMethods methods={methods} />
+      )}
       <Sessions sessions={sessions} />
-    </>
+    </HumanCheck>
   );
 }
 
@@ -71,26 +77,45 @@ function useRefresh() {
 // Email
 // ---------------------------------------------------------------------------
 
-function EmailCard({ email }: { email: string | null }) {
+/**
+ * The account's email, added or changed with a code to the address. In setting up (`setup`), a job
+ * seeker's first one (D-41): asked before their profile, and a step of its own.
+ */
+export function EmailCard({
+  email,
+  mobileOnly,
+  setup = false,
+}: {
+  email: string | null;
+  mobileOnly: boolean;
+  setup?: boolean;
+}) {
   const refresh = useRefresh();
   const send = useAction();
   const confirm = useAction();
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const human = useHumanToken();
 
   async function sendCode(to: string) {
-    unwrap(await api.POST("/v1/me/email", { body: { email: to } }));
+    const headers = humanHeaders(await human());
+    unwrap(await api.POST("/v1/me/email", { body: { email: to }, headers }));
     setSentTo(to);
   }
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Email</CardTitle>
+        <CardTitle>{setup ? "What's your email?" : "Email"}</CardTitle>
         <CardDescription>
-          {email ? (
+          {setup ? (
+            "For notices, and for salons to email you if you let them."
+          ) : email ? (
             <>
-              Sign-in codes and notices go to <strong className="text-foreground">{email}</strong>.
+              {mobileOnly ? "Notices" : "Sign-in codes and notices"} go to{" "}
+              <strong className="text-foreground">{email}</strong>.
             </>
+          ) : mobileOnly ? (
+            "Your account has no email yet. Add one to get notices by email."
           ) : (
             "Your account has no email yet. Add one to sign in with an email code and get notices by email."
           )}
@@ -133,8 +158,8 @@ function EmailCard({ email }: { email: string | null }) {
           >
             <p className="text-sm">
               We sent a 6-digit code to <strong>{sentTo}</strong>. It lasts 10 minutes. If it
-              doesn't arrive, check the address: we can't send one to an address that's already on
-              another account.
+              doesn't arrive, check the address. If it's already on another account, we've emailed
+              it how to sign in there instead.
             </p>
             <TextField
               label="Code"
@@ -149,7 +174,7 @@ function EmailCard({ email }: { email: string | null }) {
             <FormMessage message={confirm.errors.code ? null : confirm.message} />
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <SubmitButton pending={confirm.pending}>
-                {email ? "Change email" : "Add email"}
+                {setup ? "Continue" : email ? "Change email" : "Add email"}
               </SubmitButton>
               <Button
                 type="button"
@@ -185,9 +210,13 @@ function MobileCard({ phoneNumber }: { phoneNumber: string | null }) {
   const send = useAction();
   const confirm = useAction();
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const human = useHumanToken();
 
   async function sendCode(to: string) {
-    const { sentTo } = unwrap(await api.POST("/v1/me/mobile", { body: { phoneNumber: to } }));
+    const headers = humanHeaders(await human());
+    const { sentTo } = unwrap(
+      await api.POST("/v1/me/mobile", { body: { phoneNumber: to }, headers }),
+    );
     setSentTo(sentTo);
   }
 
@@ -203,7 +232,7 @@ function MobileCard({ phoneNumber }: { phoneNumber: string | null }) {
               number salons see if you let them call you.
             </>
           ) : (
-            "No mobile yet. Add one to sign in with an SMS code and let salons call you."
+            "No mobile yet. Add one to look for work (job seekers need one), sign in with an SMS code and let salons call you."
           )}
         </CardDescription>
       </CardHeader>
@@ -292,6 +321,7 @@ function MobileCard({ phoneNumber }: { phoneNumber: string | null }) {
 
 /** Better Auth's codes when Google or Apple sends someone back without connecting. */
 function linkProblem(code: string): string {
+  if (code.toLowerCase().includes("mobile_only")) return MOBILE_ONLY_MESSAGE;
   if (code.includes("already_linked")) {
     return `That account is already connected to a different ${BRAND.name} account. Sign in with it there and disconnect it first.`;
   }
@@ -351,16 +381,23 @@ function SignInMethods({ methods }: { methods: Methods }) {
     }
   }
 
+  // A job seeker sees only what they connected before D-41, to disconnect it.
+  const shown = methods.mobileOnly
+    ? methods.providers.filter((p) => p.connected)
+    : methods.providers;
+
   return (
     <Card>
       <CardHeader>
         <CardTitle>Other ways you sign in</CardTitle>
         <CardDescription>
-          Connect Google or Apple to sign in with one click. Its email doesn't have to match.
+          {methods.mobileOnly
+            ? "Job seekers sign in with a code to their mobile, so you can disconnect this."
+            : "Connect Google or Apple to sign in with one click. Its email doesn't have to match."}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
-        {methods.providers.map((item, i) => (
+        {shown.map((item, i) => (
           <Fragment key={item.provider}>
             {i > 0 && <Separator />}
             <MethodRow
@@ -370,7 +407,7 @@ function SignInMethods({ methods }: { methods: Methods }) {
                   ? `Connected ${formatDate(item.connectedAt)}`
                   : item.available
                     ? "Not connected"
-                    : "Not available yet"
+                    : "Not available"
               }
             >
               {item.connected ? (

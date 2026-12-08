@@ -72,7 +72,7 @@ describe("salon teams (D-11)", () => {
     const accepted = await person.api<MySalon>("POST", `/v1/invites/${token}/accept`);
     expect(accepted.status).toBe(200);
     expect(accepted.body).toMatchObject({ id: salon.id, role: "manager" });
-    // Single use, and the account is an employer's now.
+    // Single use, and they're on the salon's team now.
     expect((await person.api("POST", `/v1/invites/${token}/accept`)).status).toBe(400);
     const me = await person.api<{ role: string; salons: { id: string; role: string }[] }>(
       "GET",
@@ -89,6 +89,31 @@ describe("salon teams (D-11)", () => {
       ["manager", true],
     ]);
     expect(team.body.invites).toEqual([]);
+  });
+
+  it("keeps a job seeker's side when they join, hidden from that salon (D-41)", async () => {
+    const app = createTestApp();
+    const { owner, salon } = await salonOwner(app);
+    const seeker = await readySeeker(app, "Stylist");
+    await owner.api("POST", owner.at("/team/invites"), { email: seeker.email, role: "manager" });
+    const accepted = await seeker.api(
+      "POST",
+      `/v1/invites/${inviteToken(app, seeker.email)}/accept`,
+    );
+    expect(accepted.status).toBe(200);
+
+    const me = await seeker.api<{ sides: unknown }>("GET", "/v1/me");
+    expect(me.body.sides).toEqual({ seeker: true, salon: true });
+    expect((await seeker.api("GET", "/v1/me/profile")).status).toBe(200);
+    const hidden = await seeker.api<{ items: { id: string }[] }>("GET", "/v1/me/hidden-salons");
+    expect(hidden.body.items.map((h) => h.id)).toEqual([salon.id]);
+
+    // They can still apply elsewhere, but not to their own salon.
+    const ownJob = await postJob(owner);
+    const { owner: elsewhere } = await salonOwner(app);
+    const otherJob = await postJob(elsewhere);
+    expect((await seeker.api("POST", `/v1/jobs/${ownJob.id}/apply`, APPLY)).status).toBe(403);
+    expect((await seeker.api("POST", `/v1/jobs/${otherJob.id}/apply`, APPLY)).status).toBe(201);
   });
 
   it("lets managers run jobs and applicants, and keeps details, billing and the team to owners", async () => {

@@ -1,5 +1,5 @@
 import { type AuthConfig, appleClientSecret, createAuth } from "@salonstaff/auth";
-import { type Db, recordAudit } from "@salonstaff/db";
+import { codeLimits, type Db, recordAudit, salonsFor } from "@salonstaff/db";
 import { createEmailSender, type EmailSender, signInCodeEmail } from "@salonstaff/email";
 import { ApiError, BRAND, LIMITS } from "@salonstaff/shared";
 import type { Context } from "hono";
@@ -116,6 +116,14 @@ export async function authConfig(c: Context<AppEnv>, db: Db): Promise<AuthConfig
         : undefined,
     apple: await apple(env),
     reviewAccount: reviewAccount(env),
+    // Only so many new accounts from one address (D-41). None to count without one (tests).
+    allowSignUp: async ({ ip }) => {
+      if (!ip || (isLocal(env) && env.RATE_LIMITS === "off")) return true;
+      return codeLimits(db).allow(`new-accounts|ip:${ip}`, {
+        perHour: LIMITS.newAccountsPerIpPerHour,
+        perDay: LIMITS.newAccountsPerIpPerDay,
+      });
+    },
     sendEmailCode: async ({ email, code, purpose }) => {
       await c
         .get("email")()
@@ -152,6 +160,7 @@ export async function authConfig(c: Context<AppEnv>, db: Db): Promise<AuthConfig
     onSignUp: ({ userId }) => audit(userId, "auth.signed_up"),
     onSignIn: ({ userId }) => audit(userId, "auth.signed_in"),
     onLink: ({ userId, provider }) => audit(userId, "auth.provider_connected", { provider }),
+    salonCount: async (userId) => (await salonsFor(db).ofUser(userId)).length,
   };
 }
 

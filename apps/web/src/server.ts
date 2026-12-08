@@ -5,12 +5,15 @@
  *  - security headers, with a fresh CSP nonce per page for the framework's inline scripts, and
  *  - the holding page while the website isn't open yet (D-37, src/lib/holding.ts).
  */
+
+import { env } from "cloudflare:workers";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { securityHeaderLines } from "@salonstaff/config/security-headers";
 import handler from "@tanstack/react-start/server-entry";
 import { holdingResponse } from "./lib/holding";
 import { installServerHooks, type ServerContext } from "./lib/server-context";
 import { MEDIA_ORIGIN } from "./lib/site";
+import { TURNSTILE_ORIGIN } from "./lib/turnstile";
 import { fetchApi, isWebSocket } from "./lib/upstream";
 
 const context = new AsyncLocalStorage<ServerContext>();
@@ -43,6 +46,9 @@ function withSecurityHeaders(request: Request, response: Response, nonce: string
   const isPrivate = PRIVATE_PATHS.some((p) => path === p || path.startsWith(`${p}/`));
   for (const line of securityHeaderLines({
     images: [MEDIA_ORIGIN.production],
+    // Cloudflare Turnstile's widget (D-41): its script, and the frame it runs in.
+    scripts: [TURNSTILE_ORIGIN],
+    frames: [TURNSTILE_ORIGIN],
     nonce,
     noindex: isPrivate,
   })) {
@@ -61,7 +67,13 @@ export default {
     const held = await holdingResponse(request);
     if (held instanceof Response) return withSecurityHeaders(request, held, nonce);
     const response = await context.run(
-      { request, nonce, holding: held.holding, preview: held.preview },
+      {
+        request,
+        nonce,
+        holding: held.holding,
+        preview: held.preview,
+        turnstileSiteKey: (env as { TURNSTILE_SITE_KEY?: string }).TURNSTILE_SITE_KEY || null,
+      },
       () => handler.fetch(request),
     );
     return withSecurityHeaders(request, response, nonce);

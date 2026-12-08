@@ -72,10 +72,15 @@ export const isClaimPath = (path: string) =>
   path.startsWith("/invite") ||
   /^\/salons\/[^/]+\/[^/]+\/[^/]+\/claim(?:$|\?)/.test(path);
 
-/** Where to go once signed in (D-02 flows). */
+/**
+ * Where to go once signed in (D-02 flows). The salon sign-in, and someone on a salon's team, go to
+ * the salon area, unless they also look for work and have a profile (D-41: one account can have
+ * both sides). Anyone else goes to their account, which asks for a mobile if it has none.
+ */
 export function landingAfterSignIn(me: Me, next: string | undefined, as?: string): string {
   if (next && isClaimPath(next)) return next;
-  if (me.role === "employer" || as === "employer") {
+  const seekerFirst = me.sides.seeker && me.profile !== null;
+  if (as === "employer" || (me.sides.salon && !seekerFirst)) {
     // A new salon owner adds their salon first, then goes back where they were.
     if (me.salons.length === 0)
       return next

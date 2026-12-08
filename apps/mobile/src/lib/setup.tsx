@@ -1,8 +1,8 @@
 /**
  * Setting up a new job seeker (D-24): one question per screen after their first code, gathered here
- * and saved as their profile once the required ones are answered (at work rights). Photo,
- * notifications and Face ID follow, each one skippable; then "You're in", which points them at
- * finishing their profile.
+ * and saved as their profile once the required ones are answered (at work rights). Their email
+ * (D-41) is the exception: it's saved when its code is confirmed. Photo, notifications and Face ID
+ * follow, each one skippable; then "You're in", which points them at finishing their profile.
  */
 import {
   type AuState,
@@ -18,12 +18,30 @@ import { useAuth } from '@/lib/auth';
 import { useBiometricLock } from '@/lib/biometric-lock';
 import { pushAvailable } from '@/lib/push-notifications';
 
-export type SetupStep = 'name' | 'work' | 'where' | 'rights' | 'photo' | 'notifications' | 'face-id';
+export type SetupStep =
+  | 'name'
+  | 'email'
+  | 'work'
+  | 'where'
+  | 'rights'
+  | 'photo'
+  | 'notifications'
+  | 'face-id';
 
-const ALL_STEPS: SetupStep[] = ['name', 'work', 'where', 'rights', 'photo', 'notifications', 'face-id'];
+const ALL_STEPS: SetupStep[] = [
+  'name',
+  'email',
+  'work',
+  'where',
+  'rights',
+  'photo',
+  'notifications',
+  'face-id',
+];
 
 const HREFS: Record<SetupStep, Href> = {
   name: '/setup/name',
+  email: '/setup/email',
   work: '/setup/work',
   where: '/setup/where',
   rights: '/setup/rights',
@@ -35,6 +53,8 @@ const HREFS: Record<SetupStep, Href> = {
 export type SetupDraft = {
   firstName: string;
   lastName: string;
+  /** Their email once its code is confirmed (it's on the account from then on). */
+  email: string;
   roles: JobRole[];
   yearsExperience: number;
   suburb: string;
@@ -77,11 +97,15 @@ export function SetupProvider({ children }: PropsWithChildren) {
   const router = useRouter();
   const { user, refresh } = useAuth();
   const { kind } = useBiometricLock();
+  // Asked once, for an account with no email yet (D-41). Fixed when setting up starts, so adding
+  // it doesn't take the step out from under them.
+  const [askEmail] = useState(() => !user?.email);
   const [draft, setDraft] = useState<SetupDraft>(() => {
     const [first = '', ...rest] = givenName(user?.name).split(' ');
     return {
       firstName: user?.profile?.firstName ?? first,
       lastName: user?.profile?.lastName ?? rest.join(' '),
+      email: '',
       roles: user?.profile?.roles ?? [],
       yearsExperience: user?.profile?.yearsExperience ?? 0,
       suburb: user?.profile?.suburb ?? '',
@@ -95,9 +119,12 @@ export function SetupProvider({ children }: PropsWithChildren) {
   const steps = useMemo(
     () =>
       ALL_STEPS.filter(
-        (s) => (s !== 'notifications' || pushAvailable) && (s !== 'face-id' || kind !== null),
+        (s) =>
+          (s !== 'email' || askEmail) &&
+          (s !== 'notifications' || pushAvailable) &&
+          (s !== 'face-id' || kind !== null),
       ),
-    [kind],
+    [askEmail, kind],
   );
 
   const update = useCallback(

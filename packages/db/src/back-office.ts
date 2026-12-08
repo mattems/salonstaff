@@ -12,7 +12,9 @@ import {
   PRICING,
   type ReportOutcome,
   randomBase62,
+  type Sides,
   type SiteSettings,
+  sidesOf,
   slugify,
   uuidv7,
   type VerificationStatus,
@@ -54,7 +56,6 @@ import {
   seekerProfiles,
   sessions,
   siteSettings,
-  type UserRole,
   userFlags,
   users,
 } from "./schema";
@@ -116,6 +117,25 @@ export class DuplicateListingError extends Error {}
 const live = () => and(eq(jobs.status, "published"), gt(jobs.expiresAt, sql`now()`));
 const applicantCount = sql<number>`(select count(*)::int from ${applications} where ${applications.jobId} = ${jobs.id})`;
 const openFlagCount = sql<number>`(select count(*)::int from ${userFlags} where ${userFlags.userId} = ${users.id} and ${userFlags.resolvedAt} is null)`;
+// What decides someone's sides (D-41, `sidesOf`): a verified mobile, a salon's team.
+const hasMobile = sql<boolean>`(${users.phoneNumber} is not null and ${users.phoneNumberVerified})`;
+const teamCount = sql<number>`(select count(*)::int from ${salonMembers} where ${salonMembers.userId} = ${users.id})`;
+const seekerSide = hasMobile;
+const sideColumns = { hasMobile, teamCount };
+/** A row selected with `sideColumns`, with its sides in place of them. */
+function withSides<T extends { hasMobile: boolean; teamCount: number }>(
+  row: T,
+): Omit<T, keyof typeof sideColumns> & { sides: Sides } {
+  const { hasMobile, teamCount, ...rest } = row;
+  return {
+    ...rest,
+    sides: sidesOf({
+      hasMobile: Boolean(hasMobile),
+      salons: Number(teamCount),
+    }),
+  };
+}
+export type AdminSide = keyof Sides;
 const idVerified = sql<boolean>`exists (select 1 from ${seekerChecks} where ${seekerChecks.userId} = ${users.id} and ${seekerChecks.kind} = 'identity' and ${seekerChecks.status} = 'verified')`;
 const liveJobCount = sql<number>`(select count(*)::int from ${jobs} where ${jobs.salonId} = ${salons.id} and ${jobs.status} = 'published' and ${jobs.expiresAt} > now())`;
 
@@ -383,14 +403,18 @@ export function backOffice(db: Db) {
         waiting,
         newest,
       ] = await Promise.all([
-        one(db.select({ n: count() }).from(users).where(eq(users.role, "seeker"))),
+        one(db.select({ n: count() }).from(users).where(seekerSide)),
         one(
           db
             .select({ n: sql<number>`count(distinct ${seekerChecks.userId})::int` })
             .from(seekerChecks)
             .where(and(eq(seekerChecks.kind, "identity"), eq(seekerChecks.status, "verified"))),
         ),
-        one(db.select({ n: count() }).from(users).where(eq(users.role, "employer"))),
+        one(
+          db
+            .select({ n: sql<number>`count(distinct ${salonMembers.userId})::int` })
+            .from(salonMembers),
+        ),
         one(db.select({ n: count() }).from(salons)),
         one(db.select({ n: count() }).from(salons).where(claimed())),
         one(db.select({ n: count() }).from(jobs).where(live())),
@@ -415,8 +439,8 @@ export function backOffice(db: Db) {
             id: users.id,
             name: users.name,
             email: users.email,
-            role: users.role,
             createdAt: users.createdAt,
+            ...sideColumns,
           })
           .from(users)
           .orderBy(desc(users.id))
@@ -437,7 +461,7 @@ export function backOffice(db: Db) {
         featuredJobs,
         revenueCents,
         ...waiting,
-        newest,
+        newest: newest.map(withSides),
       };
     },
 
@@ -456,7 +480,8 @@ export function backOffice(db: Db) {
         limit: number;
         before?: string | undefined;
         q?: string | undefined;
-        role?: UserRole | undefined;
+        /** Only people with this side (D-41). */
+        side?: AdminSide | undefined;
         banned?: boolean | undefined;
         flagged?: boolean | undefined;
       }) {
@@ -465,7 +490,11 @@ export function backOffice(db: Db) {
         const phone = q ? phonePattern(q) : null;
         const where = and(
           options.before ? lt(users.id, options.before) : undefined,
-          options.role ? eq(users.role, options.role) : undefined,
+          options.side === "seeker"
+            ? seekerSide
+            : options.side === "salon"
+              ? sql`${teamCount} > 0`
+              : undefined,
           options.banned === undefined
             ? undefined
             : options.banned
@@ -497,13 +526,14 @@ export function backOffice(db: Db) {
             lastName: seekerProfiles.lastName,
             openFlags: openFlagCount,
             idVerified,
+            ...sideColumns,
           })
           .from(users)
           .leftJoin(seekerProfiles, eq(seekerProfiles.userId, users.id))
           .where(where)
           .orderBy(desc(users.id))
           .limit(options.limit);
-        return rows;
+        return rows.map(withSides);
       },
 
       /** Everything staff see on a person's page. */
@@ -558,6 +588,10 @@ export function backOffice(db: Db) {
         ]);
         return {
           ...row,
+          sides: sidesOf({
+            hasMobile: Boolean(row.user.phoneNumber && row.user.phoneNumberVerified),
+            salons: owned.length,
+          }),
           checks,
           applications: applied,
           salons: owned,
@@ -726,25 +760,6 @@ export function backOffice(db: Db) {
         });
       },
 
-      async setRole(user: AdminUser, role: UserRole, actor: Actor): Promise<AdminUser> {
-        if (user.role === role) return user;
-        return db.transaction(async (tx) => {
-          const [row] = await tx
-            .update(users)
-            .set({ role })
-            .where(eq(users.id, user.id))
-            .returning();
-          await recordAudit(tx, actor, {
-            action: "user.role_changed",
-            targetType: "user",
-            targetId: user.id,
-            before: { role: user.role },
-            after: { role },
-          });
-          return row as AdminUser;
-        });
-      },
-
       /**
        * Deletes someone and everything that is theirs: profile, applications, checks. A salon
        * they made goes too; a directory listing they claimed goes back to unclaimed. Returns the
@@ -779,7 +794,7 @@ export function backOffice(db: Db) {
             action: "user.deleted",
             targetType: "user",
             targetId: user.id,
-            before: { name: user.name, email: user.email, role: user.role },
+            before: { name: user.name, email: user.email },
             after: {
               salons_deleted: made.map((s) => s.id),
               listings_unclaimed: claimedListings.map((s) => s.id),

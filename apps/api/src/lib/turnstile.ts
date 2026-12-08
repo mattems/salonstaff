@@ -1,0 +1,71 @@
+/**
+ * Cloudflare Turnstile (D-41): on the website, a code (to a mobile or an email) is sent, and an
+ * account made with Google or Apple, only with a token from Turnstile's widget, checked here. The
+ * website sends it as `X-Turnstile-Token`.
+ *
+ * Only requests from a browser (they carry an `Origin`) are checked: the app sends none, and
+ * proves itself with App Attest and Play Integrity once they're built. Off without
+ * `TURNSTILE_SECRET_KEY`; locally, Cloudflare's test keys (`.dev.vars.example`) always pass.
+ */
+import { ApiError } from "@salonstaff/shared";
+import type { Context } from "hono";
+import type { AppEnv, Env } from "../env";
+
+export const TURNSTILE_HEADER = "X-Turnstile-Token";
+
+export interface HumanCheck {
+  /** Whether Turnstile says the token is good (it's used up either way). */
+  verify(token: string, ip: string | null): Promise<boolean>;
+}
+
+export function turnstileFromEnv(env: Env): HumanCheck | null {
+  const secret = env.TURNSTILE_SECRET_KEY;
+  if (!secret) return null;
+  return {
+    async verify(token, ip) {
+      const form = new FormData();
+      form.set("secret", secret);
+      form.set("response", token);
+      if (ip) form.set("remoteip", ip);
+      const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+        method: "POST",
+        body: form,
+      });
+      if (!res.ok) throw new Error(`Turnstile answered ${res.status}`);
+      const body = (await res.json()) as { success?: boolean; "error-codes"?: string[] };
+      if (!body.success) {
+        console.log(
+          JSON.stringify({ level: "info", event: "turnstile_refused", codes: body["error-codes"] }),
+        );
+      }
+      return body.success === true;
+    },
+  };
+}
+
+const notAPerson = () =>
+  new ApiError("forbidden", {
+    detail: "We couldn't check you're a person",
+    hint: "Reload the page and try again. If it keeps happening, try another browser.",
+  });
+
+/**
+ * Refuses a browser's request without a good Turnstile token. If Turnstile itself can't be
+ * reached, it goes ahead: the rate limits and the mobile's own checks still stand.
+ */
+export async function requireHuman(c: Context<AppEnv>): Promise<void> {
+  const check = c.get("humanCheck")();
+  if (!check || !c.req.header("Origin")) return;
+  const token = c.req.header(TURNSTILE_HEADER);
+  if (!token) throw notAPerson();
+  let ok: boolean;
+  try {
+    ok = await check.verify(token, c.req.header("CF-Connecting-IP") ?? null);
+  } catch (error) {
+    console.error(
+      JSON.stringify({ level: "error", event: "turnstile_unreachable", error: String(error) }),
+    );
+    return;
+  }
+  if (!ok) throw notAPerson();
+}

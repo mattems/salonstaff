@@ -37,7 +37,7 @@ import {
 import { useUser } from '@/lib/auth';
 import { API_URL, SITE_URL } from '@/lib/config';
 import { useBiometricLock } from '@/lib/biometric-lock';
-import { useMode } from '@/lib/mode';
+import { sidesOf, useMode } from '@/lib/mode';
 import {
   PHONE_SETTINGS,
   type PushStatus,
@@ -361,7 +361,7 @@ function DeveloperCard() {
       `${Device.modelName ?? 'Unknown'} · ${Platform.OS === 'ios' ? 'iOS' : 'Android'} ${Platform.Version}`,
     ],
     ['Push', push ?? '?'],
-    ['User', `${user.id} (${user.role})`],
+    ['User', `${user.id} (${Object.entries(sidesOf(user)).filter(([, has]) => has).map(([side]) => side).join(', ') || 'no sides'})`],
   ];
   const text = details.map(([label, value]) => `${label}: ${value}`).join('\n');
   return (

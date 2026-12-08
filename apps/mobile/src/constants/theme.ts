@@ -4,7 +4,14 @@ import { Platform } from 'react-native';
 export const Colors = {
   light: {
     brand: '#9d174d',
-    brandPressed: '#831843',
+    /**
+     * Filled brand surfaces (buttons, badges, your chat bubbles): the same berry with white text in
+     * light and dark, so the app looks alike whichever mode a phone is in. `brand` itself lightens in
+     * dark mode, for text and icons that must read on a dark background.
+     */
+    brandFill: '#9d174d',
+    brandFillPressed: '#831843',
+    onBrandFill: '#ffffff',
     brandSoft: '#fce7f3',
     /** A faint wash of the brand, for a card that should stand out quietly (a featured job). */
     brandTint: '#fdf4f8',
@@ -27,7 +34,9 @@ export const Colors = {
   },
   dark: {
     brand: '#f472b6',
-    brandPressed: '#ec4899',
+    brandFill: '#9d174d',
+    brandFillPressed: '#831843',
+    onBrandFill: '#ffffff',
     brandSoft: '#3b1326',
     brandTint: '#25161c',
     onBrand: '#1c1917',

@@ -66,6 +66,31 @@ export function entitlementOf(
   return { ok: false, reason: "needs_listing" };
 }
 
+// ---------- Mobiles ----------
+
+/**
+ * Line types (Twilio Lookup's `line_type_intelligence.type`) a sign-in code may not go to (D-41):
+ * landlines, VoIP and online numbers, and the rest that aren't someone's own mobile.
+ */
+const NOT_A_MOBILE = new Set([
+  "landline",
+  "fixedVoip",
+  "nonFixedVoip",
+  "tollFree",
+  "premium",
+  "sharedCost",
+  "uan",
+  "voicemail",
+  "pager",
+]);
+
+/**
+ * Whether a number of this line type may have a code. Unknown (null, or a type Twilio adds later)
+ * is let through: the number already had to look like an Australian or NZ mobile.
+ */
+export const lineTypeAllowed = (type: string | null | undefined) =>
+  !type || !NOT_A_MOBILE.has(type);
+
 // ---------- Verification ----------
 
 /** 0 = not verified, 1 = ID verified, 2 = work-ready (ID + right to work). */
@@ -75,6 +100,52 @@ export function verificationLevel(
 ): 0 | 1 | 2 {
   if (identity !== "verified") return 0;
   return rightToWork === "verified" ? 2 : 1;
+}
+
+/**
+ * What each passed check adds to a job seeker's verification score (D-41), out of 100. Only checks
+ * passed count, never anything about who someone is (D-08).
+ */
+export const VERIFICATION_SCORE_WEIGHTS = {
+  mobile: 20,
+  email: 15,
+  identity: 30,
+  rightToWork: 25,
+  qualification: 10,
+} as const;
+
+export type VerificationScorePart = keyof typeof VERIFICATION_SCORE_WEIGHTS;
+
+/** "Mobile 20, email 15, ID 30, right to work 25, a qualification 10": what the score counts. */
+export const VERIFICATION_SCORE_PARTS = (() => {
+  const w = VERIFICATION_SCORE_WEIGHTS;
+  return `Mobile ${w.mobile}, email ${w.email}, ID ${w.identity}, right to work ${w.rightToWork}, a qualification ${w.qualification}`;
+})();
+
+/**
+ * How thoroughly a job seeker is checked, 0 to 100: a verified mobile and email, their ID, their
+ * right to work and a qualification. Separate from `verificationLevel` (the badge) and
+ * `profileStrength` (how complete the profile is).
+ */
+export function verificationScore(input: {
+  mobile: boolean;
+  email: boolean;
+  identity: VerificationStatus;
+  rightToWork: VerificationStatus;
+  qualification: VerificationStatus;
+}): number {
+  const passed: Record<VerificationScorePart, boolean> = {
+    mobile: input.mobile,
+    email: input.email,
+    identity: input.identity === "verified",
+    rightToWork: input.rightToWork === "verified",
+    qualification: input.qualification === "verified",
+  };
+  let score = 0;
+  for (const part of Object.keys(VERIFICATION_SCORE_WEIGHTS) as VerificationScorePart[]) {
+    if (passed[part]) score += VERIFICATION_SCORE_WEIGHTS[part];
+  }
+  return score;
 }
 
 const nameKey = (s: string) =>
@@ -113,11 +184,60 @@ export function nameChangeExpiresIdentity(
   );
 }
 
+// ---------- Sides (D-41) ----------
+
+export interface Sides {
+  /** Looking for work: a profile, applications and conversations with salons. */
+  seeker: boolean;
+  /** On a salon's team: its jobs, applicants and messages. */
+  salon: boolean;
+}
+
+/**
+ * Which sides of Salon Staff an account has (D-41). One account can have both: a manager can also
+ * be looking for work. The job seeker side needs a verified Australian or NZ mobile (an account from
+ * before mobiles were required, or one that lost its number, adds one first); the salon side, a
+ * place on a salon's team.
+ */
+export function sidesOf(input: {
+  /** A code-verified mobile on the account (App Review's account counts, D-28). */
+  hasMobile: boolean;
+  /** Salons the account is on the team of. */
+  salons: number;
+}): Sides {
+  return { seeker: input.hasMobile, salon: input.salons > 0 };
+}
+
+export type SignInMethod = "mobile" | "email" | "google" | "apple";
+
+/**
+ * Whether an account may sign in this way (D-41). Job seekers sign in by a code to their mobile
+ * only; Google, Apple and email are for salon teams, and for someone setting up a salon before they
+ * have one. An account with no verified mobile (a salon sign-up, or a job seeker from before
+ * mobiles were required) signs in the way it always has, and is asked for a mobile.
+ */
+export function signInAllowed(input: {
+  method: SignInMethod;
+  /** A code-verified mobile on the account. */
+  hasMobile: boolean;
+  /** Salons the account is on the team of. */
+  salons: number;
+  /** App Review's account (D-28), which signs in by email with a fixed code. */
+  review?: boolean;
+}): boolean {
+  if (input.method === "mobile" || input.review) return true;
+  return input.salons > 0 || !input.hasMobile;
+}
+
+/** What a job seeker refused another way is told (D-41). */
+export const MOBILE_ONLY_MESSAGE =
+  "Job seekers sign in with a code to their mobile. Use your mobile number, or sign in as a salon if you're on a salon's team.";
+
 // ---------- Applying ----------
 
 export type ApplyBlocker =
   | "login"
-  | "employer"
+  | "own_salon"
   | "applied"
   | "profile"
   | "mobile"
@@ -125,7 +245,8 @@ export type ApplyBlocker =
 
 export interface EligibilityInput {
   signedIn: boolean;
-  role?: "seeker" | "employer" | undefined;
+  /** The job is at a salon whose team they're on (D-41). */
+  ownSalon: boolean;
   hasProfile: boolean;
   /** A verified Australian or New Zealand mobile on the account (D-08). */
   hasMobile: boolean;
@@ -136,7 +257,7 @@ export interface EligibilityInput {
 
 const BLOCKER_REASONS: Record<ApplyBlocker, string> = {
   login: "Sign in to apply",
-  employer: "Employer accounts can't apply for jobs",
+  own_salon: "You're on this salon's team",
   applied: "You've already applied",
   profile: "Complete your profile first",
   mobile: "Add your mobile number before applying",
@@ -157,7 +278,7 @@ export function eligibilityOf(
     reason: BLOCKER_REASONS[blocker],
   });
   if (!input.signedIn) return no("login");
-  if (input.role === "employer") return no("employer");
+  if (input.ownSalon) return no("own_salon");
   if (input.alreadyApplied) return no("applied");
   if (!input.hasProfile) return no("profile");
   if (!input.hasMobile) return no("mobile");
