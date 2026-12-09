@@ -19,13 +19,14 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   only asked for. A Sign-in section lists how they can sign in (mobile code, email code, Google
   or Apple) and their last 10 sessions' IP and device, for spotting made-up accounts. Tested in
   `admin-users.test.ts`; checked in the local admin.
-- App icon and splash (2026-12-08): the Salon Staff mark (an S of concentric rings) replaces Expo's
-  placeholders. App icon: the 3-ring mark in white on berry `#9d174d`, for iOS (`assets/expo.icon`,
-  Icon Composer: solid berry fill, one PNG layer; compiles with `actool`), Android (adaptive icon on
-  berry, plus a monochrome layer) and the web favicon. Splash: the full 5-ring mark, berry in light
-  and white in dark (`splash-icon-dark.png`). Masters (SVG and the 1024px PNG) and the usage rules
-  are in the Salon Staff brand kit, a design-system artifact. Needs a prebuild and a new dev build
-  before a phone shows it (`bun run app:prebuild`). Not tried on a device.
+- App icon and splash (2026-12-09): the Salon Staff logo, an S of three concentric rings whose top
+  rings carry on round the top-right corner and fade out, replaces Expo's placeholders. App icon:
+  white on berry `#9d174d`, for iOS (`assets/expo.icon`, Icon Composer: solid berry fill, one PNG
+  layer with translucency and specular off, since the glass draws a line where the fade starts), Android (adaptive icon on berry, plus a monochrome layer) and the web favicon. Splash: the
+  same mark, berry in light and white in dark (`splash-icon-dark.png`). Masters (SVG and the 1024px
+  PNG) and the usage rules are in the Salon Staff brand kit, a design-system artifact; the solid
+  marks there are for one-colour print only. Needs a prebuild and a new dev build before a phone
+  shows it (`bun run app:prebuild`).
 - Keeping bots out (D-41 step 7, 2026-12-08): Cloudflare Turnstile on the website's code requests
   and Google or Apple sign-in, checked by the API; **off until Matt sets `TURNSTILE_SITE_KEY` and
   `TURNSTILE_SECRET_KEY`** (docs/runbooks/turnstile.md; locally, Cloudflare's test keys). Twilio
