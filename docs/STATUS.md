@@ -8,6 +8,14 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- Write with AI once a day, in a chosen style (D-26, 2026-12-09): the button opens a sheet (website:
+  shadcn Sheet; app: the native bottom sheet, `ai-write-sheet.tsx`) saying what's read from the
+  profile and what never is, that it replaces the headline and about and saves nothing, and that
+  it's once every 24 hours; then a choice of Relaxed, Professional, Concise, Fun or Neutral (the
+  default). `POST /v1/me/profile/about-draft` takes `{ style }` (no body: neutral, for older apps)
+  and answers `availableAt`; `GET` on the same path says when the next one is, shown under the
+  button. Typechecked and linted; the API tests (`about-draft.test.ts`) not yet run (local
+  Postgres was down), and not yet tried in a browser or the app.
 - `cf` CLI instead of Wrangler (D-42, 2026-12-09): each app has a `cloudflare.config.ts` (deployed
   settings in Vite's `production` mode, local ones otherwise) in place of `wrangler.jsonc`; all three
   build with the Cloudflare Vite plugin 2.0 (the API has a `vite.config.ts` now); `bun run deploy` runs
@@ -353,8 +361,8 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   are. Looking for work goes to sign-up; hiring for a salon points to the website, or to sign-in for
   people already on a salon's team. Signing up and signing in are one screen led by the mobile number
   (+61 already there); email, Apple and Google are under "Other ways to sign in". The video
-  (`apps/mobile/assets/video/welcome.mp4`) is for now Matt's watermarked Envato preview, cropped to
-  portrait: swap in the licensed file before release. `expo-video` is a new native module: rebuild the
+  (`apps/mobile/assets/video/welcome.mp4`) is for now Matt's watermarked Shutterstock preview (`docs/media/3893850543-preview.mp4`,
+  a comb through dark hair; 3–18 s, CRF 30, 1.7 MB; 2026-12-09): swap in the licensed file before release. `expo-video` is a new native module: rebuild the
   app.
 - Setting up a new job seeker in the app (D-24): after their first code, one question per screen with
   progress bars, in `app/(app)/setup/`:

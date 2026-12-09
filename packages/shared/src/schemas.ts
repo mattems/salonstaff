@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  ABOUT_STYLE_VALUES,
   AU_STATE_VALUES,
   CONTACT_BY_VALUES,
   EMPLOYMENT_TYPE_VALUES,
@@ -160,6 +161,12 @@ export const oauthTokenSchema = z.object({
 export type OAuthTokenInput = z.infer<typeof oauthTokenSchema>;
 
 // ---------- Job seeker ----------
+/** "Write with AI" for the headline and about (D-26). Apps from before the styles send no body. */
+export const aboutDraftRequestSchema = z.object({
+  style: z.enum(ABOUT_STYLE_VALUES).default("neutral"),
+});
+export type AboutDraftRequest = z.infer<typeof aboutDraftRequestSchema>;
+
 export const seekerProfileSchema = z.object({
   firstName: trimmed(60).min(1, "Required"),
   lastName: trimmed(60).min(1, "Required"),

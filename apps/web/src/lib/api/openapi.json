@@ -1127,6 +1127,22 @@
         },
         "required": ["shown"]
       },
+      "AboutDraftStatus": {
+        "type": "object",
+        "properties": {
+          "availableAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "example": "2026-11-25T03:00:00.000Z",
+            "description": "When they can have the next draft, or null if they can now. One every 24 hours."
+          },
+          "everyHours": {
+            "type": "integer",
+            "example": 24
+          }
+        },
+        "required": ["availableAt", "everyHours"]
+      },
       "AboutDraft": {
         "type": "object",
         "properties": {
@@ -1138,12 +1154,22 @@
             "type": "string",
             "description": "A few short paragraphs, in their voice."
           },
+          "style": {
+            "type": "string",
+            "enum": ["relaxed", "professional", "concise", "fun", "neutral"]
+          },
+          "availableAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "example": "2026-11-25T03:00:00.000Z",
+            "description": "When they can have the next draft (null only for a dry run)."
+          },
           "remainingToday": {
             "type": "integer",
-            "description": "How many more drafts they can have in the next 24 hours."
+            "description": "How many more drafts they can have now: 0 after a draft. For apps from before `availableAt`."
           }
         },
-        "required": ["headline", "about", "remainingToday"]
+        "required": ["headline", "about", "style", "availableAt", "remainingToday"]
       },
       "EmailCodeSent": {
         "type": "object",
@@ -6427,10 +6453,64 @@
       }
     },
     "/v1/me/profile/about-draft": {
+      "get": {
+        "summary": "Whether AI can write your headline and about now",
+        "description": "AI writes your headline and about once every 24 hours: `availableAt` says when the next one is (D-26).",
+        "tags": ["Me"],
+        "responses": {
+          "200": {
+            "description": "When the next draft is",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AboutDraftStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed for this account",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "summary": "Write your headline and about with AI",
-        "description": "Claude writes a headline and about from the rest of your profile, for you to edit and save with PUT /v1/me/profile. Nothing is saved here. Needs a complete profile: everything you fill in yourself (photo, 3 portfolio photos, specialties, experience, availability and pay; an ID check and endorsements aren't needed). 10 drafts a day. Only your work goes to Anthropic: never your last name, contact details, pay or work rights (D-26).",
+        "description": "Claude writes a headline and about from the rest of your profile, in the `style` you choose (`neutral` if you send none), for you to edit and save with PUT /v1/me/profile. Nothing is saved here. Needs a complete profile: everything you fill in yourself (photo, 3 portfolio photos, specialties, experience, availability and pay; an ID check and endorsements aren't needed). One draft every 24 hours. Only your work goes to Anthropic: never your last name, contact details, pay or work rights (D-26).",
         "tags": ["Me"],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "style": {
+                    "type": "string",
+                    "enum": ["relaxed", "professional", "concise", "fun", "neutral"],
+                    "default": "neutral"
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "A draft to edit",
@@ -6438,6 +6518,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AboutDraft"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -6483,7 +6573,7 @@
             }
           },
           "429": {
-            "description": "Today's drafts are used up",
+            "description": "A draft in the last 24 hours",
             "content": {
               "application/problem+json": {
                 "schema": {

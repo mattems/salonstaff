@@ -5,6 +5,7 @@ import {
   RIGHT_TO_WORK,
   seekerProfileSchema,
   type SeekerProfileInput,
+  type AboutStyle,
   type AuState,
   type JobRole,
   type RightToWork,
@@ -13,6 +14,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 
+import { AiWriteSheet, draftTime } from '@/components/ai-write-sheet';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Chip } from '@/components/chip';
@@ -28,6 +30,7 @@ import { Spacing } from '@/constants/theme';
 import { FormToolbar } from '@/components/form-toolbar';
 import { useDiscardPrompt } from '@/hooks/use-discard-prompt';
 import { useMyProfile } from '@/hooks/use-my-profile';
+import { useRequest } from '@/hooks/use-request';
 import { useTheme } from '@/hooks/use-theme';
 import { ApiProblem, api, errorMessage, type SeekerProfile } from '@/lib/api';
 import { useAuth, useUser } from '@/lib/auth';
@@ -92,9 +95,16 @@ export default function EditProfileScreen() {
   // The whole profile, for whether AI can write the headline and about from it (D-26).
   const full = useMyProfile().data;
   const draftable = full ? aboutDraftOfMyProfile(full) : null;
+  const [aiSheet, setAiSheet] = useState(false);
+  const [aiStyle, setAiStyle] = useState<AboutStyle>('neutral');
+  // When AI can next write them (D-26): the API's answer, or the time the draft just written
+  // gave. Undefined while checking, null if now (or if checking failed: writing says why).
+  const aiStatus = useRequest(api.aboutDraftStatus);
+  const [aiDraftedNext, setAiDraftedNext] = useState<string | null>(null);
+  const aiAvailableAt =
+    aiDraftedNext ?? (aiStatus.error ? null : aiStatus.data && aiStatus.data.availableAt);
   const [writing, setWriting] = useState(false);
   const [draftError, setDraftError] = useState<string | null>(null);
-  const [draftsLeft, setDraftsLeft] = useState<number | null>(null);
   const changed = JSON.stringify(form) !== JSON.stringify(initial);
   const leave = useDiscardPrompt(changed);
 
@@ -110,28 +120,20 @@ export default function EditProfileScreen() {
   }
 
   function writeWithAi() {
-    if (!form.headline.trim() && !form.about.trim()) {
-      void writeDraft();
-      return;
-    }
-    Alert.alert(
-      'Replace your headline and about?',
-      'You can change what’s written before you save.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Replace', onPress: () => void writeDraft() },
-      ],
-    );
+    setDraftError(null);
+    setAiSheet(true);
+    void aiStatus.reload();
   }
 
   async function writeDraft() {
     setWriting(true);
     setDraftError(null);
     try {
-      const draft = await api.writeAboutDraft();
+      const draft = await api.writeAboutDraft(aiStyle);
       set('headline', draft.headline);
       set('about', draft.about);
-      setDraftsLeft(draft.remainingToday);
+      setAiDraftedNext(draft.availableAt);
+      setAiSheet(false);
     } catch (err) {
       setDraftError(
         err instanceof ApiProblem && err.hint ? `${errorMessage(err)}. ${err.hint}` : errorMessage(err),
@@ -206,180 +208,191 @@ export default function EditProfileScreen() {
   }
 
   return (
-    <Screen>
-      <FormToolbar ready={changed} busy={saving} onSave={save} />
-      <ErrorBanner message={formError} />
+    <>
+      <Screen>
+        <FormToolbar ready={changed} busy={saving} onSave={save} />
+        <ErrorBanner message={formError} />
 
-      <Section title="About you">
-        <View style={styles.row}>
-          <View style={styles.flex}>
-            <TextField
-              label="First name"
-              value={form.firstName}
-              onChangeText={(v) => set('firstName', v)}
-              autoComplete="given-name"
-              textContentType="givenName"
-              error={errors.firstName}
-            />
-          </View>
-          <View style={styles.flex}>
-            <TextField
-              label="Last name"
-              value={form.lastName}
-              onChangeText={(v) => set('lastName', v)}
-              autoComplete="family-name"
-              textContentType="familyName"
-              error={errors.lastName}
-            />
-          </View>
-        </View>
-        <TextField
-          label="Headline"
-          value={form.headline}
-          onChangeText={(v) => set('headline', v)}
-          placeholder="e.g. Senior colourist"
-          maxLength={120}
-          error={errors.headline}
-        />
-        <TextField
-          label="About"
-          value={form.about}
-          onChangeText={(v) => set('about', v)}
-          placeholder="Your experience, specialties and what you’re looking for."
-          multiline
-          maxLength={2000}
-          error={errors.about}
-        />
-        {draftable?.ready ? (
-          <View style={styles.draft}>
-            <Button
-              title="Write with AI"
-              icon="sparkles"
-              variant="secondary"
-              size="sm"
-              loading={writing}
-              onPress={writeWithAi}
-              style={styles.draftButton}
-            />
-            <Text variant="caption" color={draftError ? 'danger' : 'textMuted'}>
-              {draftError ??
-                `Written from your profile. Change anything before you save.${
-                  draftsLeft !== null ? ` ${draftsLeft} more today.` : ''
-                }`}
-            </Text>
-          </View>
-        ) : draftable ? (
-          <Text variant="caption" color="textMuted">
-            Finish your profile and AI can write these for you. Still to add:{' '}
-            {draftable.missing.map((m) => m.label.toLowerCase()).join(', ')}.
-          </Text>
-        ) : null}
-        <TextField
-          label="Instagram (optional)"
-          value={form.instagram}
-          onChangeText={(v) => set('instagram', v)}
-          placeholder="@yourhandle"
-          autoCapitalize="none"
-          autoCorrect={false}
-          maxLength={60}
-          error={errors.instagram}
-        />
-        <TextField
-          label="TikTok (optional)"
-          value={form.tiktok}
-          onChangeText={(v) => set('tiktok', v)}
-          placeholder="@yourhandle"
-          autoCapitalize="none"
-          autoCorrect={false}
-          maxLength={60}
-          error={errors.tiktok}
-        />
-      </Section>
-
-      <Section title="Location">
-        <View style={styles.row}>
-          <View style={styles.grow2}>
-            <TextField
-              label="Suburb"
-              value={form.suburb}
-              onChangeText={(v) => set('suburb', v)}
-              autoComplete="postal-address-locality"
-              error={errors.suburb}
-            />
-          </View>
-          <View style={styles.flex}>
-            <TextField
-              label="Postcode"
-              value={form.postcode}
-              onChangeText={(v) => set('postcode', v.replace(/\D/g, ''))}
-              keyboardType="number-pad"
-              maxLength={4}
-              autoComplete="postal-code"
-              error={errors.postcode}
-            />
-          </View>
-        </View>
-        <FieldLabel label="State" error={errors.state} />
-        <View style={styles.wrap}>
-          {AU_STATES.map((s) => (
-            <Chip
-              key={s.value}
-              label={s.value}
-              selected={form.state === s.value}
-              onPress={() => set('state', s.value)}
-            />
-          ))}
-        </View>
-      </Section>
-
-      <Section title="Work">
-        <FieldLabel
-          label={`Roles you’re after (${form.roles.length}/${MAX_ROLES})`}
-          error={errors.roles}
-        />
-        <View style={styles.wrap}>
-          {JOB_ROLES.map((r) => {
-            const selected = form.roles.includes(r.value);
-            return (
-              <Chip
-                key={r.value}
-                label={r.label}
-                selected={selected}
-                disabled={!selected && form.roles.length >= MAX_ROLES}
-                onPress={() => toggleRole(r.value)}
+        <Section title="About you">
+          <View style={styles.row}>
+            <View style={styles.flex}>
+              <TextField
+                label="First name"
+                value={form.firstName}
+                onChangeText={(v) => set('firstName', v)}
+                autoComplete="given-name"
+                textContentType="givenName"
+                error={errors.firstName}
               />
-            );
-          })}
-        </View>
-        <YearsStepper
-          years={Number(form.yearsExperience) || 0}
-          onChange={(years) => set('yearsExperience', String(years))}
-        />
-      </Section>
+            </View>
+            <View style={styles.flex}>
+              <TextField
+                label="Last name"
+                value={form.lastName}
+                onChangeText={(v) => set('lastName', v)}
+                autoComplete="family-name"
+                textContentType="familyName"
+                error={errors.lastName}
+              />
+            </View>
+          </View>
+          <TextField
+            label="Headline"
+            value={form.headline}
+            onChangeText={(v) => set('headline', v)}
+            placeholder="e.g. Senior colourist"
+            maxLength={120}
+            error={errors.headline}
+          />
+          <TextField
+            label="About"
+            value={form.about}
+            onChangeText={(v) => set('about', v)}
+            placeholder="Your experience, specialties and what you’re looking for."
+            multiline
+            maxLength={2000}
+            error={errors.about}
+          />
+          {draftable?.ready ? (
+            <View style={styles.draft}>
+              <Button
+                title="Write with AI"
+                icon="sparkles"
+                variant="secondary"
+                size="sm"
+                onPress={writeWithAi}
+                style={styles.draftButton}
+              />
+              <Text variant="caption" color="textMuted">
+                {aiAvailableAt
+                  ? `You can use it again ${draftTime(aiAvailableAt)}.`
+                  : 'Written from your profile, once every 24 hours. Change anything before you save.'}
+              </Text>
+            </View>
+          ) : draftable ? (
+            <Text variant="caption" color="textMuted">
+              Finish your profile and AI can write these for you. Still to add:{' '}
+              {draftable.missing.map((m) => m.label.toLowerCase()).join(', ')}.
+            </Text>
+          ) : null}
+          <TextField
+            label="Instagram (optional)"
+            value={form.instagram}
+            onChangeText={(v) => set('instagram', v)}
+            placeholder="@yourhandle"
+            autoCapitalize="none"
+            autoCorrect={false}
+            maxLength={60}
+            error={errors.instagram}
+          />
+          <TextField
+            label="TikTok (optional)"
+            value={form.tiktok}
+            onChangeText={(v) => set('tiktok', v)}
+            placeholder="@yourhandle"
+            autoCapitalize="none"
+            autoCorrect={false}
+            maxLength={60}
+            error={errors.tiktok}
+          />
+        </Section>
 
-      <Section title="Right to work in Australia">
-        {errors.rightToWork ? (
-          <Text variant="caption" color="danger">
-            {errors.rightToWork}
-          </Text>
-        ) : null}
-        <RadioList
-          options={RIGHT_TO_WORK}
-          value={form.rightToWork}
-          onChange={(v) => set('rightToWork', v)}
-        />
-      </Section>
+        <Section title="Location">
+          <View style={styles.row}>
+            <View style={styles.grow2}>
+              <TextField
+                label="Suburb"
+                value={form.suburb}
+                onChangeText={(v) => set('suburb', v)}
+                autoComplete="postal-address-locality"
+                error={errors.suburb}
+              />
+            </View>
+            <View style={styles.flex}>
+              <TextField
+                label="Postcode"
+                value={form.postcode}
+                onChangeText={(v) => set('postcode', v.replace(/\D/g, ''))}
+                keyboardType="number-pad"
+                maxLength={4}
+                autoComplete="postal-code"
+                error={errors.postcode}
+              />
+            </View>
+          </View>
+          <FieldLabel label="State" error={errors.state} />
+          <View style={styles.wrap}>
+            {AU_STATES.map((s) => (
+              <Chip
+                key={s.value}
+                label={s.value}
+                selected={form.state === s.value}
+                onPress={() => set('state', s.value)}
+              />
+            ))}
+          </View>
+        </Section>
 
-      <Card style={styles.switchRow}>
-        <View style={styles.flex}>
-          <Text variant="bodyStrong">Open to work</Text>
-        </View>
-        <Switch
-          value={form.openToWork}
-          onValueChange={(v) => set('openToWork', v)}
-        />
-      </Card>
-    </Screen>
+        <Section title="Work">
+          <FieldLabel
+            label={`Roles you’re after (${form.roles.length}/${MAX_ROLES})`}
+            error={errors.roles}
+          />
+          <View style={styles.wrap}>
+            {JOB_ROLES.map((r) => {
+              const selected = form.roles.includes(r.value);
+              return (
+                <Chip
+                  key={r.value}
+                  label={r.label}
+                  selected={selected}
+                  disabled={!selected && form.roles.length >= MAX_ROLES}
+                  onPress={() => toggleRole(r.value)}
+                />
+              );
+            })}
+          </View>
+          <YearsStepper
+            years={Number(form.yearsExperience) || 0}
+            onChange={(years) => set('yearsExperience', String(years))}
+          />
+        </Section>
+
+        <Section title="Right to work in Australia">
+          {errors.rightToWork ? (
+            <Text variant="caption" color="danger">
+              {errors.rightToWork}
+            </Text>
+          ) : null}
+          <RadioList
+            options={RIGHT_TO_WORK}
+            value={form.rightToWork}
+            onChange={(v) => set('rightToWork', v)}
+          />
+        </Section>
+
+        <Card style={styles.switchRow}>
+          <View style={styles.flex}>
+            <Text variant="bodyStrong">Open to work</Text>
+          </View>
+          <Switch
+            value={form.openToWork}
+            onValueChange={(v) => set('openToWork', v)}
+          />
+        </Card>
+      </Screen>
+      <AiWriteSheet
+        visible={aiSheet}
+        style={aiStyle}
+        onStyle={setAiStyle}
+        replaces={!!(form.headline.trim() || form.about.trim())}
+        availableAt={aiAvailableAt}
+        writing={writing}
+        error={draftError}
+        onWrite={() => void writeDraft()}
+        onClose={() => setAiSheet(false)}
+      />
+    </>
   );
 }
 

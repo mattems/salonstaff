@@ -48,6 +48,25 @@ export const EMPLOYMENT_TYPE_VALUES = EMPLOYMENT_TYPES.map((t) => t.value) as [
   ...EmploymentType[],
 ];
 
+/** How "Write with AI" writes a job seeker's headline and about (D-26). Neutral unless they choose. */
+export const ABOUT_STYLES = [
+  {
+    value: "relaxed",
+    label: "Relaxed",
+    description: "Friendly and easy-going, like chatting with the owner",
+  },
+  {
+    value: "professional",
+    label: "Professional",
+    description: "Polished and confident, for senior roles and upmarket salons",
+  },
+  { value: "concise", label: "Concise", description: "Short and to the point" },
+  { value: "fun", label: "Fun", description: "Upbeat, with some personality" },
+  { value: "neutral", label: "Neutral", description: "Clear and balanced, right for any salon" },
+] as const;
+export type AboutStyle = (typeof ABOUT_STYLES)[number]["value"];
+export const ABOUT_STYLE_VALUES = ABOUT_STYLES.map((s) => s.value) as [AboutStyle, ...AboutStyle[]];
+
 export const PAY_PERIODS = [
   { value: "hour", label: "per hour" },
   { value: "week", label: "per week" },
@@ -562,8 +581,8 @@ export const CONTACT_LIMITS = {
   /** Endorsement requests a job seeker can send. */
   endorsementRequestsPerDay: 5,
   endorsementLinkDays: 30,
-  /** Headlines and abouts a job seeker can have written with AI a day: each one costs (D-26). */
-  aboutDraftsPerDay: 10,
+  /** Hours between headlines and abouts written with AI for one job seeker: each one costs (D-26). */
+  aboutDraftEveryHours: 24,
   /** Catch-ups of a conversation someone on a salon's team can have written with AI a day: each one costs. */
   conversationSummariesPerDay: 20,
 } as const;

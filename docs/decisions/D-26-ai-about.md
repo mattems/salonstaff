@@ -17,15 +17,24 @@
   specialties, brands, kinds of work and days, travel distance, experience, qualifications, shown
   endorsements, and the current headline and about. Never the last name, contact details, pay,
   work rights or verification details.
+- **A sheet first, and a style** (2026-12-09): the button opens a sheet saying what happens (what
+  is read from the profile and what never is, that it replaces both fields and saves nothing, once
+  every 24 hours) and asks for a writing style: Relaxed, Professional, Concise, Fun or Neutral
+  (`ABOUT_STYLES`; Neutral unless they choose, and for apps that send no style). Each style is a
+  line in the prompt (`STYLE_GUIDES` in `about-writer.ts`); Concise is shorter (30 to 60 words).
 - **Nothing is kept:** `POST /v1/me/profile/about-draft` returns the draft and saves nothing. Each
-  draft is an audit entry (`profile.about_drafted`, with the model), which also counts towards the
-  limit: 10 a day (`CONTACT_LIMITS.aboutDraftsPerDay`). A failed call isn't counted.
+  draft is an audit entry (`profile.about_drafted`, with the model and style), which also starts
+  the wait: **one every 24 hours** (`CONTACT_LIMITS.aboutDraftEveryHours`; it was 10 a day until
+  2026-12-09). `GET /v1/me/profile/about-draft` says when the next one is (`availableAt`), so the
+  sheet can say so before they press it. A failed call isn't counted.
 - **Without a key:** locally a template written from the profile stands in (it says it isn't
   AI); deployed the route answers 503 and the form says so.
 
 **Why.** A good headline and about are worth 10% of profile strength and many people find them
-hard to write. A complete profile gives the model enough to write from without inventing; the
-daily limit keeps the cost bounded (a draft is a few thousand tokens).
+hard to write. A complete profile gives the model enough to write from without inventing; one
+draft a day keeps the cost bounded (a draft is a few thousand tokens) and makes it something to
+choose with care rather than press until it reads right. The sheet says so before they press it,
+and the style helps it sound like them the first time.
 
 **Privacy.** The privacy page says what is sent to Anthropic, and only when someone presses the
 button.

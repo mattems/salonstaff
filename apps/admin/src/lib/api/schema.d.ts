@@ -3742,12 +3742,30 @@ export interface components {
     EndorsementShown: {
       shown: boolean;
     };
+    AboutDraftStatus: {
+      /**
+       * Format: date-time
+       * @description When they can have the next draft, or null if they can now. One every 24 hours.
+       * @example 2026-11-25T03:00:00.000Z
+       */
+      availableAt: string | null;
+      /** @example 24 */
+      everyHours: number;
+    };
     AboutDraft: {
       /** @example Senior colourist specialising in balayage and blondes */
       headline: string;
       /** @description A few short paragraphs, in their voice. */
       about: string;
-      /** @description How many more drafts they can have in the next 24 hours. */
+      /** @enum {string} */
+      style: "relaxed" | "professional" | "concise" | "fun" | "neutral";
+      /**
+       * Format: date-time
+       * @description When they can have the next draft (null only for a dry run).
+       * @example 2026-11-25T03:00:00.000Z
+       */
+      availableAt: string | null;
+      /** @description How many more drafts they can have now: 0 after a draft. For apps from before `availableAt`. */
       remainingToday: number;
     };
     EmailCodeSent: {
