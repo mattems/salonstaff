@@ -14,8 +14,8 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 
+import { AiButton } from '@/components/ai-button';
 import { AiWriteSheet, draftTime } from '@/components/ai-write-sheet';
-import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Chip } from '@/components/chip';
 import { Icon } from '@/components/icon';
@@ -208,7 +208,9 @@ export default function EditProfileScreen() {
   }
 
   return (
-    <>
+    // One view round the form and its sheet, as on Jobs: with the sheet beside the form at the top,
+    // iOS no longer fitted the form under the header and above the home bar.
+    <View style={styles.flex}>
       <Screen>
         <FormToolbar ready={changed} busy={saving} onSave={save} />
         <ErrorBanner message={formError} />
@@ -253,27 +255,15 @@ export default function EditProfileScreen() {
             maxLength={2000}
             error={errors.about}
           />
-          {draftable?.ready ? (
+          {draftable ? (
             <View style={styles.draft}>
-              <Button
-                title="Write with AI"
-                icon="sparkles"
-                variant="secondary"
-                size="sm"
-                onPress={writeWithAi}
-                style={styles.draftButton}
-              />
-              <Text variant="caption" color="textMuted">
-                {aiAvailableAt
-                  ? `You can use it again ${draftTime(aiAvailableAt)}.`
-                  : 'Written from your profile, once every 24 hours. Change anything before you save.'}
-              </Text>
+              <AiButton title="Write with AI" onPress={writeWithAi} />
+              {draftable.ready && aiAvailableAt ? (
+                <Text variant="caption" color="textMuted">
+                  You can use it again {draftTime(aiAvailableAt)}.
+                </Text>
+              ) : null}
             </View>
-          ) : draftable ? (
-            <Text variant="caption" color="textMuted">
-              Finish your profile and AI can write these for you. Still to add:{' '}
-              {draftable.missing.map((m) => m.label.toLowerCase()).join(', ')}.
-            </Text>
           ) : null}
           <TextField
             label="Instagram (optional)"
@@ -383,6 +373,11 @@ export default function EditProfileScreen() {
       </Screen>
       <AiWriteSheet
         visible={aiSheet}
+        todo={draftable?.todo ?? []}
+        onTodo={(item) => {
+          setAiSheet(false);
+          router.push(item.href);
+        }}
         style={aiStyle}
         onStyle={setAiStyle}
         replaces={!!(form.headline.trim() || form.about.trim())}
@@ -392,7 +387,7 @@ export default function EditProfileScreen() {
         onWrite={() => void writeDraft()}
         onClose={() => setAiSheet(false)}
       />
-    </>
+    </View>
   );
 }
 
@@ -436,5 +431,4 @@ const styles = StyleSheet.create({
   inlineError: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   switchRow: { flexDirection: 'row', alignItems: 'center' },
   draft: { gap: Spacing.two },
-  draftButton: { alignSelf: 'flex-start' },
 });

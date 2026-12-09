@@ -6,10 +6,11 @@
 - **Who and when:** job seekers, on the headline and about fields (the website's Basics form, the
   app's Edit profile). A "Write with AI" button fills both fields; they edit and save as usual.
   Writing them by hand always works, with or without the button.
-- **Only for complete profiles:** everything a job seeker fills in themselves: photo, 3 portfolio
-  photos, specialties, experience, availability and pay (`aboutDraftReadiness` in `rules.ts`). Not
-  the ID check or an endorsement, which wait on someone else. Before then the button is replaced by
-  "Finish your profile…" and what's still to add.
+- **Only once their work is filled in:** specialties, experience, availability and pay
+  (`aboutDraftReadiness` in `rules.ts`). Not photos, since it writes from words and never sees them
+  (until 2026-12-09 it waited for a photo and 3 portfolio photos too), nor the ID check or an
+  endorsement, which wait on someone else. The button is always there; before
+  then its sheet lists what's still to add instead of writing (in the app, each a way to its screen).
 - **Model:** Claude Opus 5.5 (`claude-opus-5-5`) through Anthropic's API (`@anthropic-ai/sdk` in
   `apps/api`, `lib/about-writer.ts`), at low effort, with structured output (`headline`, `about`)
   and Anthropic's server-side fallback if it declines. `ANTHROPIC_API_KEY` is a secret Matt sets.

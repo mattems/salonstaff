@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { bindings, defineConfig, exports, triggers } from "cf/config";
 
 /**
@@ -6,7 +9,8 @@ import { bindings, defineConfig, exports, triggers } from "cf/config";
  * One config, two sets of settings, picked by the mode (D-42): `cf build` and `cf deploy` build in
  * Vite's `production` mode and get the deployed settings; `cf dev` (`development`), the tests (`test`)
  * and every other mode get the local ones, so nothing local can reach a public address.
- * ENVIRONMENT is never set here: unset counts as production; locally .dev.vars sets it.
+ * ENVIRONMENT is never set here: unset counts as production; locally .dev.vars sets it (see
+ * `devVars`).
  * Secrets are set with `cf workers secrets update` (docs/runbooks/rotate-a-secret.md).
  */
 export default defineConfig(({ mode }) => {
@@ -35,6 +39,7 @@ export default defineConfig(({ mode }) => {
       exports: { ConversationRoom: exports.durableObject({ storage: "sqlite" }) },
       env: {
         ...(production ? productionVars : localVars),
+        ...(mode === "development" && devVars()),
         // salonstaff-production on PlanetScale, Sydney, caching off (docs/runbooks/planetscale.md). Not a secret.
         HYPERDRIVE: production
           ? bindings.hyperdrive({ id: "c14536847dcc4b5999fe27096f44ca36" })
@@ -93,3 +98,22 @@ const productionVars = {
   ACCESS_TEAM_DOMAIN: bindings.text("salonstaff.cloudflareaccess.com"),
   ACCESS_AUD: bindings.text("14cb2847ed78ff4b2bcedf543583ab386e7c84837fe962e0316f0bd0aac98959"),
 };
+
+/**
+ * Locally (`cf dev`), every name in .dev.vars as a secret. The Vite plugin 2 passes on a value from
+ * .dev.vars only for a name the config declares with `bindings.secret()`, and drops the rest without
+ * a word (D-42): without this, AUTH_SECRET and ENVIRONMENT never reach the Worker. After the local
+ * settings, so .dev.vars can change one of those too (BILLING), as it could under Wrangler. Not in
+ * the tests' mode (`test`): they set their own (vitest.config.ts), and a real key in .dev.vars must
+ * never reach them. Never deployed: production's secrets are set with `cf workers secrets update`.
+ */
+function devVars() {
+  let text: string;
+  try {
+    text = readFileSync(join(dirname(fileURLToPath(import.meta.url)), ".dev.vars"), "utf8");
+  } catch {
+    return {};
+  }
+  const names = [...text.matchAll(/^\s*(?:export\s+)?([A-Za-z_]\w*)\s*=/gm)].map((m) => m[1]);
+  return Object.fromEntries(names.map((name) => [name, bindings.secret()]));
+}

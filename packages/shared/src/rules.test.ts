@@ -671,19 +671,22 @@ describe("aboutDraftReadiness", () => {
     expect(aboutDraftReadiness(complete)).toEqual({ ready: true, missing: [] });
   });
 
+  it("is ready without a photo or portfolio (it writes from words)", () => {
+    const words = { ...complete, photoUrl: null, portfolio: 0 };
+    expect(aboutDraftReadiness(words)).toEqual({ ready: true, missing: [] });
+  });
+
   it("is still ready with a headline and about already written (to rewrite them)", () => {
     const written = { ...complete, headline: "Colourist", about: "Blondes", endorsements: 2 };
     expect(aboutDraftReadiness({ ...written, identityVerified: true }).ready).toBe(true);
   });
 
   it.each([
-    ["no photo", { photoUrl: null }, ["photo"]],
-    ["two portfolio photos", { portfolio: 2 }, ["portfolio"]],
     ["no specialties", { specialties: [] }, ["skills"]],
     ["no experience", { experience: 0 }, ["experience"]],
     ["no availability", { employmentTypes: [] }, ["availability"]],
     ["no pay", { payMin: null }, ["pay"]],
-    ["no portfolio or photo", { portfolio: 0, photoUrl: null }, ["portfolio", "photo"]],
+    ["no specialties or pay", { specialties: [], payMin: null }, ["skills", "pay"]],
   ] as const)("isn't ready with %s, and says what's missing", (_, change, parts) => {
     const result = aboutDraftReadiness({ ...complete, ...change });
     expect(result.ready).toBe(false);

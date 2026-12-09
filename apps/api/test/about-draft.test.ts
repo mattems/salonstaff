@@ -3,7 +3,7 @@ import { CONTACT_LIMITS } from "@salonstaff/shared";
 import { describe, expect, it } from "vitest";
 import type { Env } from "../src/env";
 import { aboutWriterFromEnv, STYLE_GUIDES } from "../src/lib/about-writer";
-import { form, PNG, profileInput, seekerWithProfile } from "./fixtures";
+import { profileInput, seekerWithProfile } from "./fixtures";
 import { createTestApp } from "./helpers";
 
 type App = ReturnType<typeof createTestApp>;
@@ -59,13 +59,8 @@ const DRAFT = {
   about: "I'm Sam, a colourist in Surry Hills.\n\nI'm after full-time work.",
 };
 
-/** Fills in everything a job seeker can themselves, apart from the headline and about. */
+/** Fills in their work: all AI needs, with no photos (it writes from words). */
 async function completeProfile(me: Caller) {
-  const png = () => form({ file: { bytes: PNG, name: "p.png", type: "image/png" } });
-  expect((await me.api("POST", "/v1/me/photo", png())).status).toBe(200);
-  for (let i = 0; i < 3; i++) {
-    expect((await me.api("POST", "/v1/me/portfolio", png())).status).toBe(201);
-  }
   const details = await me.api("PUT", "/v1/me/profile/details", {
     specialties: ["Balayage", "Blondes"],
     employmentTypes: ["full_time"],
@@ -96,8 +91,9 @@ describe("headline and about written with AI (D-26)", () => {
     const me = await seekerWithProfile(app, "Unfinished");
     const early = await me.api<{ hint: string }>("POST", "/v1/me/profile/about-draft");
     expect(early.status).toBe(409);
-    expect(early.body.hint).toContain("at least 3 portfolio photos");
+    expect(early.body.hint).toContain("your specialties");
     expect(early.body.hint).toContain("your experience");
+    expect(early.body.hint).not.toContain("photo");
     expect(fake.requests).toHaveLength(0);
   });
 

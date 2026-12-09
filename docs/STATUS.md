@@ -8,6 +8,23 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- Write with AI (D-26, 2026-12-09): the button always shows under About, on the website and in the
+  app; until the profile is complete its sheet lists what's still to add (in the app, each opens its
+  screen) instead of the paragraph under the field. Basics in the app fits under the header again.
+  In the app it's its own button (`components/ai-button.tsx`): berry-to-fuchsia, glow, a sheen and a
+  twinkling sparkle, still with Reduce Motion.
+  It no longer waits for a profile photo or portfolio photos: only specialties, experience,
+  availability and pay.
+- Local secrets under `cf dev` (D-42, 2026-12-09): the API said AUTH_SECRET wasn't set, and
+  ENVIRONMENT=local was lost too (so no dev login or other stand-ins): the Vite plugin 2 only passes
+  on `.dev.vars` values the config declares. `cloudflare.config.ts` now declares every name in
+  `.dev.vars` as a secret in development mode. Checked against the running API.
+- Welcome screen (2026-12-09): the logo is now a window onto the video, in the middle: the video shows
+  through the S, darkened around it, with the S faintly glazed white (`welcome-window.png`,
+  `welcome-glaze.png`; how they're made is in `welcome.tsx`). Opening, only the S shows the video,
+  then the rest comes up around it. The "S · Salon Staff" in the top left is gone. Slides: "Love
+  what you do, where you do it" (hair, barbering, beauty and nail jobs across Australia), "Apply in
+  a tap", "Share your profile". Seen on the iPhone simulator; the opening reveal not yet watched.
 - Write with AI once a day, in a chosen style (D-26, 2026-12-09): the button opens a sheet (website:
   shadcn Sheet; app: the native bottom sheet, `ai-write-sheet.tsx`) saying what's read from the
   profile and what never is, that it replaces the headline and about and saves nothing, and that

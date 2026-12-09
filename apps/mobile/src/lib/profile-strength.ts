@@ -39,9 +39,9 @@ export function strengthOfMyProfile(
   return { score, todo: missing.map((m) => ({ part: m.part, points: m.points, ...TODO[m.part] })) };
 }
 
-/** Whether AI may write their headline and about yet (D-26), and what's still to add. */
-export function aboutDraftOfMyProfile(full: MyProfile) {
-  return aboutDraftReadiness({
+/** Whether AI may write their headline and about yet (D-26), and what's still to add, with where. */
+export function aboutDraftOfMyProfile(full: MyProfile): { ready: boolean; todo: ProfileTodo[] } {
+  const { ready, missing } = aboutDraftReadiness({
     ...full.profile,
     portfolio: full.portfolio.length,
     experience: full.experience.length,
@@ -50,6 +50,7 @@ export function aboutDraftOfMyProfile(full: MyProfile) {
     // Readiness never waits on the ID check, so whether it's offered changes nothing here.
     idCheckOffered: false,
   });
+  return { ready, todo: missing.map((m) => ({ part: m.part, points: m.points, ...TODO[m.part] })) };
 }
 
 /** Below this, the app keeps suggesting they finish their profile (Jobs, applying). */

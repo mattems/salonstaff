@@ -13,6 +13,10 @@ the Cloudflare Vite plugin 2.0, which replace Wrangler. Wrangler is gone from th
 - **Bundler.** All three build with Vite. The API gained a `vite.config.ts` (port 8890, local state still
   in `.wrangler/state`, minified, source maps). The admin portal adds the plugin only when building:
   locally Vite serves it alone and proxies `/api`, as before.
+- **Local secrets.** The Vite plugin 2 passes on a value from `.dev.vars` only for a name the config
+  declares with `bindings.secret()`, and drops the rest silently. So in `development` mode the API's
+  config declares every name it finds in `.dev.vars` (`devVars()`); without it AUTH_SECRET and
+  ENVIRONMENT never arrived (2026-12-09). Not in `test` mode (the tests set their own) nor production.
 - **Durable Object.** `ConversationRoom` is declared in `exports` (`storage: "sqlite"`), not with a
   `migrations` entry.
 - **Tests.** `@cloudflare/vitest-plugin` reads `cloudflare.config.ts` (`config: true`, mode `test`).

@@ -95,8 +95,6 @@ export default function SetupEmailScreen() {
           autoComplete="one-time-code"
           maxLength={6}
           autoFocus
-          returnKeyType="go"
-          onSubmitEditing={confirm}
           error={fieldError}
         />
         <ErrorBanner message={problem} />

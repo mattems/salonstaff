@@ -4,11 +4,14 @@ import { useRef } from 'react';
 import { Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { Card } from '@/components/card';
 import { Icon, type IconName } from '@/components/icon';
+import { ListRow } from '@/components/list-row';
 import { RadioList } from '@/components/radio-list';
 import { Text } from '@/components/text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import type { ProfileTodo } from '@/lib/profile-strength';
 
 /** "Thu 9 Dec, 3:15 pm": when they can have the next draft. */
 export function draftTime(iso: string) {
@@ -25,6 +28,10 @@ type AiWriteSheetProps = {
   visible: boolean;
   style: AboutStyle;
   onStyle: (style: AboutStyle) => void;
+  /** What their profile still needs before AI can write from it: empty when it's ready. */
+  todo: ProfileTodo[];
+  /** Goes to the screen for one of `todo`. */
+  onTodo: (item: ProfileTodo) => void;
   /** They have a headline or about now, which a draft replaces. */
   replaces: boolean;
   /** When they can have the next draft: undefined while checking, null if now. */
@@ -38,10 +45,13 @@ type AiWriteSheetProps = {
 /**
  * "Write with AI" for the headline and about (D-26), in the platform's own bottom sheet: what
  * happens (what's read from the profile, that it replaces both fields and saves nothing, once
- * every 24 hours), a choice of style, and the button that writes it.
+ * every 24 hours), a choice of style, and the button that writes it. Until the profile is
+ * complete, what's still to add instead, each a way to the screen that adds it.
  */
 export function AiWriteSheet({
   visible,
+  todo,
+  onTodo,
   style,
   onStyle,
   replaces,
@@ -85,46 +95,66 @@ export function AiWriteSheet({
         <View style={styles.header}>
           <Text variant="heading">Write with AI</Text>
           <Text variant="small" color="textSecondary">
-            AI writes your headline and about from what’s on your profile.
+            {todo.length
+              ? 'AI writes your headline and about from what’s on your profile, so finish these first.'
+              : 'AI writes your headline and about from what’s on your profile.'}
           </Text>
         </View>
 
-        <View style={styles.points}>
-          {points.map((point) => (
-            <View key={point.icon} style={styles.point}>
-              <Icon name={point.icon} size={20} color={theme.textSecondary} />
-              <Text variant="small" style={styles.flex}>
-                {point.text}
-              </Text>
+        {todo.length ? (
+          <View style={styles.styles}>
+            <Text variant="overline" color="textMuted">
+              Still to add
+            </Text>
+            <Card style={styles.list}>
+              {todo.map((item, i) => (
+                <View key={item.part}>
+                  {i > 0 ? <View style={[styles.divider, { backgroundColor: theme.border }]} /> : null}
+                  <ListRow icon={item.icon} title={item.action} onPress={() => onTodo(item)} />
+                </View>
+              ))}
+            </Card>
+          </View>
+        ) : (
+          <>
+            <View style={styles.points}>
+              {points.map((point) => (
+                <View key={point.icon} style={styles.point}>
+                  <Icon name={point.icon} size={20} color={theme.textSecondary} />
+                  <Text variant="small" style={styles.flex}>
+                    {point.text}
+                  </Text>
+                </View>
+              ))}
             </View>
-          ))}
-        </View>
 
-        <View style={styles.styles}>
-          <Text variant="overline" color="textMuted">
-            Writing style
-          </Text>
-          <RadioList options={ABOUT_STYLES} value={style} onChange={onStyle} />
-        </View>
+            <View style={styles.styles}>
+              <Text variant="overline" color="textMuted">
+                Writing style
+              </Text>
+              <RadioList options={ABOUT_STYLES} value={style} onChange={onStyle} />
+            </View>
 
-        {waiting ? (
-          <Text variant="small" color="textSecondary">
-            You’ve used it in the last {hours} hours. You can use it again {draftTime(availableAt)}.
-          </Text>
-        ) : null}
-        {error ? (
-          <Text variant="small" color="danger">
-            {error}
-          </Text>
-        ) : null}
+            {waiting ? (
+              <Text variant="small" color="textSecondary">
+                You’ve used it in the last {hours} hours. You can use it again {draftTime(availableAt)}.
+              </Text>
+            ) : null}
+            {error ? (
+              <Text variant="small" color="danger">
+                {error}
+              </Text>
+            ) : null}
 
-        <Button
-          title={writing ? 'Writing…' : 'Write it'}
-          icon="sparkles"
-          loading={writing}
-          disabled={availableAt === undefined || waiting}
-          onPress={onWrite}
-        />
+            <Button
+              title={writing ? 'Writing…' : 'Write it'}
+              icon="sparkles"
+              loading={writing}
+              disabled={availableAt === undefined || waiting}
+              onPress={onWrite}
+            />
+          </>
+        )}
       </ScrollView>
     </BottomSheet>
   );
@@ -143,4 +173,7 @@ const styles = StyleSheet.create({
   point: { flexDirection: 'row', gap: Spacing.three, alignItems: 'flex-start' },
   flex: { flex: 1 },
   styles: { gap: Spacing.two },
+  // As the Profile tab's list.
+  list: { paddingVertical: Spacing.one, gap: 0 },
+  divider: { height: StyleSheet.hairlineWidth, marginHorizontal: -Spacing.four },
 });
