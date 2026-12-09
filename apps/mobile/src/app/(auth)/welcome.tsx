@@ -28,18 +28,46 @@ import { useTheme } from '@/hooks/use-theme';
 const VIDEO = require('@/assets/video/welcome.mp4');
 const POSTER = require('@/assets/video/welcome-poster.jpg');
 
+/**
+ * Clips to compare, in development builds only: tapping the logo moves to the next. A release
+ * build has only the welcome video (`__DEV__` is false there, so the trial files aren't bundled).
+ * To try another, put it in `assets/video/trial/` with its poster and add it here.
+ */
+const CLIPS: { video: number; poster: number }[] = __DEV__
+  ? [
+      { video: VIDEO, poster: POSTER },
+      {
+        video: require('@/assets/video/trial/waves.mp4'),
+        poster: require('@/assets/video/trial/waves-poster.jpg'),
+      },
+    ]
+  : [{ video: VIDEO, poster: POSTER }];
+
+/**
+ * The logo as a window onto the video: black with the S cut out (`WINDOW`) darkens everything but
+ * the S, and the S in white (`GLAZE`) lies faintly over it like glass. Both are 1536×3072 with the
+ * S in the same place (centred, 36% down), so they line up when cover-fitted to any phone. Made
+ * from the icon's mark (`assets/expo.icon/Assets/salon-staff-mark.png`) with ffmpeg: the mark's
+ * alpha, scaled to 1425px, inverted on black for the window; the mark itself for the glaze.
+ */
+const WINDOW = require('@/assets/images/welcome-window.png');
+const GLAZE = require('@/assets/images/welcome-glaze.png');
+/** How dark the video is outside the S once it's shown, and how white the glass is. */
+const DIM = 0.72;
+const GLASS = 0.14;
+
 const SLIDES = [
   {
-    title: 'Your next salon job, close to home',
-    body: 'Hair, barbering, beauty and nails.',
+    title: 'Love what you do, where you do it',
+    body: 'Hair, barbering, beauty and nail jobs at salons across Australia.',
   },
   {
     title: 'Apply in a tap',
     body: 'Then chat with the salon in the app.',
   },
   {
-    title: 'Be ready when salons hire',
-    body: 'Your photos and skills in one profile, ready to send.',
+    title: 'Share your profile',
+    body: 'Your photos, skills and experience in one link, ready to send to any salon.',
   },
 ];
 
@@ -61,9 +89,10 @@ export default function WelcomeScreen() {
   const router = useRouter();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const [page, setPage] = useState(0);
   const [stillOnly, setStillOnly] = useState(false);
+  const [clip, setClip] = useState(0);
   // The slides' words sit just above the dots and buttons, however tall they are.
   const [footerHeight, setFooterHeight] = useState(insets.bottom + 240);
 
@@ -77,7 +106,7 @@ export default function WelcomeScreen() {
 
   // The loop fades through black instead of jumping back to the start. The first play starts
   // from the poster (its first frame), so only a loop fades in.
-  const black = useRef(new Animated.Value(0)).current;
+  const [black] = useState(() => new Animated.Value(0));
   const looped = useRef(false);
   useEventListener(player, 'timeUpdate', ({ currentTime }) => {
     const length = player.duration;
@@ -98,6 +127,46 @@ export default function WelcomeScreen() {
       useNativeDriver: true,
     }).start();
   });
+
+  // Opening, the video shows only through the S; then the rest comes up around it, darkened,
+  // as the S settles to its size. With Reduce Motion, straight to the end.
+  const [reveal] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (stillOnly) {
+      reveal.setValue(1);
+      return;
+    }
+    const intro = Animated.timing(reveal, {
+      toValue: 1,
+      delay: 700,
+      duration: 1600,
+      easing: Easing.inOut(Easing.cubic),
+      useNativeDriver: true,
+    });
+    intro.start();
+    return () => intro.stop();
+  }, [reveal, stillOnly]);
+  const windowStyle = {
+    opacity: reveal.interpolate({ inputRange: [0, 1], outputRange: [1, DIM] }),
+    transform: [{ scale: reveal.interpolate({ inputRange: [0, 1], outputRange: [1.08, 1] }) }],
+  };
+  const glazeStyle = {
+    opacity: GLASS,
+    transform: windowStyle.transform,
+  };
+
+  // Development only: the next clip to compare.
+  // A ref as well as state, so quick taps each move on one.
+  const clipNow = useRef(0);
+  async function nextClip() {
+    const next = (clipNow.current + 1) % CLIPS.length;
+    clipNow.current = next;
+    setClip(next);
+    looped.current = false;
+    black.setValue(0);
+    await player.replaceAsync(CLIPS[next].video);
+    if (!stillOnly) player.play();
+  }
 
   // Reduce Motion: the still only.
   useEffect(() => {
@@ -122,7 +191,7 @@ export default function WelcomeScreen() {
 
   return (
     <View style={styles.screen}>
-      <Image source={POSTER} style={StyleSheet.absoluteFill} contentFit="cover" />
+      <Image source={CLIPS[clip].poster} style={StyleSheet.absoluteFill} contentFit="cover" />
       {stillOnly ? null : (
         <VideoView
           player={player}
@@ -139,18 +208,18 @@ export default function WelcomeScreen() {
           pointerEvents="none"
         />
       )}
+      <Animated.View style={[StyleSheet.absoluteFill, windowStyle]} pointerEvents="none">
+        <Image source={WINDOW} style={StyleSheet.absoluteFill} contentFit="cover" />
+      </Animated.View>
+      <Animated.View
+        style={[StyleSheet.absoluteFill, glazeStyle]}
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel="Salon Staff"
+        pointerEvents="none">
+        <Image source={GLAZE} style={StyleSheet.absoluteFill} contentFit="cover" />
+      </Animated.View>
       <View style={[StyleSheet.absoluteFill, styles.fade]} pointerEvents="none" />
-
-      <View style={[styles.brand, { top: insets.top + Spacing.three }]} pointerEvents="none">
-        <View style={[styles.logo, { backgroundColor: theme.brandFill }]}>
-          <Text variant="smallStrong" style={{ color: theme.onBrandFill }}>
-            S
-          </Text>
-        </View>
-        <Text variant="bodyStrong" style={styles.white}>
-          Salon Staff
-        </Text>
-      </View>
 
       {/* The whole screen swipes; each slide's words sit above the buttons. */}
       <FlatList
@@ -177,6 +246,22 @@ export default function WelcomeScreen() {
           </View>
         )}
       />
+
+      {CLIPS.length > 1 ? (
+        // Over the S (centred, 36% down, about 0.21 × 0.35 of the screen's height, as in WINDOW).
+        <Pressable
+          onPress={() => void nextClip()}
+          accessibilityRole="button"
+          accessibilityLabel="Next video (development only)"
+          style={{
+            position: 'absolute',
+            width: height * 0.21,
+            height: height * 0.35,
+            left: (width - height * 0.21) / 2,
+            top: height * (0.36 - 0.175),
+          }}
+        />
+      ) : null}
 
       <View
         style={[styles.footer, { paddingBottom: insets.bottom + Spacing.four }]}
@@ -227,20 +312,6 @@ const styles = StyleSheet.create({
   fade: {
     backgroundImage:
       'linear-gradient(to bottom, rgba(0,0,0,0.35) 0%, rgba(0,0,0,0) 22%, rgba(0,0,0,0) 38%, rgba(0,0,0,0.82) 62%, rgba(0,0,0,0.96) 100%)',
-  },
-  brand: {
-    position: 'absolute',
-    left: Spacing.five,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-  },
-  logo: {
-    width: 28,
-    height: 28,
-    borderRadius: Radius.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   slide: {
     flex: 1,
