@@ -54,8 +54,8 @@ export function draftTime(iso: string) {
  * "Write with AI" for the headline and about (D-26). The button opens a sheet that says what
  * happens (what's read from the profile, that it replaces both fields and saves nothing, once
  * every 24 hours) and lets them choose a style. It fills both fields of the Basics form it sits
- * in, for them to edit and save. Only once the profile is complete; writing them by hand always
- * works.
+ * in, for them to edit and save. Until the profile is complete, the sheet lists what's still to
+ * add instead; writing them by hand always works.
  */
 export function AboutDraft({ full }: { full: MyProfile }) {
   const { ready, missing } = aboutDraftOf(full);
@@ -96,7 +96,7 @@ export function AboutDraft({ full }: { full: MyProfile }) {
     );
     setProblem(null);
     setOpen(true);
-    await check();
+    if (ready) await check();
   }
 
   async function write() {
@@ -125,14 +125,6 @@ export function AboutDraft({ full }: { full: MyProfile }) {
     }
   }
 
-  if (!ready) {
-    return (
-      <p className="text-muted-foreground text-sm">
-        Finish your profile and AI can write these for you. Still to add:{" "}
-        {missing.map((m) => m.label.toLowerCase()).join(", ")}.
-      </p>
-    );
-  }
   // The API gives a time only while it's still to come.
   const waiting = typeof availableAt === "string";
   return (
@@ -142,89 +134,104 @@ export function AboutDraft({ full }: { full: MyProfile }) {
           <Sparkles />
           Write with AI
         </Button>
-        <span className="text-muted-foreground text-xs">
-          {waiting && availableAt
-            ? `You can use it again ${draftTime(availableAt)}.`
-            : `From your profile, once every ${CONTACT_LIMITS.aboutDraftEveryHours} hours.`}
-        </span>
+        {ready && waiting && availableAt && (
+          <span className="text-muted-foreground text-xs">
+            You can use it again {draftTime(availableAt)}.
+          </span>
+        )}
       </div>
       <Sheet open={open} onOpenChange={(next) => !pending && setOpen(next)}>
         <SheetContent className="overflow-y-auto">
           <SheetHeader>
             <SheetTitle>Write with AI</SheetTitle>
             <SheetDescription>
-              AI writes your headline and about from what's on your profile.
+              {ready
+                ? "AI writes your headline and about from what's on your profile."
+                : "AI writes your headline and about from what's on your profile, so finish these first."}
             </SheetDescription>
           </SheetHeader>
-          <div className="space-y-6 px-4">
-            <ul className="list-disc space-y-2 pl-5 text-sm">
-              <li>
-                It reads your roles, experience, skills, qualifications and what your referees
-                wrote. Never your last name, contact details, pay or work rights.
-              </li>
-              <li>
-                {replaces
-                  ? "It replaces the headline and about you have now."
-                  : "It fills in your headline and about."}{" "}
-                Nothing is saved until you check it, change anything you like and save.
-              </li>
-              <li>
-                You can use it once every {CONTACT_LIMITS.aboutDraftEveryHours} hours, so choose a
-                style you like.
-              </li>
-            </ul>
-            <div className="space-y-3">
-              <p className="font-medium text-sm">Writing style</p>
-              <RadioGroup
-                value={style}
-                onValueChange={(value) => setStyle(value as AboutStyle)}
-                className="gap-2"
-              >
-                {ABOUT_STYLES.map((option) => (
-                  <Label
-                    key={option.value}
-                    htmlFor={`${id}-${option.value}`}
-                    className="flex items-start gap-3 rounded-lg border p-3 font-normal has-[[data-state=checked]]:border-primary"
-                  >
-                    <RadioGroupItem
-                      id={`${id}-${option.value}`}
-                      value={option.value}
-                      className="mt-0.5"
-                    />
-                    <span className="space-y-1">
-                      <span className="block font-medium">{option.label}</span>
-                      <span className="block text-muted-foreground text-sm">
-                        {option.description}
+          {ready ? (
+            <div className="space-y-6 px-4">
+              <ul className="list-disc space-y-2 pl-5 text-sm">
+                <li>
+                  It reads your roles, experience, skills, qualifications and what your referees
+                  wrote. Never your last name, contact details, pay or work rights.
+                </li>
+                <li>
+                  {replaces
+                    ? "It replaces the headline and about you have now."
+                    : "It fills in your headline and about."}{" "}
+                  Nothing is saved until you check it, change anything you like and save.
+                </li>
+                <li>
+                  You can use it once every {CONTACT_LIMITS.aboutDraftEveryHours} hours, so choose a
+                  style you like.
+                </li>
+              </ul>
+              <div className="space-y-3">
+                <p className="font-medium text-sm">Writing style</p>
+                <RadioGroup
+                  value={style}
+                  onValueChange={(value) => setStyle(value as AboutStyle)}
+                  className="gap-2"
+                >
+                  {ABOUT_STYLES.map((option) => (
+                    <Label
+                      key={option.value}
+                      htmlFor={`${id}-${option.value}`}
+                      className="flex items-start gap-3 rounded-lg border p-3 font-normal has-[[data-state=checked]]:border-primary"
+                    >
+                      <RadioGroupItem
+                        id={`${id}-${option.value}`}
+                        value={option.value}
+                        className="mt-0.5"
+                      />
+                      <span className="space-y-1">
+                        <span className="block font-medium">{option.label}</span>
+                        <span className="block text-muted-foreground text-sm">
+                          {option.description}
+                        </span>
                       </span>
-                    </span>
-                  </Label>
-                ))}
-              </RadioGroup>
+                    </Label>
+                  ))}
+                </RadioGroup>
+              </div>
+              {waiting && availableAt && (
+                <p className="text-muted-foreground text-sm">
+                  You've used it in the last {CONTACT_LIMITS.aboutDraftEveryHours} hours. You can
+                  use it again {draftTime(availableAt)}.
+                </p>
+              )}
+              {problem && <p className="text-destructive text-sm">{problem}</p>}
             </div>
-            {waiting && availableAt && (
-              <p className="text-muted-foreground text-sm">
-                You've used it in the last {CONTACT_LIMITS.aboutDraftEveryHours} hours. You can use
-                it again {draftTime(availableAt)}.
-              </p>
-            )}
-            {problem && <p className="text-destructive text-sm">{problem}</p>}
-          </div>
+          ) : (
+            <div className="space-y-3 px-4">
+              <p className="font-medium text-sm">Still to add</p>
+              <ul className="list-disc space-y-2 pl-5 text-sm">
+                {missing.map((m) => (
+                  <li key={m.part}>{m.label}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           <SheetFooter>
-            <Button
-              type="button"
-              onClick={write}
-              disabled={pending || availableAt === undefined || waiting}
-            >
-              {pending ? <Spinner /> : <Sparkles />}
-              {pending ? "Writing…" : "Write it"}
-            </Button>
+            {ready && (
+              <Button
+                type="button"
+                onClick={write}
+                disabled={pending || availableAt === undefined || waiting}
+              >
+                {pending ? <Spinner /> : <Sparkles />}
+                {pending ? "Writing…" : "Write it"}
+              </Button>
+            )}
             <Button
               type="button"
               variant="outline"
               onClick={() => setOpen(false)}
               disabled={pending}
             >
-              Cancel
+              {ready ? "Cancel" : "Close"}
             </Button>
           </SheetFooter>
         </SheetContent>

@@ -436,13 +436,20 @@ export function profileStrength(p: ProfileStrengthInput): {
 
 /**
  * Parts a profile needn't have for AI to write its headline and about (D-26): the headline and
- * about themselves, and the parts that wait on someone else (the ID check, a referee).
+ * about themselves, the photos (it writes from words, and never sees them), and the parts that
+ * wait on someone else (the ID check, a referee).
  */
-const NOT_NEEDED_FOR_ABOUT_DRAFT: readonly ProfilePart[] = ["about", "identity", "endorsement"];
+const NOT_NEEDED_FOR_ABOUT_DRAFT: readonly ProfilePart[] = [
+  "about",
+  "photo",
+  "portfolio",
+  "identity",
+  "endorsement",
+];
 
 /**
- * Whether AI may write a job seeker's headline and about (D-26): only once their profile is
- * complete, everything they fill in themselves, so it has their work to write from. `missing` is
+ * Whether AI may write a job seeker's headline and about (D-26): only once they've filled in
+ * their work (specialties, experience, availability and pay), so it has something to write from. `missing` is
  * what's left, most valuable first. Writing them by hand is always open.
  */
 export function aboutDraftReadiness(p: ProfileStrengthInput): {

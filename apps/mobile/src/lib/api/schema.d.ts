@@ -2112,7 +2112,7 @@ export interface paths {
         put?: never;
         /**
          * Write your headline and about with AI
-         * @description Claude writes a headline and about from the rest of your profile, in the `style` you choose (`neutral` if you send none), for you to edit and save with PUT /v1/me/profile. Nothing is saved here. Needs a complete profile: everything you fill in yourself (photo, 3 portfolio photos, specialties, experience, availability and pay; an ID check and endorsements aren't needed). One draft every 24 hours. Only your work goes to Anthropic: never your last name, contact details, pay or work rights (D-26).
+         * @description Claude writes a headline and about from the rest of your profile, in the `style` you choose (`neutral` if you send none), for you to edit and save with PUT /v1/me/profile. Nothing is saved here. Needs your specialties, experience, availability and pay (not photos, an ID check or endorsements). One draft every 24 hours. Only your work goes to Anthropic: never your last name, contact details, pay or work rights (D-26).
          */
         post: {
             parameters: {
