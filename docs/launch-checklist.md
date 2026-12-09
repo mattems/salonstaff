@@ -43,7 +43,7 @@ STATUS.md.
       **M:** the URLs in both store listings (privacy policy URL, and Play's account deletion URL);
       the App Store privacy label and Play's data safety form to match `/privacy` (§4, §4b); the
       PlanetScale database in Sydney, as the policy says.
-- [ ] **Licensed welcome video**: `apps/mobile/assets/video/welcome.mp4` is a watermarked Envato preview.
+- [ ] **Licensed welcome video**: `apps/mobile/assets/video/welcome.mp4` is a watermarked Shutterstock preview (`docs/media/3893850543-preview.mp4`, its 3–18 s; tried 2026-12-09).
       **M** (2026-12-03): keep it for now, licence it before release and swap the file in.
 - [x] **Directory credits** (Overture, ABS, ABR): in the website's footer, with their licences (2026-12-03).
 
@@ -73,6 +73,7 @@ Follow docs/runbooks/first-deploy.md, then each service's runbook.
       `ANTHROPIC_API_KEY`, `ABR_GUID`. Google sign-in and Stripe can wait.
       Set (2026-12-07): `AUTH_SECRET`, `RESEND_API_KEY`, `ABR_GUID`, Twilio (the "Salon Staff Production"
       subaccount; an SMS sign-in against production works), and the website's `HOLDING_PREVIEW_KEY`.
+      Also set: `ANTHROPIC_API_KEY`, and the APNs and Apple keys (pushes and Apple sign-in work from TestFlight).
 - [ ] Twilio geo permissions (Australia, and New Zealand for SMS) and a spend cap (S-04). Geo permissions set 2026-12-07.
 - [ ] Twilio sender ID `SalonStaff` registered for Australia (ACMA's register, up to 15 business days;
       submitted 2026-12-07). Until it's approved, codes come from Twilio's `TWVerify` without our name.

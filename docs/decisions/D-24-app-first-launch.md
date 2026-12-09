@@ -81,7 +81,7 @@ salon side's own sign-up comes later.
 | Sign-up and sign-in screen that's mobile-first | Built |
 | Setting up after the code | Built |
 | Profile strength, nudges and the 90-day check | Built. Reminders by push or email: later |
-| The real video | For now Matt's watermarked Envato preview (`docs/media/`), cropped to portrait; swap in the licensed file before release |
+| The real video | For now Matt's watermarked Shutterstock preview (`docs/media/3893850543-preview.mp4`, 3–18 s); swap in the licensed file before release |
 | A salon sign-up in the app | Later |
 
 **The video.** Portrait, 8–15 seconds, looping without a visible join, no text in it, under about 4 MB,

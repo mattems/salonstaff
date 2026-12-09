@@ -2067,13 +2067,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
         /**
-         * Write your headline and about with AI
-         * @description Claude writes a headline and about from the rest of your profile, for you to edit and save with PUT /v1/me/profile. Nothing is saved here. Needs a complete profile: everything you fill in yourself (photo, 3 portfolio photos, specialties, experience, availability and pay; an ID check and endorsements aren't needed). 10 drafts a day. Only your work goes to Anthropic: never your last name, contact details, pay or work rights (D-26).
+         * Whether AI can write your headline and about now
+         * @description AI writes your headline and about once every 24 hours: `availableAt` says when the next one is (D-26).
          */
-        post: {
+        get: {
             parameters: {
                 query?: never;
                 header?: never;
@@ -2082,6 +2080,59 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
+                /** @description When the next draft is */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AboutDraftStatus"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Not allowed for this account */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Write your headline and about with AI
+         * @description Claude writes a headline and about from the rest of your profile, in the `style` you choose (`neutral` if you send none), for you to edit and save with PUT /v1/me/profile. Nothing is saved here. Needs a complete profile: everything you fill in yourself (photo, 3 portfolio photos, specialties, experience, availability and pay; an ID check and endorsements aren't needed). One draft every 24 hours. Only your work goes to Anthropic: never your last name, contact details, pay or work rights (D-26).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        /**
+                         * @default neutral
+                         * @enum {string}
+                         */
+                        style?: "relaxed" | "professional" | "concise" | "fun" | "neutral";
+                    };
+                };
+            };
+            responses: {
                 /** @description A draft to edit */
                 200: {
                     headers: {
@@ -2089,6 +2140,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["AboutDraft"];
+                    };
+                };
+                /** @description The request is not valid */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
                 /** @description Not signed in */
@@ -2127,7 +2187,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description Today's drafts are used up */
+                /** @description A draft in the last 24 hours */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -8601,12 +8661,30 @@ export interface components {
         EndorsementShown: {
             shown: boolean;
         };
+        AboutDraftStatus: {
+            /**
+             * Format: date-time
+             * @description When they can have the next draft, or null if they can now. One every 24 hours.
+             * @example 2026-11-25T03:00:00.000Z
+             */
+            availableAt: string | null;
+            /** @example 24 */
+            everyHours: number;
+        };
         AboutDraft: {
             /** @example Senior colourist specialising in balayage and blondes */
             headline: string;
             /** @description A few short paragraphs, in their voice. */
             about: string;
-            /** @description How many more drafts they can have in the next 24 hours. */
+            /** @enum {string} */
+            style: "relaxed" | "professional" | "concise" | "fun" | "neutral";
+            /**
+             * Format: date-time
+             * @description When they can have the next draft (null only for a dry run).
+             * @example 2026-11-25T03:00:00.000Z
+             */
+            availableAt: string | null;
+            /** @description How many more drafts they can have now: 0 after a draft. For apps from before `availableAt`. */
             remainingToday: number;
         };
         EmailCodeSent: {

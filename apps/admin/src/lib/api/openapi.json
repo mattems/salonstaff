@@ -1127,6 +1127,22 @@
         },
         "required": ["shown"]
       },
+      "AboutDraftStatus": {
+        "type": "object",
+        "properties": {
+          "availableAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "example": "2026-11-25T03:00:00.000Z",
+            "description": "When they can have the next draft, or null if they can now. One every 24 hours."
+          },
+          "everyHours": {
+            "type": "integer",
+            "example": 24
+          }
+        },
+        "required": ["availableAt", "everyHours"]
+      },
       "AboutDraft": {
         "type": "object",
         "properties": {
@@ -1138,12 +1154,22 @@
             "type": "string",
             "description": "A few short paragraphs, in their voice."
           },
+          "style": {
+            "type": "string",
+            "enum": ["relaxed", "professional", "concise", "fun", "neutral"]
+          },
+          "availableAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "example": "2026-11-25T03:00:00.000Z",
+            "description": "When they can have the next draft (null only for a dry run)."
+          },
           "remainingToday": {
             "type": "integer",
-            "description": "How many more drafts they can have in the next 24 hours."
+            "description": "How many more drafts they can have now: 0 after a draft. For apps from before `availableAt`."
           }
         },
-        "required": ["headline", "about", "remainingToday"]
+        "required": ["headline", "about", "style", "availableAt", "remainingToday"]
       },
       "EmailCodeSent": {
         "type": "object",

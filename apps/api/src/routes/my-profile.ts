@@ -1,8 +1,10 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { seeker } from "@salonstaff/db";
 import {
+  ABOUT_STYLE_VALUES,
   ApiError,
   aboutDraftReadiness,
+  aboutDraftRequestSchema,
   BRAND,
   CONTACT_LIMITS,
   encodeId,
@@ -463,39 +465,94 @@ myProfileRoutes.openapi(
 
 // ---------- A headline and about written with AI (D-26) ----------
 
+const EVERY_HOURS = CONTACT_LIMITS.aboutDraftEveryHours;
+
+/** When they may have the next draft: null if now. */
+function nextDraftAt(last: Date | null): Date | null {
+  if (!last) return null;
+  const next = new Date(last.getTime() + EVERY_HOURS * 60 * 60_000);
+  return next.getTime() > Date.now() ? next : null;
+}
+
+const AboutDraftStatusSchema = z
+  .object({
+    availableAt: Timestamp.nullable().openapi({
+      description: `When they can have the next draft, or null if they can now. One every ${EVERY_HOURS} hours.`,
+    }),
+    everyHours: z.number().int().openapi({ example: EVERY_HOURS }),
+  })
+  .openapi("AboutDraftStatus");
+
 const AboutDraftSchema = z
   .object({
     headline: z
       .string()
       .openapi({ example: "Senior colourist specialising in balayage and blondes" }),
     about: z.string().openapi({ description: "A few short paragraphs, in their voice." }),
-    remainingToday: z
-      .number()
-      .int()
-      .openapi({ description: "How many more drafts they can have in the next 24 hours." }),
+    style: z.enum(ABOUT_STYLE_VALUES),
+    availableAt: Timestamp.nullable().openapi({
+      description: "When they can have the next draft (null only for a dry run).",
+    }),
+    remainingToday: z.number().int().openapi({
+      description:
+        "How many more drafts they can have now: 0 after a draft. For apps from before `availableAt`.",
+    }),
   })
   .openapi("AboutDraft");
+
+myProfileRoutes.openapi(
+  createRoute({
+    method: "get",
+    path: "/v1/me/profile/about-draft",
+    summary: "Whether AI can write your headline and about now",
+    description: `AI writes your headline and about once every ${EVERY_HOURS} hours: \`availableAt\` says when the next one is (D-26).`,
+    tags: TAGS,
+    responses: {
+      200: json(AboutDraftStatusSchema, "When the next draft is"),
+      401: errors[401],
+      403: errors[403],
+    },
+  }),
+  async (c) => {
+    const session = await requireSeeker(c);
+    const last = await seeker(await c.get("db")(), session.user.id).lastAboutDraftAt();
+    c.header("Cache-Control", "private, no-store");
+    return c.json(
+      { availableAt: nextDraftAt(last)?.toISOString() ?? null, everyHours: EVERY_HOURS },
+      200,
+    );
+  },
+);
 
 myProfileRoutes.openapi(
   createRoute({
     method: "post",
     path: "/v1/me/profile/about-draft",
     summary: "Write your headline and about with AI",
-    description: `Claude writes a headline and about from the rest of your profile, for you to edit and save with PUT /v1/me/profile. Nothing is saved here. Needs a complete profile: everything you fill in yourself (photo, 3 portfolio photos, specialties, experience, availability and pay; an ID check and endorsements aren't needed). ${CONTACT_LIMITS.aboutDraftsPerDay} drafts a day. Only your work goes to Anthropic: never your last name, contact details, pay or work rights (D-26).`,
+    description: `Claude writes a headline and about from the rest of your profile, in the \`style\` you choose (\`neutral\` if you send none), for you to edit and save with PUT /v1/me/profile. Nothing is saved here. Needs a complete profile: everything you fill in yourself (photo, 3 portfolio photos, specialties, experience, availability and pay; an ID check and endorsements aren't needed). One draft every ${EVERY_HOURS} hours. Only your work goes to Anthropic: never your last name, contact details, pay or work rights (D-26).`,
     tags: TAGS,
+    request: {
+      body: {
+        content: { "application/json": { schema: aboutDraftRequestSchema } },
+        // Apps from before the styles send no body.
+        required: false,
+      },
+    },
     responses: {
       200: json(AboutDraftSchema, "A draft to edit"),
+      400: errors[400],
       401: errors[401],
       403: errors[403],
       404: problemResponse("No profile yet"),
       409: problemResponse("The profile isn't complete yet"),
-      429: problemResponse("Today's drafts are used up"),
+      429: problemResponse(`A draft in the last ${EVERY_HOURS} hours`),
       502: problemResponse("The writer didn't answer"),
       503: problemResponse("Not set up on this server"),
     },
   }),
   async (c) => {
     const session = await requireSeeker(c);
+    const { style } = aboutDraftRequestSchema.parse(c.req.valid("json") ?? {});
     const me = seeker(await c.get("db")(), session.user.id);
     const full = await me.fullProfile();
     if (!full) throw noProfile();
@@ -515,11 +572,12 @@ myProfileRoutes.openapi(
         hint: `Still to add: ${missing.map((m) => m.label.toLowerCase()).join(", ")}. Or write your headline and about yourself.`,
       });
     }
-    const used = await me.aboutDraftsToday();
-    if (used >= CONTACT_LIMITS.aboutDraftsPerDay) {
+    const waitUntil = nextDraftAt(await me.lastAboutDraftAt());
+    if (waitUntil) {
+      const hours = Math.ceil((waitUntil.getTime() - Date.now()) / (60 * 60_000));
       throw new ApiError("rate_limited", {
-        detail: `AI can write your headline and about ${CONTACT_LIMITS.aboutDraftsPerDay} times a day`,
-        hint: "Try again tomorrow, or edit the last draft yourself.",
+        detail: `AI can write your headline and about once every ${EVERY_HOURS} hours`,
+        hint: `You can use it again in ${hours === 1 ? "an hour" : `${hours} hours`}. Until then, edit your headline and about yourself.`,
       });
     }
     const writer = c.get("aboutWriter")();
@@ -531,14 +589,12 @@ myProfileRoutes.openapi(
     }
     // A dry run checks it could be written, without writing (or counting) one.
     if (c.get("dryRun")) {
-      return c.json(
-        { headline: "", about: "", remainingToday: CONTACT_LIMITS.aboutDraftsPerDay - used },
-        200,
-      );
+      return c.json({ headline: "", about: "", style, availableAt: null, remainingToday: 1 }, 200);
     }
-    const draft = await writer.write(full);
-    await me.recordAboutDraft(userActor(c, session.user.id), writer.model);
+    const draft = await writer.write(full, style);
+    await me.recordAboutDraft(userActor(c, session.user.id), writer.model, style);
+    const next = new Date(Date.now() + EVERY_HOURS * 60 * 60_000);
     c.header("Cache-Control", "private, no-store");
-    return c.json({ ...draft, remainingToday: CONTACT_LIMITS.aboutDraftsPerDay - used - 1 }, 200);
+    return c.json({ ...draft, style, availableAt: next.toISOString(), remainingToday: 0 }, 200);
   },
 );

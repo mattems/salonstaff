@@ -3,7 +3,7 @@
  * writes `./api/schema.d.ts`). The app signs in with Better Auth (`/v1/auth/*`, not in the
  * description) and sends the session token as `Authorization: Bearer`.
  */
-import type { ApplyInput, LiveSocket, SalonApplicationStatus } from '@salonstaff/shared';
+import type { AboutStyle, ApplyInput, LiveSocket, SalonApplicationStatus } from '@salonstaff/shared';
 import createClient from 'openapi-fetch';
 
 import { API_URL } from '@/lib/config';
@@ -339,7 +339,10 @@ export const api = {
   /** "Yes, it's still current" (D-24): moves the profile's `updatedAt` to now without changing it. */
   confirmProfileCurrent: async () => unwrap(await client.POST('/v1/me/profile/current')),
   /** A headline and about written with AI from the rest of the profile (D-26). Nothing is saved. */
-  writeAboutDraft: async () => unwrap(await client.POST('/v1/me/profile/about-draft')),
+  writeAboutDraft: async (style: AboutStyle) =>
+    unwrap(await client.POST('/v1/me/profile/about-draft', { body: { style } })),
+  /** When AI can next write the headline and about: `availableAt` is null if now (D-26). */
+  aboutDraftStatus: async () => unwrap(await client.GET('/v1/me/profile/about-draft')),
   saveDetails: async (body: DetailsInput) =>
     unwrap(await client.PUT('/v1/me/profile/details', { body })),
   uploadPhoto: (file: UploadFile) => {

@@ -3,6 +3,7 @@
  * applications and saved jobs. Everything here is scoped to `userId`.
  */
 import {
+  type AboutStyle,
   ApiError,
   type ApplyInput,
   CONTACT_LIMITS,
@@ -354,31 +355,28 @@ export function seeker(db: Db, userId: string) {
       });
     },
 
-    /** How many headlines and abouts AI wrote for them in the last 24 hours (D-26). */
-    async aboutDraftsToday(): Promise<number> {
+    /** When AI last wrote them a headline and about (D-26), or null if it never has. */
+    async lastAboutDraftAt(): Promise<Date | null> {
       const [row] = await db
-        .select({ n: count() })
+        .select({ at: auditLog.occurredAt })
         .from(auditLog)
-        .where(
-          and(
-            eq(auditLog.actorId, userId),
-            eq(auditLog.action, "profile.about_drafted"),
-            gt(auditLog.occurredAt, new Date(Date.now() - 24 * 60 * 60_000)),
-          ),
-        );
-      return row?.n ?? 0;
+        .where(and(eq(auditLog.actorId, userId), eq(auditLog.action, "profile.about_drafted")))
+        .orderBy(desc(auditLog.occurredAt))
+        .limit(1);
+      return row?.at ?? null;
     },
 
     /**
-     * Records that AI wrote them a headline and about (D-26): it counts towards the day's limit.
-     * Nothing on the profile changes until they save it; what was written isn't kept.
+     * Records that AI wrote them a headline and about (D-26), in the style they chose: it starts
+     * the wait for the next one. Nothing on the profile changes until they save it; what was
+     * written isn't kept.
      */
-    async recordAboutDraft(actor: Actor, model: string): Promise<void> {
+    async recordAboutDraft(actor: Actor, model: string, style: AboutStyle): Promise<void> {
       await recordAudit(db, actor, {
         action: "profile.about_drafted",
         targetType: "user",
         targetId: userId,
-        after: { model },
+        after: { model, style },
       });
     },
 
