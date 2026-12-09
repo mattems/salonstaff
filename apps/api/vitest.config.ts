@@ -8,11 +8,12 @@ import { TEST_DATABASE_URL } from "./test/database-url.ts";
 export default defineConfig({
   plugins: [
     cloudflareTest({
-      wrangler: { configPath: "./wrangler.jsonc" },
+      // cloudflare.config.ts, in Vite's `test` mode: the local settings.
+      config: true,
       miniflare: {
         hyperdrives: { HYPERDRIVE: TEST_DATABASE_URL },
         // A key in .dev.vars, for trying live AI, must never reach the tests: they'd pay for answers.
-        // ENVIRONMENT lives in .dev.vars, not wrangler.jsonc: the tests say it themselves.
+        // ENVIRONMENT lives in .dev.vars, not cloudflare.config.ts: the tests say it themselves.
         bindings: {
           ENVIRONMENT: "local",
           AUTH_SECRET: "test-secret-at-least-32-characters-long",
@@ -24,6 +25,6 @@ export default defineConfig({
   test: {
     globalSetup: ["./test/global-setup.ts"],
     // samlify (the SSO plugin's SAML) imports CommonJS packages by their default export, which
-    // only works bundled, as wrangler bundles it for the Worker.
+    // only works bundled, as Vite bundles it for the Worker.
   },
 });

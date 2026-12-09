@@ -21,7 +21,7 @@ async function forward({ request }: { request: Request }): Promise<Response> {
         status: 503,
         code: "unavailable",
         detail: "The API couldn't be reached",
-        hint: "Try again in a moment. Locally, start the API with `bunx wrangler dev` in apps/api.",
+        hint: "Try again in a moment. Locally, start the API with `bun run dev` in apps/api.",
       },
       { status: 503, headers: { "Content-Type": "application/problem+json" } },
     );

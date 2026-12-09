@@ -5,7 +5,7 @@ Matt sets every secret himself; nothing here should be pasted into chat or commi
 
 ## 1. Cloudflare
 Salon Staff has its own Cloudflare account, not One Future Sports' (D-01). Its ID,
-`0bd70cec1a14dbc54429ab7f1efbb41a`, is the `account_id` in each `wrangler.jsonc` and in `.envrc`, so
+`0bd70cec1a14dbc54429ab7f1efbb41a`, is the `accountId` in each `cloudflare.config.ts` and in `.envrc`, so
 nothing lands in another account. It isn't a secret.
 
 1. **Workers Paid** (Workers & Pages → Plans, US$5 a month). The free plan's CPU limit is too tight for the
@@ -28,30 +28,28 @@ nothing lands in another account. It isn't a secret.
    - Save it in 1Password as an **API Credential** named `Salon Staff Cloudflare API Token`, in the
      `Salon Staff` vault: `.envrc` reads `op://Salon Staff/Salon Staff Cloudflare API Token/credential`.
 4. **direnv.** `direnv allow` in the repo once. Each time you `cd` in, `.envrc` sets `CLOUDFLARE_ACCOUNT_ID` and
-   reads `CLOUDFLARE_API_TOKEN` from 1Password (`op`), and wrangler uses them instead of `wrangler login`.
-   `bunx wrangler whoami` should then show the token and the Salon Staff account. If 1Password was locked,
+   reads `CLOUDFLARE_API_TOKEN` from 1Password (`op`), and `cf` uses them instead of `cf auth login`.
+   `bunx cf auth whoami` (in `apps/api`) should then show the token and the Salon Staff account. If 1Password was locked,
    direnv says so and leaves the token unset: unlock it and `direnv reload`.
 
-Run the one-off `wrangler` commands below from `apps/api`, so they use its `account_id` too.
+Run the one-off `cf` commands below from `apps/api`, with `bunx` (cf runs on Node, not Bun; D-42).
 
 ## 2. Database: PlanetScale Postgres → [planetscale.md](planetscale.md)
-Create the database (pick an AWS region and put the same region in each `wrangler.jsonc` `placement`), the
-`migrator` and `app` roles, and a Hyperdrive config. Put the Hyperdrive ID in `apps/api/wrangler.jsonc`
-(`env.production.hyperdrive`).
+Create the database (pick an AWS region and put the same region in each `cloudflare.config.ts` `placement`), the
+`migrator` and `app` roles, and a Hyperdrive config. Put the Hyperdrive ID in `apps/api/cloudflare.config.ts`
+(the production `HYPERDRIVE` binding).
 
 ## 3. R2
 Turn R2 on first (dashboard → R2 Object Storage; it asks for a payment method even within the free
-allowance): until then wrangler answers "Please enable R2 through the Cloudflare Dashboard".
+allowance): until then the CLI answers "Please enable R2 through the Cloudflare Dashboard".
 ```bash
-bunx wrangler r2 bucket create salonstaff-media --location oc     # Oceania, near the Workers
-bunx wrangler r2 bucket create salonstaff-private --location oc
+bunx cf r2 buckets create --name salonstaff-media --location-hint oc     # Oceania, near the Workers
+bunx cf r2 buckets create --name salonstaff-private --location-hint oc
 ```
 Connect `cdn.salonstaff.com.au` to `salonstaff-media` (R2 → bucket → Settings → Custom domains).
 `salonstaff-private` gets no public access, and a lifecycle rule that deletes objects after 35 days
-(security audit S-15):
-```bash
-bunx wrangler r2 bucket lifecycle add salonstaff-private expire-pending --expire-days 35
-```
+(security audit S-15): R2 → `salonstaff-private` → Settings → Object lifecycle rules → add
+`expire-pending`, delete objects 35 days after upload.
 
 ## 3b. Email and www
 1. **Sending:** Resend's domain records ([resend.md](resend.md)).
@@ -63,23 +61,23 @@ bunx wrangler r2 bucket lifecycle add salonstaff-private expire-pending --expire
 
 ## 4. Admin protection → [cloudflare-access.md](cloudflare-access.md)
 Set up Access for `admin.salonstaff.com.au` **before** deploying the admin portal. Put `ACCESS_TEAM_DOMAIN` and
-`ACCESS_AUD` in `apps/api/wrangler.jsonc` (`env.production.vars`).
+`ACCESS_AUD` in `apps/api/cloudflare.config.ts` (`productionVars`).
 
 ## 5. Secrets (API Worker)
 ```bash
 cd apps/api
-bunx wrangler secret put AUTH_SECRET --env production        # openssl rand -base64 48
-bunx wrangler secret put RESEND_API_KEY --env production      # resend.md
-bunx wrangler secret put ABR_GUID --env production            # abn-lookup.md
+bunx cf workers secrets update AUTH_SECRET --worker salonstaff-api       # openssl rand -base64 48
+bunx cf workers secrets update RESEND_API_KEY --worker salonstaff-api    # resend.md
+bunx cf workers secrets update ABR_GUID --worker salonstaff-api          # abn-lookup.md
 ```
 Later, as each is set up: Google/Apple ([set-up-sign-in.md](set-up-sign-in.md)), push notifications
 ([push-notifications.md](push-notifications.md); Android's Firebase secrets in [play-store.md](play-store.md)), Twilio ([twilio.md](twilio.md)),
 Stripe ([stripe.md](stripe.md)), and `ANTHROPIC_API_KEY` for "Write with AI" on profiles (D-26; an
 API key from platform.claude.com).
 
-Website Worker (from `apps/web`): the key that shows you the whole site past the holding page (D-37):
+Website Worker: the key that shows you the whole site past the holding page (D-37):
 ```bash
-bunx wrangler secret put HOLDING_PREVIEW_KEY --env production   # openssl rand -hex 24
+bunx cf workers secrets update HOLDING_PREVIEW_KEY --worker salonstaff-web   # openssl rand -hex 24
 ```
 Then open `https://salonstaff.com.au/?preview=<that key>` once in each browser you test in. "Exit" on
 the Preview badge (or `?preview=off`) leaves the preview.
@@ -93,8 +91,8 @@ bun run deploy
 `bun run deploy` deploys only a clean `main` that matches `origin/main`, after lint, typecheck and the tests
 (which need the local Postgres running). `bun run deploy -- --any-tree` deploys what's in the folder anyway and
 `--skip-tests` leaves the tests out. It migrates the database with the migrator role, then deploys the API, the website and the admin portal.
-The custom domains in each `wrangler.jsonc` are created on first deploy, and so is the API's Durable Object for
-live conversations (`ConversationRoom`, D-18: its `migrations` entry creates it).
+The custom domains in each `cloudflare.config.ts` are created on first deploy, and so is the API's Durable Object for
+live conversations (`ConversationRoom`, D-18: its entry in `exports` creates it).
 
 ## 7. First staff member and data
 ```bash

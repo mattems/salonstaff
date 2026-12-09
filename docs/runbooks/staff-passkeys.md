@@ -20,5 +20,5 @@ bun db:staff -- --email you@example.com --reset-passkeys
 In production, run it with the production connection string, as in [add-a-staff-member.md](add-a-staff-member.md).
 
 ## Settings
-- `ADMIN_ORIGIN` (in `apps/api/wrangler.jsonc`, not a secret): the admin portal's address. Passkeys belong to its hostname; if it changes, everyone registers again. Without it a deployed API refuses to check passkeys.
+- `ADMIN_ORIGIN` (in `apps/api/cloudflare.config.ts`, not a secret): the admin portal's address. Passkeys belong to its hostname; if it changes, everyone registers again. Without it a deployed API refuses to check passkeys.
 - There is no setting to turn confirmation off. Locally (`ENVIRONMENT` is `local`) the portal's prompt has a **Skip (dev only)** button beside **Use passkey**; anywhere else a skip is refused.

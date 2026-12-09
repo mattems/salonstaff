@@ -8,6 +8,12 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- `cf` CLI instead of Wrangler (D-42, 2026-12-09): each app has a `cloudflare.config.ts` (deployed
+  settings in Vite's `production` mode, local ones otherwise) in place of `wrangler.jsonc`; all three
+  build with the Cloudflare Vite plugin 2.0 (the API has a `vite.config.ts` now); `bun run deploy` runs
+  `bunx cf deploy`; the API's tests read the new config. Runbooks use `cf workers secrets update`. All
+  tests pass and each app's `cf deploy --dry-run` lists the right bindings; not yet deployed, and
+  `bun dev` with the new API dev server not yet tried.
 - App Review's account in admin (2026-12-09): the admin counts it as a job seeker, as the API
   does (D-28): `backOffice` takes `reviewEmail` (from `APP_REVIEW_EMAIL`) for its sides, the Side
   filter and the overview's job seeker count, and the list and person page badge it "App Review".

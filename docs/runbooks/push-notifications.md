@@ -19,14 +19,14 @@ needs an APNs key and a Firebase service account; Matt sets them, nothing goes i
 ## 2. Secrets
 ```bash
 cd apps/api
-printf %s <key ID> | bunx wrangler secret put APNS_KEY_ID --env production
-bunx wrangler secret put APNS_PRIVATE_KEY --env production < AuthKey_<key ID>.p8
+printf %s <key ID> | bunx cf workers secrets update APNS_KEY_ID --worker salonstaff-api --type secret_text
+bunx cf workers secrets update APNS_PRIVATE_KEY --worker salonstaff-api --type secret_text < AuthKey_<key ID>.p8
 ```
 Send the `.p8` in from the file (or `op read … |`), not pasted at the prompt. Production sent no pushes
 until these were set again this way (2026-12-07), and nothing said so; the API now logs
 `"skipped":"cannot_send"` when it has no key to send with.
 It also uses `APPLE_TEAM_ID` (a Sign in with Apple secret, [set-up-sign-in.md](set-up-sign-in.md)) and
-`APPLE_BUNDLE_ID` (already in `wrangler.jsonc`). Without all four, production sends no pushes; email still goes.
+`APPLE_BUNDLE_ID` (already in `cloudflare.config.ts`). Without all four, production sends no pushes; email still goes.
 
 ## Locally
 Without a key, pushes land in Mailpit as `push+<userId>@local.test`. To get real ones on the simulator (or a

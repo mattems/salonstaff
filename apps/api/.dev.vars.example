@@ -1,6 +1,6 @@
 # Local values. `bun run setup` and `bun dev` copy this file to .dev.vars when it's missing;
 # .dev.vars is ignored by git, so a real value put there can never be committed.
-# Deployed, each secret is set with `wrangler secret put <NAME> --env production`.
+# Deployed, each secret is set with `cf workers secrets update <NAME> --worker salonstaff-api`.
 
 # Turns on what exists only locally (dev login, the staff picker, mock identity check and checkout,
 # Vericheck test keys).

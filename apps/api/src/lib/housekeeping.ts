@@ -3,7 +3,7 @@ import type { Env } from "../env";
 import { cleanStoredPhotos, deleteUploads } from "./storage";
 
 /**
- * Runs once a day (wrangler.jsonc `triggers`). The verification data rule: evidence for checks
+ * Runs once a day (cloudflare.config.ts `triggers`). The verification data rule: evidence for checks
  * nobody reviewed within 30 days is deleted (docs/decisions/D-03-verification-data.md).
  */
 export async function housekeeping(db: Db, env: Env): Promise<void> {

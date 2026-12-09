@@ -27,5 +27,5 @@
 
 **Why.** Once a salon and an applicant are both in the conversation, waiting for a refresh or an email
 breaks the exchange. Durable Objects are Cloudflare's way to hold sockets, need no other service, and run
-locally under `wrangler dev`. Polling was simpler but slower and costs a query every few seconds per open
+locally under `cf dev`. Polling was simpler but slower and costs a query every few seconds per open
 view.

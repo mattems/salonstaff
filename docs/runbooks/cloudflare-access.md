@@ -21,7 +21,7 @@ Labels in the Cloudflare dashboard change from time to time; the names below may
 6. Open the application again and copy its **Application Audience (AUD) tag**.
 
 ## Tell the API
-The API checks every admin request against two values. Neither is a secret. They go in `apps/api/wrangler.jsonc`, under `env.production.vars`:
+The API checks every admin request against two values. Neither is a secret. They go in `apps/api/cloudflare.config.ts`, in `productionVars`:
 
 ```jsonc
 "ACCESS_TEAM_DOMAIN": "salonstaff.cloudflareaccess.com",
@@ -47,7 +47,7 @@ That should print `302` and an address on the team domain.
   That stops the portal, but a token they already hold keeps working if sent straight to the API
   until it expires. To cut someone off at once, remove them on the portal's Staff screen (or
   `bun db:staff`): the API checks the staff list on every request.
-- **Changed the application or team name?** The AUD tag or team domain changes with it. Update `wrangler.jsonc`.
+- **Changed the application or team name?** The AUD tag or team domain changes with it. Update `cloudflare.config.ts`.
 
 ## If the portal says…
 | Message | Meaning |

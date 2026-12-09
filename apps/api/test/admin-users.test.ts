@@ -348,7 +348,7 @@ describe("banning", () => {
 describe("logging in as someone (local development only)", () => {
   // Sent as local development sends it: no Cloudflare Access, the staff picker says who you are.
   const LOCAL = { ACCESS_AUD: "" };
-  // ENVIRONMENT unset, as deployed (wrangler never sets it).
+  // ENVIRONMENT unset, as deployed (cloudflare.config.ts never sets it).
   const UNSET = { ENVIRONMENT: undefined } as unknown as Partial<Env>;
   type SignedIn = { token: string; sign_in_url: string; app_url: string };
   const toWebsite = (token: string, overrides = {}) =>

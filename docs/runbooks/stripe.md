@@ -5,7 +5,7 @@
 2. Webhooks → add endpoint `https://api.salonstaff.com.au/v1/webhooks/stripe` with events
    `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`
    → signing secret → `STRIPE_WEBHOOK_SECRET`.
-3. Set `"BILLING": "on"` in `apps/api/wrangler.jsonc` (`env.production.vars`) and deploy.
+3. Set `BILLING: bindings.text("on")` in `apps/api/cloudflare.config.ts` (`productionVars`) and deploy.
 4. Billing portal: Stripe → Settings → Billing → Customer portal → activate.
 Prices are inline (from `PRICING`), GST-inclusive, AUD; no products to create.
 

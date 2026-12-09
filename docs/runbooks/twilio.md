@@ -56,7 +56,7 @@ the account it was registered in: to use it elsewhere, email senderid@twilio.com
 Account SID and the other Account SIDs. Once approved, select it in the Verify service's settings.
 
 
-Secrets on the API Worker (`wrangler secret put …`): `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`,
+Secrets on the API Worker (`cf workers secrets update … --worker salonstaff-api`): `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`,
 `TWILIO_VERIFY_SERVICE_SID`. `TWILIO_LOCAL_ALLOW` and `TWILIO_LOCAL_REDIRECT` are ignored outside local. `TWILIO_FROM` (a number or
 an alphanumeric sender ID) is only for texts that aren't codes: notices to accounts with no email, and
 the note to an old number after a mobile change.

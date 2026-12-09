@@ -6,13 +6,12 @@
    - `migrator`: permission to change the schema. Used only by `bun run deploy` to run migrations.
    - `app`: `pg_read_all_data` + `pg_write_all_data`. Used only by the Workers, through Hyperdrive.
 3. **Hyperdrive**, with the `app` role's direct connection string (port 5432; Hyperdrive does the pooling,
-   so not PlanetScale's PgBouncer port). From `apps/api`, so it lands in Salon Staff's account:
-   ```bash
-   bunx wrangler hyperdrive create salonstaff-production --caching-disabled --connection-string='<app role URL>'
-   ```
+   so not PlanetScale's PgBouncer port). Cloudflare dashboard (Salon Staff's account) → Hyperdrive →
+   Create, named `salonstaff-production`, with caching off (`cf hyperdrive create` would take the
+   password as an argument).
    Caching stays off: Hyperdrive would otherwise answer repeated reads from a cache for up to a minute, so
    a new message, an unread count or a just-posted job could show the old answer.
-   Put the printed ID in `apps/api/wrangler.jsonc` → `env.production.hyperdrive[0].id`.
+   Put its ID in `apps/api/cloudflare.config.ts` → the production `HYPERDRIVE` binding.
 4. **Migrations** run from your machine with the migrator URL (`PRODUCTION_DATABASE_URL`) during `bun run deploy`.
    `packages/db/scripts/migrate.ts` turns on TLS verification for any non-local host.
 
