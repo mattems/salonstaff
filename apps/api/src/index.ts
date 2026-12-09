@@ -3,7 +3,7 @@ import { createApp } from "./app";
 import type { Env } from "./env";
 import { housekeeping } from "./lib/housekeeping";
 
-/** Durable Objects the Worker hosts (wrangler.jsonc `durable_objects`). */
+/** Durable Objects the Worker hosts (cloudflare.config.ts `exports`). */
 export { ConversationRoom } from "./live/conversation-room";
 
 const app = createApp();
@@ -23,7 +23,7 @@ export default {
     return app.fetch(request, env, ctx);
   },
 
-  /** Daily clean-up (wrangler.jsonc `triggers`). */
+  /** Daily clean-up (cloudflare.config.ts `triggers`). */
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
     const { db, close } = await connect(env.HYPERDRIVE.connectionString);
     ctx.waitUntil(

@@ -56,21 +56,17 @@ await $`bun scripts/migrate.ts`
   .cwd(resolve(root, "packages/db"))
   .env({ ...process.env, DATABASE_URL: url, ALLOW_REMOTE_DATABASE: "1" });
 
-console.log("• Deploying the API…");
-await $`bunx wrangler deploy --env production`.cwd(resolve(root, "apps/api"));
-
-// The website's Vite plugin picks the environment when it builds, from CLOUDFLARE_ENV, and writes the
-// result to dist/server/wrangler.json, which `wrangler deploy` then uses as is (no --env). Without it
-// the build has the local settings: no salonstaff.com.au route and no holding page (D-37).
-console.log("• Building and deploying the website…");
-await $`bun run build`
-  .cwd(resolve(root, "apps/web"))
-  .env({ ...process.env, CLOUDFLARE_ENV: "production" });
-await $`bunx wrangler deploy`.cwd(resolve(root, "apps/web"));
-
-console.log("• Building and deploying the admin portal…");
-await $`bun run build`.cwd(resolve(root, "apps/admin"));
-await $`bunx wrangler deploy --env production`.cwd(resolve(root, "apps/admin"));
+// `cf deploy` builds each app in Vite's `production` mode (its default), which picks the deployed
+// settings in its cloudflare.config.ts (D-42), and deploys it. `bunx` runs cf on Node: it can't load
+// its config on Bun. Every resource already exists, so a missing one is an error, not a new one.
+for (const [label, app] of [
+  ["the API", "api"],
+  ["the website", "web"],
+  ["the admin portal", "admin"],
+]) {
+  console.log(`• Building and deploying ${label}…`);
+  await $`bunx cf deploy --provision=false`.cwd(resolve(root, "apps", app));
+}
 
 console.log(`
 Deployed. Check:

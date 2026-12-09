@@ -43,9 +43,9 @@ the API needs a service account key.
 3. Project settings → **Service accounts** → **Generate new private key**. From the JSON it downloads:
    ```bash
    cd apps/api
-   bunx wrangler secret put FCM_PROJECT_ID --env production     # project_id
-   bunx wrangler secret put FCM_CLIENT_EMAIL --env production   # client_email
-   bunx wrangler secret put FCM_PRIVATE_KEY --env production    # private_key, as it is in the JSON
+   bunx cf workers secrets update FCM_PROJECT_ID --worker salonstaff-api     # project_id
+   bunx cf workers secrets update FCM_CLIENT_EMAIL --worker salonstaff-api   # client_email
+   bunx cf workers secrets update FCM_PRIVATE_KEY --worker salonstaff-api    # private_key, as it is in the JSON
    ```
    Then delete the downloaded JSON. Without the three, Android phones still register but get no pushes;
    email still goes.

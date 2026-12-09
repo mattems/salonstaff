@@ -47,9 +47,9 @@ A real try needs a phone: the simulator has no usable camera.
 Not hosted yet (Vericheck is local only). When it is:
 1. A **live** key (`vck_live_…`) and a live webhook endpoint
    `https://api.salonstaff.com.au/v1/webhooks/vericheck`.
-2. `wrangler secret put VERICHECK_KEY --env production` and the same for
-   `VERICHECK_WEBHOOK_SECRET`; `VERICHECK_URL` and `VERICHECK_APP` as vars in `wrangler.jsonc`
-   (`env.production.vars`). A test key deployed is refused.
+2. `cf workers secrets update VERICHECK_KEY --worker salonstaff-api` and the same for
+   `VERICHECK_WEBHOOK_SECRET`; `VERICHECK_URL` and `VERICHECK_APP` as vars in
+   `apps/api/cloudflare.config.ts` (`productionVars`). A test key deployed is refused.
 
 ## When something's wrong
 - Starting a check answers 502: Vericheck didn't answer. The log has `vericheck_failed`.

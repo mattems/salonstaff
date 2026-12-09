@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 
-/** The Worker's bindings (wrangler.jsonc). Only src/lib/upstream.ts reads them. */
+/** The Worker's bindings (cloudflare.config.ts). Only src/lib/upstream.ts reads them. */
 declare module "cloudflare:workers" {
   export const env: Record<string, unknown>;
 }

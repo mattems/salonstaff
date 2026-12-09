@@ -1,7 +1,7 @@
 /**
  * The API, as the Worker reaches it. Deployed, over the `API` service binding to the
  * salonstaff-api Worker (no public hop, and the request keeps its headers). Locally the binding
- * usually isn't connected (the API runs on its own, `bunx wrangler dev` on localhost:8890), so
+ * usually isn't connected (the API runs on its own, `cf dev` on localhost:8890), so
  * requests go there: always under `vite dev`, and under `vite preview` once the binding has
  * answered that its Worker isn't running.
  *

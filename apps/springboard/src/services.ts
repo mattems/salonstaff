@@ -26,7 +26,7 @@ export interface Group {
 
 /**
  * Everything `bun dev` starts. Ports are set where each service is configured
- * (apps/web/vite.config.ts, apps/admin/vite.config.ts, apps/api/wrangler.jsonc,
+ * (apps/web/vite.config.ts, apps/admin/vite.config.ts, apps/api/vite.config.ts,
  * docker-compose.yml): a port changed there needs changing here.
  */
 const postgresPort = Number(process.env.POSTGRES_PORT ?? "54349");

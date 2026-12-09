@@ -24,13 +24,16 @@ export default defineConfig(({ mode }) => ({
   define: buildInfo(mode),
   plugins: [
     tailwindcss(),
-    // The API's `wrangler dev` has the default debugger port (9229); this Worker takes the next.
+    // Reads cloudflare.config.ts (D-42). The API's dev server has the default debugger port (9229);
+    // this Worker takes the next.
     cloudflare({ viteEnvironment: { name: "ssr" }, inspectorPort: 9230 }),
     tanstackStart(),
     react(),
     assetHeaders(mode),
   ],
   resolve: { tsconfigPaths: true },
+  // Uploaded with the Worker by `cf deploy`, so its errors point at the source.
+  environments: { ssr: { build: { sourcemap: true } } },
   server: { port: 5300, strictPort: true },
   preview: { port: 5300, strictPort: true },
 }));

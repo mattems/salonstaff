@@ -13,5 +13,5 @@ export const MEDIA_ORIGIN = {
   local: "http://localhost:8890",
 } as const;
 
-/** Where the API answers locally when the service binding isn't there (`bunx wrangler dev`). */
+/** Where the API answers locally when the service binding isn't there (`cf dev` in apps/api). */
 export const LOCAL_API_ORIGIN = "http://localhost:8890";

@@ -13,7 +13,7 @@ import type { PhoneVerify } from "./lib/verify";
 import type { ConversationRoom } from "./live/conversation-room";
 import type { RequestTimings } from "./middleware/request-context";
 
-/** Bindings, variables and secrets configured in wrangler.jsonc and the Cloudflare dashboard. */
+/** Bindings, variables and secrets configured in cloudflare.config.ts and the Cloudflare dashboard. */
 export interface Env {
   HYPERDRIVE: Hyperdrive;
   /** 300 requests a minute per caller. */
@@ -30,7 +30,7 @@ export interface Env {
   PRIVATE: R2Bucket;
   /** One room per application, for live conversations (D-18). */
   CONVERSATIONS: DurableObjectNamespace<ConversationRoom>;
-  /** From `.dev.vars` locally. Unset counts as production. Never set in wrangler.jsonc. */
+  /** From `.dev.vars` locally. Unset counts as production. Never set in cloudflare.config.ts. */
   ENVIRONMENT?: "local" | "production";
   /** `off` switches the general rate limit off. Honoured only locally. */
   RATE_LIMITS?: string;
@@ -53,7 +53,7 @@ export interface Env {
    */
   FREE_LISTINGS?: string;
 
-  // Secrets. Locally from .dev.vars; deployed, set by Matt with `wrangler secret put`.
+  // Secrets. Locally from .dev.vars; deployed, set by Matt with `cf workers secrets update`.
   AUTH_SECRET?: string;
   RESEND_API_KEY?: string;
   /** Local only: Mailpit's HTTP API, which also receives SMS codes. */

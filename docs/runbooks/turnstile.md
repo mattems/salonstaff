@@ -13,14 +13,14 @@ but a secret with no site key refuses every code request on the website.
 
 1. Cloudflare dashboard (Salon Staff's account) → **Turnstile** → **Add widget**: name "Salon Staff
    website", hostname `salonstaff.com.au`, mode **Managed**, pre-clearance off.
-2. The **site key** isn't a secret (it's in every page). Put it in `apps/web/wrangler.jsonc` under
-   `env.production.vars` as `TURNSTILE_SITE_KEY`.
-3. The **secret key** is: `cd apps/api && bunx wrangler secret put TURNSTILE_SECRET_KEY --env production`.
+2. The **site key** isn't a secret (it's in every page). Put it in `apps/web/cloudflare.config.ts`, in the
+   production settings, as `TURNSTILE_SITE_KEY`.
+3. The **secret key** is: `cd apps/api && bunx cf workers secrets update TURNSTILE_SECRET_KEY --worker salonstaff-api`.
 4. Deploy both (`bun run deploy`).
 
 ## Locally
 
-The website uses Cloudflare's test site key (top-level `vars` in `apps/web/wrangler.jsonc`), and
+The website uses Cloudflare's test site key (the local settings in `apps/web/cloudflare.config.ts`), and
 `apps/api/.dev.vars.example` has the matching test secret; both always pass. `bun scripts/dev-vars.ts`
 adds the secret to an existing `.dev.vars`. To see a refusal, set the API's secret to
 `2x0000000000000000000000000000000AA` (always fails) and restart `bun dev`.

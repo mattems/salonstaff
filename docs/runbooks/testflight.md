@@ -77,7 +77,7 @@ App Store Connect → the app → **TestFlight**:
 - **Email and SMS codes** work once production has Resend ([resend.md](resend.md)) and Twilio
   ([twilio.md](twilio.md)).
 - **Apple** needs the Apple secrets ([set-up-sign-in.md](set-up-sign-in.md)). `APPLE_BUNDLE_ID` is already in
-  `apps/api/wrangler.jsonc`: the app's Apple tokens carry the bundle ID as their audience.
+  `apps/api/cloudflare.config.ts`: the app's Apple tokens carry the bundle ID as their audience.
 - **Google** stays hidden until the build has its client IDs. Make an iOS OAuth client in Google Cloud and put
   both IDs in `apps/mobile/.env.production.local` (git ignores it):
   ```
@@ -98,8 +98,8 @@ address of ours that nobody uses for anything else, e.g. `appreview@salonstaff.c
 six-digit code you make up:
 ```bash
 cd apps/api
-bunx wrangler secret put APP_REVIEW_EMAIL --env production
-bunx wrangler secret put APP_REVIEW_CODE --env production
+bunx cf workers secrets update APP_REVIEW_EMAIL --worker salonstaff-api
+bunx cf workers secrets update APP_REVIEW_CODE --worker salonstaff-api
 ```
 In App Store Connect → the version → **App Review Information**, tick "Sign-in required" and give the
 address as the user name and the code as the password, with this note: "Tap Get started, then
@@ -108,7 +108,7 @@ Email and tap Email me a code. Enter the password as the code. No email is sent 
 
 Sign in with it once yourself and set up the profile, so the reviewer sees a full one. It can apply
 for jobs without a mobile (D-28), so leave that empty. Once the
-build is approved, delete both secrets (`bunx wrangler secret delete …`); set them again, with a
+build is approved, delete both secrets (`bunx cf workers secrets delete <NAME> --worker salonstaff-api`); set them again, with a
 new code, for the next submission.
 
 ## If it fails

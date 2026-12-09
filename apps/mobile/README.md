@@ -18,7 +18,7 @@ from its OpenAPI description, and shares constants and zod schemas with the webs
 
 ## Run it
 
-Start the API first: `bun dev` from the repo root (the API is `wrangler dev` on :8890). Then:
+Start the API first: `bun dev` from the repo root (the API is `cf dev` on :8890). Then:
 
 ```bash
 cd apps/mobile

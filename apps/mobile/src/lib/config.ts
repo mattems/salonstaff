@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 
 /**
  * The API's origin (it serves `/v1/*` and sign-in at `/v1/auth/*`).
- * Locally it's `wrangler dev` on :8890; Android emulators reach the host machine on 10.0.2.2.
+ * Locally it's `cf dev` on :8890; Android emulators reach the host machine on 10.0.2.2.
  */
 function resolveApiUrl(): string {
   const fromEnv = process.env.EXPO_PUBLIC_API_URL?.trim();

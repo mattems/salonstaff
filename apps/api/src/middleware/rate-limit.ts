@@ -3,7 +3,7 @@ import type { MiddlewareHandler } from "hono";
 import type { AppEnv } from "../env";
 import { actorKey } from "../lib/actor";
 
-/** Must match the `ratelimits` entry in wrangler.jsonc. */
+/** Must match the rate-limit bindings in cloudflare.config.ts. */
 export const RATE_LIMIT = { limit: 300, windowSeconds: 60 } as const;
 
 /**

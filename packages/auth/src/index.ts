@@ -316,7 +316,7 @@ export function createAuth(config: AuthConfig) {
       },
     },
 
-    // Cloudflare rate-limit bindings on the API do this (apps/api/wrangler.jsonc).
+    // Cloudflare rate-limit bindings on the API do this (apps/api/cloudflare.config.ts).
     rateLimit: { enabled: false },
 
     advanced: {

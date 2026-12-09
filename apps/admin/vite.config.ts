@@ -1,4 +1,5 @@
 import { fileURLToPath } from "node:url";
+import { cloudflare } from "@cloudflare/vite-plugin";
 import { buildInfo } from "@salonstaff/config/build-info";
 import { securityHeaders } from "@salonstaff/config/security-headers";
 import tailwindcss from "@tailwindcss/vite";
@@ -11,7 +12,7 @@ const MEDIA_ORIGIN = {
   local: "http://localhost:8890",
 };
 
-export default defineConfig(({ mode }) => ({
+export default defineConfig(({ command, mode }) => ({
   define: buildInfo(mode),
   // The admin app only ever calls its own origin (the Worker forwards /api, as the dev server
   // does here), so the API needs no `connect` entry. Certificates under review are fetched
@@ -19,10 +20,17 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     tailwindcss(),
-    securityHeaders({
-      images: [mode === "production" ? MEDIA_ORIGIN.production : MEDIA_ORIGIN.local, "blob:"],
-      noindex: true,
-    }),
+    {
+      ...securityHeaders({
+        images: [mode === "production" ? MEDIA_ORIGIN.production : MEDIA_ORIGIN.local, "blob:"],
+        noindex: true,
+      }),
+      // The app's files only, not the Worker's bundle.
+      applyToEnvironment: (environment) => environment.name === "client",
+    },
+    // The build adds the Worker (cloudflare.config.ts, D-42). Locally Vite serves the app alone and
+    // proxies /api below, as the Worker does deployed.
+    command === "build" && cloudflare(),
   ],
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
