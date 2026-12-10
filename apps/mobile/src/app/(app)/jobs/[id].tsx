@@ -157,12 +157,16 @@ function JobDetailView({ ad, onSavedChange }: { ad: JobAd; onSavedChange: (saved
           </Card>
 
           <Section title="About the role">
-            <Text color="textSecondary">{job.description}</Text>
+            <Text color="textSecondary" style={styles.prose}>
+              {job.description}
+            </Text>
           </Section>
 
           {job.requirements ? (
             <Section title="Requirements">
-              <Text color="textSecondary">{job.requirements}</Text>
+              <Text color="textSecondary" style={styles.prose}>
+                {job.requirements}
+              </Text>
             </Section>
           ) : null}
 
@@ -232,7 +236,10 @@ function JobDetailView({ ad, onSavedChange }: { ad: JobAd; onSavedChange: (saved
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <View style={styles.section}>
-      <Text variant="heading">{title}</Text>
+      {/* A small label, as the Profile tab labels its groups (D-44), so the ad's words lead. */}
+      <Text variant="overline" color="textMuted">
+        {title}
+      </Text>
       {children}
     </View>
   );
@@ -260,6 +267,7 @@ const styles = StyleSheet.create({
   facts: { gap: Spacing.four },
   fact: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   section: { gap: Spacing.two, marginTop: Spacing.two },
+  prose: { fontSize: 15, lineHeight: 22 },
   bar: {
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: Spacing.five,
