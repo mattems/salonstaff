@@ -55,6 +55,33 @@ admin.salonstaff.com.au (admin portal behind Cloudflare Access), cdn.salonstaff.
 pictures). First time: [docs/runbooks/first-deploy.md](docs/runbooks/first-deploy.md). After that:
 `bun run deploy`.
 
+### Releasing, from `main`
+
+1. **Website, API and admin.** Migrates the production database, then deploys all three. Needs
+   `PRODUCTION_DATABASE_URL` (the PlanetScale migrator role) in your shell:
+   ```bash
+   bun run deploy
+   ```
+   Do this before releasing an app build that needs new API changes: the app only talks to production.
+2. **iOS app to TestFlight.** Builds with Xcode on your Mac and uploads to App Store Connect (10–20
+   minutes, then 10–30 minutes of processing before internal testers get it). See
+   [docs/runbooks/testflight.md](docs/runbooks/testflight.md):
+   ```bash
+   cd apps/mobile && bun run testflight
+   ```
+3. **Android app to Google Play.** Builds the signed bundle with Gradle (the upload key's password
+   comes from 1Password) and releases it on Internal testing (5–15 minutes). See
+   [docs/runbooks/play-store.md](docs/runbooks/play-store.md):
+   ```bash
+   cd apps/mobile && bun run play --upload
+   ```
+   Until the app is published, Google may keep it as a draft: roll it out in Play Console (Internal
+   testing → Edit release → Review and roll out). Without `--upload`, upload the `.aab` from
+   `apps/mobile/build/android/` in Play Console yourself.
+
+Build numbers come from the time, so every build is new; change `version` in `apps/mobile/app.json`
+for a new release number.
+
 ## Layout
 
 | Path | What |

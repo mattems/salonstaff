@@ -123,7 +123,7 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   desk `salonId`s, `appliedWithin`. Tested in `conversations.test.ts`, `desk.test.ts`, `rules.test.ts`.
 - Android on Google Play (2026-12-07): Studio 372's Play account, Play App Signing, released to
   Internal testing. The upload key's password comes from 1Password at build time (`play.sh`).
-  `npm run play -- --upload` uploads and releases on Internal testing through the Play Developer API
+  `bun run play --upload` uploads and releases on Internal testing through the Play Developer API
   (`scripts/play-upload.mjs`, a service account; play-store.md §6). Its key is read from
   `PLAY_KEY_OP` (`.envrc`). First real upload worked (2026-12-07).
   Firebase project `salon-staff-3ecd7` sends Android pushes (`FCM_*` set in production); Google
@@ -247,14 +247,14 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   contact you, verification, and sign-in and security (email and mobile by code, Google/Apple, devices).
   An inbox of salons' messages and number views, with the unread count on the Profile tab.
 - Mobile app ready for TestFlight, built and uploaded on Matt's Mac (no EAS):
-  `apps/mobile/scripts/testflight.sh` (`npm run testflight`) prebuilds, archives with Xcode, refuses a
+  `apps/mobile/scripts/testflight.sh` (`bun run testflight`) prebuilds, archives with Xcode, refuses a
   bundle that doesn't point at the production API, and uploads; the build number is the UTC time.
   docs/runbooks/testflight.md. Production now sets `APPLE_BUNDLE_ID` for the app's Apple tokens. Not signed
   or uploaded yet: it needs Matt's Apple account in Xcode and the first deploy.
-- Android build ready for Google Play (D-14), the same way: `apps/mobile/scripts/play.sh` (`npm run play`)
+- Android build ready for Google Play (D-14), the same way: `apps/mobile/scripts/play.sh` (`bun run play`)
   prebuilds, builds an app bundle with Gradle signed with the upload key (`~/keys/salonstaff-upload.jks`,
   its password read from 1Password with `op`, never on disk; `plugins/android-release-signing.js`), and refuses a bundle that doesn't
-  point at production; `-- --apk` builds an installable APK. The version code is the UTC time.
+  point at production; `--apk` builds an installable APK. The version code is the UTC time.
   `app.json` blocks the overlay, storage-write and microphone permissions. docs/runbooks/play-store.md.
   On Google Play's Internal testing since 2026-12-07 (see the Built line above). A release APK built with it
   runs on the Android 17 emulator: the welcome video, "What brings you", the mobile number screen and the

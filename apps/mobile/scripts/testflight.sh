@@ -4,8 +4,8 @@
 # ASC_ISSUER_ID and the key itself are set (below), else with the Apple account it's signed in to.
 # docs/runbooks/testflight.md
 #
-#   npm run testflight              # build and upload
-#   npm run testflight -- --no-upload  # build the .ipa only
+#   bun run testflight              # build and upload
+#   bun run testflight --no-upload  # build the .ipa only
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

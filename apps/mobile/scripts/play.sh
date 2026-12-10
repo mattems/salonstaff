@@ -2,9 +2,9 @@
 # Builds the Android app on this Mac for Google Play: an app bundle (.aab) signed with the upload
 # key, to upload in Play Console. No Expo account or EAS. docs/runbooks/play-store.md
 #
-#   npm run play              # build the .aab for Play Console
-#   npm run play -- --upload  # build it and release it on Internal testing (play-store.md §6)
-#   npm run play -- --apk     # build an .apk to install on a phone or emulator (adb install)
+#   bun run play           # build the .aab for Play Console
+#   bun run play --upload  # build it and release it on Internal testing (play-store.md §6)
+#   bun run play --apk     # build an .apk to install on a phone or emulator (adb install)
 #
 # Signs with the upload key at ~/keys/salonstaff-upload.jks, its password read from the 1Password
 # item "Salon Staff Upload Key (Google)" (its "password" field: the key file's and the key's, which are one).

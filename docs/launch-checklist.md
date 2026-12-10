@@ -16,7 +16,7 @@ STATUS.md.
       profiles, so the app says "be ready when salons near you start hiring", not "salons can find you".
       Salon search comes next, before the salon push. **Built** (2026-12-03): the app's welcome, the
       setup's last screen and the visibility choices.
-- [x] **M** Android: **launches with iOS** (2026-12-03). The build is ready (`npm run play`,
+- [x] **M** Android: **launches with iOS** (2026-12-03). The build is ready (`bun run play`,
       play-store.md); what's left is Matt's Play and Firebase accounts (§4b) and a test pass on a real
       Android phone (§5).
 - [x] **M** Minimum age: **16** (2026-12-03), as the draft terms say. Store age ratings and Play's target
@@ -87,7 +87,7 @@ Follow docs/runbooks/first-deploy.md, then each service's runbook.
 ## 4. App Store (M)
 
 - [ ] App ID with Sign in with Apple; app record in App Store Connect (testflight.md §1).
-- [ ] `npm run testflight`; internal testers.
+- [ ] `bun run testflight`; internal testers.
 - [ ] Listing: name, subtitle, keywords (hairdresser jobs, beauty therapist jobs, salon jobs, barber jobs…),
       description, iPhone screenshots, support URL, privacy policy URL, age rating.
 - [ ] Privacy "nutrition label": contact details (name, email, phone), photos, rough location (postcode),
@@ -104,7 +104,7 @@ Follow docs/runbooks/play-store.md.
 - [x] Upload key made at `~/keys/salonstaff-upload.jks`, its password and a copy in the 1Password item "Salon Staff Upload Key (Google)" (play-store.md §1).
 - [x] Firebase project: `google-services.json` in `apps/mobile/`, the three `FCM_*` secrets set.
 - [x] Google sign-in: an Android OAuth client with the app signing key's SHA-1 (optional at launch).
-- [ ] `npm run play`; internal testing with a few Android phones. Released to Internal testing 2026-12-07 and installed from Play on Matt's phone; connecting Google works there (it needed the consent screen published and an Android client for Play's older-Android key, play-store.md §3).
+- [ ] `bun run play`; internal testing with a few Android phones. Released to Internal testing 2026-12-07 and installed from Play on Matt's phone; connecting Google works there (it needed the consent screen published and an Android client for Play's older-Android key, play-store.md §3).
 - [ ] Store listing, data safety form (as Apple's privacy label), content rating, app access (the
       review account, §2), target audience 16 and over (as the terms say).
 
