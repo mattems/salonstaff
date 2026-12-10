@@ -4,8 +4,8 @@
 const { withAndroidColors, withAndroidColorsNight, withAndroidStyles, AndroidConfig } =
   require('expo/config-plugins');
 
-const LIGHT = '#9d174d';
-const DARK = '#f472b6';
+const LIGHT = '#1f4e57';
+const DARK = '#8cc3cc';
 
 module.exports = function withAndroidTheme(config) {
   config = withAndroidColors(config, (mod) => {

@@ -4,10 +4,10 @@ import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
-import { Pill } from '@/components/pill';
 import { Text } from '@/components/text';
 import { VerifiedTick } from '@/components/verified-tick';
 import { Radius, Spacing } from '@/constants/theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 import type { JobSummary } from '@/lib/api';
 import { mediaUrl } from '@/lib/config';
@@ -48,15 +48,19 @@ export function SalonLogo({
 }
 
 /**
- * A job in a list. `showSalon` off leaves out the salon's logo and name, for a list that is all
- * one salon's jobs (its page, "More jobs at…").
+ * A job in a list, in the style guide's look (D-45): a white card with a soft shadow, the salon
+ * small at the top, the job's title, then where and what it pays. `showSalon` off
+ * leaves out the salon's logo and name, for a list that is all one salon's jobs (its page, "More
+ * jobs at…").
  */
 export function JobCard({ job, showSalon = true }: { job: JobSummary; showSalon?: boolean }) {
   const theme = useTheme();
+  const dark = useColorScheme() === 'dark';
   const router = useRouter();
-  // Salons pay to feature a job (D-32): it gets a brand border, a faint brand background and a
-  // label above it all.
+  // Salons pay to feature a job (D-32): it sits on the sage tile with a teal "Featured" label.
   const featured = job.featured && !job.closed;
+  const meta = [`${job.suburb}, ${job.state}`, job.pay].filter(Boolean).join(' · ');
+  const tagBackground = featured ? theme.surface : theme.surfaceMuted;
 
   return (
     <Pressable
@@ -65,47 +69,52 @@ export function JobCard({ job, showSalon = true }: { job: JobSummary; showSalon?
       onPress={() => router.push({ pathname: '/jobs/[id]', params: { id: job.id, path: job.path } })}
       style={({ pressed }) => [
         styles.card,
-        featured && styles.featuredCard,
         {
-          backgroundColor: featured ? theme.brandTint : theme.surface,
-          borderColor: featured ? theme.brandFill : theme.border,
-          opacity: pressed ? 0.85 : 1,
+          backgroundColor: featured ? theme.tileSage : theme.surface,
+          opacity: pressed ? 0.75 : 1,
         },
+        // A soft shadow by day; at night a hairline, as shadows don't show on the dark background.
+        dark ? { borderWidth: StyleSheet.hairlineWidth, borderColor: theme.border } : styles.shadow,
       ]}>
-      {featured ? (
-        <View style={[styles.featuredLabel, { backgroundColor: theme.brandFill }]}>
-          <Icon name="star" size={12} color={theme.onBrandFill} />
-          <Text variant="caption" style={[styles.featuredText, { color: theme.onBrandFill }]}>
-            Featured
-          </Text>
-        </View>
-      ) : null}
-      <View style={styles.header}>
-        {showSalon ? <SalonLogo uri={job.salon.logoUrl} name={job.salon.name} /> : null}
-        <View style={styles.headerText}>
-          <Text variant="subheading" numberOfLines={2}>
-            {job.title}
-          </Text>
+      {showSalon || featured ? (
+        <View style={styles.top}>
           {showSalon ? (
-            <View style={styles.salonRow}>
-              <Text variant="small" color="textSecondary" numberOfLines={1} style={styles.shrink}>
-                {job.salon.name}
+            <>
+              <SalonLogo uri={job.salon.logoUrl} name={job.salon.name} size={32} />
+              <View style={styles.salonRow}>
+                <Text variant="small" color="textSecondary" numberOfLines={1} style={styles.shrink}>
+                  {job.salon.name}
+                </Text>
+                {job.salon.verified ? <VerifiedTick /> : null}
+              </View>
+            </>
+          ) : (
+            <View style={styles.flex} />
+          )}
+          {featured ? (
+            <View style={[styles.featured, { backgroundColor: theme.brandFill }]}>
+              <Icon name="star" size={11} color={theme.onBrandFill} />
+              <Text variant="caption" style={[styles.tagText, { color: theme.onBrandFill }]}>
+                Featured
               </Text>
-              {job.salon.verified ? <VerifiedTick /> : null}
             </View>
           ) : null}
         </View>
+      ) : null}
+
+      <View style={styles.middle}>
+        <Text style={styles.title} numberOfLines={2}>
+          {job.title}
+        </Text>
+        <Text variant="small" color="textSecondary" numberOfLines={1}>
+          {meta}
+        </Text>
       </View>
 
-      <View style={styles.metaRow}>
-        <Meta icon="location" text={`${job.suburb}, ${job.state}`} />
-        {job.pay ? <Meta icon="pay" text={job.pay} /> : null}
-      </View>
-
-      <View style={styles.footerRow}>
-        <View style={styles.pills}>
-          {job.closed ? <Pill label="Closed" /> : null}
-          <Pill label={labelFor(EMPLOYMENT_TYPES, job.employmentType)} />
+      <View style={styles.footer}>
+        <View style={styles.tags}>
+          {job.closed ? <Tag label="Closed" background={tagBackground} /> : null}
+          <Tag label={labelFor(EMPLOYMENT_TYPES, job.employmentType)} background={tagBackground} />
         </View>
         {!job.closed && job.publishedAt ? (
           <Text variant="caption" color="textMuted">
@@ -117,13 +126,11 @@ export function JobCard({ job, showSalon = true }: { job: JobSummary; showSalon?
   );
 }
 
-function Meta({ icon, text }: { icon: 'location' | 'pay'; text: string }) {
-  const theme = useTheme();
+function Tag({ label, background }: { label: string; background: string }) {
   return (
-    <View style={styles.meta}>
-      <Icon name={icon} size={14} color={theme.textMuted} />
-      <Text variant="small" color="textSecondary" numberOfLines={1}>
-        {text}
+    <View style={[styles.tag, { backgroundColor: background }]}>
+      <Text variant="caption" color="textSecondary" style={styles.tagText}>
+        {label}
       </Text>
     </View>
   );
@@ -133,27 +140,28 @@ const styles = StyleSheet.create({
   logoFallback: { alignItems: 'center', justifyContent: 'center' },
   card: {
     borderRadius: Radius.lg,
-    borderWidth: StyleSheet.hairlineWidth * 2,
-    padding: Spacing.four,
+    paddingHorizontal: Spacing.four + 2,
+    paddingVertical: Spacing.four,
     gap: Spacing.three,
   },
-  featuredCard: { borderWidth: 2 },
-  featuredLabel: {
+  shadow: { boxShadow: '0 2px 12px rgba(28, 25, 23, 0.06)' },
+  flex: { flex: 1 },
+  top: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two + 2 },
+  salonRow: { flex: 1, flexDirection: 'row', alignItems: 'center' },
+  shrink: { flexShrink: 1 },
+  featured: {
     flexDirection: 'row',
     alignItems: 'center',
-    alignSelf: 'flex-start',
     gap: Spacing.one,
     paddingHorizontal: Spacing.two + 2,
     paddingVertical: 3,
     borderRadius: Radius.pill,
   },
-  featuredText: { fontWeight: '700' },
-  header: { flexDirection: 'row', gap: Spacing.three, alignItems: 'flex-start' },
-  headerText: { flex: 1, gap: 2 },
-  salonRow: { flexDirection: 'row', alignItems: 'center' },
-  shrink: { flexShrink: 1 },
-  metaRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.four, rowGap: Spacing.one },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
-  footerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  pills: { flexDirection: 'row', gap: Spacing.two, flexShrink: 1, flexWrap: 'wrap' },
+  middle: { gap: Spacing.one },
+  // The title in the app's sans, a little bigger than body: the serif read too grand for job ads.
+  title: { fontSize: 18, lineHeight: 24, fontWeight: '600', letterSpacing: -0.2 },
+  footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
+  tags: { flexDirection: 'row', gap: Spacing.two, flexShrink: 1, flexWrap: 'wrap' },
+  tag: { paddingHorizontal: Spacing.two + 2, paddingVertical: 3, borderRadius: Radius.pill },
+  tagText: { fontWeight: '600' },
 });

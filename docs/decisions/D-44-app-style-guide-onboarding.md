@@ -14,7 +14,7 @@ design canvas (https://claude.ai/artifact/5Rf2aUTgGMQnBH8vfNCj6e, second row).
   Selected chips and weekdays fill with ink. Screens have 24px side margins (`Screen`, the jobs list,
   and the filter chips that run to the edges). List rows (`ListRow`) have regular-weight titles and
   `textSecondary` subtitles. Names in the serif: a job's title, the profile preview, the salon
-  account. The Profile tab has no dot on its photo any more. Berry stays for the logo, links, header buttons, badges, chat bubbles and Write with AI.
+  account. The Profile tab has no dot on its photo any more. Berry stays for the logo, links, header buttons, badges, chat bubbles and Write with AI. (Berry was replaced by deep teal in D-45.)
 - **Welcome.** The video through the S is unchanged. The slides' words are left-aligned in the
   serif, the dots are white, and Get started is a white pill.
 - **What brings you.** No heading: just two soft tiles (rose: looking for work, sage: hiring),

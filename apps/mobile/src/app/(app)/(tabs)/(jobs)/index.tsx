@@ -26,7 +26,7 @@ import { ProfileNudge } from '@/components/profile-strength';
 import { SelectSheet } from '@/components/select-sheet';
 import { EmptyView, ErrorBanner, ErrorView, LoadingView } from '@/components/state-views';
 import { Text } from '@/components/text';
-import { Spacing } from '@/constants/theme';
+import { DisplayFont, Spacing } from '@/constants/theme';
 import { useDebounced } from '@/hooks/use-debounced';
 import { useTheme } from '@/hooks/use-theme';
 import { api, errorMessage, type JobSummary } from '@/lib/api';
@@ -99,6 +99,10 @@ export default function JobsScreen() {
   const loading: LoadMode | null = pending ?? (!isCurrent && !error ? 'initial' : null);
   const hasMore = isCurrent && items.length < total;
   const activeCount = [role, state, type].filter(Boolean).length;
+  const countLabel =
+    activeCount || q
+      ? total === 1 ? 'job matches' : 'jobs match'
+      : total === 1 ? 'job across Australia' : 'jobs across Australia';
 
   function reloadFirstPage(mode: 'refresh' | null) {
     setFailure(null);
@@ -192,11 +196,17 @@ export default function JobsScreen() {
             {filterBar}
             {/* Finishing their profile comes first (D-24). */}
             <ProfileNudge where="jobs" />
+            {/* How many, the number in the serif as on the Profile tab (D-45). */}
             {items.length > 0 ? (
-              <Text variant="small" color="textMuted" style={styles.count}>
-                {total.toLocaleString('en-AU')} {total === 1 ? 'job' : 'jobs'}
-                {loading === 'initial' ? ' · updating…' : ''}
-              </Text>
+              <View style={styles.count}>
+                <Text style={[styles.countValue, { color: theme.text }]}>
+                  {total.toLocaleString('en-AU')}
+                </Text>
+                <Text variant="small" color="textSecondary">
+                  {countLabel}
+                  {loading === 'initial' ? ' · updating…' : ''}
+                </Text>
+              </View>
             ) : null}
           </View>
         }
@@ -260,7 +270,7 @@ export default function JobsScreen() {
 }
 
 function Separator() {
-  return <View style={{ height: Spacing.three }} />;
+  return <View style={{ height: Spacing.four }} />;
 }
 
 const styles = StyleSheet.create({
@@ -270,6 +280,7 @@ const styles = StyleSheet.create({
   filterBar: { marginHorizontal: -Spacing.five },
   chips: { gap: Spacing.two, paddingHorizontal: Spacing.five },
   list: { paddingHorizontal: Spacing.five, paddingTop: Spacing.four, paddingBottom: Spacing.seven, flexGrow: 1 },
-  count: { marginBottom: Spacing.three },
+  count: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two, marginBottom: Spacing.one },
+  countValue: { fontFamily: DisplayFont.regular, fontSize: 32, lineHeight: 38 },
   footer: { paddingVertical: Spacing.five, gap: Spacing.two },
 });

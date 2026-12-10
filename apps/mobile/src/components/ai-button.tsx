@@ -6,8 +6,8 @@ import { Icon } from '@/components/icon';
 import { Text } from '@/components/text';
 import { Radius, Spacing } from '@/constants/theme';
 
-/** The brand berry running into a brighter fuchsia: the one place the app uses it, so AI stands out. */
-const GRADIENT = 'linear-gradient(110deg, #9d174d 0%, #be185d 45%, #a21caf 100%)';
+/** The brand teal running into a brighter sea green: the one place the app uses it, so AI stands out. */
+const GRADIENT = 'linear-gradient(110deg, #1f4e57 0%, #2a7480 45%, #3f9488 100%)';
 const SHEEN =
   'linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.35) 50%, rgba(255,255,255,0) 100%)';
 const SHEEN_WIDTH = 70;
@@ -90,7 +90,7 @@ const styles = StyleSheet.create({
   button: {
     alignSelf: 'flex-start',
     borderRadius: Radius.pill,
-    boxShadow: '0 4px 14px rgba(190, 24, 93, 0.35)',
+    boxShadow: '0 4px 14px rgba(31, 78, 87, 0.35)',
   },
   clip: {
     minHeight: 36,

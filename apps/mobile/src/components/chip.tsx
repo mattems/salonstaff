@@ -23,7 +23,7 @@ export function Chip({
   disabled,
 }: ChipProps) {
   const theme = useTheme();
-  // Selected fills with ink, as in the style guide; berry is for links and badges.
+  // Selected fills with ink, as in the style guide; teal is for links and badges.
   const fill = theme.text;
   const fg = selected ? theme.background : theme.text;
   return (
