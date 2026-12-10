@@ -26,8 +26,8 @@
 - **Nothing is kept:** `POST /v1/me/profile/about-draft` returns the draft and saves nothing. Each
   draft is an audit entry (`profile.about_drafted`, with the model and style), which also starts
   the wait: **one every 24 hours** (`CONTACT_LIMITS.aboutDraftEveryHours`; it was 10 a day until
-  2026-12-09). `GET /v1/me/profile/about-draft` says when the next one is (`availableAt`), so the
-  sheet can say so before they press it. A failed call isn't counted.
+  2026-12-09). `GET /v1/me/profile/about-draft` says when the next one is (`availableAt`). Until
+  then the button is disabled, with that time under it. A failed call isn't counted.
 - **Without a key:** locally a template written from the profile stands in (it says it isn't
   AI); deployed the route answers 503 and the form says so.
 
