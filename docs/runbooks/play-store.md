@@ -27,10 +27,10 @@ resets it (it takes a few days) and installed apps aren't affected.
    ```
 3. Attach `~/keys/salonstaff-upload.jks` to the 1Password item too, as the backup.
 
-`npm run play` reads the password with the 1Password CLI (`op`, which asks for Touch ID) and hands
+`bun run play` reads the password with the 1Password CLI (`op`, which asks for Touch ID) and hands
 it to Gradle for that build only; nothing goes in `~/.gradle/gradle.properties`.
-`plugins/android-release-signing.js` signs release builds with it. Without the key file `npm run play`
-stops, and `npm run play -- --apk` signs with the debug key. Another file or item:
+`plugins/android-release-signing.js` signs release builds with it. Without the key file `bun run play`
+stops, and `bun run play --apk` signs with the debug key. Another file or item:
 `SALONSTAFF_UPLOAD_STORE_FILE` and `SALONSTAFF_UPLOAD_KEY_ITEM`.
 
 ## 2. Push notifications: Firebase (once)
@@ -78,11 +78,11 @@ the API needs a service account key.
 ## 5. Build and upload
 ```bash
 cd apps/mobile
-npm run play
+bun run play
 ```
 It takes 5–15 minutes and writes `build/android/SalonStaff-<version>-<code>.aab`. The version code is the
 time in UTC (`yyDDDHHMM`), so every build is new; change `version` in `app.json` for a new release number.
-`npm run play -- --upload` also releases it on Internal testing (§6), with no Play Console.
+`bun run play --upload` also releases it on Internal testing (§6), with no Play Console.
 
 Play Console → **Test and release → Testing → Internal testing → Create new release**: upload the
 `.aab` (the first upload turns on Play App Signing), add testers by email, and share the opt-in link.
@@ -94,7 +94,7 @@ Internal testing needs no review. Then:
 
 ### To try a release build on a phone or emulator
 ```bash
-npm run play -- --apk
+bun run play --apk
 adb install -r build/android/SalonStaff-*.apk
 ```
 
@@ -109,7 +109,7 @@ Ours (2026-12-07): `3D:10:01:C1:46:3D:7B:A4:34:BD:A9:A1:BA:0D:23:0E:45:48:8D:65`
 `4A:68:B8:16:3F:8D:F3:E1:9E:BF:E3:4B:0F:80:D1:56:CA:F2:C7:0C` (V3.2).
 
 ## 6. Upload from the build (once, optional)
-`npm run play -- --upload` builds the bundle, uploads it with the Google Play Developer API and releases
+`bun run play --upload` builds the bundle, uploads it with the Google Play Developer API and releases
 it on Internal testing, named "<version> (<version code>)". It signs in as a service account that can
 only release to testing tracks; its key stays in 1Password and the build reads it while it runs.
 1. Google Cloud (project `salon-staff-3ecd7`) → APIs & Services → Library → **Google Play Android

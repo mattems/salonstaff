@@ -153,9 +153,13 @@ Releases are built on your Mac, not on EAS. To put the iOS app on TestFlight, fo
 [docs/runbooks/play-store.md](../../docs/runbooks/play-store.md):
 
 ```bash
-npm run testflight   # iOS, with Xcode
-npm run play         # Android, with Gradle (-- --apk for an installable APK)
+bun run testflight      # iOS, with Xcode, uploaded to App Store Connect
+bun run play --upload   # Android, with Gradle, released on Internal testing (--apk for an installable APK)
 ```
+
+Release from `main`, and deploy the API first (`bun run deploy` at the root) when the build needs new
+API changes: release builds only talk to production. The whole release, in order, is in the root
+[README](../../README.md#releasing-from-main).
 
 Bundle identifier / package: `au.com.salonstaff.app`. Deep-link scheme: `salonstaff`.
 

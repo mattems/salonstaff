@@ -41,11 +41,11 @@ Revoking the key in App Store Connect stops it at once; see [rotate-a-secret.md]
 ## 2. Build and upload
 ```bash
 cd apps/mobile
-npm run testflight
+bun run testflight
 ```
 It takes 10–20 minutes. Xcode makes the signing certificate and profile itself the first time
 (`-allowProvisioningUpdates`). The build number is the time in UTC (e.g. `202611271530`), so every run is
-new; change `version` in `app.json` for a new release number. `-- --no-upload` builds the `.ipa` in
+new; change `version` in `app.json` for a new release number. `--no-upload` builds the `.ipa` in
 `apps/mobile/build/ios/export` without uploading it.
 
 App Store Connect processes the build for 10–30 minutes. Export compliance is already answered
@@ -85,7 +85,7 @@ App Store Connect → the app → **TestFlight**:
   EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=<the API's GOOGLE_CLIENT_ID>
   ```
   The web client ID must be the API's `GOOGLE_CLIENT_ID`: the app's Google tokens are issued for it.
-  `npm run testflight` loads the file before `expo prebuild`, which adds the iOS client's URL scheme to
+  `bun run testflight` loads the file before `expo prebuild`, which adds the iOS client's URL scheme to
   the app (Expo itself reads it only for the JavaScript). A build without the scheme crashes when
   Google is tapped.
 - **Push notifications** need the APNs key ([push-notifications.md](push-notifications.md)). TestFlight builds

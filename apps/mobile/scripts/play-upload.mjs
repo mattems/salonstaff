@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Uploads an app bundle to Google Play and releases it on Internal testing, with the Google Play
-// Developer API as a service account. play.sh runs it for `npm run play -- --upload`.
+// Developer API as a service account. play.sh runs it for `bun run play --upload`.
 // docs/runbooks/play-store.md §6
 //
 //   PLAY_SERVICE_ACCOUNT_JSON='{…}' node scripts/play-upload.mjs <file.aab> <release name>
