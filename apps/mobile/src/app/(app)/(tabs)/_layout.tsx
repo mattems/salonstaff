@@ -23,6 +23,8 @@ export default function TabsLayout() {
   const { mode, salonUnread } = useMode();
   const seeker = mode === 'seeker';
   const unread = user?.unreadMessages ?? 0;
+  // Applications a salon moved on since they last looked (D-43).
+  const updates = user?.applicationUpdates ?? 0;
 
   // Profile: their photo as its icon, and a dot while the profile page still has things to do.
   // Loaded again whenever their profile (or its ID check) changes.
@@ -54,6 +56,7 @@ export default function TabsLayout() {
             md="description"
           />
           <NativeTabs.Trigger.Label>Applications</NativeTabs.Trigger.Label>
+          {updates > 0 ? <NativeTabs.Trigger.Badge>{badge(updates)}</NativeTabs.Trigger.Badge> : null}
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="(inbox)" hidden={!seeker}>
           <NativeTabs.Trigger.Icon sf={{ default: 'tray', selected: 'tray.fill' }} md="inbox" />

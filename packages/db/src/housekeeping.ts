@@ -6,7 +6,14 @@ import { lt } from "drizzle-orm";
 import { checks } from "./checks";
 import { codeLimits } from "./code-limits";
 import type { Db } from "./index";
-import { idempotencyKeys, salonInvites, sessions, verifications, webhookEvents } from "./schema";
+import {
+  idempotencyKeys,
+  profileViews,
+  salonInvites,
+  sessions,
+  verifications,
+  webhookEvents,
+} from "./schema";
 
 /** How long a check may wait for staff before its evidence is deleted anyway (D-03). */
 export const EVIDENCE_RETENTION_DAYS = 30;
@@ -44,6 +51,16 @@ export function housekeeping(db: Db) {
         .delete(webhookEvents)
         .where(lt(webhookEvents.createdAt, cutoff))
         .returning({ id: webhookEvents.eventId });
+      return rows.length;
+    },
+
+    /** Profile views past the 30 days job seekers see (D-43). */
+    async dropOldProfileViews(days = 30): Promise<number> {
+      const cutoff = new Date(Date.now() - days * 24 * 60 * 60_000).toISOString().slice(0, 10);
+      const rows = await db
+        .delete(profileViews)
+        .where(lt(profileViews.day, cutoff))
+        .returning({ day: profileViews.day });
       return rows.length;
     },
 

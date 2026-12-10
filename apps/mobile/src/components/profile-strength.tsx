@@ -1,107 +1,98 @@
-import { profileIsStale } from '@salonstaff/shared';
+import { profileIsStale, type StrengthLevel, strengthLevel } from '@salonstaff/shared';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Icon } from '@/components/icon';
 import { ErrorBanner } from '@/components/state-views';
 import { Text } from '@/components/text';
-import { Radius, Spacing } from '@/constants/theme';
+import { Radius, Spacing, type ThemeColor } from '@/constants/theme';
 import { useRequest } from '@/hooks/use-request';
 import { useTheme } from '@/hooks/use-theme';
 import { api, errorMessage, type MyProfile } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { formatDate, timeAgo } from '@/lib/format';
+import { formatDate } from '@/lib/format';
 import { useMyProfile } from '@/hooks/use-my-profile';
 import { type ProfileTodo, STRONG_PROFILE, strengthOfMyProfile } from '@/lib/profile-strength';
 
-/** A bar filled to `score` out of 100. */
+/** Red through amber to green, the whole width of the bar: a fuller bar reaches further along it. */
+const STRENGTH_GRADIENT = 'linear-gradient(90deg, #dc2626 0%, #f59e0b 50%, #16a34a 100%)';
+
+/** The colour a strength word is shown in, from the bar's red to its green. */
+export const TONE: Record<StrengthLevel['tone'], ThemeColor> = {
+  low: 'danger',
+  fair: 'warning',
+  good: 'success',
+  great: 'success',
+};
+
+/**
+ * A bar filled to `score` out of 100, in red to green: the fill shows as much of the gradient as
+ * the score reaches, so a weak profile is all red and a strong one ends in green. It grows in when
+ * it first shows (not with Reduce Motion).
+ */
 export function StrengthBar({ score }: { score: number }) {
   const theme = useTheme();
+  const still = useReducedMotion();
+  const width = `${Math.max(score, 4)}%` as const;
   return (
     <View
       style={[styles.track, { backgroundColor: theme.surfaceMuted }]}
       accessibilityRole="progressbar"
+      accessibilityLabel={`Profile strength: ${strengthLevel(score).word}`}
       accessibilityValue={{ min: 0, max: 100, now: score }}>
-      <View style={[styles.fill, { backgroundColor: theme.brand, width: `${score}%` }]} />
+      <Animated.View style={[styles.fill, { width }, still ? null : grow(width)]}>
+        {/* The gradient spans the track, not the fill, so its colours sit still as the fill grows. */}
+        <View style={[styles.gradient, { width: `${10000 / Math.max(score, 4)}%` }]} />
+      </Animated.View>
     </View>
   );
 }
 
-/** "3d ago" for recent, "12 Aug 2026" for older. */
-function updatedLabel(iso: string): string {
-  const days = (Date.now() - new Date(iso).getTime()) / 86_400_000;
-  // In a sentence: "just now", not "Just now".
-  return days < 30 ? timeAgo(iso).replace('Just now', 'just now') : formatDate(iso);
+function grow(width: `${number}%`) {
+  return {
+    animationName: { from: { width: '0%' }, to: { width } },
+    animationDuration: '900ms',
+    animationTimingFunction: 'ease-out',
+    animationDelay: '150ms',
+    animationFillMode: 'backwards',
+  } as const;
 }
 
 /**
- * The top of their profile (D-24): how complete it is, the most valuable thing to add next, and
- * when it was last updated. The rest of what's missing is marked on the menu rows. Complete, it's
- * one line.
+ * A soft tile for one of the most valuable things to add next, on the Profile tab (D-43). Only
+ * endorsements on the profile count, so with one written but not shown yet the step is to show it.
  */
-export function ProfileStrengthCard({ full }: { full: MyProfile }) {
+export function UpNextTile({ todo, tone }: { todo: ProfileTodo; tone: 'tileRose' | 'tileSage' }) {
   const theme = useTheme();
   const router = useRouter();
-  const { user } = useAuth();
-  const { score, todo } = strengthOfMyProfile(full, !!user?.features.idCheck);
-  const [next] = todo;
-
-  if (!next) {
-    // Nothing to do: one quiet line.
-    return (
-      <View style={styles.complete}>
-        <Icon name="done" size={14} color={theme.success} />
-        <Text variant="caption" color="textMuted" style={styles.flex}>
-          Profile complete · updated {updatedLabel(full.profile.updatedAt)}
-        </Text>
-      </View>
-    );
-  }
-
   return (
-    <Card style={styles.card}>
-      <View style={styles.heading}>
-        <Text variant="subheading">Profile strength</Text>
-        <Text variant="subheading" color="brand">
-          {score}%
-        </Text>
-      </View>
-      <StrengthBar score={score} />
-      <Text variant="caption" color="textMuted">
-        Updated {updatedLabel(full.profile.updatedAt)}
-      </Text>
-      {next.part === 'endorsement' ? (
-        <EndorsementStep next={next} />
+    <Pressable
+      onPress={() => router.push(todo.href)}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.tile, { backgroundColor: theme[tone] }, pressed && styles.pressed]}>
+      <Icon name={todo.icon} size={22} color={theme.text} />
+      {todo.part === 'endorsement' ? (
+        <EndorsementTitle action={todo.action} />
       ) : (
-        <Button
-          title={next.action}
-          icon={next.icon}
-          onPress={() => router.push(next.href)}
-          style={styles.next}
-        />
+        <Text variant="bodyStrong" numberOfLines={3}>
+          {todo.action}
+        </Text>
       )}
-    </Card>
+    </Pressable>
   );
 }
 
-/**
- * Only endorsements on the profile count, so one that's written but not shown yet still leaves this
- * step: then the step is to show it, not to ask again.
- */
-function EndorsementStep({ next }: { next: ProfileTodo }) {
-  const router = useRouter();
+function EndorsementTitle({ action }: { action: string }) {
   const { data } = useRequest(api.endorsements, { refetchOnFocus: true });
   const toShow = data?.items.some((e) => e.status === 'received' || e.status === 'hidden');
   return (
-    <Button
-      title={toShow ? 'Show an endorsement on your profile' : next.action}
-      icon={next.icon}
-      onPress={() => router.push(next.href)}
-      style={styles.next}
-    />
+    <Text variant="bodyStrong" numberOfLines={3}>
+      {toShow ? 'Show an endorsement on your profile' : action}
+    </Text>
   );
 }
 
@@ -181,7 +172,7 @@ export function ProfileNudge({ where }: { where: 'jobs' | 'apply' }) {
       ]}>
       <View style={styles.flex}>
         <Text variant="smallStrong" color="brand">
-          {`Your profile is ${score}% complete`}
+          {`Profile strength: ${strengthLevel(score).word}`}
         </Text>
         <Text variant="small" color="textSecondary">
           {where === 'apply' && next ? `${next.action} to stand out.` : 'Finish it to stand out.'}
@@ -193,12 +184,22 @@ export function ProfileNudge({ where }: { where: 'jobs' | 'apply' }) {
 }
 
 const styles = StyleSheet.create({
+  tile: {
+    flex: 1,
+    minHeight: 128,
+    padding: Spacing.four,
+    borderRadius: Radius.lg,
+    justifyContent: 'space-between',
+    gap: Spacing.four,
+  },
+  pressed: { opacity: 0.7 },
   flex: { flex: 1 },
   card: { gap: Spacing.three },
   complete: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  heading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-  track: { height: 8, borderRadius: Radius.pill, overflow: 'hidden' },
-  fill: { height: '100%', borderRadius: Radius.pill },
+  heading: { gap: Spacing.one },
+  track: { height: 10, borderRadius: Radius.pill, overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: Radius.pill, overflow: 'hidden' },
+  gradient: { height: '100%', backgroundImage: STRENGTH_GRADIENT },
   next: { marginTop: Spacing.one },
   buttons: { flexDirection: 'row', gap: Spacing.two },
   nudge: {

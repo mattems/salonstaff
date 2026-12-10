@@ -40,6 +40,7 @@ import {
   sidesOf,
   signInAllowed,
   spokenCode,
+  strengthLevel,
   VERIFICATION_SCORE_WEIGHTS,
   verificationLevel,
   verificationScore,
@@ -691,6 +692,22 @@ describe("aboutDraftReadiness", () => {
     const result = aboutDraftReadiness({ ...complete, ...change });
     expect(result.ready).toBe(false);
     expect(result.missing.map((m) => m.part)).toEqual(parts);
+  });
+});
+
+describe("strengthLevel", () => {
+  it.each([
+    [0, "Just started", "low"],
+    [29, "Just started", "low"],
+    [30, "Getting there", "low"],
+    [49, "Getting there", "low"],
+    [50, "Good", "fair"],
+    [69, "Good", "fair"],
+    [70, "Strong", "good"],
+    [99, "Strong", "good"],
+    [100, "All-star", "great"],
+  ] as const)("calls %i%% %s", (score, word, tone) => {
+    expect(strengthLevel(score)).toMatchObject({ word, tone });
   });
 });
 

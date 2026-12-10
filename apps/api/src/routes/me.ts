@@ -34,6 +34,7 @@ import {
   json,
   jsonBody,
   MeSchema,
+  MyActivitySchema,
   MyApplicationSchema,
   MyProfileSchema,
   PortfolioItemSchema,
@@ -65,7 +66,7 @@ const TAGS = ["Me"];
 
 /** The `Me` answer for an account. */
 export function meJson(c: Context<AppEnv>, account: Account) {
-  const { user, profile, checks, salons, unreadMessages, features } = account;
+  const { user, profile, checks, salons, unreadMessages, applicationUpdates, features } = account;
   const sides = sidesOf({
     hasMobile:
       Boolean(user.phoneNumber && user.phoneNumberVerified) ||
@@ -92,6 +93,7 @@ export function meJson(c: Context<AppEnv>, account: Account) {
       role,
     })),
     unreadMessages,
+    applicationUpdates,
     features,
   };
 }
@@ -718,6 +720,41 @@ meRoutes.openapi(
       },
       200,
     );
+  },
+);
+
+meRoutes.openapi(
+  createRoute({
+    method: "post",
+    path: "/v1/me/applications/seen",
+    summary: "Say you've seen your applications",
+    description:
+      "Call when you open your applications: `applicationUpdates` on GET /v1/me goes back to 0 until a salon moves one on again (D-43).",
+    tags: TAGS,
+    responses: { 204: { description: "Marked as seen" }, 401: errors[401] },
+  }),
+  async (c) => {
+    const session = await requireUser(c);
+    if (!c.get("dryRun")) {
+      await seeker(await c.get("db")(), session.user.id).markApplicationsSeen();
+    }
+    return c.body(null, 204);
+  },
+);
+
+meRoutes.openapi(
+  createRoute({
+    method: "get",
+    path: "/v1/me/activity",
+    summary: "How your search is going",
+    description:
+      "For your profile page (D-43): applications you've sent and not withdrawn, how many of them a salon has opened or moved on, and how many times salons opened your profile in the last 30 days (once a day per salon). Never which salons.",
+    tags: TAGS,
+    responses: { 200: json(MyActivitySchema, "Your activity"), 401: errors[401] },
+  }),
+  async (c) => {
+    const session = await requireUser(c);
+    return c.json(await seeker(await c.get("db")(), session.user.id).activity(), 200);
   },
 );
 

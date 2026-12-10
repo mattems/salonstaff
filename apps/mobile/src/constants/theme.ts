@@ -31,6 +31,9 @@ export const Colors = {
     dangerSoft: '#fee2e2',
     info: '#1d4ed8',
     infoSoft: '#dbeafe',
+    /** Soft tiles for what to add next on the Profile tab (D-43). */
+    tileRose: '#f2dfe3',
+    tileSage: '#dfe8dd',
   },
   dark: {
     brand: '#f472b6',
@@ -55,6 +58,8 @@ export const Colors = {
     dangerSoft: '#3b1414',
     info: '#93c5fd',
     infoSoft: '#172554',
+    tileRose: '#3a2229',
+    tileSage: '#223027',
   },
 } as const;
 
@@ -65,6 +70,12 @@ export const Fonts = Platform.select({
   ios: { sans: 'system-ui', serif: 'ui-serif', rounded: 'ui-rounded', mono: 'ui-monospace' },
   default: { sans: 'normal', serif: 'serif', rounded: 'normal', mono: 'monospace' },
 });
+
+/** The display serif (D-43) for names and big numbers, loaded before the splash screen hides. */
+export const DisplayFont = {
+  regular: 'InstrumentSerif_400Regular',
+  italic: 'InstrumentSerif_400Regular_Italic',
+} as const;
 
 export const Spacing = {
   half: 2,

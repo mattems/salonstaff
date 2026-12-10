@@ -435,6 +435,25 @@ export function profileStrength(p: ProfileStrengthInput): {
 }
 
 /**
+ * How strong a profile is, in a word rather than a number (D-24): the lowest level whose `from` the
+ * score reaches, so "Strong" starts where the app stops nudging them to finish (70) and "All-star"
+ * is a complete profile. `tone` is the colour the app shows it in, from red to green.
+ */
+export const STRENGTH_LEVELS = [
+  { from: 100, word: "All-star", tone: "great" },
+  { from: 70, word: "Strong", tone: "good" },
+  { from: 50, word: "Good", tone: "fair" },
+  { from: 30, word: "Getting there", tone: "low" },
+  { from: 0, word: "Just started", tone: "low" },
+] as const;
+
+export type StrengthLevel = (typeof STRENGTH_LEVELS)[number];
+
+export function strengthLevel(score: number): StrengthLevel {
+  return STRENGTH_LEVELS.find((level) => score >= level.from) ?? STRENGTH_LEVELS[4];
+}
+
+/**
  * Parts a profile needn't have for AI to write its headline and about (D-26): the headline and
  * about themselves, the photos (it writes from words, and never sees them), and the parts that
  * wait on someone else (the ID check, a referee).

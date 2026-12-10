@@ -1,3 +1,6 @@
+import { InstrumentSerif_400Regular } from '@expo-google-fonts/instrument-serif/400Regular';
+import { InstrumentSerif_400Regular_Italic } from '@expo-google-fonts/instrument-serif/400Regular_Italic';
+import { loadAsync } from 'expo-font';
 import { DarkTheme, DefaultTheme, SplashScreen, Stack, ThemeProvider, type Theme } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
@@ -19,8 +22,12 @@ import { ModeProvider, useMode } from '@/lib/mode';
 SplashScreen.preventAutoHideAsync();
 // Light or dark as chosen in Settings, while the splash screen is still up.
 void restoreAppearance();
-// Header button icons, drawn as images on Android before any screen shows.
-const toolbarIcons = drawToolbarIcons();
+// Header button icons, drawn as images on Android before any screen shows, and the display serif
+// (D-43) so names and numbers never flash in the system font.
+const toolbarIcons = Promise.all([
+  drawToolbarIcons(),
+  loadAsync({ InstrumentSerif_400Regular, InstrumentSerif_400Regular_Italic }).catch(() => {}),
+]);
 
 function navigationTheme(dark: boolean): Theme {
   const base = dark ? DarkTheme : DefaultTheme;

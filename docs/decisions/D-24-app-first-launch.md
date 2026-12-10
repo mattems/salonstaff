@@ -60,9 +60,11 @@ salon side's own sign-up comes later.
   - **One score.** `profileStrength` in `rules.ts` is used by both the website's meter and the app. It
     adds up to 100: basics 20, three portfolio photos 15, a photo 10, headline and about 10,
     specialties 10, experience 10, a verified ID 10, availability 5, pay 5, an endorsement 5.
-  - **Profile tab.** It opens with the score, the most valuable thing to add as a button, and the rest
-    as rows with what each adds. At 100% it's one line.
-  - **Nudges.** While the score is under 70%, Jobs shows a slim "Your profile is N% complete" bar.
+  - **Profile tab.** The strength is a word (`strengthLevel`: Just started, Getting there, Good,
+    Strong from 70, All-star at 100), never the number. Since D-43 it's in italic serif with the two
+    most valuable things to add as tiles, the photo's ring takes its colour, and a dot marks the
+    rows with something to add (2026-12-10).
+  - **Nudges.** While the score is under 70, Jobs shows a slim "Profile strength: <word>" bar.
     Applying says what the salon will see missing, without stopping them.
   - **Last updated.** The profile's `updatedAt` (in the API) moves when any part of it changes,
     portfolio, experience and qualifications included, or when they say it's still current

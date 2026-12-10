@@ -33,6 +33,7 @@ import {
   jobs,
   payments,
   profileContacts,
+  profileViews,
   type SalonRole,
   salonMembers,
   salons,
@@ -708,7 +709,7 @@ export function salonScope(db: Db, salonId: string) {
         await db.transaction(async (tx) => {
           await tx
             .update(applications)
-            .set({ status: "viewed" })
+            .set({ status: "viewed", statusChangedAt: new Date() })
             .where(
               and(
                 eq(applications.jobId, jobId),
@@ -809,7 +810,11 @@ export function salonScope(db: Db, salonId: string) {
         if (!row) throw notFoundApplication();
         const [updated] = await tx
           .update(applications)
-          .set({ status })
+          .set(
+            row.application.status === status
+              ? { status }
+              : { status, statusChangedAt: new Date() },
+          )
           .where(eq(applications.id, applicationId))
           .returning();
         if (row.application.status !== status) {
@@ -843,6 +848,11 @@ export function salonScope(db: Db, salonId: string) {
     async candidate(userId: string): Promise<Candidate | null> {
       const found = await accessOf(userId);
       if (!found?.access.view) return null;
+      // A profile view for them to see (D-43): one a day per salon. A read, so no audit line.
+      await db
+        .insert(profileViews)
+        .values({ seekerId: userId, salonId, day: new Date().toISOString().slice(0, 10) })
+        .onConflictDoNothing();
       const [profile, applied] = await Promise.all([
         fullProfileOf(db, userId),
         db

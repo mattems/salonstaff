@@ -1312,6 +1312,100 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/me/applications/seen": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Say you've seen your applications
+     * @description Call when you open your applications: `applicationUpdates` on GET /v1/me goes back to 0 until a salon moves one on again (D-43).
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Marked as seen */
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/me/activity": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * How your search is going
+     * @description For your profile page (D-43): applications you've sent and not withdrawn, how many of them a salon has opened or moved on, and how many times salons opened your profile in the last 30 days (once a day per salon). Never which salons.
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Your activity */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["MyActivity"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/me/saved": {
     parameters: {
       query?: never;
@@ -8344,6 +8438,8 @@ export interface components {
       salons: components["schemas"]["OwnSalonSummary"][];
       /** @description What you haven't seen in your inbox: salons' messages on your applications (GET /v1/me/conversations), and their messages and number views (GET /v1/me/profile/contacts). */
       unreadMessages: number;
+      /** @description Your applications a salon has moved on (opened, shortlisted, interview, hired or not progressing) since you last opened them (POST /v1/me/applications/seen). For a badge (D-43). */
+      applicationUpdates: number;
       features: components["schemas"]["Features"];
     };
     SeekerProfile: {
@@ -8702,6 +8798,14 @@ export interface components {
       claimed: boolean;
       /** @description Whether the salon has a page of its own (D-38). When false, `path` isn't found: show its name without a link. Its jobs still show. */
       listed: boolean;
+    };
+    MyActivity: {
+      /** @description Applications you've sent and not withdrawn. */
+      applications: number;
+      /** @description Of those, the ones a salon has opened or moved on. */
+      seenBySalons: number;
+      /** @description Times salons opened your profile in the last 30 days, once a day per salon. */
+      profileViews: number;
     };
     SavedJobs: {
       items: components["schemas"]["JobSummary"][];
