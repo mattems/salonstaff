@@ -174,7 +174,7 @@ export function SalonCover({
         style={[styles.ring, { backgroundColor: theme.background }, cover ? styles.overlap : null]}>
         <SalonLogo uri={logo ?? null} name={name} size={LOGO} />
       </View>
-      <View style={styles.besideLogo}>
+      <View style={[styles.besideLogo, cover ? styles.belowEdge : null]}>
         <View style={styles.flex}>
           <View style={styles.nameRow}>
             <Text variant="bodyStrong" style={styles.shrink} numberOfLines={2}>
@@ -206,21 +206,23 @@ const styles = StyleSheet.create({
   },
   salon: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: Spacing.three,
+    alignItems: 'center',
+    gap: Spacing.four,
     paddingHorizontal: Spacing.four,
   },
   noCover: { paddingTop: Spacing.four },
   ring: { padding: RING, borderRadius: (LOGO + RING * 2) / 4 },
   // The logo stands up out of the sheet, over the cover; the name sits beside the rest.
-  overlap: { marginTop: -(LOGO * 0.38 + RING) },
+  overlap: { alignSelf: 'flex-start', marginTop: -(LOGO * 0.38 + RING) },
   besideLogo: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
-    paddingBottom: RING,
   },
+  // Over a cover, the name sits a clear gap below the sheet's top edge rather than level with the
+  // bottom of the logo, where it pressed against the edge.
+  belowEdge: { alignSelf: 'flex-start', paddingTop: Spacing.four },
   nameRow: { flexDirection: 'row', alignItems: 'center' },
   shrink: { flexShrink: 1 },
   pressed: { opacity: 0.6 },

@@ -1,20 +1,20 @@
 import { Platform } from 'react-native';
 
-/** Salon Staff palette. Deep berry brand on warm neutrals. */
+/** Salon Staff palette. Deep teal brand on warm neutrals (D-45). */
 export const Colors = {
   light: {
-    brand: '#9d174d',
+    brand: '#1f4e57',
     /**
-     * Filled brand surfaces (buttons, badges, your chat bubbles): the same berry with white text in
+     * Filled brand surfaces (buttons, badges, your chat bubbles): the same teal with white text in
      * light and dark, so the app looks alike whichever mode a phone is in. `brand` itself lightens in
      * dark mode, for text and icons that must read on a dark background.
      */
-    brandFill: '#9d174d',
-    brandFillPressed: '#831843',
+    brandFill: '#1f4e57',
+    brandFillPressed: '#173c43',
     onBrandFill: '#ffffff',
-    brandSoft: '#fce7f3',
+    brandSoft: '#dde9eb',
     /** A faint wash of the brand, for a card that should stand out quietly (a featured job). */
-    brandTint: '#fdf4f8',
+    brandTint: '#f2f7f8',
     onBrand: '#ffffff',
     background: '#faf7f5',
     surface: '#ffffff',
@@ -36,12 +36,12 @@ export const Colors = {
     tileSage: '#dfe8dd',
   },
   dark: {
-    brand: '#f472b6',
-    brandFill: '#9d174d',
-    brandFillPressed: '#831843',
+    brand: '#8cc3cc',
+    brandFill: '#1f4e57',
+    brandFillPressed: '#173c43',
     onBrandFill: '#ffffff',
-    brandSoft: '#3b1326',
-    brandTint: '#25161c',
+    brandSoft: '#182a2e',
+    brandTint: '#141c1e',
     onBrand: '#1c1917',
     background: '#141110',
     surface: '#1f1b19',

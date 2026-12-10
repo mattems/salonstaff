@@ -1,13 +1,13 @@
 // Icons for the app's shortcuts on Android (a long press on its icon: `useHomeShortcuts`). The
 // shortcut module looks them up as drawables by name, and `android/` is generated, so they are
 // written here: the Material Symbols the app uses elsewhere (Regular `person` and `share`, their
-// outlines read from the font, in its 960-unit box), brand berry on white. From Android 8 each is
+// outlines read from the font, in its 960-unit box), brand teal on white. From Android 8 each is
 // an adaptive icon, which the launcher crops to its own shape; Android 7.1 gets a plain circle.
 const fs = require('fs');
 const path = require('path');
 const { withDangerousMod } = require('expo/config-plugins');
 
-const BRAND = '#9d174d';
+const BRAND = '#1f4e57';
 const BACKGROUND = '#ffffff';
 
 const GLYPHS = {

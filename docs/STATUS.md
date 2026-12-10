@@ -8,6 +8,11 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- Deep teal brand and the Jobs tab (D-45, 2026-12-10): teal `#1f4e57` replaces berry everywhere in
+  the app (theme, icon, splash, Android accent and shortcuts, Write with AI). Job cards are white
+  with a soft shadow and featured jobs sit on the sage tile; the Jobs list starts with the count in
+  the serif. The salon's name beside its logo on a job, applying and the salon has more room.
+  The icon needs a new build to show.
 - App style guide and onboarding (D-44, 2026-12-10): the Profile tab's look written up as a style
   guide (artifact), and the welcome, Who, sign-in, code, setup steps and Done screens restyled in it:
   Instrument Serif questions (`Text variant="hero"`) and names (`variant="name"`). Then the rest of
@@ -28,7 +33,7 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
 - Write with AI (D-26, 2026-12-09): the button always shows under About, on the website and in the
   app; until the profile is complete its sheet lists what's still to add (in the app, each opens its
   screen) instead of the paragraph under the field. Basics in the app fits under the header again.
-  In the app it's its own button (`components/ai-button.tsx`): berry-to-fuchsia, glow, a sheen and a
+  In the app it's its own button (`components/ai-button.tsx`): teal-to-sea-green (berry-to-fuchsia until D-45), glow, a sheen and a
   twinkling sparkle, still with Reduce Motion.
   It no longer waits for a profile photo or portfolio photos: only specialties, experience,
   availability and pay.
@@ -69,9 +74,9 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   `admin-users.test.ts`; checked in the local admin.
 - App icon and splash (2026-12-09): the Salon Staff logo, an S of three concentric rings whose top
   rings carry on round the top-right corner and fade out, replaces Expo's placeholders. App icon:
-  white on berry `#9d174d`, for iOS (`assets/expo.icon`, Icon Composer: solid berry fill, one PNG
-  layer with translucency and specular off, since the glass draws a line where the fade starts), Android (adaptive icon on berry, plus a monochrome layer) and the web favicon. Splash: the
-  same mark, berry in light and white in dark (`splash-icon-dark.png`). Masters (SVG and the 1024px
+  white on teal `#1f4e57` (berry `#9d174d` until D-45), for iOS (`assets/expo.icon`, Icon Composer: solid teal fill, one PNG
+  layer with translucency and specular off, since the glass draws a line where the fade starts), Android (adaptive icon on teal, plus a monochrome layer) and the web favicon. Splash: the
+  same mark, teal in light and white in dark (`splash-icon-dark.png`). Masters (SVG and the 1024px
   PNG) and the usage rules are in the Salon Staff brand kit, a design-system artifact; the solid
   marks there are for one-colour print only. Needs a prebuild and a new dev build before a phone
   shows it (`bun run app:prebuild`).
@@ -534,7 +539,7 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   (`useHomeShortcuts`, with `expo-quick-actions`, a community module whose version table stops at
   SDK 54: needs a new dev build). Patched (`apps/mobile/patches/`, applied by `patch-package` on
   install): under iOS's scene life cycle a shortcut that launches the app was lost; it is now held
-  until JS listens. On Android each has an icon (Material Symbols `person` and `share`, berry on
+  until JS listens. On Android each has an icon (Material Symbols `person` and `share`, teal on
   white) written as drawables by `plugins/android-shortcut-icons.js`. In an Android dev build a
   cold start goes through the dev client's server picker, which drops the shortcut: test that in a
   preview build.

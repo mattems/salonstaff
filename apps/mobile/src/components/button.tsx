@@ -14,7 +14,7 @@ import { Radius, Spacing, type ThemeColor } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
- * `primary` is the main action, in ink with a bone label (the style guide's Pill); berry is kept for
+ * `primary` is the main action, in ink with a bone label (the style guide's Pill); teal is kept for
  * the logo, links, badges and the Write with AI button.
  */
 type Variant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
