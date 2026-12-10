@@ -103,6 +103,10 @@
             "type": "integer",
             "description": "What you haven't seen in your inbox: salons' messages on your applications (GET /v1/me/conversations), and their messages and number views (GET /v1/me/profile/contacts)."
           },
+          "applicationUpdates": {
+            "type": "integer",
+            "description": "Your applications a salon has moved on (opened, shortlisted, interview, hired or not progressing) since you last opened them (POST /v1/me/applications/seen). For a badge (D-43)."
+          },
           "features": {
             "$ref": "#/components/schemas/Features"
           }
@@ -120,6 +124,7 @@
           "verification",
           "salons",
           "unreadMessages",
+          "applicationUpdates",
           "features"
         ]
       },
@@ -946,6 +951,24 @@
           "claimed",
           "listed"
         ]
+      },
+      "MyActivity": {
+        "type": "object",
+        "properties": {
+          "applications": {
+            "type": "integer",
+            "description": "Applications you've sent and not withdrawn."
+          },
+          "seenBySalons": {
+            "type": "integer",
+            "description": "Of those, the ones a salon has opened or moved on."
+          },
+          "profileViews": {
+            "type": "integer",
+            "description": "Times salons opened your profile in the last 30 days, once a day per salon."
+          }
+        },
+        "required": ["applications", "seenBySalons", "profileViews"]
       },
       "SavedJobs": {
         "type": "object",
@@ -5714,6 +5737,57 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MyApplications"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/applications/seen": {
+      "post": {
+        "summary": "Say you've seen your applications",
+        "description": "Call when you open your applications: `applicationUpdates` on GET /v1/me goes back to 0 until a salon moves one on again (D-43).",
+        "tags": ["Me"],
+        "responses": {
+          "204": {
+            "description": "Marked as seen"
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/activity": {
+      "get": {
+        "summary": "How your search is going",
+        "description": "For your profile page (D-43): applications you've sent and not withdrawn, how many of them a salon has opened or moved on, and how many times salons opened your profile in the last 30 days (once a day per salon). Never which salons.",
+        "tags": ["Me"],
+        "responses": {
+          "200": {
+            "description": "Your activity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyActivity"
                 }
               }
             }

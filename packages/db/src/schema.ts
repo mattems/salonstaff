@@ -18,6 +18,7 @@ import { sql } from "drizzle-orm";
 import {
   bigint,
   boolean,
+  date,
   doublePrecision,
   index,
   integer,
@@ -133,6 +134,11 @@ export const users = pgTable("users", {
   /** Set by staff (a ban). A banned person can't sign in; salons stop seeing their applications. */
   suspendedAt: ts("suspended_at"),
   suspendedReason: text("suspended_reason"),
+  /**
+   * When they last opened their applications (D-43): salons' status changes after it show as a
+   * badge on the Applications tab.
+   */
+  applicationsSeenAt: ts("applications_seen_at"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -819,6 +825,8 @@ export const applications = pgTable(
     salonReadAt: ts("salon_read_at"),
     /** When the applicant last read it: the salon's messages after it are unread. */
     seekerReadAt: ts("seeker_read_at"),
+    /** When the salon last changed its status (D-43), for the applicant's badge. */
+    statusChangedAt: ts("status_changed_at"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -1107,4 +1115,23 @@ export const auditLog = pgTable(
     index("audit_log_target_idx").on(table.targetId, table.id),
     index("audit_log_actor_idx").on(table.actorId, table.id),
   ],
+);
+
+/**
+ * A salon's team opened a job seeker's profile (D-43): at most one row per salon a day, so the
+ * job seeker sees how many times salons looked. Never shown with the salon's name.
+ */
+export const profileViews = pgTable(
+  "profile_views",
+  {
+    seekerId: uuid("seeker_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    salonId: uuid("salon_id")
+      .notNull()
+      .references(() => salons.id, { onDelete: "cascade" }),
+    day: date("day", { mode: "string" }).notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [primaryKey({ columns: [table.seekerId, table.salonId, table.day] })],
 );

@@ -103,6 +103,10 @@
             "type": "integer",
             "description": "What you haven't seen in your inbox: salons' messages on your applications (GET /v1/me/conversations), and their messages and number views (GET /v1/me/profile/contacts)."
           },
+          "applicationUpdates": {
+            "type": "integer",
+            "description": "Your applications a salon has moved on (opened, shortlisted, interview, hired or not progressing) since you last opened them (POST /v1/me/applications/seen). For a badge (D-43)."
+          },
           "features": {
             "$ref": "#/components/schemas/Features"
           }
@@ -120,6 +124,7 @@
           "verification",
           "salons",
           "unreadMessages",
+          "applicationUpdates",
           "features"
         ]
       },
@@ -946,6 +951,24 @@
           "claimed",
           "listed"
         ]
+      },
+      "MyActivity": {
+        "type": "object",
+        "properties": {
+          "applications": {
+            "type": "integer",
+            "description": "Applications you've sent and not withdrawn."
+          },
+          "seenBySalons": {
+            "type": "integer",
+            "description": "Of those, the ones a salon has opened or moved on."
+          },
+          "profileViews": {
+            "type": "integer",
+            "description": "Times salons opened your profile in the last 30 days, once a day per salon."
+          }
+        },
+        "required": ["applications", "seenBySalons", "profileViews"]
       },
       "SavedJobs": {
         "type": "object",

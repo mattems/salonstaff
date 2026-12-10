@@ -8,7 +8,7 @@ import type { MyProfile } from '@/lib/api';
 const TODO: Record<ProfilePart, { action: string; href: Href; icon: IconName }> = {
   basics: { action: 'Add your basics', href: '/edit-profile', icon: 'edit' },
   portfolio: { action: 'Add 3 photos of your work', href: '/profile/portfolio', icon: 'photos' },
-  photo: { action: 'Add a photo of you', href: '/profile/photo', icon: 'camera' },
+  photo: { action: 'Add a profile photo', href: '/profile/photo', icon: 'camera' },
   about: { action: 'Write a headline and a few words about you', href: '/edit-profile', icon: 'edit' },
   skills: { action: 'Add your specialties', href: '/profile/skills', icon: 'sparkles' },
   experience: { action: 'Add where you’ve worked', href: '/profile/experience', icon: 'jobs' },

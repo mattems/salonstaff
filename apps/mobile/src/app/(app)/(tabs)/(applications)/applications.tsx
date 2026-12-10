@@ -1,6 +1,6 @@
 import { APPLICATION_STATUSES, labelFor } from '@salonstaff/shared';
-import { useRouter } from 'expo-router';
-import { Fragment, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { Fragment, useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Card } from '@/components/card';
@@ -16,6 +16,7 @@ import { Spacing } from '@/constants/theme';
 import { useRequest } from '@/hooks/use-request';
 import { useTheme } from '@/hooks/use-theme';
 import { api, type MyApplication } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { timeAgoInline } from '@/lib/format';
 import { STATUS_TONES } from '@/lib/status';
 
@@ -41,6 +42,19 @@ export default function ApplicationsScreen() {
   const { data, error, loading, refreshing, reload, refresh } = useRequest(api.myApplications, {
     refetchOnFocus: true,
   });
+  // Opening the tab clears its badge (D-43).
+  const { user, refresh: refreshMe } = useAuth();
+  const updates = user?.applicationUpdates ?? 0;
+  useFocusEffect(
+    useCallback(() => {
+      if (updates > 0) {
+        void api
+          .applicationsSeen()
+          .then(refreshMe)
+          .catch(() => {});
+      }
+    }, [updates, refreshMe]),
+  );
 
   if (loading && !data) return <LoadingView />;
   if (error && !data) return <ErrorView message={error} onRetry={reload} />;

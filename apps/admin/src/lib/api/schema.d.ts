@@ -3310,6 +3310,8 @@ export interface components {
       salons: components["schemas"]["OwnSalonSummary"][];
       /** @description What you haven't seen in your inbox: salons' messages on your applications (GET /v1/me/conversations), and their messages and number views (GET /v1/me/profile/contacts). */
       unreadMessages: number;
+      /** @description Your applications a salon has moved on (opened, shortlisted, interview, hired or not progressing) since you last opened them (POST /v1/me/applications/seen). For a badge (D-43). */
+      applicationUpdates: number;
       features: components["schemas"]["Features"];
     };
     SeekerProfile: {
@@ -3668,6 +3670,14 @@ export interface components {
       claimed: boolean;
       /** @description Whether the salon has a page of its own (D-38). When false, `path` isn't found: show its name without a link. Its jobs still show. */
       listed: boolean;
+    };
+    MyActivity: {
+      /** @description Applications you've sent and not withdrawn. */
+      applications: number;
+      /** @description Of those, the ones a salon has opened or moved on. */
+      seenBySalons: number;
+      /** @description Times salons opened your profile in the last 30 days, once a day per salon. */
+      profileViews: number;
     };
     SavedJobs: {
       items: components["schemas"]["JobSummary"][];

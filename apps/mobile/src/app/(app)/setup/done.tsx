@@ -1,3 +1,4 @@
+import { strengthLevel } from '@salonstaff/shared';
 import { type Href, useRouter } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -50,8 +51,8 @@ export default function SetupDoneScreen() {
         {strength ? (
           <>
             <Text color="textSecondary">
-              Your profile is {strength.score}% complete. Finish it so you’re ready when salons near
-              you start hiring.
+              Profile strength: {strengthLevel(strength.score).word}. Finish it so you’re ready when
+              salons near you start hiring.
             </Text>
             <StrengthBar score={strength.score} />
             <View>

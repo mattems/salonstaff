@@ -13,6 +13,7 @@ export async function housekeeping(db: Db, env: Env): Promise<void> {
   const idempotencyKeys = await work.dropExpiredIdempotencyKeys();
   const codeRequests = await work.dropOldCodeRequests();
   const webhookEvents = await work.dropOldWebhookEvents();
+  const profileViews = await work.dropOldProfileViews();
   const expired = await work.dropExpired();
   const photosCleaned = await cleanStoredPhotos(env);
   console.log(
@@ -24,6 +25,7 @@ export async function housekeeping(db: Db, env: Env): Promise<void> {
       idempotency_keys_dropped: idempotencyKeys,
       code_requests_dropped: codeRequests,
       webhook_events_dropped: webhookEvents,
+      profile_views_dropped: profileViews,
       codes_expired: expired.codes,
       sessions_expired: expired.sessions,
       invites_expired: expired.invites,

@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-09_
+_Last updated: 2026-12-10_
 
 ## Where things stand
 
@@ -8,6 +8,17 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- Profile tab redesign (D-43, 2026-12-10): mockup A in the app. Photo in a strength-coloured ring,
+  name in Instrument Serif, headline and chips fixed at the top, the rest a sheet that scrolls over
+  it; Settings is a row under Account, Delete account at the end of Settings. Numbers: Applications, Seen by salons, Profile views
+  (`GET /v1/me/activity`; views recorded from now on, once a day per salon, in `profile_views`). The
+  Applications tab has a badge for salons' status changes since it was last opened
+  (`applicationUpdates`, `POST /v1/me/applications/seen`). Migration `0027_profile-activity`.
+- Profile strength in the app (D-24, 2026-12-10): a word (`strengthLevel` in `rules.ts`: Just
+  started, Getting there, Good, Strong, All-star) over a red-to-green bar that grows in, instead of
+  a percentage and "Updated …". "Photo" is "Profile photo" on the Profile tab and its screen.
+- Write with AI (D-26, 2026-12-10): the button is disabled, website and app, while a job seeker
+  waits out the 24 hours since their last draft, with when they can use it again under it.
 - Write with AI (D-26, 2026-12-09): the button always shows under About, on the website and in the
   app; until the profile is complete its sheet lists what's still to add (in the app, each opens its
   screen) instead of the paragraph under the field. Basics in the app fits under the header again.

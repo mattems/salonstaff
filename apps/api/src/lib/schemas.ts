@@ -356,6 +356,10 @@ export const MeSchema = z
       description:
         "What you haven't seen in your inbox: salons' messages on your applications (GET /v1/me/conversations), and their messages and number views (GET /v1/me/profile/contacts).",
     }),
+    applicationUpdates: z.number().int().openapi({
+      description:
+        "Your applications a salon has moved on (opened, shortlisted, interview, hired or not progressing) since you last opened them (POST /v1/me/applications/seen). For a badge (D-43).",
+    }),
     features: FeaturesSchema,
   })
   .openapi("Me");
@@ -489,6 +493,22 @@ export const MyApplicationSchema = z
       .openapi({ description: "The salon's messages on it you haven't read (D-17)." }),
   })
   .openapi("MyApplication");
+
+/** How a job seeker's search is going, for their profile page (D-43). */
+export const MyActivitySchema = z
+  .object({
+    applications: z
+      .number()
+      .int()
+      .openapi({ description: "Applications you've sent and not withdrawn." }),
+    seenBySalons: z.number().int().openapi({
+      description: "Of those, the ones a salon has opened or moved on.",
+    }),
+    profileViews: z.number().int().openapi({
+      description: "Times salons opened your profile in the last 30 days, once a day per salon.",
+    }),
+  })
+  .openapi("MyActivity");
 
 /** One message in the conversation on an application (D-17). */
 export const MessageSchema = z

@@ -299,6 +299,12 @@ export const api = {
     unwrap(await client.GET('/v1/me', token ? { headers: headersFor(token) } : {})),
   deleteAccount: async () => unwrap(await client.DELETE('/v1/me')),
   myApplications: async () => unwrap(await client.GET('/v1/me/applications')),
+  /** Clears the Applications tab's badge (D-43). */
+  applicationsSeen: async () => {
+    unwrap(await client.POST('/v1/me/applications/seen'));
+  },
+  /** Applications, how many salons have seen, and profile views, for the Profile tab (D-43). */
+  myActivity: async () => unwrap(await client.GET('/v1/me/activity')),
   // Conversations with salons (D-19): one per salon, about applications or from their profile
   conversations: async () => unwrap(await client.GET('/v1/me/conversations')),
   conversation: async (id: string) =>

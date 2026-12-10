@@ -130,7 +130,14 @@ export function AboutDraft({ full }: { full: MyProfile }) {
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" variant="outline" size="sm" onClick={show}>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={show}
+          // Used in the last 24 hours. Not before the profile's ready: the sheet says what to add.
+          disabled={ready && waiting}
+        >
           <Sparkles />
           Write with AI
         </Button>

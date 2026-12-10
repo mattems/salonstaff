@@ -17,6 +17,7 @@ import {
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Icon } from '@/components/icon';
+import { ListRow } from '@/components/list-row';
 import { Screen } from '@/components/screen';
 import { SegmentedControl } from '@/components/segmented-control';
 import { ErrorBanner } from '@/components/state-views';
@@ -34,7 +35,7 @@ import {
   savedAppearance,
   setAppearance,
 } from '@/lib/appearance';
-import { useUser } from '@/lib/auth';
+import { useAuth, useUser } from '@/lib/auth';
 import { API_URL, SITE_URL } from '@/lib/config';
 import { useBiometricLock } from '@/lib/biometric-lock';
 import { sidesOf, useMode } from '@/lib/mode';
@@ -59,6 +60,7 @@ export default function SettingsScreen() {
       <LockCard />
       <AppearanceCard />
       <AboutCard />
+      <DeleteAccountCard />
       {__DEV__ ? <DeveloperCard /> : null}
     </Screen>
   );
@@ -383,6 +385,52 @@ function DeveloperCard() {
   );
 }
 
+/** Deleting the account, kept at the end of Settings rather than on the Profile tab (D-43). */
+function DeleteAccountCard() {
+  const { signOut } = useAuth();
+  const [deleting, setDeleting] = useState(false);
+
+  function confirmDelete() {
+    Alert.alert(
+      'Delete your account?',
+      'Your profile, verification records, applications and saved jobs are deleted for good.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete account',
+          style: 'destructive',
+          onPress: async () => {
+            setDeleting(true);
+            try {
+              await api.deleteAccount();
+              await signOut({ revoke: false });
+            } catch (err) {
+              setDeleting(false);
+              Alert.alert('Couldn’t delete account', errorMessage(err));
+            }
+          },
+        },
+      ],
+    );
+  }
+
+  return (
+    <View style={styles.section}>
+      <Text variant="overline" color="textMuted">
+        Account
+      </Text>
+      <Card style={styles.rows}>
+        <ListRow
+          icon="trash"
+          title={deleting ? 'Deleting…' : 'Delete account'}
+          color="danger"
+          onPress={deleting ? () => {} : confirmDelete}
+        />
+      </Card>
+    </View>
+  );
+}
+
 function Detail({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.detail}>
@@ -402,6 +450,7 @@ const styles = StyleSheet.create({
   notice: { gap: Spacing.two },
   // Rows run edge to edge; each row has its own padding.
   list: { padding: 0, gap: 0, overflow: 'hidden' },
+  rows: { paddingVertical: Spacing.one, gap: 0 },
   toggle: {
     flexDirection: 'row',
     alignItems: 'center',

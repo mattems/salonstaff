@@ -19,7 +19,7 @@ import {
   shareCode,
   WITHDRAWABLE_STATUSES,
 } from "@salonstaff/shared";
-import { and, asc, count, desc, eq, gt, ne, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, isNotNull, ne, notInArray, sql } from "drizzle-orm";
 import { type Actor, type Executor, recordAudit } from "./audit";
 import {
   type CheckSummary,
@@ -38,6 +38,7 @@ import {
   jobs,
   portfolioItems,
   type profileContacts,
+  profileViews,
   salonMembers,
   salons,
   savedJobs,
@@ -177,12 +178,26 @@ export interface Account {
   checks: CheckSummary;
   /** The salons they're on the team of (D-11), in the order they joined. */
   salons: MySalon[];
-  /** Salons' messages and number views they haven't seen in their inbox (D-13). */
   /** Salon messages they haven't read (D-19). */
   unreadMessages: number;
+  /** Their applications a salon moved on since they last opened their applications (D-43). */
+  applicationUpdates: number;
   /** The site-wide switches (D-29), so the website and app know what to offer. */
   features: SiteSettings;
 }
+
+/** How their search is going, for their profile page (D-43). */
+export interface MyActivity {
+  /** Applications they've sent and not withdrawn. */
+  applications: number;
+  /** Of those, the ones a salon has opened or moved on. */
+  seenBySalons: number;
+  /** Salons that opened their profile in the last 30 days, counted once a day each. */
+  profileViews: number;
+}
+
+/** Statuses that are the salon's doing, so they count as seen and as updates. */
+const SALON_STATUSES_EXCLUDED = ["submitted", "withdrawn"] as const;
 
 export interface MyApplication extends JobWithSalon {
   application: Application;
@@ -214,13 +229,27 @@ export function seeker(db: Db, userId: string) {
     async account(): Promise<Account | null> {
       const [user] = await db.select().from(users).where(eq(users.id, userId));
       if (!user) return null;
-      const [profile, checkRows, mySalons, unreadMessages, features] = await Promise.all([
-        profileRow(),
-        db.select().from(seekerChecks).where(eq(seekerChecks.userId, userId)),
-        salonsFor(db).ofUser(userId),
-        seekerConversations(db, userId).unreadCount(),
-        readSiteSettings(db),
-      ]);
+      const [profile, checkRows, mySalons, unreadMessages, features, [updates]] = await Promise.all(
+        [
+          profileRow(),
+          db.select().from(seekerChecks).where(eq(seekerChecks.userId, userId)),
+          salonsFor(db).ofUser(userId),
+          seekerConversations(db, userId).unreadCount(),
+          readSiteSettings(db),
+          db
+            .select({ n: count() })
+            .from(applications)
+            .where(
+              and(
+                eq(applications.seekerId, userId),
+                notInArray(applications.status, [...SALON_STATUSES_EXCLUDED]),
+                user.applicationsSeenAt
+                  ? gt(applications.statusChangedAt, user.applicationsSeenAt)
+                  : isNotNull(applications.statusChangedAt),
+              ),
+            ),
+        ],
+      );
       return {
         user,
         profile,
@@ -228,6 +257,7 @@ export function seeker(db: Db, userId: string) {
         salons: mySalons,
         // The inbox: their conversations with salons (D-19).
         unreadMessages,
+        applicationUpdates: updates?.n ?? 0,
         features,
       };
     },
@@ -890,6 +920,38 @@ export function seeker(db: Db, userId: string) {
     },
 
     // ---------- Applications and saved jobs ----------
+
+    async activity(): Promise<MyActivity> {
+      const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      const [[sent], [views]] = await Promise.all([
+        db
+          .select({
+            applications: count(),
+            seen: sql<number>`count(*) filter (where ${notInArray(applications.status, [...SALON_STATUSES_EXCLUDED])})`.mapWith(
+              Number,
+            ),
+          })
+          .from(applications)
+          .where(and(eq(applications.seekerId, userId), ne(applications.status, "withdrawn"))),
+        db
+          .select({ n: count() })
+          .from(profileViews)
+          .where(and(eq(profileViews.seekerId, userId), gte(profileViews.day, since))),
+      ]);
+      return {
+        applications: sent?.applications ?? 0,
+        seenBySalons: sent?.seen ?? 0,
+        profileViews: views?.n ?? 0,
+      };
+    },
+
+    /**
+     * They opened their applications (D-43): clears the Applications tab's badge. A read marker,
+     * like a conversation's, so no audit line.
+     */
+    async markApplicationsSeen(): Promise<void> {
+      await db.update(users).set({ applicationsSeenAt: new Date() }).where(eq(users.id, userId));
+    },
 
     async applications(): Promise<MyApplication[]> {
       const rows = await db

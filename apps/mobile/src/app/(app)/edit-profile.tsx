@@ -257,7 +257,13 @@ export default function EditProfileScreen() {
           />
           {draftable ? (
             <View style={styles.draft}>
-              <AiButton title="Write with AI" onPress={writeWithAi} />
+              <AiButton
+                title="Write with AI"
+                onPress={writeWithAi}
+                // Used in the last 24 hours (the API gives a time only while it's still to come).
+                // Not before the profile's ready, so the sheet can say what's still to add.
+                disabled={draftable.ready && !!aiAvailableAt}
+              />
               {draftable.ready && aiAvailableAt ? (
                 <Text variant="caption" color="textMuted">
                   You can use it again {draftTime(aiAvailableAt)}.

@@ -396,7 +396,7 @@ function applicantQueries(db: Db, salonIds: string[]) {
     await db.transaction(async (tx) => {
       const changed = await tx
         .update(applications)
-        .set({ status: "viewed" })
+        .set({ status: "viewed", statusChangedAt: new Date() })
         .where(
           and(inArray(applications.id, [...salonOf.keys()]), eq(applications.status, "submitted")),
         )

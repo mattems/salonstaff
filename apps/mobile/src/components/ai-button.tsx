@@ -14,28 +14,35 @@ const SHEEN_WIDTH = 70;
 
 /**
  * "Write with AI": a gradient pill with a soft glow, a sheen that sweeps across now and then and a
- * twinkling sparkle. Still when Reduce Motion is on. Same size as a small `Button`.
+ * twinkling sparkle. Still when Reduce Motion is on, and faded, flat and still when `disabled`.
+ * Same size as a small `Button`.
  */
 export function AiButton({
   title,
   onPress,
+  disabled = false,
   style,
 }: {
   title: string;
   onPress: () => void;
+  disabled?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
-  const still = useReducedMotion();
+  const still = useReducedMotion() || disabled;
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={() => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
         onPress();
       }}
       style={({ pressed }) => [
         styles.button,
-        { transform: [{ scale: pressed ? 0.96 : 1 }], opacity: pressed ? 0.9 : 1 },
+        disabled
+          ? styles.disabled
+          : { transform: [{ scale: pressed ? 0.96 : 1 }], opacity: pressed ? 0.9 : 1 },
         style,
       ]}>
       <View style={styles.clip}>
@@ -101,6 +108,8 @@ const styles = StyleSheet.create({
     width: SHEEN_WIDTH,
     backgroundImage: SHEEN,
   },
+  // As a disabled `Button`, without the glow.
+  disabled: { opacity: 0.5, boxShadow: [] },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   label: { color: '#ffffff' },
 });
