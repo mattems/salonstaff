@@ -8,6 +8,12 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- App style guide and onboarding (D-44, 2026-12-10): the Profile tab's look written up as a style
+  guide (artifact), and the welcome, Who, sign-in, code, setup steps and Done screens restyled in it:
+  Instrument Serif questions (`Text variant="hero"`) and names (`variant="name"`). Then the rest of
+  the app brought into line: the main `Button` is ink everywhere, selected chips and weekdays are
+  ink, 24px side margins, calmer list rows, the S in the auth header, soft rose and sage tiles on
+  Who (no heading) and Done.
 - Profile tab redesign (D-43, 2026-12-10): mockup A in the app. Photo in a strength-coloured ring,
   name in Instrument Serif, headline and chips fixed at the top, the rest a sheet that scrolls over
   it; Settings is a row under Account, Delete account at the end of Settings. Numbers: Applications, Seen by salons, Profile views
@@ -478,11 +484,11 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   are checked only by gitleaks in `bun run ci`, so run it before pushing; dependencies are updated by hand.
 - App tabs (2026-12-01): Saved is no longer a tab; a bookmark button on Jobs opens it. The Profile
   tab shows the person's photo (drawn round with `react-native-view-shot`, a native module: rebuild)
-  and a dot while the profile page still lists something to do. The Profile tab's details card is
-  now a "View profile" button: the whole profile as salons see it (one `ProfileView`, also the salon
-  side's candidate screen), with Share when it's public. Experience, qualifications and
-  endorsements are edited as full-width rows with swipe actions (Delete; Show/Hide, Cancel). Not yet
-  tried on a phone.
+  (the dot it had while the profile listed something to do was dropped on 2026-12-10, D-44). The
+  Profile tab's details card is now a "View profile" button: the whole profile as salons see it
+  (one `ProfileView`, also the salon side's candidate screen), with Share when it's public.
+  Experience, qualifications and endorsements are edited as full-width rows with swipe actions
+  (Delete; Show/Hide, Cancel). Not yet tried on a phone.
 - Job seeker app review (2026-12-01): shorter wording everywhere; full-width list rows; one status
   colour per application status (`lib/status.ts`); no letter avatar for salons without a logo. Native
   controls: header search on Jobs, header buttons (Saved, Save/Unsave a job, Save on Basics, Skills

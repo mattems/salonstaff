@@ -1,30 +1,36 @@
 import { strengthLevel } from '@salonstaff/shared';
 import { type Href, useRouter } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
-import { Icon } from '@/components/icon';
-import { StrengthBar } from '@/components/profile-strength';
+import { ProfilePhoto } from '@/components/profile-photo';
+import { TONE, UpNextTile } from '@/components/profile-strength';
 import { Text } from '@/components/text';
-import { Spacing } from '@/constants/theme';
+import { DisplayFont, Radius, Spacing } from '@/constants/theme';
 import { useMyProfile } from '@/hooks/use-my-profile';
-import { useTheme } from '@/hooks/use-theme';
+import { useIsDark, useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/lib/auth';
 import { strengthOfMyProfile } from '@/lib/profile-strength';
 
+const PHOTO = 116;
+
 /**
- * The end of setting up (D-24): they're in, and how complete their profile is. The push is to
- * finish it ("Finish my profile" opens Profile, with what to add next); jobs can wait. A to-do opens
- * Profile too, then that part of it.
+ * The end of setting up (D-24): they're in, with their photo in a ring the colour of their profile
+ * strength, the strength word and the two most valuable things to add, as on the Profile tab (D-43).
+ * The push is to finish it ("Finish my profile" opens Profile); jobs can wait. A tile opens Profile
+ * too, then that part of it.
  */
 export default function SetupDoneScreen() {
   const theme = useTheme();
+  const dark = useIsDark();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { data } = useMyProfile();
   const { user } = useAuth();
   const strength = data ? strengthOfMyProfile(data, !!user?.features.idCheck) : null;
+  const level = strength ? strengthLevel(strength.score) : null;
+  const tone = level ? theme[TONE[level.tone]] : theme.border;
 
   function finish(href?: Href) {
     router.dismissTo('/profile');
@@ -32,50 +38,52 @@ export default function SetupDoneScreen() {
   }
 
   return (
-    <View
-      style={[
-        styles.screen,
-        {
-          backgroundColor: theme.background,
-          paddingTop: insets.top + Spacing.seven,
-          paddingBottom: Math.max(insets.bottom, Spacing.four),
-        },
-      ]}>
-      <View style={styles.body}>
-        <View style={[styles.badge, { backgroundColor: theme.successSoft }]}>
-          <Icon name="done" size={36} color={theme.success} />
+    <View style={[styles.screen, { backgroundColor: theme.background }]}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + Spacing.six }]}
+        showsVerticalScrollIndicator={false}>
+        <View style={styles.identity}>
+          <View style={[styles.ring, { borderColor: tone }]}>
+            <ProfilePhoto
+              photoUrl={data?.profile.photoUrl}
+              firstName={data?.profile.firstName}
+              lastName={data?.profile.lastName}
+              size={PHOTO}
+            />
+          </View>
+          <Text variant="hero" accessibilityRole="header" style={styles.center}>
+            {data ? `You’re in, ${data.profile.firstName}` : 'You’re in'}
+          </Text>
+          <Text color="textSecondary" style={styles.center}>
+            Finish your profile so you’re ready when salons near you start hiring.
+          </Text>
         </View>
-        <Text variant="title" accessibilityRole="header">
-          {data ? `You’re in, ${data.profile.firstName}` : 'You’re in'}
-        </Text>
-        {strength ? (
-          <>
-            <Text color="textSecondary">
-              Profile strength: {strengthLevel(strength.score).word}. Finish it so you’re ready when
-              salons near you start hiring.
-            </Text>
-            <StrengthBar score={strength.score} />
-            <View>
-              {strength.todo.slice(0, 3).map((t) => (
-                <Pressable
-                  key={t.part}
-                  onPress={() => finish(t.href)}
-                  accessibilityRole="button"
-                  style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}>
-                  <Icon name={t.icon} size={18} color={theme.brand} />
-                  <Text style={styles.flex}>{t.action}</Text>
-                  <Text variant="smallStrong" color="textMuted">
-                    +{t.points}%
-                  </Text>
-                  <Icon name="chevronRight" size={12} color={theme.textMuted} />
-                </Pressable>
-              ))}
-            </View>
-          </>
-        ) : null}
-      </View>
 
-      <View style={styles.actions}>
+        {strength && level ? (
+          <View style={[styles.card, { backgroundColor: theme.surface }, !dark && styles.lift]}>
+            <View style={styles.strength}>
+              <Text variant="overline" color="textMuted">
+                Profile strength
+              </Text>
+              <Text style={[styles.word, { color: tone }]}>{level.word}</Text>
+            </View>
+            {strength.todo.length > 0 ? (
+              <View style={styles.tiles}>
+                {strength.todo.slice(0, 2).map((todo, i) => (
+                  <UpNextTile
+                    key={todo.part}
+                    todo={todo}
+                    tone={i === 0 ? 'tileRose' : 'tileSage'}
+                    onPress={() => finish(todo.href)}
+                  />
+                ))}
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+      </ScrollView>
+
+      <View style={[styles.actions, { paddingBottom: Math.max(insets.bottom, Spacing.four) }]}>
         <Button title="Finish my profile" onPress={() => finish()} />
         <Button title="Look at jobs" variant="ghost" onPress={() => router.dismissTo('/')} />
       </View>
@@ -84,15 +92,31 @@ export default function SetupDoneScreen() {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  screen: { flex: 1, paddingHorizontal: Spacing.five },
-  body: { flex: 1, gap: Spacing.four },
-  badge: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center' },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingVertical: Spacing.three,
+  screen: { flex: 1 },
+  content: { paddingHorizontal: Spacing.five, paddingBottom: Spacing.five, gap: Spacing.six - Spacing.one },
+  identity: { alignItems: 'center', gap: Spacing.four + 2 },
+  ring: { padding: 5, borderWidth: 3, borderRadius: (PHOTO + 16) / 2 },
+  center: { textAlign: 'center' },
+  card: {
+    padding: Spacing.five - Spacing.one,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderBottomLeftRadius: Radius.lg + 4,
+    borderBottomRightRadius: Radius.lg + 4,
+    gap: Spacing.four,
   },
-  actions: { gap: Spacing.two },
+  // The style guide's sheet shadow; none in dark.
+  lift: { boxShadow: '0 -6px 24px rgba(28, 25, 23, 0.06)' },
+  strength: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  // The italic leans out of its box (the J of "Just started" swings left and below the line):
+  // room on both sides and underneath so iOS doesn't clip it.
+  word: {
+    fontFamily: DisplayFont.italic,
+    fontSize: 30,
+    lineHeight: 40,
+    paddingLeft: Spacing.three,
+    paddingRight: Spacing.one,
+  },
+  tiles: { flexDirection: 'row', gap: Spacing.three },
+  actions: { paddingHorizontal: Spacing.five, paddingTop: Spacing.three, gap: Spacing.one },
 });

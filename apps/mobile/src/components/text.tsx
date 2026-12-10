@@ -1,9 +1,11 @@
 import { StyleSheet, Text as RNText, type TextProps } from 'react-native';
 
-import type { ThemeColor } from '@/constants/theme';
+import { DisplayFont, type ThemeColor } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 export type TextVariant =
+  | 'hero'
+  | 'name'
   | 'display'
   | 'title'
   | 'heading'
@@ -26,6 +28,10 @@ export function Text({ variant = 'body', color = 'text', style, ...rest }: Theme
 }
 
 const styles = StyleSheet.create({
+  /** Instrument Serif: a screen's one big question or name (onboarding). */
+  hero: { fontFamily: DisplayFont.regular, fontSize: 42, lineHeight: 46, letterSpacing: -0.5 },
+  /** Instrument Serif: a person's, salon's or job's name at the top of its page. */
+  name: { fontFamily: DisplayFont.regular, fontSize: 32, lineHeight: 38, letterSpacing: -0.3 },
   display: { fontSize: 32, lineHeight: 38, fontWeight: '700', letterSpacing: -0.5 },
   title: { fontSize: 26, lineHeight: 32, fontWeight: '700', letterSpacing: -0.3 },
   heading: { fontSize: 20, lineHeight: 26, fontWeight: '700' },

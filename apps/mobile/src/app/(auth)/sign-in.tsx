@@ -169,7 +169,7 @@ export default function SignInScreen() {
         behavior="padding">
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.intro}>
-            <Text variant="title" accessibilityRole="header">
+            <Text variant="hero" accessibilityRole="header">
               {salon ? 'Salon sign in' : signingUp ? 'What’s your mobile number?' : 'Welcome back'}
             </Text>
             <Text color="textSecondary">
@@ -191,7 +191,11 @@ export default function SignInScreen() {
             error={phoneError}
           />
           <ErrorBanner message={error} />
-          <Button title="Text me a code" onPress={textCode} loading={sending === 'phone'} />
+          <Button
+            title="Text me a code"
+            onPress={textCode}
+            loading={sending === 'phone'}
+          />
 
           {signingUp ? (
             <View style={styles.footer}>
@@ -345,8 +349,8 @@ export default function SignInScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { flexGrow: 1, padding: Spacing.five, gap: Spacing.four },
-  intro: { gap: Spacing.two, marginBottom: Spacing.two },
+  content: { flexGrow: 1, padding: Spacing.five, paddingTop: Spacing.six, gap: Spacing.four },
+  intro: { gap: Spacing.two + 2, marginBottom: Spacing.four },
   footer: { gap: Spacing.four, marginTop: Spacing.three },
   center: { textAlign: 'center' },
   otherToggle: {

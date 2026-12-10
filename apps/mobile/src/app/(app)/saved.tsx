@@ -52,5 +52,5 @@ function Separator() {
 }
 
 const styles = StyleSheet.create({
-  list: { padding: Spacing.four, paddingBottom: Spacing.seven, flexGrow: 1 },
+  list: { paddingHorizontal: Spacing.five, paddingTop: Spacing.four, paddingBottom: Spacing.seven, flexGrow: 1 },
 });

@@ -72,7 +72,7 @@ export default function ApplyScreen() {
         <View style={[styles.doneIcon, { backgroundColor: theme.successSoft }]}>
           <Icon name="done" size={36} color={theme.success} />
         </View>
-        <Text variant="title" style={styles.center}>
+        <Text variant="hero" style={styles.center}>
           Application sent
         </Text>
         <Text color="textSecondary" style={styles.center}>
@@ -159,7 +159,7 @@ export default function ApplyScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   scroll: { paddingBottom: Spacing.five },
-  content: { padding: Spacing.four, gap: Spacing.four },
+  content: { paddingHorizontal: Spacing.five, paddingVertical: Spacing.four, gap: Spacing.four },
   header: { gap: Spacing.half },
   toggleCard: { padding: 0 },
   toggle: {

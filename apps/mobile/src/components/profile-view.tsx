@@ -112,7 +112,7 @@ export function ProfileView({
         <View style={styles.header}>
           <ProfilePhoto photoUrl={p.photoUrl} firstName={p.firstName} lastName={p.lastName} size={72} />
           <View style={styles.headerText}>
-            <Text variant="heading">
+            <Text variant="name">
               {p.firstName} {p.lastName}
             </Text>
             {p.headline ? <Text color="textSecondary">{p.headline}</Text> : null}

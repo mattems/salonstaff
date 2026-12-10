@@ -598,8 +598,16 @@ const styles = StyleSheet.create({
   stat: { flex: 1, alignItems: 'center' },
   statValue: { fontFamily: DisplayFont.regular, fontSize: 32, lineHeight: 38 },
   strength: { gap: Spacing.three + 2 },
-  strengthLine: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
-  word: { fontFamily: DisplayFont.italic, fontSize: 30, lineHeight: 36 },
+  strengthLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  // The italic leans out of its box (the J of "Just started" swings left and below the line):
+  // room on both sides and underneath so iOS doesn't clip it.
+  word: {
+    fontFamily: DisplayFont.italic,
+    fontSize: 30,
+    lineHeight: 40,
+    paddingLeft: Spacing.three,
+    paddingRight: Spacing.one,
+  },
   tiles: { flexDirection: 'row', gap: Spacing.three },
   actions: { flexDirection: 'row', gap: Spacing.three },
   pill: {

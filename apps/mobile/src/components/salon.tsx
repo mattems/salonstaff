@@ -178,8 +178,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   shrink: { flexShrink: 1 },
   // The chips scroll to the screen's edges.
-  chipBar: { marginHorizontal: -Spacing.four },
-  chips: { gap: Spacing.two, paddingHorizontal: Spacing.four },
+  chipBar: { marginHorizontal: -Spacing.five },
+  chips: { gap: Spacing.two, paddingHorizontal: Spacing.five },
   // Rows run edge to edge in their card; each row has its own padding.
   row: {
     flexDirection: 'row',

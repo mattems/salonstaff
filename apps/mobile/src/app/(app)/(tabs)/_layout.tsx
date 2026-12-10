@@ -8,7 +8,6 @@ import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/lib/auth';
 import { mediaUrl } from '@/lib/config';
 import { useMode } from '@/lib/mode';
-import { strengthOfMyProfile } from '@/lib/profile-strength';
 
 const badge = (n: number) => (n > 99 ? '99+' : String(n));
 
@@ -26,13 +25,11 @@ export default function TabsLayout() {
   // Applications a salon moved on since they last looked (D-43).
   const updates = user?.applicationUpdates ?? 0;
 
-  // Profile: their photo as its icon, and a dot while the profile page still has things to do.
+  // Profile: their photo as its icon, with no badge (what's left to add is on the tab itself).
   // Loaded again whenever their profile (or its ID check) changes.
   const hasProfile = seeker && !!user?.profile;
   const version = `${user?.id}:${user?.profile?.updatedAt}:${user?.verification.identity}`;
   const full = useLatestMyProfile(hasProfile, version);
-  const profileTodo =
-    seeker && (!user?.profile || (!!full && strengthOfMyProfile(full, !!user?.features.idCheck).todo.length > 0));
   const photo = mediaUrl(full?.profile.photoUrl ?? user?.profile?.photoUrl);
   const [photoIcon, setPhotoIcon] = useState<ImageSourcePropType | null>(null);
 
@@ -73,7 +70,6 @@ export default function TabsLayout() {
             />
           )}
           <NativeTabs.Trigger.Label>Profile</NativeTabs.Trigger.Label>
-          {profileTodo ? <NativeTabs.Trigger.Badge /> : null}
         </NativeTabs.Trigger>
 
         <NativeTabs.Trigger name="(hiring)" hidden={seeker}>

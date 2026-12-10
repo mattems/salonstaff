@@ -52,7 +52,7 @@ export default function LostNumberScreen() {
       <KeyboardAvoidingView style={styles.flex} behavior="padding">
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.intro}>
-            <Text variant="title" accessibilityRole="header">
+            <Text variant="hero" accessibilityRole="header">
               Lost your number?
             </Text>
             <Text color="textSecondary">

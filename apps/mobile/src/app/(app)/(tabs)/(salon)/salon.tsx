@@ -70,7 +70,7 @@ export default function SalonAccountScreen() {
           <ProfilePhoto photoUrl={user.photoUrl} {...splitName(user.name)} size={64} />
         </Pressable>
         <View style={[styles.headerText, styles.flex]}>
-          <Text variant="title">{user.name || 'Your account'}</Text>
+          <Text variant="name">{user.name || 'Your account'}</Text>
           {signedInAs ? (
             <Text variant="small" color="textSecondary">
               {signedInAs}
@@ -148,7 +148,7 @@ export default function SalonAccountScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: Spacing.four, gap: Spacing.four, paddingBottom: Spacing.seven },
+  content: { paddingHorizontal: Spacing.five, paddingTop: Spacing.four, gap: Spacing.four, paddingBottom: Spacing.seven },
   header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   headerText: { gap: 2 },
   flex: { flex: 1 },

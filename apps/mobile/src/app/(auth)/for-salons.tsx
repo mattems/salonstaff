@@ -29,7 +29,7 @@ export default function ForSalonsScreen() {
         <View style={[styles.badge, { backgroundColor: theme.brandSoft }]}>
           <Icon name="store" size={30} color={theme.brand} />
         </View>
-        <Text variant="title" accessibilityRole="header">
+        <Text variant="hero" accessibilityRole="header">
           Hiring for your salon
         </Text>
         <View style={styles.points}>

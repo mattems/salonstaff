@@ -15,10 +15,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button } from '@/components/button';
 import { Text } from '@/components/text';
 import { Radius, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
 
 /**
  * The welcome video, muted and looping behind the slides. A placeholder until Matt picks the real
@@ -80,6 +78,8 @@ const HOLD = 0.25;
 
 const WHITE = '#ffffff';
 const SOFT_WHITE = 'rgba(255,255,255,0.78)';
+/** The light theme's ink: the welcome is always over dark video. */
+const INK = '#1c1917';
 
 /**
  * The first thing anyone signed out sees: a video of salon work, with a few lines to swipe through,
@@ -87,7 +87,6 @@ const SOFT_WHITE = 'rgba(255,255,255,0.78)';
  */
 export default function WelcomeScreen() {
   const router = useRouter();
-  const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [page, setPage] = useState(0);
@@ -237,10 +236,10 @@ export default function WelcomeScreen() {
         scrollEventThrottle={32}
         renderItem={({ item }) => (
           <View style={[styles.slide, { width, paddingBottom: footerHeight + Spacing.four }]}>
-            <Text variant="display" style={[styles.white, styles.center]} accessibilityRole="header">
+            <Text variant="hero" style={styles.white} accessibilityRole="header">
               {item.title}
             </Text>
-            <Text variant="body" style={[styles.soft, styles.center]}>
+            <Text variant="body" style={styles.soft}>
               {item.body}
             </Text>
           </View>
@@ -276,12 +275,20 @@ export default function WelcomeScreen() {
               key={s.title}
               style={[
                 styles.dot,
-                i === page ? { backgroundColor: theme.brandFill, width: 18 } : styles.dotIdle,
+                i === page ? styles.dotOn : styles.dotIdle,
               ]}
             />
           ))}
         </View>
-        <Button title="Get started" onPress={() => router.push('/who')} style={styles.cta} />
+        {/* White on the video, ink text: the style guide's Pill, turned over. */}
+        <Pressable
+          onPress={() => router.push('/who')}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.cta, pressed && styles.ctaPressed]}>
+          <Text variant="bodyStrong" style={styles.ctaLabel}>
+            Get started
+          </Text>
+        </Pressable>
         <Pressable
           onPress={() => router.push('/sign-in')}
           hitSlop={8}
@@ -316,12 +323,11 @@ const styles = StyleSheet.create({
   slide: {
     flex: 1,
     justifyContent: 'flex-end',
-    paddingHorizontal: Spacing.six,
-    gap: Spacing.three,
+    paddingHorizontal: Spacing.five,
+    gap: Spacing.two + 2,
   },
   white: { color: WHITE },
   soft: { color: SOFT_WHITE },
-  center: { textAlign: 'center' },
   footer: {
     position: 'absolute',
     left: 0,
@@ -331,9 +337,18 @@ const styles = StyleSheet.create({
     gap: Spacing.four,
     alignItems: 'stretch',
   },
-  dots: { flexDirection: 'row', justifyContent: 'center', gap: Spacing.two },
-  dot: { height: 6, width: 6, borderRadius: 3 },
-  dotIdle: { backgroundColor: 'rgba(255,255,255,0.35)' },
-  cta: { borderRadius: Radius.pill, minHeight: 54 },
+  dots: { flexDirection: 'row', gap: Spacing.one + 2 },
+  dot: { height: 4, width: 8, borderRadius: 2 },
+  dotOn: { backgroundColor: WHITE, width: 22 },
+  dotIdle: { backgroundColor: 'rgba(255,255,255,0.4)' },
+  cta: {
+    minHeight: 54,
+    borderRadius: Radius.pill,
+    backgroundColor: WHITE,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ctaPressed: { opacity: 0.8 },
+  ctaLabel: { color: INK },
   signIn: { alignSelf: 'center', paddingVertical: Spacing.one },
 });

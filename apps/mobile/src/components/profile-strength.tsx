@@ -66,12 +66,21 @@ function grow(width: `${number}%`) {
  * A soft tile for one of the most valuable things to add next, on the Profile tab (D-43). Only
  * endorsements on the profile count, so with one written but not shown yet the step is to show it.
  */
-export function UpNextTile({ todo, tone }: { todo: ProfileTodo; tone: 'tileRose' | 'tileSage' }) {
+export function UpNextTile({
+  todo,
+  tone,
+  onPress,
+}: {
+  todo: ProfileTodo;
+  tone: 'tileRose' | 'tileSage';
+  /** Instead of opening `todo.href`. */
+  onPress?: () => void;
+}) {
   const theme = useTheme();
   const router = useRouter();
   return (
     <Pressable
-      onPress={() => router.push(todo.href)}
+      onPress={onPress ?? (() => router.push(todo.href))}
       accessibilityRole="button"
       style={({ pressed }) => [styles.tile, { backgroundColor: theme[tone] }, pressed && styles.pressed]}>
       <Icon name={todo.icon} size={22} color={theme.text} />
