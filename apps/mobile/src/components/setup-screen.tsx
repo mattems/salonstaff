@@ -18,8 +18,9 @@ import { useTheme } from '@/hooks/use-theme';
 import { type SetupStep, useSetup } from '@/lib/setup';
 
 /**
- * One step of setting up (D-24): back, a bar per step filled up to this one, the question, what
- * they answer it with, and the buttons kept at the bottom (above the keyboard).
+ * One step of setting up (D-24): back, a bar per step filled in ink up to this one and "3 of 8", the
+ * question in the display serif, what they answer it with, and the buttons kept at the bottom (above
+ * the keyboard).
  */
 export function SetupScreen({
   step,
@@ -86,10 +87,13 @@ export function SetupScreen({
           {steps.map((s, i) => (
             <View
               key={s}
-              style={[styles.bar, { backgroundColor: i <= index ? theme.brand : theme.border }]}
+              style={[styles.bar, { backgroundColor: i <= index ? theme.text : theme.border }]}
             />
           ))}
         </View>
+        <Text variant="small" color="textSecondary" importantForAccessibility="no" accessibilityElementsHidden>
+          {index + 1} of {steps.length}
+        </Text>
       </View>
 
       <ScrollView
@@ -97,7 +101,7 @@ export function SetupScreen({
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled">
         <View style={styles.intro}>
-          <Text variant="title" accessibilityRole="header">
+          <Text variant="hero" accessibilityRole="header">
             {title}
           </Text>
           {subtitle ? <Text color="textSecondary">{subtitle}</Text> : null}
@@ -135,8 +139,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   bars: { flex: 1, flexDirection: 'row', gap: Spacing.one, minHeight: 36, alignItems: 'center' },
-  bar: { flex: 1, height: 4, borderRadius: Radius.pill },
-  content: { padding: Spacing.five, paddingTop: Spacing.four, gap: Spacing.four },
-  intro: { gap: Spacing.two, marginBottom: Spacing.two },
+  bar: { flex: 1, height: 3, borderRadius: Radius.pill },
+  content: { padding: Spacing.five, paddingTop: Spacing.six, gap: Spacing.four },
+  intro: { gap: Spacing.two + 2, marginBottom: Spacing.three },
   footer: { paddingHorizontal: Spacing.five, paddingTop: Spacing.three, gap: Spacing.two },
 });

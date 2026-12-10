@@ -99,8 +99,8 @@ export default function ApplicantsScreen() {
 
 const styles = StyleSheet.create({
   // The chips scroll to the screen's edges.
-  filterBar: { marginHorizontal: -Spacing.four },
-  chips: { gap: Spacing.two, paddingHorizontal: Spacing.four },
+  filterBar: { marginHorizontal: -Spacing.five },
+  chips: { gap: Spacing.two, paddingHorizontal: Spacing.five },
   // Rows run edge to edge; each row has its own padding.
   list: { padding: 0, gap: 0, overflow: 'hidden' },
   more: { textAlign: 'center' },

@@ -118,7 +118,9 @@ function JobDetailView({ ad, onSavedChange }: { ad: JobAd; onSavedChange: (saved
           }
         />
         <View style={styles.content}>
-          <Text variant="title">{job.title}</Text>
+          <Text variant="name" accessibilityRole="header">
+            {job.title}
+          </Text>
 
           <Card style={styles.facts}>
             {pay ? <Fact icon="pay" label="Pay" value={pay} /> : null}
@@ -254,13 +256,13 @@ function Fact({ icon, label, value }: { icon: IconName; label: string; value: st
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   scroll: { paddingBottom: Spacing.seven },
-  content: { padding: Spacing.four, gap: Spacing.four },
+  content: { paddingHorizontal: Spacing.five, paddingVertical: Spacing.four, gap: Spacing.four },
   facts: { gap: Spacing.four },
   fact: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   section: { gap: Spacing.two, marginTop: Spacing.two },
   bar: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: Spacing.four,
+    paddingHorizontal: Spacing.five,
     paddingTop: Spacing.three,
     gap: Spacing.three,
   },

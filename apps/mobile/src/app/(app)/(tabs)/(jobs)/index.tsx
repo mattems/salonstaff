@@ -267,9 +267,9 @@ const styles = StyleSheet.create({
   header: { gap: Spacing.three },
   flex: { flex: 1 },
   // The chips scroll to the screen's edges.
-  filterBar: { marginHorizontal: -Spacing.four },
-  chips: { gap: Spacing.two, paddingHorizontal: Spacing.four },
-  list: { padding: Spacing.four, paddingBottom: Spacing.seven, flexGrow: 1 },
+  filterBar: { marginHorizontal: -Spacing.five },
+  chips: { gap: Spacing.two, paddingHorizontal: Spacing.five },
+  list: { paddingHorizontal: Spacing.five, paddingTop: Spacing.four, paddingBottom: Spacing.seven, flexGrow: 1 },
   count: { marginBottom: Spacing.three },
   footer: { paddingVertical: Spacing.five, gap: Spacing.two },
 });

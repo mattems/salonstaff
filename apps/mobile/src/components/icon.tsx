@@ -22,6 +22,7 @@ export const ICONS = {
   chevronRight: { ios: 'chevron.right', android: 'chevron_right' },
   chevronLeft: { ios: 'chevron.left', android: 'chevron_left' },
   chevronDown: { ios: 'chevron.down', android: 'expand_more' },
+  arrowRight: { ios: 'arrow.right', android: 'arrow_forward' },
   location: { ios: 'mappin.and.ellipse', android: 'location_on' },
   time: { ios: 'clock', android: 'schedule' },
   pay: { ios: 'dollarsign.circle', android: 'payments' },

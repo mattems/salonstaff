@@ -89,7 +89,7 @@ export default function SalonScreen() {
 
 const styles = StyleSheet.create({
   scroll: { paddingBottom: Spacing.seven },
-  content: { padding: Spacing.four, gap: Spacing.four },
+  content: { paddingHorizontal: Spacing.five, paddingVertical: Spacing.four, gap: Spacing.four },
   links: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   section: { gap: Spacing.two, marginTop: Spacing.two },
 });

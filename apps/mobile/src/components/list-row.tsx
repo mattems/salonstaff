@@ -23,11 +23,11 @@ export function ListRow({ icon, title, subtitle, onPress, color = 'text', right 
       style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}>
       <Icon name={icon} size={20} color={theme[color === 'text' ? 'textSecondary' : color]} />
       <View style={styles.text}>
-        <Text variant="bodyStrong" color={color}>
+        <Text color={color}>
           {title}
         </Text>
         {subtitle ? (
-          <Text variant="small" color="textMuted">
+          <Text variant="small" color="textSecondary">
             {subtitle}
           </Text>
         ) : null}

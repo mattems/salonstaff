@@ -91,7 +91,7 @@ export default function VerifyCodeScreen() {
         behavior="padding">
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.header}>
-            <Text variant="title" accessibilityRole="header">
+            <Text variant="hero" accessibilityRole="header">
               Enter the code
             </Text>
             <Text color="textSecondary">
@@ -151,12 +151,12 @@ export default function VerifyCodeScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { flexGrow: 1, padding: Spacing.five, gap: Spacing.four },
-  header: { gap: Spacing.two, marginBottom: Spacing.three },
+  content: { flexGrow: 1, padding: Spacing.five, paddingTop: Spacing.six, gap: Spacing.four },
+  header: { gap: Spacing.two + 2, marginBottom: Spacing.four },
   codeInput: {
     height: 64,
     borderWidth: 1,
-    borderRadius: Radius.md,
+    borderRadius: Radius.lg,
     fontSize: 30,
     fontWeight: '600',
     letterSpacing: 12,

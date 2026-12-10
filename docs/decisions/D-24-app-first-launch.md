@@ -98,3 +98,5 @@ ffmpeg -i welcome.mp4 -frames:v 1 -q:v 4 welcome-poster.jpg
 **Why.** Matt wants job seekers to use the app, with a first screen that sells it (a video of
 hairdressers at work), and to keep salon owners out of the job seeker's sign-up. A mobile number at
 sign-up is also what D-08 needs to keep out applicants who aren't in Australia.
+
+**Style.** How these screens look is in D-44 (the app style guide).

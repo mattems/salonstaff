@@ -13,6 +13,10 @@ import { Text } from '@/components/text';
 import { Radius, Spacing, type ThemeColor } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
+/**
+ * `primary` is the main action, in ink with a bone label (the style guide's Pill); berry is kept for
+ * the logo, links, badges and the Write with AI button.
+ */
 type Variant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
 
 type ButtonProps = Omit<PressableProps, 'style' | 'children'> & {
@@ -25,7 +29,7 @@ type ButtonProps = Omit<PressableProps, 'style' | 'children'> & {
 };
 
 const COLORS: Record<Variant, { bg: ThemeColor | null; fg: ThemeColor; border: ThemeColor | null }> = {
-  primary: { bg: 'brandFill', fg: 'onBrandFill', border: null },
+  primary: { bg: 'text', fg: 'background', border: null },
   secondary: { bg: 'brandSoft', fg: 'brand', border: null },
   outline: { bg: 'surface', fg: 'text', border: 'border' },
   ghost: { bg: null, fg: 'brand', border: null },
@@ -56,10 +60,9 @@ export function Button({
         styles.base,
         size === 'sm' ? styles.sm : styles.md,
         {
-          backgroundColor:
-            variant === 'primary' && pressed ? theme.brandFillPressed : c.bg ? theme[c.bg] : 'transparent',
+          backgroundColor: c.bg ? theme[c.bg] : 'transparent',
           borderColor: c.border ? theme[c.border] : 'transparent',
-          opacity: isDisabled ? 0.5 : pressed && variant !== 'primary' ? 0.75 : 1,
+          opacity: isDisabled ? 0.5 : pressed ? 0.75 : 1,
         },
         style,
       ]}

@@ -157,8 +157,8 @@ function ApplicationRow({ item }: { item: MyApplication }) {
 
 const styles = StyleSheet.create({
   // The chips scroll to the screen's edges.
-  filterBar: { marginHorizontal: -Spacing.four },
-  filters: { gap: Spacing.two, paddingHorizontal: Spacing.four },
+  filterBar: { marginHorizontal: -Spacing.five },
+  filters: { gap: Spacing.two, paddingHorizontal: Spacing.five },
   none: { textAlign: 'center', paddingVertical: Spacing.five },
   // Rows run edge to edge; each row has its own padding.
   list: { padding: 0, gap: 0, overflow: 'hidden' },

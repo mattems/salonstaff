@@ -573,7 +573,7 @@ function QualificationRow({ entry, onUpdated }: { entry: Education; onUpdated: (
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { padding: Spacing.four, gap: Spacing.four, paddingBottom: Spacing.seven },
+  content: { paddingHorizontal: Spacing.five, paddingTop: Spacing.four, gap: Spacing.four, paddingBottom: Spacing.seven },
   why: {
     flexDirection: 'row',
     gap: Spacing.three,

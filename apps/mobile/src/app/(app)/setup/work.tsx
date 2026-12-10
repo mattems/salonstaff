@@ -16,7 +16,7 @@ const GROUPS = [
   { group: 'salon', label: 'Salon' },
 ] as const;
 
-/** Step 3: the roles they're after, and how long they've been doing it. */
+/** Step 3: how long they've been doing it, then the roles they're after. */
 export default function SetupWorkScreen() {
   const { draft, update, next } = useSetup();
 
@@ -29,8 +29,8 @@ export default function SetupWorkScreen() {
   return (
     <SetupScreen
       step="work"
-      title="What do you do?"
-      subtitle={`Choose up to ${MAX_ROLES}.`}
+      title="Tell us about your work"
+      subtitle={`How long you’ve been at it, and up to ${MAX_ROLES} roles you’re after.`}
       footer={
         <Button
           title="Continue"
@@ -38,6 +38,10 @@ export default function SetupWorkScreen() {
           onPress={() => next('work')}
         />
       }>
+      <View style={styles.yearsBox}>
+        <YearsStepper years={draft.yearsExperience} onChange={(yearsExperience) => update({ yearsExperience })} />
+      </View>
+
       {GROUPS.map(({ group, label }) => (
         <View key={group} style={styles.group}>
           <Text variant="overline" color="textMuted">
@@ -49,6 +53,7 @@ export default function SetupWorkScreen() {
               return (
                 <Chip
                   key={r.value}
+                  icon={selected ? 'check' : undefined}
                   label={r.label}
                   selected={selected}
                   disabled={!selected && draft.roles.length >= MAX_ROLES}
@@ -59,10 +64,6 @@ export default function SetupWorkScreen() {
           </View>
         </View>
       ))}
-
-      <View style={styles.yearsBox}>
-        <YearsStepper years={draft.yearsExperience} onChange={(yearsExperience) => update({ yearsExperience })} />
-      </View>
     </SetupScreen>
   );
 }
@@ -70,5 +71,5 @@ export default function SetupWorkScreen() {
 const styles = StyleSheet.create({
   group: { gap: Spacing.two },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  yearsBox: { marginTop: Spacing.two },
+  yearsBox: { marginBottom: Spacing.two },
 });

@@ -40,5 +40,11 @@ export function Screen({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { padding: Spacing.four, gap: Spacing.four, paddingBottom: Spacing.seven },
+  // The style guide's 24px side margins.
+  content: {
+    paddingHorizontal: Spacing.five,
+    paddingTop: Spacing.four,
+    gap: Spacing.four,
+    paddingBottom: Spacing.seven,
+  },
 });

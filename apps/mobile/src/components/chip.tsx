@@ -14,9 +14,18 @@ type ChipProps = {
   disabled?: boolean;
 };
 
-export function Chip({ label, selected, onPress, icon, trailingIcon, disabled }: ChipProps) {
+export function Chip({
+  label,
+  selected,
+  onPress,
+  icon,
+  trailingIcon,
+  disabled,
+}: ChipProps) {
   const theme = useTheme();
-  const fg = selected ? theme.onBrandFill : theme.text;
+  // Selected fills with ink, as in the style guide; berry is for links and badges.
+  const fill = theme.text;
+  const fg = selected ? theme.background : theme.text;
   return (
     <Pressable
       onPress={onPress}
@@ -26,8 +35,8 @@ export function Chip({ label, selected, onPress, icon, trailingIcon, disabled }:
       style={({ pressed }) => [
         styles.chip,
         {
-          backgroundColor: selected ? theme.brandFill : theme.surface,
-          borderColor: selected ? theme.brandFill : theme.border,
+          backgroundColor: selected ? fill : theme.surface,
+          borderColor: selected ? fill : theme.border,
           opacity: disabled ? 0.4 : pressed ? 0.75 : 1,
         },
       ]}>
