@@ -22,6 +22,7 @@ import { FormMessage, useAction } from "@/components/form";
 import { Notice, PageHeader } from "@/components/page";
 import { api, unwrap } from "@/lib/api";
 import { dollars, formatDate } from "@/lib/format";
+import { layoutData } from "@/lib/salon-area";
 import { privatePage } from "@/lib/seo";
 
 interface BillingSearch {
@@ -33,17 +34,18 @@ export const Route = createFileRoute("/employer/$salonId/billing")({
     status:
       search.status === "success" || search.status === "cancelled" ? search.status : undefined,
   }),
-  beforeLoad: ({ context, params }) => {
-    if (context.salon.role !== "owner") {
-      throw redirect({ to: "/employer/$salonId", params: { salonId: params.salonId } });
-    }
-  },
-  loader: async ({ params }) =>
-    unwrap(
-      await api.GET("/v1/employer/salons/{salonId}/billing", {
+  loader: async ({ params, parentMatchPromise }) => {
+    const [salon, billing] = await Promise.all([
+      layoutData(parentMatchPromise),
+      api.GET("/v1/employer/salons/{salonId}/billing", {
         params: { path: { salonId: params.salonId } },
       }),
-    ),
+    ]);
+    if (salon.role !== "owner") {
+      throw redirect({ to: "/employer/$salonId", params: { salonId: params.salonId } });
+    }
+    return unwrap(billing);
+  },
   head: () => privatePage("Billing"),
   component: Billing,
 });

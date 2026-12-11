@@ -37,6 +37,15 @@ export function currentUser(): Promise<Me | null> {
   return cached;
 }
 
+/**
+ * In the browser, who the server found signed in for the page it sent: the next page needn't ask
+ * the API again. Never replaces an answer already remembered, nor one being read after `forgetMe`.
+ */
+export function rememberMe(me: Me | null) {
+  if (typeof window === "undefined") return;
+  cached ??= Promise.resolve(me);
+}
+
 /** After signing in or out, or anything that changes the account (a new salon, a profile). */
 export function forgetMe() {
   cached = undefined;

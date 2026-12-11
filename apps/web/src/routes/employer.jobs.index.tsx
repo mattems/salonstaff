@@ -6,6 +6,7 @@ import { CardTable } from "@/components/card-table";
 import { EmptyState, PageHeader } from "@/components/page";
 import { JobsTable, SalonFilter } from "@/components/salon-jobs";
 import { api, unwrap } from "@/lib/api";
+import { useSalons } from "@/lib/salon-area";
 import { privatePage } from "@/lib/seo";
 
 const SHOWS = ["live", "drafts", "ended", "all"] as const;
@@ -46,7 +47,7 @@ const EMPTY: Record<Show, string> = {
 
 function Jobs() {
   const jobs = Route.useLoaderData();
-  const { salons } = Route.useRouteContext();
+  const salons = useSalons();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const show = search.show ?? "live";

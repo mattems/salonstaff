@@ -71,6 +71,7 @@ import { PersonAvatar } from "@/components/person-avatar";
 import { useSignOut } from "@/components/site-chrome";
 import type { Schemas } from "@/lib/api";
 import type { Me } from "@/lib/session";
+import { useShownPathname } from "@/lib/shown-page";
 
 export type SalonSummary = Schemas["MySalonWithInbox"];
 
@@ -142,7 +143,9 @@ export function SalonShell({
   children: ReactNode;
 }) {
   useNoSidebarShortcut();
-  const { pathname } = useLocation();
+  // The page on screen, not the address: on a click the sidebar, breadcrumbs and width change
+  // with the page, once it's ready, instead of around the old one.
+  const pathname = useShownPathname();
   const place = placeOf(pathname);
   const current = salons.find((s) => s.id === place.salonId);
   const unread = salons.reduce((sum, s) => sum + s.unreadMessages, 0);

@@ -8,6 +8,16 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- Website pages change in one step (D-57, 2026-12-12): deployed, moving between pages (most of all
+  the salon area's Jobs, Applicants and Messages) came in stages, because the frame followed the
+  address while the old page waited for the new one's data, layouts read their data before the
+  page's own, and pages you'd been to showed old data then changed. Now the frame (the salon
+  sidebar, breadcrumbs, width; the account menu; the Your jobs tabs) follows the page on screen
+  (`useShownPathname`), a thin bar shows while the next page loads (`NavigationProgress`), the salon
+  area reads your salons and the salon in loaders alongside the page (`useSalons`, `useSalon`,
+  `layoutData`), a page you go back to waits for current data (`defaultStaleReloadMode:
+  "blocking"`), and the first click no longer asks who is signed in (`rememberMe`). Locally with
+  250 ms added per API call, a salon page opens in about half the time, in one step. No API change.
 - Turnstile only when a code is asked for (D-56, 2026-12-12): the website's check runs when the
   button is pressed, not when the page loads, and is taken down once it answers
   (`useHumanCheck()`), so there's no box on the code screen and none on the account page. If

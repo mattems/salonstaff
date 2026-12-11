@@ -7,6 +7,7 @@ import {
 } from "@/components/applicants";
 import { PageHeader } from "@/components/page";
 import { api, unwrap } from "@/lib/api";
+import { useSalons } from "@/lib/salon-area";
 import { privatePage } from "@/lib/seo";
 
 /** Everyone who applied for any job at any of your salons, filtered (D-17, D-20). */
@@ -26,7 +27,7 @@ export const Route = createFileRoute("/employer/applicants")({
 
 function Applicants() {
   const { applicants, jobs } = Route.useLoaderData();
-  const { salons } = Route.useRouteContext();
+  const salons = useSalons();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   return (

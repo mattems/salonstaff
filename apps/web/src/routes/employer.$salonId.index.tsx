@@ -13,14 +13,18 @@ import { AbnBadge, EntitlementSummary, SalonStatusBanner } from "@/components/em
 import { EmptyState, PageHeader } from "@/components/page";
 import { JobsTable } from "@/components/salon-jobs";
 import { api, unwrap } from "@/lib/api";
+import { layoutData } from "@/lib/salon-area";
 import { privatePage } from "@/lib/seo";
 
 export const Route = createFileRoute("/employer/$salonId/")({
-  loader: async ({ context, params }) => {
-    const jobs = await api.GET("/v1/employer/salons/{salonId}/jobs", {
-      params: { path: { salonId: params.salonId } },
-    });
-    return { salon: context.salon, jobs: unwrap(jobs).items };
+  loader: async ({ params, parentMatchPromise }) => {
+    const [salon, jobs] = await Promise.all([
+      layoutData(parentMatchPromise),
+      api.GET("/v1/employer/salons/{salonId}/jobs", {
+        params: { path: { salonId: params.salonId } },
+      }),
+    ]);
+    return { salon, jobs: unwrap(jobs).items };
   },
   head: ({ loaderData }) => privatePage(loaderData?.salon.name ?? "Your salon"),
   component: Dashboard,
