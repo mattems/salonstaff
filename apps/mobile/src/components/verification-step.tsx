@@ -1,11 +1,11 @@
 import type { VerificationStatus } from '@salonstaff/shared';
 import { StyleSheet, View } from 'react-native';
 
-import { Card } from '@/components/card';
 import { Icon, type IconName } from '@/components/icon';
 import { Pill, type Tone } from '@/components/pill';
 import { Text } from '@/components/text';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 import { VERIFICATION_STATUS_LABELS } from '@/lib/format';
 
@@ -38,25 +38,35 @@ export function VerificationStep({
   children?: React.ReactNode;
 }) {
   const theme = useTheme();
+  const dark = useColorScheme() === 'dark';
   const verified = status === 'verified';
   return (
-    <Card>
+    // The style guide's card (D-46): white with a soft shadow, a hairline at night.
+    <View
+      style={[
+        styles.card,
+        { backgroundColor: theme.surface },
+        dark ? { borderWidth: StyleSheet.hairlineWidth, borderColor: theme.border } : styles.shadow,
+      ]}>
       <View style={styles.header}>
+        {/* A green tick once passed; till then the check's icon in ink on the rose tile. */}
         <View
-          style={[
-            styles.marker,
-            { backgroundColor: verified ? theme.success : theme.brandSoft },
-          ]}>
+          style={[styles.marker, { backgroundColor: verified ? theme.success : theme.tileRose }]}>
           {verified ? (
             <Icon name="check" size={16} color={theme.surface} />
           ) : (
-            <Icon name={icon} size={18} color={theme.brand} />
+            <Icon name={icon} size={18} color={theme.text} />
           )}
         </View>
         <Text variant="subheading" style={styles.headerText}>
           {title}
         </Text>
-        {status === 'not_started' ? null : <StatusPill status={status} />}
+        {/* Wrapped: the pill pins itself to the top (alignSelf), and the row centres it here. */}
+        {status === 'not_started' ? null : (
+          <View>
+            <StatusPill status={status} />
+          </View>
+        )}
       </View>
       {description ? (
         <Text variant="small" color="textSecondary">
@@ -64,11 +74,13 @@ export function VerificationStep({
         </Text>
       ) : null}
       {children}
-    </Card>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  card: { borderRadius: Radius.lg, padding: Spacing.four + 2, gap: Spacing.three },
+  shadow: { boxShadow: '0 2px 12px rgba(28, 25, 23, 0.06)' },
   header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   marker: {
     width: 36,

@@ -150,7 +150,7 @@ export const endorsePath = (token: string) => `/endorse/${token}`;
  * to the holding page at `/`.
  */
 const OPEN_WHILE_HOLDING = {
-  exact: ["/privacy", "/terms", "/api"],
+  exact: ["/privacy", "/terms", "/how-we-verify", "/api"],
   under: ["/p/", "/endorse/", "/api/", "/assets/", "/.well-known/"],
 };
 

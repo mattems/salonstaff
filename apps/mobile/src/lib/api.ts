@@ -4,7 +4,9 @@
  * description) and sends the session token as `Authorization: Bearer`.
  */
 import type { AboutStyle, ApplyInput, LiveSocket, SalonApplicationStatus } from '@salonstaff/shared';
+import { File, UploadType } from 'expo-file-system';
 import createClient from 'openapi-fetch';
+import { Platform } from 'react-native';
 
 import { API_URL } from '@/lib/config';
 
@@ -211,6 +213,37 @@ async function readJson(response: Response): Promise<unknown> {
   }
 }
 
+/**
+ * A multipart upload of a file on the phone, natively, reporting how much is sent (0 to 1) as it
+ * goes: `fetch` can't. `fields` are the form's other fields. Same answers and errors as `upload`.
+ */
+async function uploadWithProgress<T>(
+  path: string,
+  uri: string,
+  fields: Record<string, string>,
+  onProgress: (fraction: number) => void,
+): Promise<T> {
+  const file = new File(uri);
+  const result = await file.upload(`${API_URL}${path}`, {
+    uploadType: UploadType.MULTIPART,
+    fieldName: 'file',
+    mimeType: file.type || undefined,
+    parameters: fields,
+    headers: { Accept: 'application/json', ...headersFor(authToken) },
+    onProgress: ({ bytesSent, totalBytes }) => {
+      if (totalBytes > 0) onProgress(Math.min(bytesSent / totalBytes, 1));
+    },
+  });
+  let data: unknown;
+  try {
+    data = result.body ? JSON.parse(result.body) : undefined;
+  } catch {
+    data = undefined;
+  }
+  if (result.status < 200 || result.status >= 300) throw new ApiProblem(result.status, data);
+  return data as T;
+}
+
 /** A multipart upload (photos, certificates): sent directly, so the File blob isn't re-read. */
 async function upload<T>(method: 'POST', path: string, form: FormData): Promise<T> {
   const response = await send(`${API_URL}${path}`, {
@@ -357,12 +390,27 @@ export const api = {
     return upload<Schemas['ProfilePhoto']>('POST', '/v1/me/photo', form);
   },
   removePhoto: async () => unwrap(await client.DELETE('/v1/me/photo')),
-  addPortfolioPhoto: (file: UploadFile, caption?: string) => {
+  /** With `onProgress`, natively from the file on the phone, saying how much is sent (0 to 1). */
+  addPortfolioPhoto: (
+    file: UploadFile,
+    caption?: string,
+    onProgress?: (fraction: number) => void,
+  ) => {
+    if (onProgress && file.uri && Platform.OS !== 'web') {
+      const fields: Record<string, string> = caption?.trim() ? { caption: caption.trim() } : {};
+      return uploadWithProgress<PortfolioItem>('/v1/me/portfolio', file.uri, fields, onProgress);
+    }
     const form = new FormData();
     form.append('file', file.blob, file.name);
     if (caption?.trim()) form.append('caption', caption.trim());
     return upload<PortfolioItem>('POST', '/v1/me/portfolio', form);
   },
+  /** A blank or null caption clears it. */
+  updatePortfolioPhoto: async (id: string, caption: string | null) =>
+    unwrap(await client.PATCH('/v1/me/portfolio/{id}', { params: path(id), body: { caption } })),
+  /** Every portfolio photo's `id`, once each, in the new order. */
+  reorderPortfolio: async (ids: string[]) =>
+    unwrap(await client.PUT('/v1/me/portfolio/order', { body: { ids } })),
   removePortfolioPhoto: async (id: string) =>
     unwrap(await client.DELETE('/v1/me/portfolio/{id}', { params: path(id) })),
   addExperience: async (body: ExperienceInput) =>

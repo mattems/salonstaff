@@ -8,6 +8,20 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- Portfolio screen reworked (2026-12-11): in the app, + (top right) adds photos, which go up at once,
+  each a faded tile filling in with its own bar (expo-file-system's native upload, `onProgress`);
+  "x of 24 photos"; tap a photo to change its caption or delete it (`profile/portfolio-photo`);
+  hold and drag to reorder (`SortableGrid`, screen readers get Move earlier/later); Select to delete
+  several. New API routes: `PATCH /v1/me/portfolio/{id}` (caption) and `PUT /v1/me/portfolio/order`
+  (every ID once each, else 409). New photos now go after the last, not at the count.
+- Verification screen restyled, and How we verify (D-46, 2026-12-11): the app's Verification
+  screen opens with the count in the serif and a "How we verify documents" link to a new screen
+  that explains each check and what's deleted or kept; the checks are style-guide cards. The same
+  explanation is on the website at `/how-we-verify`, linked from its Verification page and footer.
+- Qualification certificates from photos (2026-12-11): in the app, Send certificate asks Take a
+  photo, Choose from photos or Choose a file (it was files only). The API already took JPG, PNG,
+  WebP and HEIC as well as PDF. Also on Android: the Profile tab's logo and name are centred, and
+  the name shows in full (Android's shrink-to-fit hid the last name).
 - Deep teal brand and the Jobs tab (D-45, 2026-12-10): teal `#1f4e57` replaces berry everywhere in
   the app (theme, icon, splash, Android accent and shortcuts, Write with AI). Job cards are white
   with a soft shadow and featured jobs sit on the sage tile; the Jobs list starts with the count in

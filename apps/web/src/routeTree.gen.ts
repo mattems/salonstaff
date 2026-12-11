@@ -14,6 +14,7 @@ import { Route as SeekerRouteImport } from './routes/_seeker'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as EmployerRouteImport } from './routes/employer'
 import { Route as ForSalonsRouteImport } from './routes/for-salons'
+import { Route as HowWeVerifyRouteImport } from './routes/how-we-verify'
 import { Route as InviteRouteImport } from './routes/invite'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
@@ -90,6 +91,11 @@ const EmployerRoute = EmployerRouteImport.update({
 const ForSalonsRoute = ForSalonsRouteImport.update({
   id: '/for-salons',
   path: '/for-salons',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HowWeVerifyRoute = HowWeVerifyRouteImport.update({
+  id: '/how-we-verify',
+  path: '/how-we-verify',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InviteRoute = InviteRouteImport.update({
@@ -368,6 +374,7 @@ export interface FileRoutesByFullPath {
   '/account': typeof AccountRouteWithChildren
   '/employer': typeof EmployerRouteWithChildren
   '/for-salons': typeof ForSalonsRoute
+  '/how-we-verify': typeof HowWeVerifyRoute
   '/invite': typeof InviteRoute
   '/privacy': typeof PrivacyRoute
   '/robots.txt': typeof RobotsDottxtRoute
@@ -425,6 +432,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/for-salons': typeof ForSalonsRoute
+  '/how-we-verify': typeof HowWeVerifyRoute
   '/invite': typeof InviteRoute
   '/privacy': typeof PrivacyRoute
   '/robots.txt': typeof RobotsDottxtRoute
@@ -484,6 +492,7 @@ export interface FileRoutesById {
   '/account': typeof AccountRouteWithChildren
   '/employer': typeof EmployerRouteWithChildren
   '/for-salons': typeof ForSalonsRoute
+  '/how-we-verify': typeof HowWeVerifyRoute
   '/invite': typeof InviteRoute
   '/privacy': typeof PrivacyRoute
   '/robots.txt': typeof RobotsDottxtRoute
@@ -545,6 +554,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/employer'
     | '/for-salons'
+    | '/how-we-verify'
     | '/invite'
     | '/privacy'
     | '/robots.txt'
@@ -602,6 +612,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/for-salons'
+    | '/how-we-verify'
     | '/invite'
     | '/privacy'
     | '/robots.txt'
@@ -660,6 +671,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/employer'
     | '/for-salons'
+    | '/how-we-verify'
     | '/invite'
     | '/privacy'
     | '/robots.txt'
@@ -721,6 +733,7 @@ export interface RootRouteChildren {
   AccountRoute: typeof AccountRouteWithChildren
   EmployerRoute: typeof EmployerRouteWithChildren
   ForSalonsRoute: typeof ForSalonsRoute
+  HowWeVerifyRoute: typeof HowWeVerifyRoute
   InviteRoute: typeof InviteRoute
   PrivacyRoute: typeof PrivacyRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
@@ -775,6 +788,13 @@ declare module '@tanstack/react-router' {
       path: '/for-salons'
       fullPath: '/for-salons'
       preLoaderRoute: typeof ForSalonsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/how-we-verify': {
+      id: '/how-we-verify'
+      path: '/how-we-verify'
+      fullPath: '/how-we-verify'
+      preLoaderRoute: typeof HowWeVerifyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/invite': {
@@ -1276,6 +1296,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountRoute: AccountRouteWithChildren,
   EmployerRoute: EmployerRouteWithChildren,
   ForSalonsRoute: ForSalonsRoute,
+  HowWeVerifyRoute: HowWeVerifyRoute,
   InviteRoute: InviteRoute,
   PrivacyRoute: PrivacyRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,

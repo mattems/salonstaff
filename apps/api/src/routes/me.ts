@@ -11,9 +11,11 @@ import {
 } from "@salonstaff/db";
 import {
   ApiError,
+  decodeId,
   educationSchema,
   encodeId,
   experienceSchema,
+  PROFILE_LIMITS,
   profileDetailsSchema,
   salonPath,
   seekerProfileSchema,
@@ -514,6 +516,85 @@ meRoutes.openapi(
     const key = await scope.removePortfolioItem(id, userActor(c, session.user.id));
     if (!key) throw notYours("portfolio photo");
     await deleteUploads(c.env, "public", [key]);
+    return c.json(await fullProfile(c, db, session.user.id), 200);
+  },
+);
+
+meRoutes.openapi(
+  createRoute({
+    method: "patch",
+    path: "/v1/me/portfolio/{id}",
+    summary: "Change a portfolio photo's caption",
+    description: "A blank or null `caption` clears it.",
+    tags: TAGS,
+    request: {
+      params: ItemParams,
+      ...jsonBody(z.object({ caption: z.string().trim().max(140).nullable() })),
+    },
+    responses: {
+      200: json(PortfolioItemSchema, "The portfolio photo"),
+      400: errors[400],
+      401: errors[401],
+      403: errors[403],
+      404: errors[404],
+    },
+  }),
+  async (c) => {
+    const session = await requireSeeker(c);
+    const id = idFrom(
+      "portfolioItem",
+      c.req.valid("param").id,
+      "portfolio photo",
+      "Get your profile with GET /v1/me/profile and use an `id` from there.",
+    );
+    const { caption } = c.req.valid("json");
+    const db = await c.get("db")();
+    const scope = seeker(db, session.user.id);
+    if (c.get("dryRun")) {
+      const item = (await scope.fullProfile())?.portfolio.find((p) => p.id === id);
+      if (!item) throw notYours("portfolio photo");
+      return c.json(portfolioJson(c.env, { ...item, caption: caption || null }), 200);
+    }
+    const item = await scope.updatePortfolioItem(id, { caption }, userActor(c, session.user.id));
+    if (!item) throw notYours("portfolio photo");
+    return c.json(portfolioJson(c.env, item), 200);
+  },
+);
+
+meRoutes.openapi(
+  createRoute({
+    method: "put",
+    path: "/v1/me/portfolio/order",
+    summary: "Put your portfolio photos in order",
+    description:
+      "Every one of your portfolio photo `id`s, once each, in the order salons should see them.",
+    tags: TAGS,
+    request: jsonBody(
+      z.object({
+        ids: z
+          .array(z.string().openapi({ example: "pfi_01k6q2x8h4f7tbn3m9vz5cdr0e" }))
+          .max(PROFILE_LIMITS.portfolio),
+      }),
+    ),
+    responses: {
+      200: json(MyProfileSchema, "Your profile"),
+      400: errors[400],
+      401: errors[401],
+      403: errors[403],
+      409: problemResponse("Not every one of your portfolio photos, once each"),
+    },
+  }),
+  async (c) => {
+    const session = await requireSeeker(c);
+    // One that isn't a portfolio photo ID can't be one of theirs: the scope refuses the list.
+    const ids = c.req.valid("json").ids.map((value) => decodeId("portfolioItem", value) ?? value);
+    const db = await c.get("db")();
+    const scope = seeker(db, session.user.id);
+    if (c.get("dryRun")) {
+      await scope.checkPortfolioOrder(ids);
+      return c.json(await fullProfile(c, db, session.user.id), 200);
+    }
+    await scope.reorderPortfolio(ids, userActor(c, session.user.id));
     return c.json(await fullProfile(c, db, session.user.id), 200);
   },
 );
