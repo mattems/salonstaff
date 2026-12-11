@@ -88,14 +88,18 @@ export function JobRow({
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${job.title}, ${status.label}, ${job.applicants} applicants`}
+      accessibilityLabel={`${job.title}, ${status.label}, ${job.applicants} applicants${job.newApplicants ? `, ${job.newApplicants} new` : ''}`}
       style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}>
       <View style={styles.flex}>
         <View style={styles.titleRow}>
           <Text variant="bodyStrong" numberOfLines={1} style={styles.flex}>
             {job.title}
           </Text>
-          {showStatus ? <Pill label={status.label} tone={status.tone} /> : null}
+          {showStatus ? (
+            <Pill label={status.label} tone={status.tone} />
+          ) : job.newApplicants > 0 ? (
+            <Pill label={`${job.newApplicants} new`} tone="brand" />
+          ) : null}
         </View>
         <Text variant="small" color="textSecondary" numberOfLines={1}>
           {showSalon ? `${job.salon.name} · ` : ''}
@@ -103,7 +107,7 @@ export function JobRow({
         </Text>
         <Text variant="caption" color="textMuted">
           {job.applicants} {job.applicants === 1 ? 'applicant' : 'applicants'}
-          {job.newApplicants > 0 ? ` · ${job.newApplicants} new` : ''}
+          {job.newApplicants > 0 && showStatus ? ` · ${job.newApplicants} new` : ''}
           {job.status === 'published' && job.expiresAt
             ? ` · live until ${formatDate(job.expiresAt)}`
             : ''}
@@ -116,10 +120,13 @@ export function JobRow({
 export function ApplicantRow({
   applicant,
   showSalon,
+  showJob = true,
   onPress,
 }: {
   applicant: SalonApplicant;
   showSalon: boolean;
+  /** Off on a job's own page, where every row is for that job. */
+  showJob?: boolean;
   onPress: () => void;
 }) {
   const theme = useTheme();
@@ -157,12 +164,19 @@ export function ApplicantRow({
             tone={APPLICATION_TONES[applicant.status]}
           />
         </View>
-        <Text variant="small" color="textSecondary" numberOfLines={1}>
-          {applicant.job.title}
-          {showSalon ? ` · ${applicant.salon.name}` : ''}
-        </Text>
+        {showJob || showSalon ? (
+          <Text variant="small" color="textSecondary" numberOfLines={1}>
+            {[showJob ? applicant.job.title : null, showSalon ? applicant.salon.name : null]
+              .filter(Boolean)
+              .join(' · ')}
+          </Text>
+        ) : person?.headline ? (
+          <Text variant="small" color="textSecondary" numberOfLines={1}>
+            {person.headline}
+          </Text>
+        ) : null}
         <Text variant="caption" color="textMuted" numberOfLines={1}>
-          {person?.headline ? `${person.headline} · ` : ''}
+          {person?.headline && (showJob || showSalon) ? `${person.headline} · ` : ''}
           {person ? `${person.yearsExperience ?? 0} yrs · ` : ''}
           Score {v.score}/100 · Applied {timeAgo(applicant.createdAt)}
           {applicant.unreadMessages > 0

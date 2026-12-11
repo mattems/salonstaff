@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  continueList,
   parseLine,
   parseRichText,
   richTextFromTiptap,
   richTextPlain,
   richTextSource,
   richTextToTiptap,
+  toggleList,
+  toggleMarker,
 } from "./rich-text";
 
 describe("parseLine", () => {
@@ -175,5 +178,123 @@ describe("Tiptap", () => {
     expect(parseRichText(saved)).toEqual([
       { type: "paragraph", lines: [[{ text: "- 5% off *today*" }]] },
     ]);
+  });
+});
+
+/** A text with its selection marked: `[` and `]` around it, or `|` for a caret. */
+function marked(source: string) {
+  const caret = source.indexOf("|");
+  if (caret !== -1) {
+    return { text: source.replace("|", ""), selection: { start: caret, end: caret } };
+  }
+  const start = source.indexOf("[");
+  const end = source.indexOf("]") - 1;
+  return { text: source.replace("[", "").replace("]", ""), selection: { start, end } };
+}
+
+/** The other way: the edit's text with its selection marked. */
+function mark(edit: { text: string; selection: { start: number; end: number } }) {
+  const { text, selection } = edit;
+  if (selection.start === selection.end) {
+    return `${text.slice(0, selection.start)}|${text.slice(selection.start)}`;
+  }
+  return `${text.slice(0, selection.start)}[${text.slice(selection.start, selection.end)}]${text.slice(selection.end)}`;
+}
+
+describe("toggleMarker", () => {
+  it.each([
+    ["a [word] here", "**", "a [**word**] here"],
+    ["a [word] here", "*", "a [*word*] here"],
+    // Spaces at the ends stay outside.
+    ["a[ word ]here", "**", "a[ **word** ]here"],
+    // Line by line, never across a line break; a list item's marker stays first.
+    ["[one\n- two]", "**", "[**one**\n- **two**]"],
+    // A caret: an empty pair to type into, and again to take it away.
+    ["a |b", "**", "a **|**b"],
+    ["a **|**b", "**", "a |b"],
+    // Already wrapped: unwrapped, whether or not the selection took the markers in.
+    ["a **[word]** here", "**", "a [word] here"],
+    ["a [**word**] here", "**", "a [word] here"],
+    ["a *[word]* here", "*", "a [word] here"],
+    // Italic inside bold is not bold.
+    ["a **[word]** here", "*", "a **[*word*]** here"],
+  ] as const)("%j with %s", (before, marker, after) => {
+    const { text, selection } = marked(before);
+    expect(mark(toggleMarker(text, selection, marker))).toBe(after);
+  });
+
+  it("writes what parseLine reads as bold", () => {
+    const { text, selection } = marked("Great [team] and pay");
+    expect(parseLine(toggleMarker(text, selection, "**").text)).toEqual([
+      { text: "Great " },
+      { text: "team", bold: true },
+      { text: " and pay" },
+    ]);
+  });
+});
+
+describe("toggleList", () => {
+  it.each([
+    // A caret makes its line an item, and moves with its words.
+    ["Cuts|", "bullets", "- Cuts|"],
+    ["|", "bullets", "- |"],
+    ["Cuts|", "numbers", "1. Cuts|"],
+    // Every line the selection touches, numbered in order; blank lines left alone.
+    ["[Cuts\nColour]", "numbers", "[1. Cuts\n2. Colour]"],
+    ["Cu[ts\nCol]our", "bullets", "[- Cuts\n- Colour]"],
+    ["[Cuts\n\nColour]", "bullets", "[- Cuts\n\n- Colour]"],
+    // All items already: plain lines again.
+    ["[- Cuts\n- Colour]", "bullets", "[Cuts\nColour]"],
+    ["- Cuts|", "bullets", "Cuts|"],
+    // The other kind of list: switched over.
+    ["[- Cuts\n- Colour]", "numbers", "[1. Cuts\n2. Colour]"],
+    // Only the lines touched.
+    ["Intro\nCu|ts\nEnd", "bullets", "Intro\n- Cu|ts\nEnd"],
+  ] as const)("%j as %s", (before, kind, after) => {
+    const { text, selection } = marked(before);
+    expect(mark(toggleList(text, selection, kind))).toBe(after);
+  });
+});
+
+describe("continueList", () => {
+  const typed = (before: string) => {
+    const at = before.indexOf("|");
+    const text = before.replace("|", "");
+    return [text, `${text.slice(0, at)}\n${text.slice(at)}`] as const;
+  };
+  it.each([
+    ["- Cuts|", "- Cuts\n- |"],
+    ["• Cuts|", "• Cuts\n• |"],
+    ["1. Cuts|", "1. Cuts\n2. |"],
+    ["9) Cuts|", "9) Cuts\n10) |"],
+    ["- Cuts|\n- Colour", "- Cuts\n- |\n- Colour"],
+    // An empty item ends the list.
+    ["- Cuts\n- |", "- Cuts\n|"],
+    ["1. Cuts\n2. |", "1. Cuts\n|"],
+  ] as const)("Enter after %j", (before, after) => {
+    const [from, to] = typed(before);
+    const edit = continueList(from, to);
+    expect(edit && mark(edit)).toBe(after);
+  });
+
+  it.each([
+    // Not a list, a break mid-item, or not a single line break.
+    ["Cuts|"],
+    ["- Cu|ts"],
+  ])("leaves %j alone", (before) => {
+    const [from, to] = typed(before);
+    expect(continueList(from, to)).toBeNull();
+  });
+
+  it("goes by the caret among several line breaks", () => {
+    // Enter on the blank line after a list: no new item.
+    expect(continueList("- Cuts\n\nNext", "- Cuts\n\n\nNext", 7)).toBeNull();
+    // Enter at the end of the item: the next one.
+    expect(continueList("- Cuts\n\nNext", "- Cuts\n\n\nNext", 6)?.text).toBe("- Cuts\n- \n\nNext");
+  });
+
+  it("leaves anything but one typed line break alone", () => {
+    expect(continueList("- Cuts", "- Cutsx")).toBeNull();
+    expect(continueList("- Cuts", "- Cuts\n\n")).toBeNull();
   });
 });

@@ -135,18 +135,8 @@ function MoveForm({
   );
 }
 
-/**
- * An application's status as a pill that changes it: pick one, then confirm the move in a sheet
- * (D-51). Changes show at once and go back if it fails.
- */
-export function ApplicationStatusPicker({
-  salonId,
-  applicationId,
-  status,
-  firstName,
-  onChange,
-  onMoved,
-}: {
+/** What `useMove` takes: the application, and what to tell its screen. */
+type MoveProps = {
   salonId: string;
   applicationId: string;
   status: SalonApplicationStatus;
@@ -154,8 +144,13 @@ export function ApplicationStatusPicker({
   onChange: (status: SalonApplicationStatus) => void;
   /** After the move is saved: the conversation may have new notes in it. */
   onMoved?: () => void;
-}) {
-  const theme = useTheme();
+};
+
+/**
+ * Moving an application (D-51): `pick` opens the list of statuses, `moveTo` goes straight to
+ * asking about one. Changes show at once and go back if it fails. Render `sheets` once.
+ */
+function useMove({ salonId, applicationId, status, firstName, onChange, onMoved }: MoveProps) {
   const [choosing, setChoosing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [next, setNext] = useState<SalonApplicationStatus | null>(null);
@@ -182,22 +177,8 @@ export function ApplicationStatusPicker({
     }
   }
 
-  return (
+  const sheets = (
     <>
-      <Pressable
-        onPress={() => setChoosing(true)}
-        disabled={saving}
-        hitSlop={8}
-        accessibilityRole="button"
-        accessibilityLabel={`Status: ${applicationLabel(status)}. Change it`}
-        style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}>
-        <Pill label={applicationLabel(status)} tone={APPLICATION_TONES[status]} />
-        {saving ? (
-          <ActivityIndicator size="small" color={theme.textMuted} />
-        ) : (
-          <Icon name="chevronDown" size={12} color={theme.textMuted} />
-        )}
-      </Pressable>
       <SelectSheet
         visible={choosing}
         title="Status"
@@ -214,6 +195,103 @@ export function ApplicationStatusPicker({
       />
     </>
   );
+  return { saving, pick: () => setChoosing(true), moveTo: setNext, sheets };
+}
+
+/**
+ * An application's status as a pill that changes it: pick one, then confirm the move in a sheet
+ * (D-51).
+ */
+export function ApplicationStatusPicker(props: MoveProps) {
+  const theme = useTheme();
+  const { saving, pick, sheets } = useMove(props);
+  const { status } = props;
+  return (
+    <>
+      <Pressable
+        onPress={pick}
+        disabled={saving}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel={`Status: ${applicationLabel(status)}. Change it`}
+        style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}>
+        <Pill label={applicationLabel(status)} tone={APPLICATION_TONES[status]} />
+        {saving ? (
+          <ActivityIndicator size="small" color={theme.textMuted} />
+        ) : (
+          <Icon name="chevronDown" size={12} color={theme.textMuted} />
+        )}
+      </Pressable>
+      {sheets}
+    </>
+  );
+}
+
+/** The usual next stage from each one; hired and not progressing have none. */
+const NEXT: Partial<Record<SalonApplicationStatus, SalonApplicationStatus>> = {
+  submitted: 'shortlisted',
+  viewed: 'shortlisted',
+  shortlisted: 'interview',
+  interview: 'hired',
+};
+
+const NEXT_TITLE: Partial<Record<SalonApplicationStatus, string>> = {
+  shortlisted: 'Shortlist',
+  interview: 'Interview',
+  hired: 'Hire',
+};
+
+/**
+ * Where an application is up to, with the next step as buttons (Shortlist, Interview, Hire, and
+ * Not progressing), so moving someone along is one tap and a confirm (D-51). Any other stage is
+ * under Change.
+ */
+export function ApplicationStage(props: MoveProps) {
+  const theme = useTheme();
+  const { saving, pick, moveTo, sheets } = useMove(props);
+  const { status } = props;
+  const next = NEXT[status];
+  return (
+    <View style={styles.stage}>
+      <View style={styles.stageLine}>
+        <Pill label={applicationLabel(status)} tone={APPLICATION_TONES[status]} />
+        <View style={styles.flex} />
+        {saving ? <ActivityIndicator size="small" color={theme.textMuted} /> : null}
+        <Pressable
+          onPress={pick}
+          disabled={saving}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel={`Stage: ${applicationLabel(status)}. Change it`}
+          style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}>
+          <Text variant="smallStrong" color="brand">
+            Change
+          </Text>
+          <Icon name="chevronDown" size={12} color={theme.brand} />
+        </Pressable>
+      </View>
+      {next ? (
+        <View style={styles.steps}>
+          <Button
+            title={NEXT_TITLE[next] ?? applicationLabel(next)}
+            size="sm"
+            disabled={saving}
+            onPress={() => moveTo(next)}
+            style={styles.flex}
+          />
+          <Button
+            title="Not progressing"
+            size="sm"
+            variant="outline"
+            disabled={saving}
+            onPress={() => moveTo('declined')}
+            style={styles.flex}
+          />
+        </View>
+      ) : null}
+      {sheets}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -221,4 +299,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   sheet: { gap: Spacing.four, padding: Spacing.five },
   option: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  stage: { gap: Spacing.three },
+  stageLine: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  steps: { flexDirection: 'row', gap: Spacing.two },
 });

@@ -78,6 +78,17 @@ export type ApplicationStatus = SalonApplicant['status'];
 export type SalonApplicantsQuery = NonNullable<
   paths['/v1/employer/applicants']['get']['parameters']['query']
 >;
+/** One of your salons, as its team sees it (D-20): details, role, listings. */
+export type MySalonDetail = Schemas['MySalon'];
+export type NewJob = Schemas['NewJob'];
+export type JobChanges = Schemas['JobChanges'];
+export type SalonChanges = NonNullable<
+  paths['/v1/employer/salons/{salonId}']['patch']['requestBody']
+>['content']['application/json'];
+export type Team = Schemas['Team'];
+export type TeamMember = Schemas['TeamMember'];
+export type TeamInvite = Schemas['TeamInvite'];
+export type SalonRole = Schemas['SalonRole'];
 export type SignInMethods = Schemas['SignInMethods'];
 /** A picked file, ready for a multipart upload. `uri` is the file on the phone, to show it. */
 export type UploadFile = { blob: Blob; name: string; uri?: string };
@@ -578,8 +589,78 @@ export const api = {
    */
   salon: {
     salons: async () => unwrap(await client.GET('/v1/employer/salons')),
+    /** One salon: its details, listings and your role there. */
+    salon: async (salonId: string) =>
+      unwrap(
+        await client.GET('/v1/employer/salons/{salonId}', { params: { path: { salonId } } }),
+      ),
+    /** Owners only. Send only what changes; null clears the website, Instagram, TikTok or about. */
+    updateSalon: async (salonId: string, body: SalonChanges) =>
+      unwrap(
+        await client.PATCH('/v1/employer/salons/{salonId}', {
+          params: { path: { salonId } },
+          body,
+        }),
+      ),
+    /** The salon's logo or the wide photo across the top of its page (D-22). Owners only. */
+    uploadPicture: (salonId: string, kind: 'logo' | 'hero', file: UploadFile) => {
+      const form = new FormData();
+      form.append('file', file.blob, file.name);
+      return upload<MySalonDetail>('POST', `/v1/employer/salons/${salonId}/${kind}`, form);
+    },
+    removePicture: async (salonId: string, kind: 'logo' | 'hero') =>
+      unwrap(
+        kind === 'logo'
+          ? await client.DELETE('/v1/employer/salons/{salonId}/logo', {
+              params: { path: { salonId } },
+            })
+          : await client.DELETE('/v1/employer/salons/{salonId}/hero', {
+              params: { path: { salonId } },
+            }),
+      ),
+    /** The salon's team and invites waiting (D-11). */
+    team: async (salonId: string) =>
+      unwrap(
+        await client.GET('/v1/employer/salons/{salonId}/team', { params: { path: { salonId } } }),
+      ),
+    invite: async (salonId: string, body: { email: string; role: SalonRole }) =>
+      unwrap(
+        await client.POST('/v1/employer/salons/{salonId}/team/invites', {
+          params: { path: { salonId } },
+          body,
+        }),
+      ),
+    cancelInvite: async (salonId: string, inviteId: string) =>
+      unwrap(
+        await client.DELETE('/v1/employer/salons/{salonId}/team/invites/{inviteId}', {
+          params: { path: { salonId, inviteId } },
+        }),
+      ),
+    /** Owners only; a salon keeps at least one owner. */
+    setMemberRole: async (salonId: string, userId: string, role: SalonRole) =>
+      unwrap(
+        await client.PATCH('/v1/employer/salons/{salonId}/team/{userId}', {
+          params: { path: { salonId, userId } },
+          body: { role },
+        }),
+      ),
+    /** Takes someone off the team, or, with your own ID, leaves. */
+    removeMember: async (salonId: string, userId: string) =>
+      unwrap(
+        await client.DELETE('/v1/employer/salons/{salonId}/team/{userId}', {
+          params: { path: { salonId, userId } },
+        }),
+      ),
     jobs: async (salonId?: string) =>
       unwrap(await client.GET('/v1/employer/jobs', { params: { query: { salonId } } })),
+    /** A draft, or live at once with `publish: true` (uses the free period or a listing). */
+    createJob: async (salonId: string, body: NewJob) =>
+      unwrap(
+        await client.POST('/v1/employer/salons/{salonId}/jobs', {
+          params: { path: { salonId } },
+          body,
+        }),
+      ),
     job: async (salonId: string, id: string) =>
       unwrap(
         await client.GET('/v1/employer/salons/{salonId}/jobs/{id}', {

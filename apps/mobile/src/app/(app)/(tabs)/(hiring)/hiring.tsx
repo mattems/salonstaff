@@ -1,18 +1,19 @@
-import * as WebBrowser from 'expo-web-browser';
-import { useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Fragment, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
+import { useToolbarIcon } from '@/components/header-items';
 import { JobRow, SalonChips } from '@/components/salon';
 import { Screen } from '@/components/screen';
 import { SegmentedControl } from '@/components/segmented-control';
 import { EmptyView, ErrorView, LoadingView } from '@/components/state-views';
+import { Stat, StatRow } from '@/components/stat-row';
 import { RowDivider } from '@/components/swipe-row';
+import { Spacing } from '@/constants/theme';
 import { useRequest } from '@/hooks/use-request';
 import { api, type SalonJob } from '@/lib/api';
-import { siteUrl } from '@/lib/config';
 import { useMode } from '@/lib/mode';
 
 type Show = 'live' | 'drafts' | 'ended';
@@ -29,12 +30,31 @@ const MATCHES: Record<Show, (job: SalonJob) => boolean> = {
   ended: (job) => job.status === 'closed' || job.status === 'expired',
 };
 
-/** Every job at every salon you're on (D-20). Jobs are posted and edited on the website. */
+const EMPTY: Record<Show, { title: string; body: string }> = {
+  live: { title: 'No live jobs', body: 'Post a job and it’s live for job seekers straight away.' },
+  drafts: { title: 'No drafts', body: 'Jobs you save without publishing wait here.' },
+  ended: { title: 'No ended jobs', body: 'Closed jobs and listings that ran out show here.' },
+};
+
+/**
+ * Every job at every salon you're on (D-20): new applicants, unread replies and live jobs at the
+ * top, then the jobs: live, drafts and ended. Jobs are posted here (+ in the header) and changed
+ * from their own screen.
+ */
 export default function HiringScreen() {
   const router = useRouter();
-  const { salons } = useMode();
-  const [salonId, setSalonId] = useState<string>();
+  const addIcon = useToolbarIcon('add');
+  const { salons, salonUnread } = useMode();
+  // Opened on one salon from its screen.
+  const { salon } = useLocalSearchParams<{ salon?: string }>();
+  const [salonId, setSalonId] = useState<string | undefined>(salon);
+  const [opened, setOpened] = useState(salon);
+  if (opened !== salon) {
+    setOpened(salon);
+    if (salon) setSalonId(salon);
+  }
   const [show, setShow] = useState<Show>('live');
+  // Only the jobs: listing applicants would mark the new ones viewed.
   const { data, error, loading, refreshing, reload, refresh } = useRequest(() => api.salon.jobs(), {
     refetchOnFocus: true,
   });
@@ -42,15 +62,46 @@ export default function HiringScreen() {
   if (loading && !data) return <LoadingView />;
   if (error && !data) return <ErrorView message={error} onRetry={reload} />;
 
-  const jobs = (data?.items ?? []).filter(
-    (job) => MATCHES[show](job) && (!salonId || job.salon.id === salonId),
-  );
-  const postOnWebsite = () => WebBrowser.openBrowserAsync(siteUrl('/employer/jobs/new'));
+  const all = (data?.items ?? []).filter((job) => !salonId || job.salon.id === salonId);
+  const jobs = all.filter(MATCHES[show]);
+  const counts = {
+    live: all.filter(MATCHES.live).length,
+    drafts: all.filter(MATCHES.drafts).length,
+    ended: all.filter(MATCHES.ended).length,
+  };
+  const postJob = () =>
+    router.push({ pathname: '/hire/new-job', params: salonId ? { salonId } : {} });
 
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>
+      <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Button icon={addIcon} accessibilityLabel="Post a job" onPress={postJob} />
+      </Stack.Toolbar>
+
+      <StatRow>
+        <Stat
+          value={all.reduce((sum, job) => sum + job.newApplicants, 0)}
+          label="New applicants"
+          onPress={() => router.navigate({ pathname: '/applicants', params: { show: 'new' } })}
+        />
+        <Stat
+          value={salonUnread}
+          label="Unread"
+          onPress={() => router.navigate('/messages')}
+        />
+        <Stat value={counts.live} label="Live jobs" onPress={() => setShow('live')} />
+      </StatRow>
+
       <SalonChips salons={salons} value={salonId} onChange={setSalonId} />
-      <SegmentedControl segments={SHOWS} value={show} onChange={setShow} />
+      <SegmentedControl
+        segments={SHOWS.map((s) => ({
+          value: s.value,
+          label: counts[s.value] ? `${s.label} ${counts[s.value]}` : s.label,
+        }))}
+        value={show}
+        onChange={setShow}
+        accessibilityLabel="Which jobs"
+      />
       {jobs.length ? (
         <Card style={styles.list}>
           {jobs.map((job, i) => (
@@ -74,14 +125,16 @@ export default function HiringScreen() {
       ) : (
         <EmptyView
           icon="jobs"
-          title={show === 'live' ? 'No live jobs' : show === 'drafts' ? 'No drafts' : 'No ended jobs'}
-          body="Post jobs on the website, then follow them here."
-          actionLabel="Post a job on the website"
-          onAction={postOnWebsite}
+          title={EMPTY[show].title}
+          body={EMPTY[show].body}
+          actionLabel="Post a job"
+          onAction={postJob}
         />
       )}
       {jobs.length ? (
-        <Button title="Post a job on the website" variant="ghost" icon="web" onPress={postOnWebsite} />
+        <View style={styles.post}>
+          <Button title="Post a job" icon="add" variant="outline" onPress={postJob} />
+        </View>
       ) : null}
     </Screen>
   );
@@ -90,4 +143,5 @@ export default function HiringScreen() {
 const styles = StyleSheet.create({
   // Rows run edge to edge; each row has its own padding.
   list: { padding: 0, gap: 0, overflow: 'hidden' },
+  post: { paddingTop: Spacing.two },
 });

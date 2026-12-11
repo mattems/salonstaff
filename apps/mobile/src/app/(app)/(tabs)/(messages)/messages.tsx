@@ -1,13 +1,15 @@
 import { useRouter } from 'expo-router';
 import { Fragment, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { noteLine } from '@/components/chat';
 import { Card } from '@/components/card';
+import { Chip } from '@/components/chip';
 import { Icon } from '@/components/icon';
 import { ProfilePhoto } from '@/components/profile-photo';
 import { SalonChips } from '@/components/salon';
 import { Screen } from '@/components/screen';
+import { SearchField } from '@/components/search-field';
 import { EmptyView, ErrorView, LoadingView } from '@/components/state-views';
 import { RowDivider } from '@/components/swipe-row';
 import { Text } from '@/components/text';
@@ -18,11 +20,19 @@ import { api, type SalonConversation } from '@/lib/api';
 import { splitName, timeAgo } from '@/lib/format';
 import { useMode } from '@/lib/mode';
 
-/** Every salon's conversations with job seekers (D-19, D-20), latest first. */
+/** Everyone, those with messages the team hasn't read, or those closed. */
+type Filter = 'all' | 'unread' | 'closed';
+
+/**
+ * Every salon's conversations with job seekers (D-19, D-20), latest first. Unread ones and closed
+ * ones a tap away, and a search by name or job.
+ */
 export default function MessagesScreen() {
   const router = useRouter();
   const { salons, refreshSalons } = useMode();
   const [salonId, setSalonId] = useState<string>();
+  const [filter, setFilter] = useState<Filter>('all');
+  const [search, setSearch] = useState('');
   const { data, error, loading, refreshing, reload, refresh } = useRequest(
     async () => {
       // The tab's badge comes from your salons' counts: bring them up to date too.
@@ -36,11 +46,50 @@ export default function MessagesScreen() {
   if (error && !data) return <ErrorView message={error} onRetry={reload} />;
 
   const several = salons.length > 1;
-  const items = (data?.items ?? []).filter((c) => !salonId || c.salon.id === salonId);
+  const atSalon = (data?.items ?? []).filter((c) => !salonId || c.salon.id === salonId);
+  const counts: Record<Filter, number> = {
+    all: atSalon.length,
+    unread: atSalon.filter((c) => c.unreadMessages > 0).length,
+    closed: atSalon.filter((c) => c.closed).length,
+  };
+  const words = search.trim().toLowerCase();
+  const items = atSalon.filter(
+    (c) =>
+      (filter === 'all' ||
+        (filter === 'unread' ? c.unreadMessages > 0 : c.closed)) &&
+      (!words || `${c.name} ${c.jobTitle ?? ''}`.toLowerCase().includes(words)),
+  );
+  const anything = (data?.items.length ?? 0) > 0;
 
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>
-      <SalonChips salons={salons} value={salonId} onChange={setSalonId} />
+      {anything ? (
+        <>
+          <SearchField value={search} onChangeText={setSearch} placeholder="Search by name or job" />
+          <SalonChips salons={salons} value={salonId} onChange={setSalonId} />
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.filterBar}
+            contentContainerStyle={styles.chips}>
+            <Chip
+              label={`All ${counts.all}`}
+              selected={filter === 'all'}
+              onPress={() => setFilter('all')}
+            />
+            <Chip
+              label={`Unread ${counts.unread}`}
+              selected={filter === 'unread'}
+              onPress={() => setFilter('unread')}
+            />
+            <Chip
+              label={`Closed ${counts.closed}`}
+              selected={filter === 'closed'}
+              onPress={() => setFilter('closed')}
+            />
+          </ScrollView>
+        </>
+      ) : null}
       {items.length ? (
         <Card style={styles.list}>
           {items.map((item, i) => (
@@ -59,13 +108,33 @@ export default function MessagesScreen() {
             </Fragment>
           ))}
         </Card>
-      ) : (
+      ) : !anything ? (
         <EmptyView
           icon="chat"
           title="No conversations yet"
           body="Write to an applicant from their application. Their replies show up here."
           actionLabel="See your applicants"
           onAction={() => router.navigate('/applicants')}
+        />
+      ) : words ? (
+        <EmptyView icon="search" title="Nobody by that name" body="Try part of their name, or the job." />
+      ) : filter === 'unread' ? (
+        <EmptyView
+          icon="check"
+          title="You’re all caught up"
+          body="Every reply has been read."
+          actionLabel="See everyone"
+          onAction={() => setFilter('all')}
+        />
+      ) : (
+        <EmptyView
+          icon="chat"
+          title={filter === 'closed' ? 'Nothing closed' : 'Nobody here yet'}
+          body={
+            filter === 'closed'
+              ? 'Conversations you close show here. They can’t write back until you reopen one.'
+              : 'Conversations at this salon show here.'
+          }
         />
       )}
     </Screen>
@@ -109,9 +178,11 @@ function Row({
           </Text>
           {unread ? <View style={[styles.dot, { backgroundColor: theme.brand }]} /> : null}
         </View>
-        {showSalon ? (
+        {showSalon || item.jobTitle || item.closed ? (
           <Text variant="caption" color="textMuted" numberOfLines={1}>
-            {item.salon.name}
+            {[item.closed ? 'Closed' : null, item.jobTitle, showSalon ? item.salon.name : null]
+              .filter(Boolean)
+              .join(' · ')}
           </Text>
         ) : null}
         <Text variant="small" color={unread ? 'text' : 'textSecondary'} numberOfLines={1}>
@@ -125,6 +196,9 @@ function Row({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  // The chips scroll to the screen's edges.
+  filterBar: { marginHorizontal: -Spacing.five },
+  chips: { gap: Spacing.two, paddingHorizontal: Spacing.five },
   // Rows run edge to edge; each row has its own padding.
   list: { padding: 0, gap: 0, overflow: 'hidden' },
   row: {

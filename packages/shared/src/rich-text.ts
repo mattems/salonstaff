@@ -278,3 +278,168 @@ export function richTextFromTiptap(doc: TiptapNode): string {
   }
   return richTextSource(blocks);
 }
+
+// ---------- Editing the text as written (the app's editor) ----------
+
+/** Where the selection is in a text field: the same start and end for a caret. */
+export interface TextSelection {
+  start: number;
+  end: number;
+}
+
+/** A field's new text and where its selection goes. */
+export interface TextEdit {
+  text: string;
+  selection: TextSelection;
+}
+
+/** Where the line holding `at` starts and ends (its newline left out). */
+function lineBounds(text: string, at: number): { start: number; end: number } {
+  const start = text.lastIndexOf("\n", at - 1) + 1;
+  const newline = text.indexOf("\n", at);
+  return { start, end: newline === -1 ? text.length : newline };
+}
+
+/** The marker alone, not part of a longer run of stars ("*" inside "**"). */
+function hasMarkerBefore(text: string, at: number, marker: string): boolean {
+  if (!text.slice(0, at).endsWith(marker)) return false;
+  const before = text[at - marker.length - 1];
+  return marker === "**" ? true : before !== "*" || text.slice(0, at).endsWith("***");
+}
+
+function hasMarkerAfter(text: string, at: number, marker: string): boolean {
+  if (!text.slice(at).startsWith(marker)) return false;
+  const after = text[at + marker.length];
+  return marker === "**" ? true : after !== "*" || text.slice(at).startsWith("***");
+}
+
+/**
+ * Bold (`**`) or italic (`*`) around the selection, line by line (a marker never spans lines);
+ * spaces at either end stay outside it. Around a caret, an empty pair with the caret inside, to
+ * type into. A selection that's already wrapped is unwrapped.
+ */
+export function toggleMarker(text: string, selection: TextSelection, marker: "**" | "*"): TextEdit {
+  const { start, end } = selection;
+  const size = marker.length;
+  if (start === end) {
+    // A caret inside an empty pair: take the pair away.
+    if (hasMarkerBefore(text, start, marker) && hasMarkerAfter(text, start, marker)) {
+      const next = text.slice(0, start - size) + text.slice(start + size);
+      return { text: next, selection: { start: start - size, end: start - size } };
+    }
+    const next = `${text.slice(0, start)}${marker}${marker}${text.slice(start)}`;
+    return { text: next, selection: { start: start + size, end: start + size } };
+  }
+  // Already wrapped, just outside the selection: unwrap.
+  if (hasMarkerBefore(text, start, marker) && hasMarkerAfter(text, end, marker)) {
+    const next = text.slice(0, start - size) + text.slice(start, end) + text.slice(end + size);
+    return { text: next, selection: { start: start - size, end: end - size } };
+  }
+  const chosen = text.slice(start, end);
+  // Wrapped inside the selection (it took the markers in): unwrap.
+  if (
+    chosen.length > size * 2 &&
+    !chosen.includes("\n") &&
+    hasMarkerAfter(chosen, 0, marker) &&
+    hasMarkerBefore(chosen, chosen.length, marker)
+  ) {
+    const inner = chosen.slice(size, -size);
+    return {
+      text: text.slice(0, start) + inner + text.slice(end),
+      selection: { start, end: start + inner.length },
+    };
+  }
+  const wrapped = chosen
+    .split("\n")
+    .map((line) => {
+      const match = /^(\s*)(.*?)(\s*)$/.exec(line) as RegExpExecArray;
+      const [, lead, words, trail] = match;
+      if (!words) return line;
+      // A list's marker stays at the line's start, outside the formatting.
+      const item = /^([-•]\s+|\d{1,3}[.)]\s+)(.*)$/.exec(words as string);
+      return item
+        ? `${lead}${item[1]}${marker}${item[2]}${marker}${trail}`
+        : `${lead}${marker}${words}${marker}${trail}`;
+    })
+    .join("\n");
+  return {
+    text: text.slice(0, start) + wrapped + text.slice(end),
+    selection: { start, end: start + wrapped.length },
+  };
+}
+
+const LIST_MARKER = /^\s*(?:[-•]|\d{1,3}[.)])\s+/;
+
+/**
+ * Makes the lines the selection touches a bulleted or numbered list, or, when they all are that
+ * list already, plain lines again. Blank lines are left as they are; numbers count from 1.
+ */
+export function toggleList(
+  text: string,
+  selection: TextSelection,
+  kind: "bullets" | "numbers",
+): TextEdit {
+  const from = lineBounds(text, selection.start).start;
+  const to = lineBounds(text, Math.max(selection.start, selection.end)).end;
+  const lines = text.slice(from, to).split("\n");
+  const pattern = kind === "bullets" ? BULLET : NUMBER;
+  const filled = lines.filter((line) => line.trim());
+  const already = filled.length > 0 && filled.every((line) => pattern.test(line));
+  let n = 0;
+  const changed = lines.map((line) => {
+    const words = line.replace(LIST_MARKER, "");
+    if (already) return words;
+    // A caret on an empty line starts a list there.
+    if (!line.trim() && lines.length > 1) return line;
+    n += 1;
+    return `${kind === "bullets" ? "-" : `${n}.`} ${words.trimStart()}`;
+  });
+  const block = changed.join("\n");
+  const next = text.slice(0, from) + block + text.slice(to);
+  if (selection.start === selection.end && lines.length === 1) {
+    // A caret moves with its words: to the end of the new marker at least.
+    const marker = (line: string) => LIST_MARKER.exec(line)?.[0].length ?? 0;
+    const offset = selection.start - from;
+    const before = marker(lines[0] as string);
+    const after = marker(changed[0] as string);
+    const at = from + Math.max(after, offset - before + after);
+    return { text: next, selection: { start: at, end: at } };
+  }
+  return { text: next, selection: { start: from, end: from + block.length } };
+}
+
+/**
+ * Typing a line break at the end of a list item starts the next item ("- ", or the next number);
+ * on an item with nothing in it, it ends the list instead, leaving the line empty. Null when the
+ * change from `before` to `after` was anything else. `caret`: where the caret was before typing.
+ */
+export function continueList(before: string, after: string, caret?: number): TextEdit | null {
+  if (after.length !== before.length + 1) return null;
+  let at = 0;
+  while (at < before.length && before[at] === after[at]) at++;
+  if (after[at] !== "\n" || after.slice(at + 1) !== before.slice(at)) return null;
+  // Next to other line breaks, the new one could have gone in at any of them: where the caret
+  // was, or else the first (Enter at the end of an item, before the next one).
+  let first = at;
+  while (first > 0 && before[first - 1] === "\n") first--;
+  at = caret !== undefined && caret >= first && caret <= at ? caret : first;
+  const line = before.slice(lineBounds(before, at).start, at);
+  // Only at the end of the line: a break in the middle of an item just splits it.
+  if (before[at] !== undefined && before[at] !== "\n") return null;
+  const bullet = /^(\s*)([-•])(\s+)(.*)$/.exec(line);
+  const number = bullet ? null : /^(\s*)(\d{1,3})([.)])(\s+)(.*)$/.exec(line);
+  if (!bullet && !number) return null;
+  const words = (bullet ? bullet[4] : number?.[5]) ?? "";
+  if (!words.trim()) {
+    // An empty item: the list ends, and its marker goes.
+    const start = at - line.length;
+    const text = before.slice(0, start) + before.slice(at);
+    return { text, selection: { start, end: start } };
+  }
+  const marker = bullet
+    ? `${bullet[1]}${bullet[2]} `
+    : `${number?.[1]}${Number(number?.[2]) + 1}${number?.[3]} `;
+  const text = `${after.slice(0, at + 1)}${marker}${after.slice(at + 1)}`;
+  const end = at + 1 + marker.length;
+  return { text, selection: { start: end, end } };
+}
