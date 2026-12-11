@@ -79,6 +79,10 @@ Short rules per area. `CLAUDE.md` has the ones that apply everywhere.
   open (mounted all the time, the dialog sticks).
 - Android's own colours (alert buttons, ripples) come from `plugins/android-theme.js` (`colorAccent`
   in the light and dark themes); a change needs `npx expo prebuild` and a rebuild.
+- Settings-style lists (a salon, Account) are `MenuGroup` and `MenuRow` (`components/menu.tsx`): an
+  overline label, hairline box, leading icon in brand, value or switch on the right. A few actions on
+  one item are `showActions` (`lib/action-sheet.ts`): an action sheet on iOS, a dialog on Android
+  (two actions at most there). A number to stand out is `StatRow` (`components/stat-row.tsx`).
 - Lists of rows go in a `Card` with `{ padding: 0, gap: 0, overflow: 'hidden' }` and a `RowDivider`
   between rows (`components/swipe-row.tsx`); rows carry their own padding. Chip bars run to the
   screen's edges (`marginHorizontal: -Spacing.four`, `paddingHorizontal: Spacing.four` inside).

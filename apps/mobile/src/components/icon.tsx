@@ -71,6 +71,14 @@ export const ICONS = {
   eyeSlash: { ios: 'eye.slash', android: 'visibility_off' },
   block: { ios: 'nosign', android: 'block' },
   report: { ios: 'exclamationmark.bubble', android: 'report' },
+  // The job ad editor's formatting bar (D-54).
+  bold: { ios: 'bold', android: 'format_bold' },
+  italic: { ios: 'italic', android: 'format_italic' },
+  listBullet: { ios: 'list.bullet', android: 'format_list_bulleted' },
+  listNumber: { ios: 'list.number', android: 'format_list_numbered' },
+  personAdd: { ios: 'person.badge.plus', android: 'person_add' },
+  team: { ios: 'person.3', android: 'groups' },
+  needsAction: { ios: 'exclamationmark.circle', android: 'pending_actions' },
 } as const satisfies Record<string, Exclude<SymbolName, string>>;
 
 export type IconName = keyof typeof ICONS;

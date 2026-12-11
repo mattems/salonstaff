@@ -1,5 +1,5 @@
 import type { SalonApplicationStatus } from '@salonstaff/shared';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Fragment, useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 
@@ -7,16 +7,22 @@ import { Card } from '@/components/card';
 import { Chip } from '@/components/chip';
 import { ApplicantRow, SalonChips } from '@/components/salon';
 import { Screen } from '@/components/screen';
-import { EmptyView, ErrorView, LoadingView } from '@/components/state-views';
+import { SearchField } from '@/components/search-field';
+import { EmptyView, ErrorView, LoadingView, StaleBanner } from '@/components/state-views';
 import { RowDivider } from '@/components/swipe-row';
 import { Text } from '@/components/text';
 import { Spacing } from '@/constants/theme';
+import { useDebounced } from '@/hooks/use-debounced';
 import { useRequest } from '@/hooks/use-request';
 import { api } from '@/lib/api';
 import { useMode } from '@/lib/mode';
 
-const STATUSES: { value: SalonApplicationStatus | undefined; label: string }[] = [
-  { value: undefined, label: 'All' },
+/** Needs action (D-40), everyone, or one stage. */
+type Filter = 'todo' | 'all' | SalonApplicationStatus;
+
+const FILTERS: { value: Filter; label: string }[] = [
+  { value: 'todo', label: 'Needs action' },
+  { value: 'all', label: 'All' },
   { value: 'submitted', label: 'New' },
   { value: 'viewed', label: 'Viewed' },
   { value: 'shortlisted', label: 'Shortlisted' },
@@ -25,41 +31,73 @@ const STATUSES: { value: SalonApplicationStatus | undefined; label: string }[] =
   { value: 'declined', label: 'Not progressing' },
 ];
 
+/** What another screen can open the tab on: `show=new` or `show=todo`. */
+const SHOWN: Record<string, Filter> = { new: 'submitted', todo: 'todo', all: 'all' };
+
 /**
- * Everyone who applied for a job at any of your salons (D-17, D-20), by status. New ones shown
- * become viewed, as on the website.
+ * Everyone who applied for a job at any of your salons (D-17, D-20). It opens on Needs action, as
+ * the website does (D-40): not decided on yet, or with replies the team hasn't read. Then everyone,
+ * or a stage, and a search by name. New ones shown become viewed, as on the website.
  */
 export default function ApplicantsScreen() {
   const router = useRouter();
+  const { show, salon } = useLocalSearchParams<{ show?: string; salon?: string }>();
   const { salons } = useMode();
-  const [salonId, setSalonId] = useState<string>();
-  const [status, setStatus] = useState<SalonApplicationStatus>();
+  const [salonId, setSalonId] = useState<string | undefined>(salon);
+  const [filter, setFilter] = useState<Filter>(() => (show && SHOWN[show]) || 'todo');
+  const [search, setSearch] = useState('');
+  const q = useDebounced(search.trim());
+
+  // Opened from elsewhere on a filter (the Jobs tab's New applicants), or on one salon: taken
+  // up when the link changes, as React suggests, rather than in an effect.
+  const [opened, setOpened] = useState(`${show}/${salon}`);
+  if (opened !== `${show}/${salon}`) {
+    setOpened(`${show}/${salon}`);
+    const wanted = show ? SHOWN[show] : undefined;
+    if (wanted) setFilter(wanted);
+    if (salon) setSalonId(salon);
+  }
+
+  const status = filter === 'todo' || filter === 'all' ? undefined : filter;
   const { data, error, loading, refreshing, reload, refresh } = useRequest(
-    () => api.salon.applicants({ salonId, status, sort: 'newest' }),
-    { key: `${salonId}/${status}`, refetchOnFocus: true },
+    () =>
+      api.salon.applicants({
+        salonId,
+        status,
+        needsAction: filter === 'todo' ? 'true' : undefined,
+        q: q || undefined,
+        sort: 'newest',
+      }),
+    { key: `${salonId}/${filter}/${q}`, refetchOnFocus: true },
   );
 
   if (loading && !data) return <LoadingView />;
   if (error && !data) return <ErrorView message={error} onRetry={reload} />;
 
   const items = data?.items ?? [];
-  const count = (value: SalonApplicationStatus | undefined) =>
-    value ? (data?.counts[value] ?? 0) : (data?.total ?? 0);
+  const count = (value: Filter) =>
+    value === 'todo'
+      ? (data?.needsAction ?? 0)
+      : value === 'all'
+        ? (data?.total ?? 0)
+        : (data?.counts[value] ?? 0);
 
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>
+      <StaleBanner message={data ? error : null} onRetry={reload} />
+      <SearchField value={search} onChangeText={setSearch} placeholder="Search by name" />
       <SalonChips salons={salons} value={salonId} onChange={setSalonId} />
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
         style={styles.filterBar}
         contentContainerStyle={styles.chips}>
-        {STATUSES.map((s) => (
+        {FILTERS.map((f) => (
           <Chip
-            key={s.label}
-            label={`${s.label} ${count(s.value)}`}
-            selected={status === s.value}
-            onPress={() => setStatus(s.value)}
+            key={f.value}
+            label={`${f.label} ${count(f.value)}`}
+            selected={filter === f.value}
+            onPress={() => setFilter(f.value)}
           />
         ))}
       </ScrollView>
@@ -81,16 +119,32 @@ export default function ApplicantsScreen() {
             </Fragment>
           ))}
         </Card>
+      ) : q ? (
+        <EmptyView icon="search" title="Nobody by that name" body="Check the spelling, or try All." />
+      ) : filter === 'todo' ? (
+        <EmptyView
+          icon="done"
+          title="You’re all caught up"
+          body={
+            data?.total
+              ? 'Everyone has been decided on and every reply is read.'
+              : 'When someone applies for one of your jobs, they’ll show up here.'
+          }
+          actionLabel={data?.total ? 'See everyone' : undefined}
+          onAction={data?.total ? () => setFilter('all') : undefined}
+        />
       ) : (
         <EmptyView
           icon="people"
           title={status ? 'Nobody at this stage' : 'No applicants yet'}
-          body={status ? undefined : 'When someone applies for one of your jobs, they’ll show up here.'}
+          body={
+            status ? undefined : 'When someone applies for one of your jobs, they’ll show up here.'
+          }
         />
       )}
       {data?.truncated ? (
         <Text variant="caption" color="textMuted" style={styles.more}>
-          Showing the first {items.length}. Choose a salon or status to see the rest.
+          Showing the first {items.length}. Search, or choose a salon or stage, to see the rest.
         </Text>
       ) : null}
     </Screen>

@@ -71,6 +71,6 @@ owner emails and pushes.
   "Not a web address" is "Enter a web address, like…".
 
 ## For Matt (bigger than wording)
-- The app's Applicants tab has no **Needs action**, which the website opens on (D-40).
+- Done (D-55): the app's Applicants tab opens on **Needs action**, as the website does (D-40).
 - Status changes, withdrawals and closing a conversation: Matt's request of 2026-12-11, built as
   D-51.

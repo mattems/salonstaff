@@ -178,6 +178,21 @@ export default function AppLayout() {
         <Stack.Screen name="hire/application/[salonId]/[id]" options={{ title: '' }} />
         <Stack.Screen name="hire/candidate/[salonId]/[userId]" options={{ title: '' }} />
         <Stack.Screen name="hire/conversation/[salonId]/[userId]" options={{ title: '' }} />
+        <Stack.Screen name="hire/new-job" options={{ presentation: 'modal', title: 'Post a job' }} />
+        <Stack.Screen
+          name="hire/edit-job/[salonId]/[id]"
+          options={{ presentation: 'modal', title: 'Edit job' }}
+        />
+        <Stack.Screen name="hire/salon/[salonId]" options={{ title: '' }} />
+        <Stack.Screen
+          name="hire/salon-details/[salonId]"
+          options={{ presentation: 'modal', title: 'Salon details' }}
+        />
+        <Stack.Screen name="hire/team/[salonId]" options={{ title: 'Team' }} />
+        <Stack.Screen
+          name="hire/invite/[salonId]"
+          options={{ presentation: 'modal', title: 'Invite someone' }}
+        />
         <Stack.Screen name="verify-complete" options={{ headerShown: false }} />
       </Stack>
       {/* A message while the app is open, in place of the phone's banner. */}

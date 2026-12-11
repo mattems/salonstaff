@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-11_
+_Last updated: 2026-12-12_
 
 ## Where things stand
 
@@ -8,6 +8,14 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- The app's salon side runs the salon (D-55, 2026-12-12): post a job and edit one (the website's
+  fields, About the role and What you need with bold, italic and lists, a salon picker past three
+  salons), and a screen for each salon from Account: its jobs and applicants, logo and cover photo,
+  details, ABN check, directory listing and team (roles, take off, leave, invite, withdraw an
+  invite). Owners change them, managers see them. Applicants opens on Needs action with counts and a
+  search; Messages has All, Unread and Closed and a search; the Jobs tab has numbers at the top and
+  each job its new applicants. Billing stays on the website, with no link to buy from the app. No
+  API change or migration. Tried on the iPhone simulator (light) and the Android emulator (dark).
 - Salon Messages as a support desk (2026-12-11): fills the screen in three panes, the
   conversations beside the sidebar (search by name; All, Unread, Closed), the conversation in the
   middle with a slim header, and the person on the right (photo, headline, place and years, View
@@ -466,7 +474,7 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
     Messages (unread badge) and Account.
   - **Screens:** a job (close or relist, its applicants), an application (status, message, show number), a
     full profile, and the conversation (live, with quick replies).
-  - **Website only:** posting and editing jobs, and a salon's details, team and billing; the app links there.
+  - **Website only:** billing (D-55 moved posting and editing jobs, details, photos and the team into the app).
   - **Notices:** a salon's notices open the job or conversation and switch to the salon side.
   - **Fixes:** salon owners are no longer sent to set up a job seeker profile when they sign in to the app.
   - **Local:** a "Demo salon owner" sign-in, and the demo seed now makes owner1 an owner of owner2's salon
@@ -857,9 +865,13 @@ deploy, testing on a phone, growth).
   flows). The salon area's Overview, Jobs, Post a job, Applicants and Messages were tried locally with two
   salons, on desktop and phone widths.
 - The app's salon side was tried on the iPhone simulator and the Android emulator (lists, a job, an
-  application, the conversation with the keyboard up, switching sides, signing out and in). Not yet
-  tried there: changing a status, sending a message, showing a number, closing or relisting a job, or
-  opening one from a push.
+  application, the conversation with the keyboard up, switching sides, signing out and in, and for
+  D-55 posting, editing, publishing and closing a job, changing a status, salon details, the listing
+  switch, inviting and withdrawing an invite). Not yet tried there: sending a message, showing a
+  number, changing a logo or cover photo, a manager's read-only
+  view, or opening one from a push.
+- The app's list continuation (Return after "- item") can drop a character typed in the same instant
+  as Return, as the simulator types; at a person's speed it keeps up.
 - Not yet tried for real: connecting Google/Apple from the account page (needs keys; the API side is
   Better Auth's `link-social`).
 - Not yet tried for real: Google/Apple sign-in, Twilio SMS, Stripe, Vericheck, ABR lookup (all need keys),
