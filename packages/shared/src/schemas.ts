@@ -14,6 +14,8 @@ import {
   SALON_APPLICATION_STATUS_VALUES,
   WEEKDAY_VALUES,
 } from "./constants";
+import { CONTACT_DETAIL_MESSAGES, contactDetailIn } from "./contact-details";
+import { richTextPlain } from "./rich-text";
 
 // Friendlier messages for missing values than Zod's defaults ("expected string, received undefined").
 z.config({
@@ -432,6 +434,15 @@ export const jobInputSchema = z
   .refine((v) => !v.payMin || !v.payMax || v.payMax >= v.payMin, {
     message: "Pay to can't be less than pay from",
     path: ["payMax"],
+  })
+  // No phone numbers, emails, links or handles (D-54): people apply through Salon Staff.
+  .superRefine((v, ctx) => {
+    for (const field of ["title", "description", "requirements"] as const) {
+      const text = v[field];
+      const kind = text ? contactDetailIn(richTextPlain(text)) : null;
+      if (kind)
+        ctx.addIssue({ code: "custom", message: CONTACT_DETAIL_MESSAGES[kind], path: [field] });
+    }
   });
 export type JobInput = z.infer<typeof jobInputSchema>;
 

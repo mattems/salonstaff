@@ -28,6 +28,7 @@ import {
   TextField,
 } from "./form";
 import { Notice } from "./page";
+import { RichTextField } from "./rich-text";
 
 type Salon = Schemas["MySalon"];
 
@@ -310,20 +311,16 @@ export function JobFields({
           error={e.postcode}
         />
       </div>
-      <TextAreaField
+      <RichTextField
         label="About the role"
         name="description"
-        rows={8}
-        maxLength={8000}
         defaultValue={job?.description}
-        hint="The job, your team, hours and perks."
+        hint="The job, your team, hours and perks. No contact details: people apply here."
         error={e.description}
       />
-      <TextAreaField
+      <RichTextField
         label="What you need (optional)"
         name="requirements"
-        rows={4}
-        maxLength={3000}
         defaultValue={job?.requirements ?? ""}
         error={e.requirements}
       />

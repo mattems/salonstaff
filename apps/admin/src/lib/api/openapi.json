@@ -1924,10 +1924,12 @@
             "type": "object",
             "properties": {
               "description": {
-                "type": "string"
+                "type": "string",
+                "description": "Formatted text (D-54): `**bold**`, `*italic*`, lines starting `- ` (bullets) or `1. ` (numbered), a blank line between paragraphs, and `\\` before a character to keep it as written. Nothing else: no links or HTML. Show it with `parseRichText` from `packages/shared`, or as it is."
               },
               "requirements": {
-                "type": ["string", "null"]
+                "type": ["string", "null"],
+                "description": "Formatted text (D-54): `**bold**`, `*italic*`, lines starting `- ` (bullets) or `1. ` (numbered), a blank line between paragraphs, and `\\` before a character to keep it as written. Nothing else: no links or HTML. Show it with `parseRichText` from `packages/shared`, or as it is."
               },
               "requireQualification": {
                 "type": "boolean"

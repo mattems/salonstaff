@@ -27,6 +27,12 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   closed conversation takes nothing from the job seeker until the salon reopens it, writes, or
   they apply again; Messages has Close/Reopen and, after a withdrawal, offers to close. Migration
   `0030_conversation-notes`; `POST …/candidates/{userId}/conversation/close` and `/reopen`.
+- Job ad formatting and no contact details (D-54, 2026-12-11): the website's job form uses a
+  Tiptap editor (bold, italic, bullets, numbered lists) for About the role and What you need,
+  saved as a small Markdown (`rich-text.ts` in `packages/shared`) and shown by one parser on the
+  job page, Google's JobPosting and the app's job screen. `contactDetailIn` refuses phone numbers,
+  emails, links and handles in the title, description and requirements, on the website and the API.
+  New dependency: Tiptap (`@tiptap/*` 3.35, website only).
 - Profile strength reweighted (D-53, 2026-12-11): experience 15; specialties, availability, pay,
   a qualification (new), an endorsement, headline and about, and 3 portfolio photos 10 each; basics
   10; profile photo 5. The ID check is out of it (it's in the verification score). Photos alone now

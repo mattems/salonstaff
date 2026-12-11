@@ -11,6 +11,7 @@ import { Icon, type IconName } from '@/components/icon';
 import { JobCard } from '@/components/job-card';
 import { CoverScrollView, SalonCover } from '@/components/salon-cover';
 import { EmptyView, ErrorView, LoadingView, StaleBanner } from '@/components/state-views';
+import { RichText } from '@/components/rich-text';
 import { Text } from '@/components/text';
 import { Spacing } from '@/constants/theme';
 import { useRequest } from '@/hooks/use-request';
@@ -230,16 +231,12 @@ function JobDetailView({
           </Card>
 
           <Section title="About the role">
-            <Text color="textSecondary" style={styles.prose}>
-              {job.description}
-            </Text>
+            <RichText source={job.description} style={styles.prose} />
           </Section>
 
           {job.requirements ? (
             <Section title="Requirements">
-              <Text color="textSecondary" style={styles.prose}>
-                {job.requirements}
-              </Text>
+              <RichText source={job.requirements} style={styles.prose} />
             </Section>
           ) : null}
 

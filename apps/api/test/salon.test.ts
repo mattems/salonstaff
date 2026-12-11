@@ -410,6 +410,47 @@ describe("posting and publishing", () => {
     expect(cleared.status).toBe(200);
     expect(cleared.body).toMatchObject({ pay: null, requirements: null });
   });
+
+  it("keeps the ad's formatting as it was sent (D-54)", async () => {
+    const app = createTestApp();
+    const { owner } = await salonOwner(app);
+    const description =
+      "A **busy** salon after a *calm* colourist.\n\n- Paid education\n- Free cuts\n\n1. Apply\n2. Trial day";
+    const job = await postJob(owner, { description, requirements: "- Cert III" });
+    expect(job).toMatchObject({ description, requirements: "- Cert III" });
+  });
+
+  it("refuses contact details in the ad, on the field they're in (D-54)", async () => {
+    const app = createTestApp();
+    const { owner } = await salonOwner(app);
+    const posted = await owner.api<{ errors: { path: string; message: string }[] }>(
+      "POST",
+      owner.at("/jobs"),
+      {
+        ...jobInput({
+          description: "A busy salon after a colourist. Call Jess on 0412 **345** 678 to chat.",
+          requirements: "Send your folio to jobs@example.com",
+        }),
+        publish: false,
+      },
+    );
+    expect(posted.status).toBe(400);
+    expect(posted.body.errors).toEqual(
+      expect.arrayContaining([
+        { path: "description", message: expect.stringContaining("phone number") },
+        { path: "requirements", message: expect.stringContaining("email address") },
+      ]),
+    );
+
+    const job = await postJob(owner, {}, false);
+    const changed = await owner.api<{ errors: { path: string }[] }>(
+      "PATCH",
+      owner.at(`/jobs/${job.id}`),
+      { title: "Colourist, see @ourhairsalon" },
+    );
+    expect(changed.status).toBe(400);
+    expect(changed.body.errors).toEqual([expect.objectContaining({ path: "title" })]);
+  });
 });
 
 describe("applicants", () => {
