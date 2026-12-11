@@ -6,14 +6,15 @@ import { Alert, Linking, StyleSheet, View } from 'react-native';
 import { ApplicationStatusPicker } from '@/components/application-status';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
-import { Pill } from '@/components/pill';
 import { ProfilePhoto } from '@/components/profile-photo';
 import { Screen } from '@/components/screen';
 import { ErrorView, LoadingView } from '@/components/state-views';
 import { Text } from '@/components/text';
+import { VerificationScore } from '@/components/verification-score';
 import { Spacing } from '@/constants/theme';
 import { useRequest } from '@/hooks/use-request';
 import { api, errorMessage } from '@/lib/api';
+import { useUser } from '@/lib/auth';
 import { formatAuMobile, formatDate } from '@/lib/format';
 import { useMode } from '@/lib/mode';
 
@@ -26,6 +27,7 @@ export default function SalonApplicationScreen() {
   const { salonId, id } = useLocalSearchParams<{ salonId: string; id: string }>();
   const router = useRouter();
   const { refreshSalons } = useMode();
+  const user = useUser();
   const [looking, setLooking] = useState(false);
   const { data, error, loading, refreshing, reload, refresh, setData } = useRequest(
     async () => {
@@ -98,14 +100,6 @@ export default function SalonApplicationScreen() {
             ) : null}
           </View>
         </View>
-        <View style={styles.pills}>
-          <Pill label={`Verification score ${v.score}/100`} tone="neutral" />
-          {v.identity === 'verified' ? <Pill label="ID verified" tone="success" icon="verified" /> : null}
-          {v.rightToWork === 'verified' ? <Pill label="Work rights checked" tone="success" /> : null}
-          {v.qualification === 'verified' ? (
-            <Pill label="Qualification verified" tone="success" />
-          ) : null}
-        </View>
         {person ? (
           <Button
             title="Full profile"
@@ -120,6 +114,10 @@ export default function SalonApplicationScreen() {
             style={styles.start}
           />
         ) : null}
+      </Card>
+
+      <Card>
+        <VerificationScore verification={v} idCheckOffered={user.features.idCheck} />
       </Card>
 
       <Card>
@@ -180,7 +178,6 @@ export default function SalonApplicationScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1, gap: 2 },
   header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   start: { alignSelf: 'flex-start' },
   statusRow: { flexDirection: 'row', alignItems: 'center' },
   note: { gap: Spacing.one },

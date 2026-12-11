@@ -608,10 +608,8 @@ myProfileRoutes.openapi(
       photoUrl: full.profile.photoKey,
       portfolio: full.portfolio.length,
       experience: full.experience.length,
+      qualifications: full.education.length,
       endorsements: full.endorsements.length,
-      identityVerified: full.checks.identity === "verified",
-      // Readiness never waits on the ID check, so whether it's offered changes nothing here.
-      idCheckOffered: false,
     });
     if (!ready) {
       throw new ApiError("conflict", {

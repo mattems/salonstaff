@@ -27,6 +27,15 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   closed conversation takes nothing from the job seeker until the salon reopens it, writes, or
   they apply again; Messages has Close/Reopen and, after a withdrawal, offers to close. Migration
   `0030_conversation-notes`; `POST …/candidates/{userId}/conversation/close` and `/reopen`.
+- Profile strength reweighted (D-53, 2026-12-11): experience 15; specialties, availability, pay,
+  a qualification (new), an endorsement, headline and about, and 3 portfolio photos 10 each; basics
+  10; profile photo 5. The ID check is out of it (it's in the verification score). Photos alone now
+  read "Just started", not "Good".
+- Verification score as a list (D-52, 2026-12-11): one card, the score and a bar, then each check
+  with its points (`verificationScoreParts`), on the app's Verification screen and, for salons, on
+  a candidate's profile and an application. Verification lost its badge, heading and paragraphs;
+  "How we verify" and the failure messages are short now. ID shows "Soon" while it's off. The
+  website's verification panel shows each check's points.
 - Salon owner wording pass (2026-12-11, `docs/salon-owner-review.md`): every salon page on the
   website and the app's salon side read for wording and cut to a line or less: page intros dropped,
   empty states per tab, one name for each thing ("listings", not credits; "Cover note"; "Hide the

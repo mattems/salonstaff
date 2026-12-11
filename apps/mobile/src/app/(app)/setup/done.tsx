@@ -10,7 +10,6 @@ import { Text } from '@/components/text';
 import { DisplayFont, Radius, Spacing } from '@/constants/theme';
 import { useMyProfile } from '@/hooks/use-my-profile';
 import { useIsDark, useTheme } from '@/hooks/use-theme';
-import { useAuth } from '@/lib/auth';
 import { strengthOfMyProfile } from '@/lib/profile-strength';
 
 const PHOTO = 116;
@@ -29,8 +28,7 @@ export default function SetupDoneScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { data } = useMyProfile();
-  const { user } = useAuth();
-  const strength = data ? strengthOfMyProfile(data, !!user?.features.idCheck) : null;
+  const strength = data ? strengthOfMyProfile(data) : null;
   const level = strength ? strengthLevel(strength.score) : null;
   const tone = level ? theme[TONE[level.tone]] : theme.border;
   // No photo here means they skipped the photo step a moment ago.

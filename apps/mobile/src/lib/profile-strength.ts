@@ -12,7 +12,7 @@ const TODO: Record<ProfilePart, { action: string; href: Href; icon: IconName }> 
   about: { action: 'Write a headline and a few words about you', href: '/edit-profile', icon: 'edit' },
   skills: { action: 'Add your specialties', href: '/profile/skills', icon: 'sparkles' },
   experience: { action: 'Add where you’ve worked', href: '/profile/experience', icon: 'jobs' },
-  identity: { action: 'Verify your identity', href: '/verification', icon: 'shield' },
+  qualifications: { action: 'Add a qualification', href: '/profile/experience', icon: 'qualification' },
   availability: { action: 'Say when you can work', href: '/profile/availability', icon: 'calendar' },
   pay: { action: 'Say what pay you’re after', href: '/profile/availability', icon: 'pay' },
   endorsement: { action: 'Ask for an endorsement', href: '/profile/endorsements', icon: 'quote' },
@@ -21,20 +21,16 @@ const TODO: Record<ProfilePart, { action: string; href: Href; icon: IconName }> 
 export type ProfileTodo = { part: ProfilePart; points: number; action: string; href: Href; icon: IconName };
 
 /**
- * How complete their profile is (the shared rule the website uses too, D-24), and what to do next,
- * most valuable first. `idCheckOffered` is `features.idCheck` from `/v1/me` (D-29).
+ * How complete their profile is (the shared rule the website uses too, D-24, D-53), and what to do
+ * next, most valuable first.
  */
-export function strengthOfMyProfile(
-  full: MyProfile,
-  idCheckOffered: boolean,
-): { score: number; todo: ProfileTodo[] } {
+export function strengthOfMyProfile(full: MyProfile): { score: number; todo: ProfileTodo[] } {
   const { score, missing } = profileStrength({
     ...full.profile,
     portfolio: full.portfolio.length,
     experience: full.experience.length,
+    qualifications: full.education.length,
     endorsements: full.endorsements.length,
-    identityVerified: full.verification.identity === 'verified',
-    idCheckOffered,
   });
   return {
     score,
@@ -63,10 +59,8 @@ export function aboutDraftOfMyProfile(full: MyProfile): { ready: boolean; todo: 
     ...full.profile,
     portfolio: full.portfolio.length,
     experience: full.experience.length,
+    qualifications: full.education.length,
     endorsements: full.endorsements.length,
-    identityVerified: full.verification.identity === 'verified',
-    // Readiness never waits on the ID check, so whether it's offered changes nothing here.
-    idCheckOffered: false,
   });
   return { ready, todo: missing.map((m) => ({ part: m.part, points: m.points, ...TODO[m.part] })) };
 }

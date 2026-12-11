@@ -13,7 +13,6 @@ import { Radius, Spacing, type ThemeColor } from '@/constants/theme';
 import { useRequest } from '@/hooks/use-request';
 import { useTheme } from '@/hooks/use-theme';
 import { api, errorMessage, type MyProfile } from '@/lib/api';
-import { useAuth } from '@/lib/auth';
 import { formatDate } from '@/lib/format';
 import { useMyProfile } from '@/hooks/use-my-profile';
 import { type ProfileTodo, STRONG_PROFILE, strengthOfMyProfile } from '@/lib/profile-strength';
@@ -183,9 +182,8 @@ export function ProfileNudge({ where }: { where: 'jobs' | 'apply' }) {
   const theme = useTheme();
   const router = useRouter();
   const { data } = useMyProfile();
-  const { user } = useAuth();
   if (!data) return null;
-  const { score, todo } = strengthOfMyProfile(data, !!user?.features.idCheck);
+  const { score, todo } = strengthOfMyProfile(data);
   if (score >= STRONG_PROFILE) return null;
 
   const next = todo[0];

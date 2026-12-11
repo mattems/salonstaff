@@ -74,7 +74,7 @@ export default function ProfileScreen() {
   const fullProfile = profile ? full.data : null;
   const activity = useRequest(api.myActivity, { refetchOnFocus: true });
   const signedInAs = user.email ?? (user.phoneNumber ? formatAuMobile(user.phoneNumber) : '');
-  const strength = fullProfile ? strengthOfMyProfile(fullProfile, user.features.idCheck) : null;
+  const strength = fullProfile ? strengthOfMyProfile(fullProfile) : null;
   const level = strength ? strengthLevel(strength.score) : null;
   const ringColor = level ? theme[TONE[level.tone]] : theme.border;
   const todoParts = new Set((strength?.todo ?? []).map((t) => t.href));

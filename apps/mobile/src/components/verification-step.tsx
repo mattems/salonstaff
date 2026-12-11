@@ -41,16 +41,9 @@ export function VerificationStep({
   children?: React.ReactNode;
 }) {
   const theme = useTheme();
-  const dark = useColorScheme() === 'dark';
   const verified = status === 'verified';
   return (
-    // The style guide's card (D-46): white with a soft shadow, a hairline at night.
-    <View
-      style={[
-        styles.card,
-        { backgroundColor: theme.surface },
-        dark ? { borderWidth: StyleSheet.hairlineWidth, borderColor: theme.border } : styles.shadow,
-      ]}>
+    <StepCard>
       <View style={styles.header}>
         {/* A green tick once passed; till then the check's icon in ink on the rose tile. */}
         <View
@@ -80,6 +73,22 @@ export function VerificationStep({
           {description}
         </Text>
       ) : null}
+      {children}
+    </StepCard>
+  );
+}
+
+/** The style guide's card (D-46): white with a soft shadow, a hairline at night. */
+export function StepCard({ children }: { children?: React.ReactNode }) {
+  const theme = useTheme();
+  const dark = useColorScheme() === 'dark';
+  return (
+    <View
+      style={[
+        styles.card,
+        { backgroundColor: theme.surface },
+        dark ? { borderWidth: StyleSheet.hairlineWidth, borderColor: theme.border } : styles.shadow,
+      ]}>
       {children}
     </View>
   );

@@ -10,7 +10,7 @@ import { useUser } from '@/lib/auth';
 
 /**
  * How each check works and what happens to the documents (D-46), from the Verification screen's
- * "How we verify documents" link. The words follow D-03, D-08 and D-25: change them with those.
+ * "How we verify" link. The words follow D-03, D-08 and D-25: change them with those.
  */
 export default function HowWeVerifyScreen() {
   const user = useUser();
@@ -19,69 +19,48 @@ export default function HowWeVerifyScreen() {
 
   return (
     <Screen>
-      <View style={styles.intro}>
-        <Text variant="hero">How we verify</Text>
-        <Text color="textSecondary">
-          Verification shows salons you are who you say you are, that you can work in Australia and
-          that you hold the qualifications on your profile. Here’s what each check involves and what
-          happens to your documents.
-        </Text>
-      </View>
+      <Text variant="hero" style={styles.title}>
+        How we verify
+      </Text>
 
       {showIdentity ? (
         <Section icon="identity" title="Identity">
-          <Para>
-            You take a photo of your driver licence or passport and a short selfie in the app.
-            Vericheck, our identity partner, checks the document is genuine, the selfie matches it,
-            you’re 18 or over and the name matches your profile.
-          </Para>
-          <Para>
-            The photos go to Vericheck, never to Salon Staff, and Vericheck deletes them once the
-            check ends. We keep a verification ID, the date,
-            the result and Vericheck’s signed record of it: the name on the document, that you’re
-            over 18, and the document’s type, country and expiry. Never its number or your birth
-            date.
-          </Para>
-          <Para>
-            Vericheck keeps a face template (numbers describing your face, not a picture) so a
-            later check needs only a selfie. It’s deleted when you delete your account, and after 2
-            years at most.
-          </Para>
+          <Point>A photo of your driver licence or passport, and a selfie.</Point>
+          <Point>
+            Vericheck checks the document is real, matches your selfie and your name, and that
+            you’re 18 or over.
+          </Point>
+          <Point>The photos go to Vericheck, never to us, and are deleted after the check.</Point>
+          <Point>
+            We keep the result, a verification ID, and the name, type, country and expiry on the
+            document. Never its number or your birth date.
+          </Point>
+          <Point>
+            Vericheck keeps a face template (numbers, not a picture) for 2 years at most, or until
+            you delete your account.
+          </Point>
         </Section>
       ) : null}
 
       <Section icon="rightToWork" title="Right to work">
-        <Para>
-          Tell us whether you’re an Australian citizen, a permanent resident or on a visa, and our
-          team checks it. On a visa, you give your visa grant number and passport country, and we
-          check your work conditions in VEVO, the Australian Government’s visa check.
-        </Para>
-        <Para>
-          Your grant number and passport country are deleted as soon as we’ve decided. We keep only
-          which one you are and how it was checked.
-        </Para>
+        <Point>Citizen, permanent resident or visa: our team checks it.</Point>
+        <Point>On a visa, we check your work conditions in VEVO.</Point>
+        <Point>Your visa grant number and passport country are deleted once we’ve decided.</Point>
       </Section>
 
       <Section icon="qualification" title="Qualifications">
-        <Para>
-          Send a photo or PDF of each certificate. Our team checks it against the qualification,
-          institution and year on your profile.
-        </Para>
-        <Para>
-          The certificate is stored privately only until we’ve decided, then deleted. We keep the
-          qualification, the result and a verification ID.
-        </Para>
+        <Point>Send a photo or PDF of each certificate.</Point>
+        <Point>We check it against your profile.</Point>
+        <Point>The certificate is deleted once we’ve decided.</Point>
       </Section>
 
       <View style={styles.tiles}>
         <Tile tone="tileSage" icon="shield" title="What salons see">
-          A badge for each check you’ve passed and its verification ID (like SSV-KEJ5-8UC5). Never
-          your documents, photos or visa details.
+          Your score, each check you’ve passed and its verification ID. Never your documents.
         </Tile>
         <Tile tone="tileRose" icon="check" title="Always">
-          Documents nobody has reviewed within 30 days are deleted. We never judge you on your
-          nationality, your name or where you were born: only on being in Australia and able to
-          work here.
+          Documents not reviewed within 30 days are deleted. We never judge you on nationality, name
+          or birthplace.
         </Tile>
       </View>
     </Screen>
@@ -104,8 +83,17 @@ function Section({ icon, title, children }: { icon: IconName; title: string; chi
   );
 }
 
-function Para({ children }: { children: ReactNode }) {
-  return <Text style={styles.para}>{children}</Text>;
+/** One short point, with a dot. */
+function Point({ children }: { children: ReactNode }) {
+  const theme = useTheme();
+  return (
+    <View style={styles.point}>
+      <View style={[styles.dot, { backgroundColor: theme.textMuted }]} />
+      <Text variant="small" style={styles.flex}>
+        {children}
+      </Text>
+    </View>
+  );
 }
 
 /** The style guide's soft tiles, for the two things to remember. */
@@ -135,10 +123,13 @@ function Tile({
 }
 
 const styles = StyleSheet.create({
-  intro: { gap: Spacing.three, marginBottom: Spacing.two },
+  flex: { flex: 1 },
+  title: { marginBottom: Spacing.two },
   section: { gap: Spacing.two, marginTop: Spacing.two },
   label: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  para: { fontSize: 15, lineHeight: 22 },
+  point: { flexDirection: 'row', gap: Spacing.three },
+  // Centred on the first line (small's line height is 20).
+  dot: { width: 5, height: 5, borderRadius: 3, marginTop: 8 },
   tiles: { gap: Spacing.three, marginTop: Spacing.three },
   tile: { borderRadius: Radius.lg, padding: Spacing.four, gap: Spacing.two },
 });
