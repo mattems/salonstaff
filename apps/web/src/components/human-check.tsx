@@ -1,11 +1,12 @@
 /**
- * Cloudflare Turnstile (D-41): proves a person is asking before a code is sent or an account made
- * with Google or Apple. One widget per page, in `<HumanCheck>`; anything inside asks it for a
- * token with `useHumanToken()` and sends it with `humanHeaders`. The widget stays out of sight
- * unless Turnstile needs the person to tick a box. Without a site key there's no widget and the
- * token is undefined (the API doesn't ask for one then).
+ * Cloudflare Turnstile (D-41, D-56): proves a person is asking before a sign-in code is sent or an
+ * account made with Google or Apple. A form that asks takes `useHumanCheck()`: `token()` runs the
+ * check when the form is sent, not before, and `box` goes just above the form's button, where
+ * Turnstile shows a box to tick if it wants one (most people never see it). Each token is good
+ * once, so the check is taken down as soon as it answers. Without a site key there's no check and
+ * the token is undefined (the API doesn't ask for one then).
  */
-import { createContext, type ReactNode, use, useCallback, useEffect, useMemo, useRef } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { TURNSTILE_ORIGIN, turnstileSiteKey } from "@/lib/turnstile";
 
 interface TurnstileApi {
@@ -16,11 +17,12 @@ interface TurnstileApi {
       appearance?: "always" | "execute" | "interaction-only";
       size?: "normal" | "flexible" | "compact";
       callback?: (token: string) => void;
-      "expired-callback"?: () => void;
       "error-callback"?: () => void;
+      "timeout-callback"?: () => void;
+      "before-interactive-callback"?: () => void;
+      "after-interactive-callback"?: () => void;
     },
   ): string;
-  reset(widgetId: string): void;
   remove(widgetId: string): void;
 }
 
@@ -49,84 +51,85 @@ function loadTurnstile(): Promise<TurnstileApi> {
   return script;
 }
 
-/** How long to wait for Turnstile to finish before letting the API say no. */
+/**
+ * How long the check may take before letting the API say no. Not counted while the box waits for
+ * a tick: Turnstile gives up on that itself (`timeout-callback`).
+ */
 const WAIT_MS = 20_000;
 
-type TokenFn = () => Promise<string | undefined>;
-
-const HumanContext = createContext<TokenFn | null>(null);
-
-const none: TokenFn = async () => undefined;
-
-/** A token for one request (each is good once), or undefined when there's no check. */
-export function useHumanToken(): TokenFn {
-  return use(HumanContext) ?? none;
+export interface HumanCheck {
+  /** A token for one request, or undefined when there's no check or it failed (the API says no). */
+  token: () => Promise<string | undefined>;
+  /** Goes just above the form's button: Turnstile's box, when it wants a tick. */
+  box: ReactNode;
 }
 
-export function HumanCheck({ children }: { children: ReactNode }) {
+export function useHumanCheck(): HumanCheck {
   const siteKey = turnstileSiteKey();
-  const box = useRef<HTMLDivElement>(null);
-  const widget = useRef<string | null>(null);
-  const ready = useRef<string | null>(null);
-  const waiting = useRef<((token: string | undefined) => void)[]>([]);
+  const element = useRef<HTMLDivElement>(null);
+  const running = useRef<Promise<string | undefined> | null>(null);
+  const stop = useRef<(() => void) | null>(null);
+  const [needsTick, setNeedsTick] = useState(false);
 
-  const settle = useCallback((token: string | undefined) => {
-    const callers = waiting.current;
-    waiting.current = [];
-    for (const resolve of callers) resolve(token);
-  }, []);
-
+  // The script loads with the page so sending doesn't wait for it; nothing runs until asked.
   useEffect(() => {
-    if (!siteKey) return;
-    let alive = true;
-    loadTurnstile()
-      .then((turnstile) => {
-        if (!alive || !box.current) return;
-        widget.current = turnstile.render(box.current, {
+    if (siteKey) loadTurnstile().catch(() => {});
+    return () => stop.current?.();
+  }, [siteKey]);
+
+  const ask = useCallback(async (): Promise<string | undefined> => {
+    const turnstile = await loadTurnstile().catch(() => null);
+    const box = element.current;
+    if (!siteKey || !turnstile || !box) return undefined;
+    let widget: string | undefined;
+    try {
+      return await new Promise<string | undefined>((resolve) => {
+        let timer = setTimeout(() => resolve(undefined), WAIT_MS);
+        const settle = (token: string | undefined) => {
+          clearTimeout(timer);
+          resolve(token);
+        };
+        stop.current = () => settle(undefined);
+        widget = turnstile.render(box, {
           sitekey: siteKey,
           appearance: "interaction-only",
           size: "flexible",
-          callback: (token) => {
-            if (waiting.current.length > 0) settle(token);
-            else ready.current = token;
+          callback: (token) => settle(token),
+          "error-callback": () => settle(undefined),
+          "timeout-callback": () => settle(undefined),
+          "before-interactive-callback": () => {
+            clearTimeout(timer);
+            setNeedsTick(true);
           },
-          "expired-callback": () => {
-            ready.current = null;
-          },
-          "error-callback": () => {
-            ready.current = null;
-            settle(undefined);
+          "after-interactive-callback": () => {
+            setNeedsTick(false);
+            timer = setTimeout(() => resolve(undefined), WAIT_MS);
           },
         });
-      })
-      .catch(() => settle(undefined));
-    return () => {
-      alive = false;
-      if (widget.current) window.turnstile?.remove(widget.current);
-      widget.current = null;
-    };
-  }, [siteKey, settle]);
-
-  const token = useCallback<TokenFn>(async () => {
-    if (!siteKey) return undefined;
-    const have = ready.current;
-    ready.current = null;
-    const token =
-      have ??
-      (await new Promise<string | undefined>((resolve) => {
-        waiting.current.push(resolve);
-        setTimeout(() => resolve(undefined), WAIT_MS);
-      }));
-    // Each token is good once: get the next one ready.
-    if (widget.current) window.turnstile?.reset(widget.current);
-    return token;
+      });
+    } catch {
+      return undefined;
+    } finally {
+      stop.current = null;
+      setNeedsTick(false);
+      if (widget) turnstile.remove(widget);
+    }
   }, [siteKey]);
 
-  const value = useMemo(() => token, [token]);
-  return (
-    <HumanContext value={value}>
-      {children}
-      {siteKey && <div ref={box} className="empty:hidden" />}
-    </HumanContext>
-  );
+  const token = useCallback(async () => {
+    if (!siteKey) return undefined;
+    running.current ??= ask().finally(() => {
+      running.current = null;
+    });
+    return running.current;
+  }, [siteKey, ask]);
+
+  const box = siteKey ? (
+    <>
+      {needsTick && <p className="text-sm">Tick the box to show you're a person.</p>}
+      <div ref={element} className="empty:hidden" />
+    </>
+  ) : null;
+
+  return { token, box };
 }

@@ -16,6 +16,7 @@ import {
   emailChangeConfirmSchema,
   emailChangeSchema,
   encodeId,
+  LIMITS,
   mobileChangeConfirmSchema,
   mobileChangeSchema,
   signInAllowed,
@@ -30,9 +31,8 @@ import { problemResponse } from "../lib/openapi";
 import { createRouter } from "../lib/router";
 import { errors, json, jsonBody, MeSchema, pathParam } from "../lib/schemas";
 import { idFrom, requireUser } from "../lib/session";
-import { requireHuman } from "../lib/turnstile";
 import { localNumberRefused, mayReach } from "../lib/verify";
-import { withinCodeLimit, withinDestinationLimit } from "./auth";
+import { withinAccountCodeLimit, withinCodeLimit, withinDestinationLimit } from "./auth";
 import { meJson } from "./me";
 
 /**
@@ -53,6 +53,19 @@ const tooFast = () =>
 
 async function requireCodeAllowance(c: Context<AppEnv>) {
   if (!(await withinCodeLimit(c))) throw tooFast();
+}
+
+/**
+ * A code to a new email or mobile, from a signed-in account: no Turnstile (D-56), but only so many
+ * an hour and a day from one account.
+ */
+async function requireAccountAllowance(c: Context<AppEnv>, userId: string) {
+  if (!(await withinAccountCodeLimit(c, userId))) {
+    throw new ApiError("rate_limited", {
+      detail: "Too many codes asked for from your account",
+      hint: `Wait a while and try again: an account can ask for ${LIMITS.accountCodesPerHour} codes an hour and ${LIMITS.accountCodesPerDay} a day to change its email or mobile.`,
+    });
+  }
 }
 
 const codeField = (message: string) =>
@@ -98,7 +111,7 @@ securityRoutes.openapi(
     method: "post",
     path: "/v1/me/email",
     summary: "Change your email: send a code",
-    description: `Sends a 6-digit code to the new address; it lasts 10 minutes. Confirm the change with POST /v1/me/email/confirm. For an account made with a mobile number, this adds its first email. If the address already belongs to another account, no code is sent: that address is told how to sign in to its account and add a mobile there instead (D-41), and the answer is the same, so nobody can find out who has an account. Shares the sign-in codes' rate limit.`,
+    description: `Sends a 6-digit code to the new address; it lasts 10 minutes. Confirm the change with POST /v1/me/email/confirm. For an account made with a mobile number, this adds its first email. If the address already belongs to another account, no code is sent: that address is told how to sign in to its account and add a mobile there instead (D-41), and the answer is the same, so nobody can find out who has an account. Shares the sign-in codes' rate limit, and one account may ask for ${LIMITS.accountCodesPerHour} codes an hour and ${LIMITS.accountCodesPerDay} a day here and on POST /v1/me/mobile together.`,
     tags: TAGS,
     request: jsonBody(emailChangeSchema),
     responses: {
@@ -115,7 +128,7 @@ securityRoutes.openapi(
     if (email === session.user.email) throw emailChangeError("same");
     if (c.get("dryRun")) return c.json({ sentTo: email }, 200);
     await requireCodeAllowance(c);
-    await requireHuman(c, "code");
+    await requireAccountAllowance(c, session.user.id);
     if (!(await withinDestinationLimit(c, email))) throw tooFast();
     const db = await c.get("db")();
     // Another account's address: no code, but its owner is told how to keep one account (D-41).
@@ -238,8 +251,7 @@ securityRoutes.openapi(
     method: "post",
     path: "/v1/me/mobile",
     summary: "Change your mobile: send a code",
-    description:
-      "Sends a 6-digit code by SMS to the new number (an Australian mobile, in any usual format); it lasts 10 minutes. Confirm with POST /v1/me/mobile/confirm. Adds a first mobile to an account that has none. It's the number salons see and SMS codes go to. If another account has the number, nothing is sent (the answer is the same). Shares the sign-in codes' rate limit.",
+    description: `Sends a 6-digit code by SMS to the new number (an Australian mobile, in any usual format); it lasts 10 minutes. Confirm with POST /v1/me/mobile/confirm. Adds a first mobile to an account that has none. It's the number salons see and SMS codes go to. If another account has the number, nothing is sent (the answer is the same). Shares the sign-in codes' rate limit, and one account may ask for ${LIMITS.accountCodesPerHour} codes an hour and ${LIMITS.accountCodesPerDay} a day here and on POST /v1/me/email together.`,
     tags: TAGS,
     request: jsonBody(mobileChangeSchema),
     responses: {
@@ -256,7 +268,7 @@ securityRoutes.openapi(
     if (phoneNumber === session.user.phoneNumber) throw mobileChangeError("same");
     if (c.get("dryRun")) return c.json({ sentTo: phoneNumber }, 200);
     await requireCodeAllowance(c);
-    await requireHuman(c, "code");
+    await requireAccountAllowance(c, session.user.id);
     // Counted the same whoever has the number, so the limit can't tell who has an account. Every
     // number here is counted as a new one: adding it is what puts it on an account.
     if (!(await withinDestinationLimit(c, phoneNumber, { onAccount: false }))) throw tooFast();

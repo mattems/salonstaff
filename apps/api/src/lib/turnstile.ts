@@ -1,7 +1,8 @@
 /**
- * Cloudflare Turnstile (D-41): on the website, a code (to a mobile or an email) is sent, and an
- * account made with Google or Apple, only with a token from Turnstile's widget, checked here. The
- * website sends it as `X-Turnstile-Token`.
+ * Cloudflare Turnstile (D-41, D-56): on the website, a sign-in code (to a mobile or an email) is
+ * sent, and an account made with Google or Apple, only with a token from Turnstile's widget,
+ * checked here. The website sends it as `X-Turnstile-Token`. A signed-in account changing its
+ * email or mobile isn't asked: those codes are capped per account instead (`withinAccountCodeLimit`).
  *
  * Only requests from a browser (they carry an `Origin`) are checked: the app sends none, and
  * proves itself with App Attest and Play Integrity once they're built. Until then a script can

@@ -2668,7 +2668,7 @@ export interface paths {
     put?: never;
     /**
      * Change your email: send a code
-     * @description Sends a 6-digit code to the new address; it lasts 10 minutes. Confirm the change with POST /v1/me/email/confirm. For an account made with a mobile number, this adds its first email. If the address already belongs to another account, no code is sent: that address is told how to sign in to its account and add a mobile there instead (D-41), and the answer is the same, so nobody can find out who has an account. Shares the sign-in codes' rate limit.
+     * @description Sends a 6-digit code to the new address; it lasts 10 minutes. Confirm the change with POST /v1/me/email/confirm. For an account made with a mobile number, this adds its first email. If the address already belongs to another account, no code is sent: that address is told how to sign in to its account and add a mobile there instead (D-41), and the answer is the same, so nobody can find out who has an account. Shares the sign-in codes' rate limit, and one account may ask for 5 codes an hour and 10 a day here and on POST /v1/me/mobile together.
      */
     post: {
       parameters: {
@@ -2833,7 +2833,7 @@ export interface paths {
     put?: never;
     /**
      * Change your mobile: send a code
-     * @description Sends a 6-digit code by SMS to the new number (an Australian mobile, in any usual format); it lasts 10 minutes. Confirm with POST /v1/me/mobile/confirm. Adds a first mobile to an account that has none. It's the number salons see and SMS codes go to. If another account has the number, nothing is sent (the answer is the same). Shares the sign-in codes' rate limit.
+     * @description Sends a 6-digit code by SMS to the new number (an Australian mobile, in any usual format); it lasts 10 minutes. Confirm with POST /v1/me/mobile/confirm. Adds a first mobile to an account that has none. It's the number salons see and SMS codes go to. If another account has the number, nothing is sent (the answer is the same). Shares the sign-in codes' rate limit, and one account may ask for 5 codes an hour and 10 a day here and on POST /v1/me/email together.
      */
     post: {
       parameters: {

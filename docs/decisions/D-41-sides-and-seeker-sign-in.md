@@ -129,8 +129,8 @@ screens kept new job seekers to a mobile number: the API made an account for any
   which keeps away most SMS pumping (bots asking for texts to expensive numbers so we pay for them).
 
 - **As built (Turnstile, lookup, limits).** Turnstile is checked by the API (`requireHuman`) on
-  the website's code requests (sign-in codes, `POST /v1/me/email`, `POST /v1/me/mobile`) and its
-  Google or Apple sign-in, before anything is counted against the address, so a bot can't use up
+  the website's sign-in codes and its Google or Apple sign-in (until D-56, also `POST /v1/me/email`
+  and `POST /v1/me/mobile`, which now have a per-account cap instead), before anything is counted against the address, so a bot can't use up
   someone's allowance. Only requests with an `Origin` (a browser) are checked; the app sends none.
   Off until `TURNSTILE_SECRET_KEY` (API) and `TURNSTILE_SITE_KEY` (website) are set
   (docs/runbooks/turnstile.md). If Turnstile or Twilio Lookup can't be reached, the code goes

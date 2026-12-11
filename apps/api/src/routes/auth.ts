@@ -1,6 +1,6 @@
 import { AUTH_PATH, createAuth, signInWithoutCode } from "@salonstaff/auth";
 import { codeLimits, type Db, signIns } from "@salonstaff/db";
-import { ApiError, BRAND, LIMITS, sha256Hex } from "@salonstaff/shared";
+import { ApiError, BRAND, encodeId, LIMITS, sha256Hex } from "@salonstaff/shared";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
 import type { AppEnv } from "../env";
@@ -123,6 +123,31 @@ const HOUR_MS = 60 * 60 * 1000;
  * A destination that's run out of codes: logged (with a hash, never the address or number), so
  * someone being kept from signing in shows up. Always false.
  */
+/**
+ * Whether one more code to a new email or mobile may be asked for from this account, counting it
+ * when allowed (D-56). Turnstile isn't asked for once someone is signed in, so this keeps one
+ * account (a script with its cookie or token) from sending code after code to address after
+ * address, whatever IP addresses it uses. The website and the app share it.
+ */
+export async function withinAccountCodeLimit(c: Context<AppEnv>, userId: string): Promise<boolean> {
+  if (isLocal(c.env) && c.env.RATE_LIMITS === "off") return true;
+  const allowed = await codeLimits(await c.get("db")()).allow(`code-sends|user:${userId}`, {
+    perHour: LIMITS.accountCodesPerHour,
+    perDay: LIMITS.accountCodesPerDay,
+  });
+  if (!allowed) {
+    console.log(
+      JSON.stringify({
+        level: "warn",
+        event: "code_limit_hit",
+        scope: "account",
+        user: encodeId("user", userId),
+      }),
+    );
+  }
+  return allowed;
+}
+
 async function limitHit(destination: string, scope: string): Promise<false> {
   const hash = await sha256Hex(destination.trim().toLowerCase());
   console.log(
