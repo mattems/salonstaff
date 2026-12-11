@@ -10,7 +10,13 @@ export function Screen({
   children,
   refreshing,
   onRefresh,
-}: PropsWithChildren<{ refreshing?: boolean; onRefresh?: () => void }>) {
+  scrollEnabled = true,
+}: PropsWithChildren<{
+  refreshing?: boolean;
+  onRefresh?: () => void;
+  /** Off while something on it is being dragged. */
+  scrollEnabled?: boolean;
+}>) {
   const theme = useTheme();
   const keyboardOffset = useKeyboardOffset();
   return (
@@ -21,6 +27,7 @@ export function Screen({
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
+        scrollEnabled={scrollEnabled}
         contentInsetAdjustmentBehavior="automatic"
         refreshControl={
           onRefresh ? (

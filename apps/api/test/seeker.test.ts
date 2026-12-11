@@ -245,6 +245,56 @@ describe("a job seeker's profile", () => {
     expect(gone.body.photoUrl).toBeNull();
   });
 
+  it("changes portfolio captions and puts the photos in order", async () => {
+    const app = createTestApp();
+    const me = await seekerWithProfile(app, "Ordered");
+    const add = async (caption: string) =>
+      (
+        await me.api<{ id: string }>(
+          "POST",
+          "/v1/me/portfolio",
+          form({ file: { bytes: PNG, name: "w.png", type: "image/png" }, caption }),
+        )
+      ).body.id;
+    const [a, b, c] = [await add("A"), await add("B"), await add("C")];
+
+    const renamed = await me.api<{ caption: string | null }>("PATCH", `/v1/me/portfolio/${a}`, {
+      caption: "  Lived-in blonde ",
+    });
+    expect(renamed.status).toBe(200);
+    expect(renamed.body.caption).toBe("Lived-in blonde");
+    const cleared = await me.api<{ caption: string | null }>("PATCH", `/v1/me/portfolio/${b}`, {
+      caption: "",
+    });
+    expect(cleared.body.caption).toBeNull();
+
+    const ordered = await me.api<FullProfile>("PUT", "/v1/me/portfolio/order", { ids: [c, a, b] });
+    expect(ordered.status).toBe(200);
+    expect(ordered.body.portfolio.map((p) => p.id)).toEqual([c, a, b]);
+
+    // Not the whole portfolio, once each: refused, and the order stays.
+    for (const ids of [
+      [c, a],
+      [c, a, a],
+      [c, a, b, "pfi_01k6q2x8h4f7tbn3m9vz5cdr0e"],
+      [c, a, "nope"],
+    ]) {
+      expect((await me.api("PUT", "/v1/me/portfolio/order", { ids })).status).toBe(409);
+    }
+    // A new one goes last, after reordering and removing.
+    expect((await me.api("DELETE", `/v1/me/portfolio/${c}`)).status).toBe(200);
+    const d = await add("D");
+    const full = await me.api<FullProfile>("GET", "/v1/me/profile");
+    expect(full.body.portfolio.map((p) => p.id)).toEqual([a, b, d]);
+
+    // Only your own.
+    const other = await seekerWithProfile(app, "Other");
+    expect((await other.api("PATCH", `/v1/me/portfolio/${a}`, { caption: "Mine" })).status).toBe(
+      404,
+    );
+    expect((await other.api("PUT", "/v1/me/portfolio/order", { ids: [a] })).status).toBe(409);
+  });
+
   it("audits changes", async () => {
     const app = createTestApp();
     const me = await seekerWithProfile(app, "Audited");

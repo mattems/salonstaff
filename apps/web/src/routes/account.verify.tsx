@@ -65,7 +65,15 @@ function Verify() {
     <div className="space-y-6">
       <PageHeader
         title="Verification"
-        description="Checks salons can trust. We keep only the outcome and a verification ID, never copies of your documents."
+        description={
+          <>
+            Checks salons can trust. We keep only the outcome and a verification ID, never copies of
+            your documents.{" "}
+            <Link to="/how-we-verify" className="underline">
+              How we verify documents
+            </Link>
+          </>
+        }
       />
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-6">

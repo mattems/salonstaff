@@ -1,13 +1,17 @@
 import * as DocumentPicker from 'expo-document-picker';
+import * as ImagePicker from 'expo-image-picker';
 import { File } from 'expo-file-system';
 import { type CaptureResult, VericheckCapture } from '@vericheck/react-native';
 import * as WebBrowser from 'expo-web-browser';
 import { useRouter } from 'expo-router';
 import { Fragment, useState } from 'react';
 import {
+  ActionSheetIOS,
   Alert,
   KeyboardAvoidingView,
   Modal,
+  Platform,
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -23,7 +27,7 @@ import { RowDivider } from '@/components/swipe-row';
 import { Text } from '@/components/text';
 import { TextField } from '@/components/text-field';
 import { StatusPill, VerificationStep } from '@/components/verification-step';
-import { Radius, Spacing } from '@/constants/theme';
+import { DisplayFont, Spacing } from '@/constants/theme';
 import { useRequest } from '@/hooks/use-request';
 import { useKeyboardOffset } from '@/hooks/use-keyboard-offset';
 import { useTheme } from '@/hooks/use-theme';
@@ -49,6 +53,7 @@ const canSubmit = (s: VerificationStatus) => s !== 'verified' && s !== 'pending'
 
 export default function VerificationScreen() {
   const theme = useTheme();
+  const router = useRouter();
   const keyboardOffset = useKeyboardOffset();
   const { refresh: refreshMe } = useAuth();
   const user = useUser();
@@ -69,6 +74,19 @@ export default function VerificationScreen() {
     setData((prev) => (prev ? { ...prev, verification: checks.verification } : prev));
     void refreshMe();
   }
+
+  // The checks this screen offers, for the count at the top.
+  const showIdentity =
+    !!data && (user.features.idCheck || data.verification.identity !== 'not_started');
+  const steps = data
+    ? [
+        ...(showIdentity ? [data.verification.identity] : []),
+        data.verification.rightToWork,
+        data.verification.qualification,
+      ]
+    : [];
+  const done = steps.filter((s) => s === 'verified').length;
+  const allDone = steps.length > 0 && done === steps.length;
 
   if (loading && !data) return <LoadingView />;
   if (error && !data) return <ErrorView message={error} onRetry={reload} />;
@@ -91,15 +109,38 @@ export default function VerificationScreen() {
             colors={[theme.brand]}
           />
         }>
-        <View style={[styles.why, { backgroundColor: theme.brandSoft }]}>
-          <Icon name="shield" size={22} color={theme.brand} />
-          <Text variant="small" color="textSecondary" style={styles.flex}>
-            Salons trust verified people. Your documents are never shown to salons.
+        {/* How far along they are, in the serif, and what salons get to see (D-46). */}
+        <View style={styles.intro}>
+          {allDone ? (
+            <Text variant="name">
+              You’re{' '}
+              <Text variant="name" style={styles.italic}>
+                verified
+              </Text>
+            </Text>
+          ) : (
+            <Text variant="name">
+              {done} of {steps.length} verified
+            </Text>
+          )}
+          <Text color="textSecondary">
+            Salons trust people who are verified. They see your badges and verification IDs, never
+            your documents.
           </Text>
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => router.push('/how-we-verify')}
+            hitSlop={8}
+            style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
+            <Text variant="bodyStrong" color="brand">
+              How we verify documents
+            </Text>
+            <Icon name="arrowRight" size={16} color={theme.brand} />
+          </Pressable>
         </View>
 
         {/* Offered only while staff have it on (D-29), or for someone who already has one. */}
-        {(user.features.idCheck || data.verification.identity !== 'not_started') && (
+        {showIdentity && (
           <IdentityStep
             status={data.verification.identity}
             hasProfile={hasProfile}
@@ -431,17 +472,66 @@ type PickedFile = { uri: string; name: string; size?: number };
 const canSendCertificate = (entry: Education) =>
   !entry.verification || canSubmit(entry.verification.status);
 
-async function pickCertificate(): Promise<PickedFile | { tooBig: true } | null> {
-  const result = await DocumentPicker.getDocumentAsync({
-    type: UPLOAD_TYPES,
-    copyToCacheDirectory: true,
-    multiple: false,
+type CertificateSource = 'camera' | 'photos' | 'files';
+
+/** Where the certificate comes from: a photo of it, one in their photos, or a file (a PDF). */
+function askCertificateSource(): Promise<CertificateSource | null> {
+  return new Promise((resolve) => {
+    if (Platform.OS === 'ios') {
+      ActionSheetIOS.showActionSheetWithOptions(
+        {
+          options: ['Take a photo', 'Choose from photos', 'Choose a file', 'Cancel'],
+          cancelButtonIndex: 3,
+        },
+        (i) => resolve((['camera', 'photos', 'files'] as const)[i] ?? null),
+      );
+      return;
+    }
+    Alert.alert(
+      'Send your certificate',
+      undefined,
+      [
+        { text: 'Take a photo', onPress: () => resolve('camera') },
+        { text: 'Choose from photos', onPress: () => resolve('photos') },
+        { text: 'Choose a file', onPress: () => resolve('files') },
+      ],
+      { cancelable: true, onDismiss: () => resolve(null) },
+    );
   });
+}
+
+async function pickCertificate(): Promise<PickedFile | { tooBig: true } | null> {
+  const source = await askCertificateSource();
+  if (!source) return null;
+  if (source === 'files') {
+    const result = await DocumentPicker.getDocumentAsync({
+      type: UPLOAD_TYPES,
+      copyToCacheDirectory: true,
+      multiple: false,
+    });
+    if (result.canceled) return null;
+    const asset = result.assets[0];
+    if (!asset) return null;
+    if (asset.size && asset.size > MAX_UPLOAD_BYTES) return { tooBig: true };
+    return { uri: asset.uri, name: asset.name, size: asset.size };
+  }
+  // A photo, which the picker saves as a JPEG (the API takes JPG, PNG, WebP or HEIC too).
+  const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.85 };
+  let result: ImagePicker.ImagePickerResult;
+  if (source === 'camera') {
+    const { granted } = await ImagePicker.requestCameraPermissionsAsync();
+    if (!granted) {
+      throw new Error('Salon Staff can’t use the camera. Allow it in Settings, or choose a photo.');
+    }
+    result = await ImagePicker.launchCameraAsync(options);
+  } else {
+    result = await ImagePicker.launchImageLibraryAsync(options);
+  }
   if (result.canceled) return null;
   const asset = result.assets[0];
   if (!asset) return null;
-  if (asset.size && asset.size > MAX_UPLOAD_BYTES) return { tooBig: true };
-  return { uri: asset.uri, name: asset.name, size: asset.size };
+  if (asset.fileSize && asset.fileSize > MAX_UPLOAD_BYTES) return { tooBig: true };
+  return { uri: asset.uri, name: asset.fileName ?? 'certificate.jpg', size: asset.fileSize };
 }
 
 const TOO_BIG = 'That file is over 8MB. Try a smaller scan or photo.';
@@ -521,7 +611,13 @@ function QualificationRow({ entry, onUpdated }: { entry: Education; onUpdated: (
 
   async function send() {
     setError(null);
-    const picked = await pickCertificate();
+    let picked: Awaited<ReturnType<typeof pickCertificate>>;
+    try {
+      picked = await pickCertificate();
+    } catch (err) {
+      setError(errorMessage(err));
+      return;
+    }
     if (!picked) return;
     if ('tooBig' in picked) {
       setError(TOO_BIG);
@@ -574,14 +670,13 @@ function QualificationRow({ entry, onUpdated }: { entry: Education; onUpdated: (
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { paddingHorizontal: Spacing.five, paddingTop: Spacing.four, gap: Spacing.four, paddingBottom: Spacing.seven },
-  why: {
-    flexDirection: 'row',
-    gap: Spacing.three,
-    padding: Spacing.four,
-    borderRadius: Radius.lg,
-  },
+  intro: { gap: Spacing.two, marginBottom: Spacing.two },
+  italic: { fontFamily: DisplayFont.italic },
+  link: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, alignSelf: 'flex-start', marginTop: Spacing.one },
+  pressed: { opacity: 0.6 },
   form: { gap: Spacing.three },
-  rows: { marginHorizontal: -Spacing.four },
-  entry: { gap: Spacing.two, paddingHorizontal: Spacing.four, paddingVertical: Spacing.three },
+  // Rows the card's full width, through its padding (Spacing.four + 2, verification-step.tsx).
+  rows: { marginHorizontal: -(Spacing.four + 2) },
+  entry: { gap: Spacing.two, paddingHorizontal: Spacing.four + 2, paddingVertical: Spacing.three },
   entryRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
 });

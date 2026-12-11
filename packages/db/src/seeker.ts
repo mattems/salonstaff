@@ -19,7 +19,20 @@ import {
   shareCode,
   WITHDRAWABLE_STATUSES,
 } from "@salonstaff/shared";
-import { and, asc, count, desc, eq, gt, gte, isNotNull, ne, notInArray, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gt,
+  gte,
+  isNotNull,
+  max,
+  ne,
+  notInArray,
+  sql,
+} from "drizzle-orm";
 import { type Actor, type Executor, recordAudit } from "./audit";
 import {
   type CheckSummary,
@@ -203,6 +216,19 @@ export interface MyApplication extends JobWithSalon {
   application: Application;
   /** The salon's messages they haven't read (D-17). */
   unread: number;
+}
+
+/** `ids` must be every one of `theirs`, once each, or it's refused (`conflict`). */
+function requireWholePortfolio(theirs: string[], ids: string[]): void {
+  const mine = new Set(theirs);
+  const whole =
+    new Set(ids).size === ids.length && ids.length === mine.size && ids.every((id) => mine.has(id));
+  if (!whole) {
+    throw new ApiError("conflict", {
+      detail: "That isn't the list of your portfolio photos as it is now",
+      hint: "Get your profile again (GET /v1/me/profile) and send every portfolio `id`, once each, in the order you want.",
+    });
+  }
 }
 
 export function seeker(db: Db, userId: string) {
@@ -736,8 +762,8 @@ export function seeker(db: Db, userId: string) {
           .from(seekerProfiles)
           .where(eq(seekerProfiles.userId, userId))
           .for("update");
-        const [{ n } = { n: 0 }] = await tx
-          .select({ n: count() })
+        const [{ n, last } = { n: 0, last: null }] = await tx
+          .select({ n: count(), last: max(portfolioItems.sortOrder) })
           .from(portfolioItems)
           .where(eq(portfolioItems.userId, userId));
         if (n >= PROFILE_LIMITS.portfolio) {
@@ -752,7 +778,8 @@ export function seeker(db: Db, userId: string) {
             userId,
             imageKey: input.imageKey,
             caption: input.caption?.trim() || null,
-            sortOrder: n,
+            // After the last, wherever removals and reordering left it.
+            sortOrder: last === null ? 0 : last + 1,
           })
           .returning();
         const item = row as PortfolioItem;
@@ -763,6 +790,68 @@ export function seeker(db: Db, userId: string) {
           targetId: item.id,
         });
         return item;
+      });
+    },
+
+    /** What `reorderPortfolio` checks, for a dry run: throws if `ids` isn't the whole portfolio. */
+    async checkPortfolioOrder(ids: string[]): Promise<void> {
+      const rows = await db
+        .select({ id: portfolioItems.id })
+        .from(portfolioItems)
+        .where(eq(portfolioItems.userId, userId));
+      requireWholePortfolio(
+        rows.map((r) => r.id),
+        ids,
+      );
+    },
+
+    /** Changes a portfolio picture's caption (blank clears it); null if it isn't theirs. */
+    async updatePortfolioItem(
+      id: string,
+      input: { caption: string | null },
+      actor: Actor,
+    ): Promise<PortfolioItem | null> {
+      return db.transaction(async (tx) => {
+        const [row] = await tx
+          .update(portfolioItems)
+          .set({ caption: input.caption?.trim() || null })
+          .where(and(eq(portfolioItems.id, id), eq(portfolioItems.userId, userId)))
+          .returning();
+        if (!row) return null;
+        await touch(tx);
+        await recordAudit(tx, actor, {
+          action: "profile.portfolio_updated",
+          targetType: "portfolio_item",
+          targetId: id,
+        });
+        return row;
+      });
+    },
+
+    /**
+     * Puts their portfolio in this order: `ids` must be every one of their pictures, once each,
+     * so a list that's out of date (one added or removed elsewhere) is refused, not half applied.
+     */
+    async reorderPortfolio(ids: string[], actor: Actor): Promise<void> {
+      await db.transaction(async (tx) => {
+        const rows = await tx
+          .select({ id: portfolioItems.id })
+          .from(portfolioItems)
+          .where(eq(portfolioItems.userId, userId))
+          .for("update");
+        requireWholePortfolio(
+          rows.map((r) => r.id),
+          ids,
+        );
+        for (const [sortOrder, id] of ids.entries()) {
+          await tx.update(portfolioItems).set({ sortOrder }).where(eq(portfolioItems.id, id));
+        }
+        await touch(tx);
+        await recordAudit(tx, actor, {
+          action: "profile.portfolio_reordered",
+          targetType: "user",
+          targetId: userId,
+        });
       });
     },
 

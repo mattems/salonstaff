@@ -143,11 +143,17 @@ export default function AppLayout() {
         />
         <Stack.Screen name="edit-profile" options={{ title: 'Basics' }} />
         <Stack.Screen name="verification" options={{ title: 'Verification' }} />
+        {/* Its serif title says what it is. */}
+        <Stack.Screen name="how-we-verify" options={{ title: '' }} />
         <Stack.Screen name="profile/view" options={{ title: 'Your profile' }} />
         <Stack.Screen name="profile/photo" options={{ title: 'Profile photo' }} />
         <Stack.Screen name="profile/skills" options={{ title: 'Skills' }} />
         <Stack.Screen name="profile/availability" options={{ title: 'Availability and pay' }} />
         <Stack.Screen name="profile/portfolio" options={{ title: 'Portfolio' }} />
+        <Stack.Screen
+          name="profile/portfolio-photo"
+          options={{ presentation: 'modal', title: 'Photo' }}
+        />
         <Stack.Screen name="profile/experience" options={{ title: 'Experience and qualifications' }} />
         <Stack.Screen name="profile/endorsements" options={{ title: 'Endorsements' }} />
         <Stack.Screen name="profile/add-role" options={{ presentation: 'modal', title: 'New role' }} />

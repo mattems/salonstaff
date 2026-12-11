@@ -49,7 +49,7 @@ const LOGO_DARK = require('@/assets/images/splash-icon-dark.png');
 /**
  * Their profile tab (D-43): who they are stays put at the top (photo in a ring the colour of their
  * profile strength, name, headline), and the rest scrolls up over it as a sheet. Once the sheet
- * covers it, their name moves into the header. Settings is the gear in the header.
+ * covers it, their name moves into the header. Settings is a row in the menu.
  */
 export default function ProfileScreen() {
   const theme = useTheme();
@@ -134,6 +134,8 @@ export default function ProfileScreen() {
         options={{
           // Fades to the sheet's white as it covers who they are, so the header and list read as one.
           headerStyle: { backgroundColor: mix(theme.background, theme.surface, fade / FADE_STEPS) },
+          // Android puts a header's title at the left; the logo and name belong in the middle.
+          headerTitleAlign: 'center',
           headerTitle: () => (
             <HeaderTitle name={name} logo={dark ? LOGO_DARK : LOGO} offset={offset} until={identityHeight} />
           ),
@@ -159,7 +161,9 @@ export default function ProfileScreen() {
           <Text
             style={[styles.name, { color: theme.text }]}
             numberOfLines={1}
-            adjustsFontSizeToFit
+            // A long name shrinks to fit on iOS. Android's shrink-to-fit mismeasures the serif and
+            // hides everything after the first word, so there a long name ends in "…" instead.
+            adjustsFontSizeToFit={Platform.OS === 'ios'}
             minimumFontScale={0.7}>
             {name}
           </Text>
@@ -568,7 +572,8 @@ const styles = StyleSheet.create({
   },
   ring: { padding: 5, borderWidth: 3, borderRadius: (PHOTO + 16) / 2 },
   names: { alignItems: 'center', gap: Spacing.one, alignSelf: 'stretch' },
-  name: { fontFamily: DisplayFont.regular, fontSize: 40, lineHeight: 46, letterSpacing: -0.5 },
+  // Centred text too: Android gives a one-line, shrink-to-fit Text the full width.
+  name: { fontFamily: DisplayFont.regular, fontSize: 40, lineHeight: 46, letterSpacing: -0.5, textAlign: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: Spacing.two },
   chip: {
     flexDirection: 'row',
