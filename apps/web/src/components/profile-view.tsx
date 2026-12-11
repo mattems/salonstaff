@@ -8,6 +8,7 @@ import {
   labelFor,
   RIGHT_TO_WORK_BASES,
   VERIFICATION_SCORE_PARTS,
+  VERIFICATION_SCORE_WEIGHTS,
   WEEKDAYS,
 } from "@salonstaff/shared";
 import { Avatar, AvatarFallback, AvatarImage } from "@salonstaff/ui/components/avatar";
@@ -119,9 +120,23 @@ function VerificationPanel({
 }) {
   const features = useFeatures();
   const basis = v.rightToWorkBasis ? labelFor(RIGHT_TO_WORK_BASES, v.rightToWorkBasis) : null;
-  const row = (label: string, status: Status, detail?: ReactNode, reference?: string) => (
+  // What each check adds to the score (D-52), wherever the score is shown.
+  const points = (n: number) =>
+    v.score !== undefined && (
+      <span className="ml-1.5 text-muted-foreground text-xs tabular-nums">+{n}</span>
+    );
+  const row = (
+    label: string,
+    status: Status,
+    detail?: ReactNode,
+    reference?: string,
+    worth?: number,
+  ) => (
     <li className="flex items-start justify-between gap-3">
-      <span className={status === "verified" ? "" : "text-muted-foreground"}>{label}</span>
+      <span className={status === "verified" ? "" : "text-muted-foreground"}>
+        {label}
+        {worth !== undefined && points(worth)}
+      </span>
       <span className="text-right">
         {status === "verified" ? (
           <>
@@ -150,20 +165,32 @@ function VerificationPanel({
         </p>
       )}
       <ul className="space-y-3">
-        {v.mobile !== undefined && row("Mobile", done(v.mobile))}
-        {v.email !== undefined && row("Email", done(v.email))}
+        {v.mobile !== undefined &&
+          row("Mobile", done(v.mobile), null, undefined, VERIFICATION_SCORE_WEIGHTS.mobile)}
+        {v.email !== undefined &&
+          row("Email", done(v.email), null, undefined, VERIFICATION_SCORE_WEIGHTS.email)}
         {showsIdCheck(features, v.identity) &&
-          row("Identity", v.identity, null, v.references?.identity)}
+          row(
+            "Identity",
+            v.identity,
+            null,
+            v.references?.identity,
+            VERIFICATION_SCORE_WEIGHTS.identity,
+          )}
         {row(
           "Right to work",
           v.rightToWork,
           basis &&
             `${basis}${v.rightToWorkCheckedVia ? `, checked with ${v.rightToWorkCheckedVia}` : ""}`,
           v.references?.rightToWork,
+          VERIFICATION_SCORE_WEIGHTS.rightToWork,
         )}
       </ul>
       <div className="space-y-2 border-t pt-3">
-        <p className="text-muted-foreground">Qualifications</p>
+        <p className="text-muted-foreground">
+          Qualifications
+          {points(VERIFICATION_SCORE_WEIGHTS.qualification)}
+        </p>
         {education.length === 0 ? (
           <p className="text-muted-foreground text-xs">None listed</p>
         ) : (

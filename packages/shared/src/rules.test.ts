@@ -33,6 +33,7 @@ import {
   newJobRadiusKm,
   nextApplicationStatus,
   noteBody,
+  PROFILE_PARTS,
   plainLine,
   profileIsStale,
   profileStrength,
@@ -54,6 +55,7 @@ import {
   VERIFICATION_SCORE_WEIGHTS,
   verificationLevel,
   verificationScore,
+  verificationScoreParts,
   withinCallingHours,
 } from "./rules";
 import { webAddress } from "./schemas";
@@ -220,6 +222,17 @@ describe("verification", () => {
   ] as const)("verificationScore %j is %d", (input, score) =>
     expect(verificationScore(input)).toBe(score),
   );
+
+  it("lists the score's parts in order, with points and what's passed", () => {
+    const parts = verificationScoreParts({ ...none, mobile: true, rightToWork: "verified" });
+    expect(parts.map((p) => [p.label, p.points, p.passed])).toEqual([
+      ["Mobile", 20, true],
+      ["Email", 15, false],
+      ["ID", 30, false],
+      ["Right to work", 25, true],
+      ["Qualification", 10, false],
+    ]);
+  });
 
   it("weights add up to 100", () => {
     const total = Object.values(VERIFICATION_SCORE_WEIGHTS).reduce((a, b) => a + b, 0);
@@ -735,9 +748,8 @@ describe("profileStrength", () => {
     payMin: null,
     portfolio: 0,
     experience: 0,
+    qualifications: 0,
     endorsements: 0,
-    identityVerified: false,
-    idCheckOffered: true,
   };
   const full = {
     photoUrl: "https://media/x.jpg",
@@ -749,15 +761,20 @@ describe("profileStrength", () => {
     payMin: 35,
     portfolio: 3,
     experience: 1,
+    qualifications: 1,
     endorsements: 1,
-    identityVerified: true,
-    idCheckOffered: true,
   };
 
-  it("counts only the basics for a new profile, and suggests the portfolio first", () => {
+  it("parts add up to 100, most valuable first", () => {
+    expect(PROFILE_PARTS.reduce((sum, x) => sum + x.points, 0)).toBe(100);
+    const after = PROFILE_PARTS.slice(1).map((x) => x.points);
+    expect(after).toEqual([...after].sort((x, y) => y - x));
+  });
+
+  it("counts only the basics for a new profile, and suggests experience first", () => {
     const { score, missing } = profileStrength(empty);
-    expect(score).toBe(20);
-    expect(missing[0]?.part).toBe("portfolio");
+    expect(score).toBe(10);
+    expect(missing[0]?.part).toBe("experience");
     expect(missing).toHaveLength(9);
   });
 
@@ -765,8 +782,28 @@ describe("profileStrength", () => {
     expect(profileStrength(full)).toEqual({ score: 100, missing: [] });
   });
 
+  it("photos alone don't make a profile good (D-53)", () => {
+    const looks = { ...empty, photoUrl: "https://media/x.jpg", portfolio: 6 };
+    const { score } = profileStrength(looks);
+    expect(score).toBe(25);
+    expect(strengthLevel(score).word).toBe("Just started");
+  });
+
+  it("a profile with nothing about the work can't get past Getting there", () => {
+    const noWork = {
+      ...full,
+      experience: 0,
+      specialties: [],
+      availableDays: [],
+      payMin: null,
+      qualifications: 0,
+      endorsements: 0,
+    };
+    expect(strengthLevel(profileStrength(noWork).score).word).toBe("Getting there");
+  });
+
   it.each([
-    ["two portfolio photos aren't enough", { portfolio: 2 }, "portfolio", 85],
+    ["two portfolio photos aren't enough", { portfolio: 2 }, "portfolio", 90],
     ["a headline without an about isn't enough", { about: "  " }, "about", 90],
     [
       "either days or kinds of work count as availability",
@@ -774,34 +811,18 @@ describe("profileStrength", () => {
       null,
       100,
     ],
-    ["pay of 0 isn't possible, null is not saying", { payMin: null }, "pay", 95],
+    ["pay of 0 isn't possible, null is not saying", { payMin: null }, "pay", 90],
+    ["no qualification", { qualifications: 0 }, "qualifications", 90],
+    ["no experience", { experience: 0 }, "experience", 85],
   ] as const)("%s", (_, change, missingPart, score) => {
     const result = profileStrength({ ...full, ...change });
     expect(result.score).toBe(score);
     expect(result.missing.map((m) => m.part)).toEqual(missingPart ? [missingPart] : []);
   });
-
-  describe("without the ID check (D-29)", () => {
-    const off = { idCheckOffered: false, identityVerified: false };
-
-    it("is 100 with everything else, and never asks for the ID check", () => {
-      expect(profileStrength({ ...full, ...off })).toEqual({ score: 100, missing: [] });
-      expect(profileStrength({ ...empty, ...off }).missing.map((m) => m.part)).not.toContain(
-        "identity",
-      );
-    });
-
-    it("scales the other parts up to make 100", () => {
-      const { score, missing } = profileStrength({ ...empty, ...off });
-      expect(score).toBe(22); // the basics' 20 of 90
-      expect(missing[0]).toMatchObject({ part: "portfolio", points: 17 });
-      expect(missing).toHaveLength(8);
-    });
-  });
 });
 
 describe("aboutDraftReadiness", () => {
-  // Everything the person fills in themselves, and no headline, about, ID check or endorsement.
+  // Everything the person fills in themselves, and no headline, about, qualification or endorsement.
   const complete = {
     photoUrl: "https://media/x.jpg",
     headline: null,
@@ -812,9 +833,8 @@ describe("aboutDraftReadiness", () => {
     payMin: 35,
     portfolio: 3,
     experience: 1,
+    qualifications: 0,
     endorsements: 0,
-    identityVerified: false,
-    idCheckOffered: true,
   };
 
   it("is ready once a profile is complete, without the parts others give", () => {
@@ -828,7 +848,7 @@ describe("aboutDraftReadiness", () => {
 
   it("is still ready with a headline and about already written (to rewrite them)", () => {
     const written = { ...complete, headline: "Colourist", about: "Blondes", endorsements: 2 };
-    expect(aboutDraftReadiness({ ...written, identityVerified: true }).ready).toBe(true);
+    expect(aboutDraftReadiness({ ...written, qualifications: 1 }).ready).toBe(true);
   });
 
   it.each([

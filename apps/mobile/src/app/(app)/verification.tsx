@@ -28,9 +28,9 @@ import { ErrorBanner, ErrorView, LoadingView, StaleBanner } from '@/components/s
 import { RowDivider } from '@/components/swipe-row';
 import { Text } from '@/components/text';
 import { TextField } from '@/components/text-field';
-import { VerificationBadge } from '@/components/verification-badge';
-import { StatusPill, VerificationStep } from '@/components/verification-step';
-import { DisplayFont, Spacing } from '@/constants/theme';
+import { VerificationScore } from '@/components/verification-score';
+import { StatusPill, StepCard, VerificationStep } from '@/components/verification-step';
+import { Spacing } from '@/constants/theme';
 import { useRequest } from '@/hooks/use-request';
 import { useKeyboardOffset } from '@/hooks/use-keyboard-offset';
 import { useTheme } from '@/hooks/use-theme';
@@ -85,27 +85,9 @@ export default function VerificationScreen() {
     void refreshMe();
   }
 
-  // The checks this screen offers, for the count at the top.
+  // Offered only while staff have it on (D-29), or for someone who already has one.
   const showIdentity =
     !!data && (user.features.idCheck || data.verification.identity !== 'not_started');
-  // Qualifications count only for someone who has any: without one there's nothing to verify, and
-  // the count would sit one short for good.
-  const hasQualifications =
-    !!data && (data.education.length > 0 || data.verification.qualification !== 'not_started');
-  const qualificationsDone = data
-    ? data.education.length
-      ? data.education.every((entry) => entry.verification?.status === 'verified')
-      : data.verification.qualification === 'verified'
-    : false;
-  const steps = data
-    ? [
-        ...(showIdentity ? [data.verification.identity === 'verified'] : []),
-        data.verification.rightToWork === 'verified',
-        ...(hasQualifications ? [qualificationsDone] : []),
-      ]
-    : [];
-  const done = steps.filter(Boolean).length;
-  const allDone = steps.length > 0 && done === steps.length;
 
   if (loading && !data) return <LoadingView />;
   if (error && !data) return <ErrorView message={error} onRetry={reload} />;
@@ -129,50 +111,26 @@ export default function VerificationScreen() {
           />
         }>
         <StaleBanner message={error} onRetry={reload} />
-        {/* How far along they are, in the serif, and what salons get to see (D-46). */}
-        <View style={styles.intro}>
-          {/* "Verified" is a check's status here; the badge below carries the one name for where
-              they stand (Not verified yet, ID verified, Work-ready), as on Apply and the profile. */}
-          {allDone ? (
-            <Text variant="name">
-              All checks{' '}
-              <Text variant="name" style={styles.italic}>
-                verified
-              </Text>
-            </Text>
-          ) : (
-            <Text variant="name">
-              {done} of {steps.length} {steps.length === 1 ? 'check' : 'checks'} verified
-            </Text>
-          )}
-          <VerificationBadge
+        {/* The score and its points, one line on what salons see, and the how (D-52). */}
+        <StepCard>
+          <VerificationScore
             verification={data.verification}
             idCheckOffered={user.features.idCheck}
-            compact
           />
-          <Text color="textSecondary">
-            {showIdentity
-              ? 'That’s your badge: “Work-ready” once your ID and right to work are both verified. '
-              : ''}
-            Salons see your badge and each check’s verification ID, never your documents.
-          </Text>
           <Text variant="small" color="textSecondary">
-            Verification score{' '}
-            <Text variant="smallStrong">{data.verification.score}/100</Text>: points for what’s
-            verified, which salons see on your profile. Mobile 20, email 15, ID 30, right to work
-            25, a qualification 10.
+            Salons see your score, never your documents.
           </Text>
           <Pressable
             accessibilityRole="link"
             onPress={() => router.push('/how-we-verify')}
             hitSlop={8}
             style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
-            <Text variant="bodyStrong" color="brand">
-              How we verify documents
+            <Text variant="smallStrong" color="brand">
+              How we verify
             </Text>
-            <Icon name="arrowRight" size={16} color={theme.brand} />
+            <Icon name="arrowRight" size={14} color={theme.brand} />
           </Pressable>
-        </View>
+        </StepCard>
 
         {/* Offered only while staff have it on (D-29), or for someone who already has one. */}
         {showIdentity && (
@@ -437,9 +395,8 @@ function IdentityStep({
       {status === 'verified' ? <Passed reference={reference} at={verifiedAt} /> : null}
       {status === 'failed' && !checking ? (
         <FailedHelp>
-          We couldn’t verify your ID. It’s usually a blurry or cropped photo, glare, an expired
-          document, or a name that doesn’t match your profile. Check your name in Basics, then try
-          again in good light.
+          We couldn’t verify your ID. Check your name in Basics matches it, then try again in good
+          light.
         </FailedHelp>
       ) : null}
       <ErrorBanner message={error} />
@@ -448,7 +405,7 @@ function IdentityStep({
       ) : canStart && !hasProfile ? (
         <>
           <Text variant="small" color="textSecondary">
-            Set up your profile first: we check the name on your ID against it.
+            Set up your profile first.
           </Text>
           <Button title="Set up profile" onPress={() => router.push('/edit-profile')} />
         </>
@@ -563,17 +520,15 @@ function RightToWorkStep({
         status === 'verified'
           ? undefined
           : status === 'pending'
-            ? 'Being checked. Your badge updates when it’s done.'
+            ? 'Being checked.'
             : 'Visa holders are checked against VEVO.'
       }>
       {status === 'verified' ? <Passed reference={reference} at={verifiedAt} /> : null}
       {status === 'failed' ? (
         <FailedHelp
           reason={failedReason}
-          brief="On a visa, check your details against your visa grant notice, then send them again.">
-          We couldn’t confirm your work rights. On a visa, check the grant number and passport
-          country against your visa grant notice, and that the visa lets you work, then send them
-          again.
+          brief="Check your details against your visa grant notice.">
+          We couldn’t confirm your work rights. Check your details against your visa grant notice.
         </FailedHelp>
       ) : null}
       {canSubmit(status) ? (
@@ -857,9 +812,9 @@ function QualificationRow({
       {check?.status === 'failed' ? (
         <FailedHelp
           reason={failedReason}
-          brief="Once that’s sorted, send a clear, complete photo or PDF of the certificate.">
-          We couldn’t verify this certificate. Send a clear, complete photo or PDF that shows your
-          name, the qualification, who issued it and the year, matching what’s on your profile.
+          brief="Then send a clear photo or PDF of it.">
+          We couldn’t verify this certificate. Send a clear photo or PDF showing your name and the
+          qualification.
         </FailedHelp>
       ) : null}
       <ErrorBanner message={error} />
@@ -880,9 +835,7 @@ function QualificationRow({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { paddingHorizontal: Spacing.five, paddingTop: Spacing.four, gap: Spacing.four, paddingBottom: Spacing.seven },
-  intro: { gap: Spacing.two, marginBottom: Spacing.two },
-  italic: { fontFamily: DisplayFont.italic },
-  link: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, alignSelf: 'flex-start', marginTop: Spacing.one },
+  link: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, alignSelf: 'flex-start' },
   pressed: { opacity: 0.6 },
   form: { gap: Spacing.three },
   help: { gap: Spacing.one },

@@ -19,9 +19,11 @@ import { PortfolioGrid } from '@/components/portfolio-grid';
 import { ProfilePhoto } from '@/components/profile-photo';
 import { SectionHeader } from '@/components/section-header';
 import { Text } from '@/components/text';
+import { VerificationScore } from '@/components/verification-score';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { FullProfile } from '@/lib/api';
+import { useUser } from '@/lib/auth';
 
 const handleOf = (handle: string) => `@${handle.replace(/^@/, '')}`;
 
@@ -70,15 +72,9 @@ export function ProfileView({
 }) {
   const edit = (target: EditTarget) => (editable ? target : undefined);
   const theme = useTheme();
+  const idCheckOffered = useUser().features.idCheck;
   const [photo, setPhoto] = useState<number | null>(null);
   const { profile: p, verification: v } = full;
-
-  // Every check that passed, shown the same way.
-  const verified = [
-    v.identity === 'verified' ? 'ID' : null,
-    v.rightToWork === 'verified' ? 'Right to work' : null,
-    v.qualification === 'verified' ? 'Qualification' : null,
-  ].filter((x): x is string => !!x);
 
   const facts: { icon: IconName; text: string }[] = [
     { icon: 'location', text: `${p.suburb} ${p.state}` },
@@ -129,22 +125,6 @@ export function ProfileView({
           ) : null}
         </View>
 
-        {verified.length ? (
-          <View style={styles.verified}>
-            {verified.map((what) => (
-              <View key={what} style={styles.tick}>
-                <Icon name="verified" size={15} color={theme.success} />
-                <Text variant="smallStrong" color="success">
-                  {what} verified
-                </Text>
-              </View>
-            ))}
-          </View>
-        ) : null}
-        <Text variant="small" color="textSecondary">
-          Verification score <Text variant="smallStrong">{v.score}/100</Text>
-        </Text>
-
         <Divider />
         <View style={styles.facts}>
           {facts.map((fact) => (
@@ -157,6 +137,11 @@ export function ProfileView({
           ))}
         </View>
         {action}
+      </Card>
+
+      {/* What's been checked and what it's worth (D-52): what salons go by. */}
+      <Card>
+        <VerificationScore verification={v} idCheckOffered={idCheckOffered} />
       </Card>
 
       {p.about ? (
@@ -281,8 +266,6 @@ const styles = StyleSheet.create({
   headerText: { flex: 1, gap: Spacing.one },
   // The pencil sits in the card's top corner, level with the name.
   corner: { alignSelf: 'flex-start' },
-  verified: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.three, rowGap: Spacing.one },
-  tick: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   facts: { gap: Spacing.two },
   fact: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },

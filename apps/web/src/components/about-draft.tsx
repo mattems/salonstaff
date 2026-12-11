@@ -28,10 +28,8 @@ export function aboutDraftOf(full: MyProfile) {
     ...full.profile,
     portfolio: full.portfolio.length,
     experience: full.experience.length,
+    qualifications: full.education.length,
     endorsements: full.endorsements.length,
-    identityVerified: full.verification.identity === "verified",
-    // Readiness never waits on the ID check, so whether it's offered changes nothing here.
-    idCheckOffered: false,
   });
 }
 

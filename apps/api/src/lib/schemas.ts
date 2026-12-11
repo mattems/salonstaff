@@ -310,7 +310,7 @@ export const FeaturesSchema = z
   .object({
     idCheck: z.boolean().openapi({
       description:
-        "Whether the optional ID check (Vericheck, D-25) is offered. When false, don't show it or ask for it, and leave it out of profile strength (`idCheckOffered`).",
+        "Whether the optional ID check (Vericheck, D-25) is offered. When false, don't show it or ask for it.",
     }),
     freeListings: z.boolean().openapi({
       description:

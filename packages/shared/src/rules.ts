@@ -129,18 +129,33 @@ export const VERIFICATION_SCORE_PARTS = (() => {
   return `Mobile ${w.mobile}, email ${w.email}, ID ${w.identity}, right to work ${w.rightToWork}, a qualification ${w.qualification}`;
 })();
 
-/**
- * How thoroughly a job seeker is checked, 0 to 100: a verified mobile and email, their ID, their
- * right to work and a qualification. Separate from `verificationLevel` (the badge) and
- * `profileStrength` (how complete the profile is).
- */
-export function verificationScore(input: {
+export type VerificationScoreInput = {
   mobile: boolean;
   email: boolean;
   identity: VerificationStatus;
   rightToWork: VerificationStatus;
   qualification: VerificationStatus;
-}): number {
+};
+
+/** What each part of the score is called where it's listed. */
+export const VERIFICATION_SCORE_LABELS: Record<VerificationScorePart, string> = {
+  mobile: "Mobile",
+  email: "Email",
+  identity: "ID",
+  rightToWork: "Right to work",
+  qualification: "Qualification",
+};
+
+/**
+ * The score's parts in order, each with its points and whether it's passed: the list the job seeker
+ * and salons see under the score (D-52).
+ */
+export function verificationScoreParts(input: VerificationScoreInput): {
+  part: VerificationScorePart;
+  label: string;
+  points: number;
+  passed: boolean;
+}[] {
   const passed: Record<VerificationScorePart, boolean> = {
     mobile: input.mobile,
     email: input.email,
@@ -148,11 +163,21 @@ export function verificationScore(input: {
     rightToWork: input.rightToWork === "verified",
     qualification: input.qualification === "verified",
   };
-  let score = 0;
-  for (const part of Object.keys(VERIFICATION_SCORE_WEIGHTS) as VerificationScorePart[]) {
-    if (passed[part]) score += VERIFICATION_SCORE_WEIGHTS[part];
-  }
-  return score;
+  return (Object.keys(VERIFICATION_SCORE_WEIGHTS) as VerificationScorePart[]).map((part) => ({
+    part,
+    label: VERIFICATION_SCORE_LABELS[part],
+    points: VERIFICATION_SCORE_WEIGHTS[part],
+    passed: passed[part],
+  }));
+}
+
+/**
+ * How thoroughly a job seeker is checked, 0 to 100: a verified mobile and email, their ID, their
+ * right to work and a qualification. Separate from `verificationLevel` (the badge) and
+ * `profileStrength` (how complete the profile is).
+ */
+export function verificationScore(input: VerificationScoreInput): number {
+  return verificationScoreParts(input).reduce((sum, p) => sum + (p.passed ? p.points : 0), 0);
 }
 
 const nameKey = (s: string) =>
@@ -445,18 +470,23 @@ export function contactLimitReached(
 
 // ---------- How complete and current a profile is (D-24) ----------
 
-/** The parts of a profile that make it strong, and what each is worth (they add up to 100). */
+/**
+ * The parts of a profile that make it strong, and what each is worth (they add up to 100), most
+ * valuable first (D-53). What someone has done and wants (experience, specialties, qualifications,
+ * availability, pay, an endorsement) counts for more than how the profile looks: photos alone
+ * never get past "Getting there". Checks aren't here: they're the verification score (D-41, D-52).
+ */
 export const PROFILE_PARTS = [
-  { part: "basics", label: "Your basics", points: 20 },
-  { part: "portfolio", label: "At least 3 portfolio photos", points: 15 },
-  { part: "photo", label: "A profile photo", points: 10 },
-  { part: "about", label: "A headline and a few words about you", points: 10 },
+  { part: "basics", label: "Your basics", points: 10 },
+  { part: "experience", label: "Your experience", points: 15 },
   { part: "skills", label: "Your specialties", points: 10 },
-  { part: "experience", label: "Your experience", points: 10 },
-  { part: "identity", label: "A verified identity", points: 10 },
-  { part: "availability", label: "When you can work", points: 5 },
-  { part: "pay", label: "Your pay", points: 5 },
-  { part: "endorsement", label: "An endorsement", points: 5 },
+  { part: "availability", label: "When you can work", points: 10 },
+  { part: "pay", label: "Your pay", points: 10 },
+  { part: "qualifications", label: "A qualification", points: 10 },
+  { part: "endorsement", label: "An endorsement", points: 10 },
+  { part: "about", label: "A headline and a few words about you", points: 10 },
+  { part: "portfolio", label: "At least 3 portfolio photos", points: 10 },
+  { part: "photo", label: "A profile photo", points: 5 },
 ] as const;
 export type ProfilePart = (typeof PROFILE_PARTS)[number]["part"];
 
@@ -470,13 +500,9 @@ export interface ProfileStrengthInput {
   payMin: number | null;
   portfolio: number;
   experience: number;
+  /** Qualifications on the profile (its education entries), checked or not. */
+  qualifications: number;
   endorsements: number;
-  identityVerified: boolean;
-  /**
-   * Whether the ID check is offered (`SiteSettings.idCheck`, D-29). When it isn't, the identity
-   * part is left out and the other parts are scaled up to make 100.
-   */
-  idCheckOffered: boolean;
 }
 
 /**
@@ -489,23 +515,19 @@ export function profileStrength(p: ProfileStrengthInput): {
 } {
   const done: Record<ProfilePart, boolean> = {
     basics: true,
-    portfolio: p.portfolio >= 3,
-    photo: Boolean(p.photoUrl),
-    about: Boolean(p.headline?.trim() && p.about?.trim()),
-    skills: p.specialties.length > 0,
     experience: p.experience > 0,
-    identity: p.identityVerified,
+    skills: p.specialties.length > 0,
     availability: p.availableDays.length > 0 || p.employmentTypes.length > 0,
     pay: p.payMin !== null,
+    qualifications: p.qualifications > 0,
     endorsement: p.endorsements > 0,
+    about: Boolean(p.headline?.trim() && p.about?.trim()),
+    portfolio: p.portfolio >= 3,
+    photo: Boolean(p.photoUrl),
   };
-  const parts = PROFILE_PARTS.filter((x) => p.idCheckOffered || x.part !== "identity");
-  const total = parts.reduce((sum, x) => sum + x.points, 0);
-  const scaled = (points: number) => Math.round((points * 100) / total);
-  const score = scaled(parts.reduce((sum, x) => sum + (done[x.part] ? x.points : 0), 0));
   return {
-    score,
-    missing: parts.filter((x) => !done[x.part]).map((x) => ({ ...x, points: scaled(x.points) })),
+    score: PROFILE_PARTS.reduce((sum, x) => sum + (done[x.part] ? x.points : 0), 0),
+    missing: PROFILE_PARTS.filter((x) => !done[x.part]).map((x) => ({ ...x })),
   };
 }
 
@@ -530,15 +552,15 @@ export function strengthLevel(score: number): StrengthLevel {
 
 /**
  * Parts a profile needn't have for AI to write its headline and about (D-26): the headline and
- * about themselves, the photos (it writes from words, and never sees them), and the parts that
- * wait on someone else (the ID check, a referee).
+ * about themselves, the photos (it writes from words, and never sees them), a referee (they wait on
+ * someone else) and qualifications (an apprentice may have none yet).
  */
 const NOT_NEEDED_FOR_ABOUT_DRAFT: readonly ProfilePart[] = [
   "about",
   "photo",
   "portfolio",
-  "identity",
   "endorsement",
+  "qualifications",
 ];
 
 /**

@@ -9142,7 +9142,7 @@ export interface components {
       onAccountDeletion: "deleted" | "unclaimed" | "kept";
     };
     Features: {
-      /** @description Whether the optional ID check (Vericheck, D-25) is offered. When false, don't show it or ask for it, and leave it out of profile strength (`idCheckOffered`). */
+      /** @description Whether the optional ID check (Vericheck, D-25) is offered. When false, don't show it or ask for it. */
       idCheck: boolean;
       /** @description Whether every salon publishes jobs free right now (D-32). When false, a job needs a listing credit. */
       freeListings: boolean;

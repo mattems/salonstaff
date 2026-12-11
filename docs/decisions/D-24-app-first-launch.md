@@ -57,6 +57,8 @@ salon side's own sign-up comes later.
   - **Replaces the old onboarding.** The long Edit profile form no longer has an onboarding mode.
 
 - **The focus after that is a complete, current profile.**
+  - **Weights changed by D-53:** the work counts for more than the photos, qualifications count,
+    and the ID check is no longer part of it.
   - **One score.** `profileStrength` in `rules.ts` is used by both the website's meter and the app. It
     adds up to 100: basics 20, three portfolio photos 15, a photo 10, headline and about 10,
     specialties 10, experience 10, a verified ID 10, availability 5, pay 5, an endorsement 5.
