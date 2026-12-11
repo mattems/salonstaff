@@ -22,7 +22,6 @@ import {
   type JobInput,
   jobInputSchema,
   labelFor,
-  NOTIFIED_APPLICATION_STATUSES,
   PRICING,
   type SalonInput,
   type SalonUpdate,
@@ -31,12 +30,13 @@ import {
   salonSchema,
   salonUpdateSchema,
   slugify,
+  statusChangeTold,
 } from "@salonstaff/shared";
 import type { Context } from "hono";
 import type { AppEnv } from "../env";
 import { lookupAbn } from "../lib/abr";
 import { userActor } from "../lib/actor";
-import { broadcast } from "../lib/live";
+import { broadcast, deliver } from "../lib/live";
 import { announceJob, appUrl, notify } from "../lib/notify";
 import { problemResponse } from "../lib/openapi";
 import { createRouter } from "../lib/router";
@@ -440,7 +440,7 @@ const listingNeeded = (salon: Salon, freeListings: boolean) => {
         hint: "Contact support@salonstaff.com.au to sort it out.",
       })
     : new ApiError("listing_needed", {
-        detail: "Publishing a job needs a listing credit",
+        detail: "You need a listing to publish this job",
         hint: "An owner can buy a listing with POST /v1/employer/salons/{salonId}/billing/checkout; then publish.",
       });
 };
@@ -800,7 +800,7 @@ employerRoutes.openapi(
     path: "/v1/employer/salons/{salonId}/applications/{id}",
     summary: "Move an application along",
     description:
-      "The applicant is told (push and email, or SMS for a mobile-only account, as their settings allow) when it becomes shortlisted, interview, hired or declined, unless you send `notify: false`. Moving it without telling them is for tidying up, such as marking someone declined after you've already told them yourself.",
+      "Every change is a note in your conversation with them (D-51); they see it only if they're told. They're told (push and email, or SMS for a mobile-only account, as their settings allow) if you send `notify: true`; left out, they're told about shortlisted, interview, hired and declined (D-39). `message`, only with telling them, goes in the conversation after the note and in the notice. `closeConversation` closes the conversation so they can't write back.",
     tags: TAGS,
     request: {
       params: SalonParams.extend({ id: pathParam("id", "app_01k6q2x8h4f7tbn3m9vz5cdr0e") }),
@@ -817,10 +817,14 @@ employerRoutes.openapi(
       401: errors[401],
       403: salonRefused,
       404: errors[404],
+      409: problemResponse("They don't take messages: move them without one"),
     },
   }),
   async (c) => {
-    const { salon, scope, actor } = await requireActiveSalon(c, c.req.valid("param").salonId);
+    const { salon, scope, actor, session } = await requireActiveSalon(
+      c,
+      c.req.valid("param").salonId,
+    );
     const param = c.req.valid("param").id;
     const id = idFrom(
       "application",
@@ -828,21 +832,42 @@ employerRoutes.openapi(
       "application",
       "List a job's applicants with GET /v1/employer/salons/{salonId}/jobs/{id}/applicants.",
     );
-    const { status, notify: tell } = c.req.valid("json");
+    const { status, notify: tell, message, closeConversation } = c.req.valid("json");
+    if (message && tell === false) {
+      throw new ApiError("validation_failed", {
+        detail: "A message goes only with telling them",
+        hint: "Send `notify: true` with `message`, or leave `message` out.",
+        errors: [{ path: "message", message: "Tick Tell them to send a message" }],
+      });
+    }
     if (c.get("dryRun")) {
       await scope.application(id);
       return c.json({ id: param, status }, 200);
     }
-    const told = tell !== false && NOTIFIED_APPLICATION_STATUSES.includes(status);
-    const result = await scope.setApplicationStatus(id, status, actor, told);
-    if (told && result.before !== status) {
+    const current = await scope.application(id);
+    const told = statusChangeTold({ from: current.status, to: status, notify: tell });
+    const result = await scope.setApplicationStatus(id, status, actor, {
+      told,
+      senderId: session.user.id,
+      message: message || undefined,
+      closeConversation,
+    });
+    let present = new Set<string>();
+    for (const added of result.added) {
+      const delivered = await deliver(c, result.room, added);
+      if (added.kind === "text") present = delivered.present;
+    }
+    if (told && !present.has(result.contact.userId)) {
+      const label = labelFor(APPLICATION_STATUSES, status);
       notify(c, result.contact, {
         topic: "applications",
         subject: `Update on your application: ${result.job.title}`,
         title: `${salon.name} updated your application`,
-        body: `Your application for "${result.job.title}" is now: ${labelFor(APPLICATION_STATUSES, status)}.`,
-        action: "See your applications",
-        url: appUrl(c, "/applications"),
+        body: message
+          ? `Your application for "${result.job.title}" is now: ${label}.\n\n${message}`
+          : `Your application for "${result.job.title}" is now: ${label}.`,
+        action: message ? "Reply" : "See your applications",
+        url: appUrl(c, message ? "/inbox" : "/applications"),
       });
     }
     return c.json({ id: param, status }, 200);

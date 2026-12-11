@@ -111,8 +111,8 @@ export function ClaimFlow({
   if (claim?.status === "pending_review") {
     return (
       <Notice title="We're checking your claim">
-        Salon Staff is checking the ABN and that you run {salonName}; we may phone the business.
-        We'll email you once it's decided, and then it's in your salons.
+        We're checking the ABN and that you run {salonName}, and may phone the business. We'll email
+        you when it's decided.
       </Notice>
     );
   }
@@ -154,8 +154,8 @@ export function ClaimFlow({
       )}
       {options.claimed && (
         <Notice title={`${salonName} is already managed on Salon Staff`}>
-          If you've taken over the business, claim it with the same checks: you'll become one of its
-          owners and we'll email the others. To join its team instead, ask an owner to invite you.
+          Taken over the business? Claim it and you'll become an owner too; we'll email the others.
+          To join its team instead, ask an owner to invite you.
         </Notice>
       )}
       <StartClaim

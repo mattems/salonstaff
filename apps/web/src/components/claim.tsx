@@ -37,7 +37,7 @@ export function ClaimView({ page, me }: { page: SalonPage; me: Me | null }) {
       {mine?.role === "owner" ? (
         <Notice title="You already own this salon">
           <AppLink href={`/employer/${salon.id}`} className="underline">
-            Go to its dashboard
+            Open it in your salon area
           </AppLink>
         </Notice>
       ) : !me ? (

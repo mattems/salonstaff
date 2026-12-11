@@ -614,13 +614,39 @@ export const api = {
           params: { path: { salonId, id } },
         }),
       ),
-    /** `notify`: whether to tell them, for a status they're told about. */
-    setStatus: async (salonId: string, id: string, status: SalonApplicationStatus, notify: boolean) =>
+    /**
+     * Moves an application (D-51): `tell` them or not, a `message` with it (only when telling
+     * them), and `close` the conversation so they can't write back.
+     */
+    setStatus: async (
+      salonId: string,
+      id: string,
+      status: SalonApplicationStatus,
+      choice: { tell: boolean; message: string; close: boolean },
+    ) =>
       unwrap(
         await client.PATCH('/v1/employer/salons/{salonId}/applications/{id}', {
           params: { path: { salonId, id } },
-          body: { status, notify },
+          body: {
+            status,
+            notify: choice.tell,
+            ...(choice.tell && choice.message ? { message: choice.message } : {}),
+            ...(choice.close ? { closeConversation: true } : {}),
+          },
         }),
+      ),
+    /** Closes the conversation so they can't write back, or reopens it (D-51). */
+    setConversationClosed: async (salonId: string, userId: string, closed: boolean) =>
+      unwrap(
+        closed
+          ? await client.POST(
+              '/v1/employer/salons/{salonId}/candidates/{userId}/conversation/close',
+              { params: { path: { salonId, userId } } },
+            )
+          : await client.POST(
+              '/v1/employer/salons/{salonId}/candidates/{userId}/conversation/reopen',
+              { params: { path: { salonId, userId } } },
+            ),
       ),
     candidate: async (salonId: string, userId: string) =>
       unwrap(

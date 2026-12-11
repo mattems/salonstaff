@@ -84,8 +84,8 @@ export default function ApplicantsScreen() {
       ) : (
         <EmptyView
           icon="people"
-          title={status ? 'Nobody here' : 'No applicants yet'}
-          body={status ? undefined : 'When someone applies for one of your jobs, they show up here.'}
+          title={status ? 'Nobody at this stage' : 'No applicants yet'}
+          body={status ? undefined : 'When someone applies for one of your jobs, they’ll show up here.'}
         />
       )}
       {data?.truncated ? (

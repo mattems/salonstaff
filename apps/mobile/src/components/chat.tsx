@@ -1,4 +1,9 @@
-import { withMessage } from '@salonstaff/shared';
+import {
+  APPLICATION_STATUSES,
+  type ApplicationStatus,
+  labelFor,
+  withMessage,
+} from '@salonstaff/shared';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import {
   Alert,
@@ -287,12 +292,10 @@ function Item({
           About {about}
         </Text>
       ) : null}
-      {message.kind === 'number_viewed' ? (
+      {message.kind !== 'text' ? (
         <Text variant="caption" color="textMuted" style={styles.centred}>
-          {me === 'seeker'
-            ? `${message.senderName ?? 'The salon'} looked at your number`
-            : `${message.senderName ?? 'Your team'} looked at their number`}{' '}
-          · {messageTime(message.createdAt)}
+          {noteLine(message, me)} · {messageTime(message.createdAt)}
+          {message.teamOnly ? ' · Only your team sees this' : ''}
         </Text>
       ) : (
         <Bubble me={me} message={message} showSender={startsGroup(message, previous)} />
@@ -441,3 +444,32 @@ const styles = StyleSheet.create({
   },
   send: { minHeight: COMPOSER_HEIGHT },
 });
+
+/** A note in the conversation (D-51), as the side reading it says it. */
+export function noteLine(message: Message, me: 'seeker' | 'salon'): string {
+  const salonSide = message.senderName ?? (me === 'seeker' ? 'The salon' : 'Your team');
+  const job = message.about ? ` for ${message.about.jobTitle}` : '';
+  const stage = (status: ApplicationStatus | null) =>
+    !status ? '' : me === 'salon' && status === 'submitted' ? 'New' : labelFor(APPLICATION_STATUSES, status);
+  switch (message.kind) {
+    case 'number_viewed':
+      return `${salonSide} looked at ${me === 'seeker' ? 'your' : 'their'} number`;
+    case 'status_changed':
+      if (me === 'seeker') {
+        return message.toStatus === 'declined'
+          ? `The salon isn’t progressing your application${job}`
+          : `Your application${job} moved to ${stage(message.toStatus)}`;
+      }
+      return `${salonSide} moved the application${job} from ${stage(message.fromStatus)} to ${stage(message.toStatus)}`;
+    case 'withdrawn':
+      return me === 'seeker'
+        ? `You withdrew your application${job}`
+        : `${message.senderName ?? 'They'} withdrew their application${job}`;
+    case 'closed':
+      return `${salonSide} closed the conversation`;
+    case 'reopened':
+      return `${salonSide} reopened the conversation`;
+    default:
+      return message.body;
+  }
+}

@@ -74,8 +74,8 @@ export default function HiringScreen() {
       ) : (
         <EmptyView
           icon="jobs"
-          title={show === 'live' ? 'No live jobs' : show === 'drafts' ? 'No drafts' : 'Nothing ended'}
-          body="Post and edit jobs on the website. They show up here to follow."
+          title={show === 'live' ? 'No live jobs' : show === 'drafts' ? 'No drafts' : 'No ended jobs'}
+          body="Post jobs on the website, then follow them here."
           actionLabel="Post a job on the website"
           onAction={postOnWebsite}
         />

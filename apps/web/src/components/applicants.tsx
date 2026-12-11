@@ -9,7 +9,6 @@
 import {
   APPLICANT_SORTS,
   type ApplicantSort,
-  NOTIFIED_APPLICATION_STATUSES,
   SALON_APPLICATION_STATUSES,
 } from "@salonstaff/shared";
 import { Button } from "@salonstaff/ui/components/button";
@@ -34,10 +33,9 @@ import {
 } from "@salonstaff/ui/components/table";
 import { ToggleGroup, ToggleGroupItem } from "@salonstaff/ui/components/toggle-group";
 import { cn } from "@salonstaff/ui/lib/utils";
-import { Link, useRouter } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { Kanban, List, MoreHorizontal, Search } from "lucide-react";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
 import {
   type Applicant,
   Checks,
@@ -57,7 +55,7 @@ import { FilterBar, type FilterDefinition } from "@/components/filter-bar";
 import { selectClass } from "@/components/form";
 import { EmptyState } from "@/components/page";
 import { PersonAvatar } from "@/components/person-avatar";
-import { api, errorMessage, type Schemas, unwrap } from "@/lib/api";
+import { api, type Schemas, unwrap } from "@/lib/api";
 import { useFeatures } from "@/lib/features";
 import { ago } from "@/lib/format";
 
@@ -394,7 +392,7 @@ export function ApplicantsBrowser({
           <EmptyState
             title={
               stage === "action" && !filtered
-                ? "Nobody is waiting on you"
+                ? "You're all caught up"
                 : filtered || stage !== "all"
                   ? "Nobody matches"
                   : "No applicants yet"
@@ -402,7 +400,7 @@ export function ApplicantsBrowser({
             description={
               stage === "action" && !filtered
                 ? data.total
-                  ? "Everyone has been decided on and all replies are read. See them all under All."
+                  ? "Nobody is waiting on you. Everyone's under All."
                   : emptyMessage
                 : filtered
                   ? "Try fewer filters."
@@ -431,8 +429,8 @@ export function ApplicantsBrowser({
         )}
         {!board && items.length > 0 && (
           <p className="hidden text-muted-foreground text-xs md:block">
-            Click someone to open them. <Kbd>J</Kbd> and <Kbd>K</Kbd> step through the list,{" "}
-            <Kbd>S</Kbd> moves them on, <Kbd>X</Kbd> marks them not progressing.
+            <Kbd>J</Kbd> <Kbd>K</Kbd> to step through, <Kbd>S</Kbd> to move on, <Kbd>X</Kbd> for not
+            progressing.
           </p>
         )}
       </div>
@@ -723,74 +721,55 @@ function RowMenu({
 }
 
 /**
- * Where an application is up to, changed in place. For the statuses they're told about, "Tell them"
- * (on by default) says whether they get a notice.
+ * Where an application is up to, changed in place: picking a stage asks first, with whether to
+ * tell them, a message and closing the conversation (D-51).
  */
 export function StatusSelect({
   salonId,
   applicationId,
-  status: initial,
+  status,
+  name,
+  jobTitle,
   bare = false,
 }: {
   salonId: string;
   applicationId: string;
   /** As the API sends it; salons are never sent withdrawn applications (D-27). */
   status: Schemas["Applicant"]["status"];
+  /** Their name as the salon sees it: "Jess Smith", or "Jess S.". */
+  name: string;
+  jobTitle: string;
   /** Without the "Status" label, beside the job's title. */
   bare?: boolean;
 }) {
-  const router = useRouter();
-  const [status, setStatus] = useState(initial as Status);
-  const [tell, setTell] = useState(true);
-  const [pending, setPending] = useState(false);
-  async function change(next: Status) {
-    const before = status;
-    setStatus(next);
-    setPending(true);
-    try {
-      unwrap(
-        await api.PATCH("/v1/employer/salons/{salonId}/applications/{id}", {
-          params: { path: { salonId, id: applicationId } },
-          body: { status: next, notify: tell },
-        }),
-      );
-      toast.success(
-        tell && NOTIFIED_APPLICATION_STATUSES.includes(next)
-          ? "Status updated: they've been told"
-          : "Status updated",
-      );
-      void router.invalidate();
-    } catch (error) {
-      setStatus(before);
-      toast.error(errorMessage(error));
-    } finally {
-      setPending(false);
-    }
-  }
+  const [pending, setPending] = useState<PendingMove | null>(null);
+  const [firstName = "", ...rest] = name.split(" ");
+  const movable = {
+    id: applicationId,
+    status,
+    salon: { id: salonId },
+    job: { title: jobTitle },
+    candidate: name ? { firstName, lastName: rest.join(" ") } : null,
+  };
   return (
-    <div className="flex flex-wrap items-center gap-3">
+    <>
       <label className="flex items-center gap-2">
         <span className={bare ? "sr-only" : "text-muted-foreground"}>Status</span>
         <select
           className={cn(selectClass, "w-auto")}
-          value={status}
-          disabled={pending}
-          onChange={(event) => change(event.target.value as Status)}
+          value={pending?.to ?? status}
+          onChange={(event) =>
+            setPending({ applicants: [movable], to: event.target.value as Status })
+          }
         >
           {SALON_APPLICATION_STATUSES.map((option) => (
             <option key={option.value} value={option.value}>
-              {option.label}
+              {stageLabel(option.value)}
             </option>
           ))}
         </select>
       </label>
-      <label
-        className="flex items-center gap-2 text-muted-foreground"
-        title="Shortlisted, interview, hired and not progressing send them a notice"
-      >
-        <input type="checkbox" checked={tell} onChange={(e) => setTell(e.target.checked)} />
-        Tell them
-      </label>
-    </div>
+      <MoveDialog pending={pending} onClose={() => setPending(null)} />
+    </>
   );
 }

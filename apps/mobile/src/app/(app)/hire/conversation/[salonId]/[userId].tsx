@@ -1,9 +1,15 @@
-import { fillQuickReply, QUICK_REPLIES, type SalonApplicationStatus } from '@salonstaff/shared';
+import {
+  catchUpBlocker,
+  fillQuickReply,
+  QUICK_REPLIES,
+  type SalonApplicationStatus,
+} from '@salonstaff/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { ApplicationStatusPicker } from '@/components/application-status';
+import { Button } from '@/components/button';
 import { CatchUpCard } from '@/components/catch-up-card';
 import { Chat } from '@/components/chat';
 import { useToolbarIcon } from '@/components/header-items';
@@ -92,6 +98,15 @@ export default function SalonConversationScreen() {
     ]);
   }
 
+  async function setClosed(closed: boolean) {
+    try {
+      await api.salon.setConversationClosed(salonId, userId, closed);
+      await reload();
+    } catch (err) {
+      Alert.alert(closed ? 'Couldn’t close it' : 'Couldn’t reopen it', errorMessage(err));
+    }
+  }
+
   if (loading && !data) return <LoadingView />;
   if (error && !data) return <ErrorView message={error} onRetry={reload} />;
   if (!data) return null;
@@ -118,6 +133,12 @@ export default function SalonConversationScreen() {
     ...data.catchUps.map((c) => `${c.id}:${c.hidden}`),
     data.messages.length,
   ].join(',');
+  // Only when it's worth it: enough said, and enough new since the last one (D-30).
+  const canCatchUp =
+    catchUpBlocker({
+      messages: data.messages,
+      lastCovered: Math.max(0, ...data.catchUps.map((c) => c.messagesSummarised)),
+    }) === null;
   // Written about their latest application, if there is one.
   const latest = data.applications[0];
   const quickReplies = latest
@@ -134,7 +155,7 @@ export default function SalonConversationScreen() {
   return (
     <>
       <Stack.Screen options={{ title: data.name || 'Deleted account' }} />
-      {data.messages.filter((m) => m.kind === 'text').length >= CATCH_UP_FROM ? (
+      {canCatchUp ? (
         <Stack.Toolbar placement="right">
           <Stack.Toolbar.Button
             icon={catchUpIcon}
@@ -158,8 +179,8 @@ export default function SalonConversationScreen() {
         placeholder={`Write to ${firstName}`}
         emptyText={
           latest
-            ? `No messages yet. ${firstName} can reply once you write.`
-            : `No messages yet. Introduce your salon: ${firstName} can reply once you write.`
+            ? `No messages yet. Write to ${firstName} here.`
+            : `Introduce your salon. Until ${firstName} replies, you can write once a day.`
         }
         send={(body) => api.salon.send(salonId, userId, body, latest?.id)}
         header={
@@ -168,6 +189,8 @@ export default function SalonConversationScreen() {
             salonId={salonId}
             salonName={salon?.name}
             firstName={firstName}
+            onMoved={() => void reload()}
+            onClosed={(closed) => void setClosed(closed)}
             onStatus={(applicationId, status) =>
               setData((prev) =>
                 prev
@@ -192,9 +215,6 @@ export default function SalonConversationScreen() {
   );
 }
 
-/** A catch-up needs this many written messages (the API's minimum). */
-const CATCH_UP_FROM = 2;
-
 /** Which salon, and their applications to it: tap one to open it, or its status to change it. */
 function About({
   thread,
@@ -202,15 +222,24 @@ function About({
   salonName,
   firstName,
   onStatus,
+  onMoved,
+  onClosed,
 }: {
   thread: CandidateConversation;
   salonId: string;
   salonName: string | undefined;
   firstName: string;
   onStatus: (applicationId: string, status: SalonApplicationStatus) => void;
+  onMoved: () => void;
+  onClosed: (closed: boolean) => void;
 }) {
   const theme = useTheme();
   const router = useRouter();
+  // The newest note says they withdrew and it's still open: offer to close it (D-51).
+  const lastNote = thread.messages.findLast((m) =>
+    ['withdrawn', 'closed', 'reopened'].includes(m.kind),
+  );
+  const withdrew = !thread.closed && lastNote?.kind === 'withdrawn';
   return (
     <View style={[styles.about, { backgroundColor: theme.surface, borderColor: theme.border }]}>
       <Pressable
@@ -256,6 +285,7 @@ function About({
               status={application.status as SalonApplicationStatus}
               firstName={firstName}
               onChange={(status) => onStatus(application.id, status)}
+              onMoved={onMoved}
             />
           </Pressable>
         ))
@@ -273,6 +303,23 @@ function About({
           </Text>
         </Pressable>
       )}
+      {withdrew ? (
+        <Text variant="small" color="textSecondary">
+          {firstName} withdrew their application. Close the conversation so they can’t write back?
+        </Text>
+      ) : thread.closed ? (
+        <Text variant="small" color="textSecondary">
+          Closed: {firstName} can’t write back. Writing to them reopens it.
+        </Text>
+      ) : null}
+      {thread.messages.length ? (
+        <Button
+          title={thread.closed ? 'Reopen' : withdrew ? 'Close it' : 'Close conversation'}
+          variant={withdrew ? 'primary' : 'outline'}
+          size="sm"
+          onPress={() => onClosed(!thread.closed)}
+        />
+      ) : null}
     </View>
   );
 }

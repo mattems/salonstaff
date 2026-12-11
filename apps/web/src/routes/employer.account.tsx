@@ -45,7 +45,7 @@ function Account() {
         <CardHeader>
           <CardTitle>Your name</CardTitle>
           <CardDescription>
-            What your salons' teams see, and the name on invites you send.
+            Your team and job seekers see it on your messages and invites.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -76,8 +76,7 @@ function Account() {
         <CardHeader>
           <CardTitle>Your photo</CardTitle>
           <CardDescription>
-            Shown next to your name to your salons' teams, and to job seekers by your messages. JPG,
-            PNG, WebP or HEIC, up to 8MB.
+            Shown beside your messages. JPG, PNG, WebP or HEIC, up to 8MB.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -119,10 +118,9 @@ function Account() {
         <CardHeader>
           <CardTitle>Delete your account</CardTitle>
           <CardDescription>
-            You leave every salon's team and are signed out everywhere. A salon where you're the
-            only owner goes too: one you made is deleted with its jobs, and a listing you claimed
-            goes back to the directory. To keep a salon, make someone else an owner on its Team page
-            first.
+            You leave every team. A salon where you're the only owner goes too: one you added is
+            deleted, one you claimed goes back to the directory. To keep it, make someone else an
+            owner first.
           </CardDescription>
         </CardHeader>
         <CardContent>

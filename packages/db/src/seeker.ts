@@ -12,6 +12,7 @@ import {
   type EndorsementRequestInput,
   type ExperienceInput,
   nameChangeExpiresIdentity,
+  noteBody,
   PROFILE_LIMITS,
   PROGRESSED_STATUSES,
   type ProfileDetailsInput,
@@ -50,6 +51,14 @@ import {
   verifiedContactOf,
 } from "./checks";
 import { codeLimits } from "./code-limits";
+import {
+  addMessage,
+  type ConversationMessage,
+  conversationFor,
+  findConversation,
+  roomOf,
+  setConversationClosed,
+} from "./conversation-rows";
 import { blockSalon, lastTextFromSql, seekerConversations, seekerUnreadSql } from "./conversations";
 import type { Db } from "./index";
 import { type MySalon, salonsFor } from "./salon";
@@ -1382,6 +1391,22 @@ export function seeker(db: Db, userId: string) {
      */
     async apply(jobId: string, input: ApplyInput, actor: Actor): Promise<Application> {
       return db.transaction(async (tx) => {
+        // Applying reopens a conversation the salon closed (D-51).
+        const reopen = async () => {
+          const [job] = await tx
+            .select({ salonId: jobs.salonId })
+            .from(jobs)
+            .where(eq(jobs.id, jobId));
+          const found = job ? await findConversation(tx, job.salonId, userId) : null;
+          if (found?.closedAt) {
+            await setConversationClosed(tx, {
+              conversationId: found.id,
+              closed: false,
+              from: "seeker",
+              by: userId,
+            });
+          }
+        };
         const [again] = await tx
           .update(applications)
           .set({ status: "submitted", coverNote: input.coverNote ?? null, createdAt: new Date() })
@@ -1401,6 +1426,7 @@ export function seeker(db: Db, userId: string) {
             before: { status: "withdrawn" },
             after: { status: "submitted", jobId, confirmsWorkRights: input.confirmsWorkRights },
           });
+          await reopen();
           return again;
         }
         const [row] = await tx
@@ -1421,6 +1447,7 @@ export function seeker(db: Db, userId: string) {
           // Their tick box (D-08): they live in Australia and have the right to work here.
           after: { jobId, confirmsWorkRights: input.confirmsWorkRights },
         });
+        await reopen();
         return row;
       });
     },
@@ -1433,7 +1460,13 @@ export function seeker(db: Db, userId: string) {
     async withdraw(
       applicationId: string,
       actor: Actor,
-    ): Promise<{ application: Application; job: typeof jobs.$inferSelect }> {
+    ): Promise<{
+      application: Application;
+      job: typeof jobs.$inferSelect;
+      /** The note in their conversation with the salon (D-51), for the live room; null if it was already withdrawn. */
+      note: ConversationMessage | null;
+      room: string;
+    }> {
       return db.transaction(async (tx) => {
         const [row] = await tx
           .select({ application: applications, job: jobs })
@@ -1448,7 +1481,8 @@ export function seeker(db: Db, userId: string) {
           });
         }
         const { status } = row.application;
-        if (status === "withdrawn") return row;
+        const room = roomOf(row.job.salonId, userId);
+        if (status === "withdrawn") return { ...row, note: null, room };
         if (!WITHDRAWABLE_STATUSES.includes(status)) {
           throw new ApiError("conflict", {
             detail:
@@ -1470,7 +1504,16 @@ export function seeker(db: Db, userId: string) {
           before: { status },
           after: { status: "withdrawn" },
         });
-        return { application: updated as Application, job: row.job };
+        // A note in the conversation with the salon, both sides see it (D-51).
+        const note = await addMessage(tx, {
+          conversationId: await conversationFor(tx, row.job.salonId, userId),
+          from: "seeker",
+          kind: "withdrawn",
+          senderId: userId,
+          body: noteBody("withdrawn"),
+          applicationId,
+        });
+        return { application: updated as Application, job: row.job, note, room };
       });
     },
 

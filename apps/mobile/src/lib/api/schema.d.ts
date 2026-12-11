@@ -5280,7 +5280,7 @@ export interface paths {
         head?: never;
         /**
          * Move an application along
-         * @description The applicant is told (push and email, or SMS for a mobile-only account, as their settings allow) when it becomes shortlisted, interview, hired or declined, unless you send `notify: false`. Moving it without telling them is for tidying up, such as marking someone declined after you've already told them yourself.
+         * @description Every change is a note in your conversation with them (D-51); they see it only if they're told. They're told (push and email, or SMS for a mobile-only account, as their settings allow) if you send `notify: true`; left out, they're told about shortlisted, interview, hired and declined (D-39). `message`, only with telling them, goes in the conversation after the note and in the notice. `closeConversation` closes the conversation so they can't write back.
          */
         patch: {
             parameters: {
@@ -5298,6 +5298,8 @@ export interface paths {
                         /** @enum {string} */
                         status: "submitted" | "viewed" | "shortlisted" | "interview" | "hired" | "declined";
                         notify?: boolean;
+                        message?: string;
+                        closeConversation?: boolean;
                     };
                 };
             };
@@ -5340,6 +5342,15 @@ export interface paths {
                 };
                 /** @description Not found */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description They don't take messages: move them without one */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -5918,6 +5929,144 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/employer/salons/{salonId}/candidates/{userId}/conversation/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close your conversation with someone
+         * @description Closed, they can't write to your salon until it's reopened (D-51): by you, by writing to them, or by them applying for another of your jobs. Both sides see a note in the conversation. Closing it twice is fine.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    salonId: string;
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Whether it's closed now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConversationClosed"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Your salon is suspended, or its ABN isn't verified yet */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/employer/salons/{salonId}/candidates/{userId}/conversation/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen your conversation with someone
+         * @description They can write to your salon again (D-51). Both sides see a note in the conversation. Reopening an open one is fine.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    salonId: string;
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Whether it's closed now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConversationClosed"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Your salon is suspended, or its ABN isn't verified yet */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/employer/salons/{salonId}/candidates/{userId}/summary": {
         parameters: {
             query?: never;
@@ -5929,7 +6078,7 @@ export interface paths {
         put?: never;
         /**
          * Catch up on a conversation with AI
-         * @description Claude reads your conversation with this person and says where things stand: what's agreed, what's still open and the next step. It's kept in the conversation for your salon's team (`catchUps`), after the messages it covers; the job seeker never sees it. It doesn't mark their messages read. Needs at least 2 messages. 20 a day per person, and 60 a day for the salon's whole team. Very long conversations are cut to their newest messages. Only the conversation goes to Anthropic: the salon's name, first names, the jobs it's about and the messages, never anyone's last name or verification details.
+         * @description Claude reads your conversation with this person and says where things stand: what's agreed, what's still open and the next step. It's kept in the conversation for your salon's team (`catchUps`), after the messages it covers; the job seeker never sees it. It doesn't mark their messages read. Needs 8 messages with both sides writing, and 6 new ones since the last catch-up. 20 a day per person, and 60 a day for the salon's whole team. Very long conversations are cut to their newest messages. Only the conversation goes to Anthropic: the salon's name, first names, the jobs it's about and the messages, never anyone's last name or verification details.
          */
         post: {
             parameters: {
@@ -9860,6 +10009,8 @@ export interface components {
             /** @example usr_01k6q2x8h4f7tbn3m9vz5cdr0e */
             candidateId: string;
             name: string;
+            /** @description The job of their newest application to your salon, which the conversation is about; null if they haven't applied. */
+            jobTitle: string | null;
             /** @description Their profile photo, or null: show their initials (D-31). */
             photoUrl: string | null;
             lastMessage: components["schemas"]["Message"] | null;
@@ -9870,6 +10021,8 @@ export interface components {
             lastMessageAt: string;
             /** @description Their messages your team hasn't read. */
             unreadMessages: number;
+            /** @description Your team closed it (D-51): they can't write until it's reopened. */
+            closed: boolean;
         };
         Message: {
             /** @example msg_01k6q2x8h4f7tbn3m9vz5cdr0e */
@@ -9880,10 +10033,22 @@ export interface components {
              */
             from: "salon" | "seeker";
             /**
-             * @description `text`, or `number_viewed`: a line saying the salon looked at the job seeker's number (no body).
+             * @description `text`, or a note (D-51): `number_viewed` (the salon looked at the job seeker's number, no body), `status_changed` (an application moved from `fromStatus` to `toStatus`; the job seeker sees it only if they were told), `withdrawn` (the job seeker withdrew the application in `about`), `closed` or `reopened` (the salon closed the conversation, or it was reopened). Notes have a plain `body` for apps that don't know them.
              * @enum {string}
              */
-            kind: "text" | "number_viewed";
+            kind: "text" | "number_viewed" | "status_changed" | "withdrawn" | "closed" | "reopened";
+            /**
+             * @description For `status_changed`: where the application was.
+             * @enum {string|null}
+             */
+            fromStatus: "submitted" | "viewed" | "shortlisted" | "interview" | "hired" | "declined" | "withdrawn" | null;
+            /**
+             * @description For `status_changed`: where it is now.
+             * @enum {string|null}
+             */
+            toStatus: "submitted" | "viewed" | "shortlisted" | "interview" | "hired" | "declined" | "withdrawn" | null;
+            /** @description Only the salon's team sees it: a status change the job seeker wasn't told about. Always false for the job seeker. */
+            teamOnly: boolean;
             /** @description The writer's first name; null once their account is gone. */
             senderName: string | null;
             /** @description The writer's picture (D-31): a job seeker's profile photo, or a team member's own. Null: show their initials. */
@@ -9906,12 +10071,17 @@ export interface components {
             name: string;
             /** @description Their profile photo, or null: show their initials (D-31). */
             photoUrl: string | null;
+            /** @description Who they are, as your applicants list shows them, while you may see their profile; null once you can't (they withdrew, or hid it). Doesn't count as a profile view (D-43). */
+            candidate: components["schemas"]["CandidateSummary"] | null;
+            verification: components["schemas"]["Verification"];
             /** @description Their applications to your salon, newest first. */
             applications: components["schemas"]["ConversationApplication"][];
             messages: components["schemas"]["Message"][];
             /** @description Catch-ups written with AI for your team, oldest first (D-30). */
             catchUps: components["schemas"]["CatchUp"][];
             contact: components["schemas"]["ContactOptions"];
+            /** @description Your team closed it (D-51): they can't write back. Writing to them reopens it, as does POST …/conversation/reopen. */
+            closed: boolean;
             /** @description Whether you can write in it now. */
             canSend: boolean;
             /** @description Why not, when you can't (the salon hasn't written yet, they don't take messages). */
@@ -9924,6 +10094,8 @@ export interface components {
             jobTitle: string;
             /** @enum {string} */
             status: "submitted" | "viewed" | "shortlisted" | "interview" | "hired" | "declined" | "withdrawn";
+            /** @description What they wrote when applying. */
+            coverNote: string | null;
             /**
              * Format: date-time
              * @example 2026-11-25T03:00:00.000Z
@@ -9956,6 +10128,9 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        ConversationClosed: {
+            closed: boolean;
+        };
         /** @description A catch-up of the conversation written with AI (D-30). The salon's team sees it in the thread; the job seeker never does. */
         ConversationSummary: components["schemas"]["CatchUp"] & {
             /** @description How many more you can have written in the next 24 hours. */
@@ -9982,6 +10157,8 @@ export interface components {
             blocked: boolean;
             /** @description The salon wrote last and you can reply (D-50): counted in `awaitingReply` on GET /v1/me/activity. Read or not. */
             awaitingReply: boolean;
+            /** @description The salon closed it (D-51): you can't write until it's reopened, which applying for another of its jobs does. */
+            closed: boolean;
         };
         MyConversationThread: components["schemas"]["MyConversation"] & {
             /** @description Your applications to this salon, newest first. */

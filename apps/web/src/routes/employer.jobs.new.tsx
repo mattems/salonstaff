@@ -92,9 +92,6 @@ function NewJob() {
               </option>
             ))}
           </select>
-          <p className="text-muted-foreground text-sm">
-            The ad shows this salon's name and page, and its team handles the applicants.
-          </p>
         </div>
       )}
       {/* A new salon starts a new form, at that salon's address. */}

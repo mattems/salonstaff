@@ -2,8 +2,8 @@
  * The rows behind conversations (D-19): one per salon and job seeker. Shared by the salon's and the
  * job seeker's scopes (`conversations.ts`) and the salon's number looks (`salon.ts`).
  */
-import { ApiError, CONTACT_LIMITS } from "@salonstaff/shared";
-import { and, asc, count, eq, gt, isNull, sql } from "drizzle-orm";
+import { ApiError, CONTACT_LIMITS, type MessageKind, noteBody } from "@salonstaff/shared";
+import { and, asc, count, eq, gt, isNull, type SQL, sql } from "drizzle-orm";
 import type { Executor } from "./audit";
 import {
   applications,
@@ -33,12 +33,15 @@ export const EPOCH = sql`'epoch'::timestamptz`;
 
 export const firstName = (name: string | null) => name?.trim().split(/\s+/)[0] || null;
 
+/** The salon's notes only its team sees (D-51) don't count for the job seeker. */
+const seenByReader = (from: Side) => (from === "salon" ? sql`and m.seeker_sees` : sql``);
+
 /** Messages from `from` in a conversation (`conversations` in the query) the other side hasn't read. */
 export const unreadIn = (from: Side) => {
   const readAt = from === "seeker" ? conversations.salonReadAt : conversations.seekerReadAt;
   return sql<number>`(select count(*)::int from ${conversationMessages} m
     where m.conversation_id = ${conversations.id} and m."from" = ${from}
-    and m.created_at > coalesce(${readAt}, ${EPOCH}))`;
+    and m.created_at > coalesce(${readAt}, ${EPOCH}) ${seenByReader(from)})`;
 };
 
 /**
@@ -50,7 +53,7 @@ export const unreadForApplication = (from: Side) => {
   return sql<number>`(select count(*)::int from ${conversationMessages} m
     join ${conversations} c on c.id = m.conversation_id
     where c.salon_id = ${jobs.salonId} and c.seeker_id = ${applications.seekerId}
-    and m."from" = ${from} and m.created_at > coalesce(${readAt}, ${EPOCH}))`;
+    and m."from" = ${from} and m.created_at > coalesce(${readAt}, ${EPOCH}) ${seenByReader(from)})`;
 };
 
 /** For a query over applications joined to their jobs: when the salon and applicant last wrote. */
@@ -121,13 +124,18 @@ export const toMessage = (r: MessageRow): ConversationMessage => ({
   aboutJob: r.job,
 });
 
-/** Every message in a conversation, oldest first. */
+/** What `reader` may see of a conversation's messages: the job seeker never sees the team's own notes. */
+export const visibleTo = (reader: Side): SQL | undefined =>
+  reader === "seeker" ? eq(conversationMessages.seekerSees, true) : undefined;
+
+/** Every message in a conversation that `reader` may see, oldest first. */
 export async function messagesOf(
   tx: Executor,
   conversationId: string,
+  reader: Side,
 ): Promise<ConversationMessage[]> {
   const rows = await messageQuery(tx)
-    .where(eq(conversationMessages.conversationId, conversationId))
+    .where(and(eq(conversationMessages.conversationId, conversationId), visibleTo(reader)))
     .orderBy(asc(conversationMessages.createdAt));
   return rows.map(toMessage);
 }
@@ -149,18 +157,21 @@ export async function salonHasWritten(tx: Executor, conversationId: string) {
 }
 
 /**
- * Adds a message (or a number look) to a conversation. The sender's side has read everything up to
- * it.
+ * Adds a message (or a note) to a conversation. The sender's side has read everything up to it. A
+ * note only the salon's team sees leaves the conversation where it is in the job seeker's list.
  */
 export async function addMessage(
   tx: Executor,
   input: {
     conversationId: string;
     from: Side;
-    kind?: "text" | "number_viewed";
+    kind?: MessageKind;
     senderId: string;
     body?: string;
     applicationId?: string | null;
+    fromStatus?: ConversationMessage["fromStatus"];
+    toStatus?: ConversationMessage["toStatus"];
+    seekerSees?: boolean;
   },
 ): Promise<ConversationMessage> {
   const now = new Date();
@@ -192,19 +203,55 @@ export async function addMessage(
       senderId: input.senderId,
       body: input.body ?? "",
       applicationId: input.applicationId ?? null,
+      fromStatus: input.fromStatus ?? null,
+      toStatus: input.toStatus ?? null,
+      seekerSees: input.seekerSees ?? true,
       createdAt: now,
     })
     .returning({ id: conversationMessages.id });
   await tx
     .update(conversations)
     .set({
-      lastMessageAt: now,
+      ...(input.seekerSees === false ? {} : { lastMessageAt: now }),
       ...(input.from === "salon" ? { salonReadAt: now } : { seekerReadAt: now }),
     })
     .where(eq(conversations.id, input.conversationId));
   const [row] = await messageQuery(tx).where(eq(conversationMessages.id, inserted?.id ?? ""));
   if (!row) throw new Error("Message not saved");
   return toMessage(row);
+}
+
+/**
+ * Closes or reopens a conversation (D-51), with a note both sides see. `by` is who did it: someone on
+ * the salon's team, or the job seeker when applying again reopens it. Returns the note, or null if
+ * it was already so.
+ */
+export async function setConversationClosed(
+  tx: Executor,
+  input: { conversationId: string; closed: boolean; from: Side; by: string },
+): Promise<ConversationMessage | null> {
+  const [row] = await tx
+    .select({ closedAt: conversations.closedAt })
+    .from(conversations)
+    .where(eq(conversations.id, input.conversationId))
+    .for("update");
+  if (!row || (row.closedAt !== null) === input.closed) return null;
+  await tx
+    .update(conversations)
+    .set(
+      input.closed
+        ? { closedAt: new Date(), closedBy: input.by }
+        : { closedAt: null, closedBy: null },
+    )
+    .where(eq(conversations.id, input.conversationId));
+  const kind = input.closed ? "closed" : "reopened";
+  return addMessage(tx, {
+    conversationId: input.conversationId,
+    from: input.from,
+    kind,
+    senderId: input.by,
+    body: noteBody(kind),
+  });
 }
 
 /** The live room for a salon and job seeker (D-18): one per pair, made or not. */

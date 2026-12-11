@@ -10,6 +10,7 @@ import {
   EMPLOYMENT_TYPE_VALUES,
   ENDORSEMENT_RELATIONSHIP_VALUES,
   JOB_ROLE_VALUES,
+  MESSAGE_KINDS,
   PAY_PERIOD_VALUES,
   PROFILE_VISIBILITY_VALUES,
   RIGHT_TO_WORK_BASIS_VALUES,
@@ -550,9 +551,19 @@ export const MessageSchema = z
     from: z
       .enum(["salon", "seeker"])
       .openapi({ description: "The salon's team, or the job seeker." }),
-    kind: z.enum(["text", "number_viewed"]).openapi({
+    kind: z.enum(MESSAGE_KINDS).openapi({
       description:
-        "`text`, or `number_viewed`: a line saying the salon looked at the job seeker's number (no body).",
+        "`text`, or a note (D-51): `number_viewed` (the salon looked at the job seeker's number, no body), `status_changed` (an application moved from `fromStatus` to `toStatus`; the job seeker sees it only if they were told), `withdrawn` (the job seeker withdrew the application in `about`), `closed` or `reopened` (the salon closed the conversation, or it was reopened). Notes have a plain `body` for apps that don't know them.",
+    }),
+    fromStatus: ApplicationStatusSchema.nullable().openapi({
+      description: "For `status_changed`: where the application was.",
+    }),
+    toStatus: ApplicationStatusSchema.nullable().openapi({
+      description: "For `status_changed`: where it is now.",
+    }),
+    teamOnly: z.boolean().openapi({
+      description:
+        "Only the salon's team sees it: a status change the job seeker wasn't told about. Always false for the job seeker.",
     }),
     senderName: z
       .string()
@@ -585,6 +596,7 @@ export const ConversationApplicationSchema = z
     jobId: z.string(),
     jobTitle: z.string(),
     status: ApplicationStatusSchema,
+    coverNote: z.string().nullable().openapi({ description: "What they wrote when applying." }),
     createdAt: Timestamp,
   })
   .openapi("ConversationApplication");
@@ -607,6 +619,10 @@ export const MyConversationSchema = z
     awaitingReply: z.boolean().openapi({
       description:
         "The salon wrote last and you can reply (D-50): counted in `awaitingReply` on GET /v1/me/activity. Read or not.",
+    }),
+    closed: z.boolean().openapi({
+      description:
+        "The salon closed it (D-51): you can't write until it's reopened, which applying for another of its jobs does.",
     }),
   })
   .openapi("MyConversation");
@@ -822,6 +838,10 @@ export const SalonConversationSummarySchema = z
     salon: SalonRefSchema,
     candidateId: z.string().openapi({ example: "usr_01k6q2x8h4f7tbn3m9vz5cdr0e" }),
     name: z.string(),
+    jobTitle: z.string().nullable().openapi({
+      description:
+        "The job of their newest application to your salon, which the conversation is about; null if they haven't applied.",
+    }),
     photoUrl: z
       .string()
       .nullable()
@@ -832,6 +852,9 @@ export const SalonConversationSummarySchema = z
       .number()
       .int()
       .openapi({ description: "Their messages your team hasn't read." }),
+    closed: z.boolean().openapi({
+      description: "Your team closed it (D-51): they can't write until it's reopened.",
+    }),
   })
   .openapi("SalonConversationSummary");
 
@@ -888,6 +911,11 @@ export const CandidateConversationSchema = z
       .string()
       .nullable()
       .openapi({ description: "Their profile photo, or null: show their initials (D-31)." }),
+    candidate: orNull(CandidateSummarySchema).openapi({
+      description:
+        "Who they are, as your applicants list shows them, while you may see their profile; null once you can't (they withdrew, or hid it). Doesn't count as a profile view (D-43).",
+    }),
+    verification: VerificationSchema,
     applications: z
       .array(ConversationApplicationSchema)
       .openapi({ description: "Their applications to your salon, newest first." }),
@@ -896,6 +924,10 @@ export const CandidateConversationSchema = z
       description: "Catch-ups written with AI for your team, oldest first (D-30).",
     }),
     contact: ContactOptionsSchema,
+    closed: z.boolean().openapi({
+      description:
+        "Your team closed it (D-51): they can't write back. Writing to them reopens it, as does POST …/conversation/reopen.",
+    }),
     ...SendStateSchema,
   })
   .openapi("CandidateConversation");

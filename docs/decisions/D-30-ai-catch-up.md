@@ -6,7 +6,7 @@
 **Decision.**
 - **Who and where:** anyone on a salon's team (owners and managers), in a conversation with a job
   seeker: "Catch me up" at the top of the conversation on the website, the sparkles button in the
-  app's header. Needs at least 2 written messages. Job seekers don't have it.
+  app's header. Offered only when it helps (2026-12-11, `catchUpBlocker`): 8 written messages with both sides writing, then 6 new ones since the last catch-up; a shorter conversation is quicker to read. Job seekers don't have it.
 - **What it says:** a sentence or two on where things stand, then at most 5 short points: what's
   agreed, what's still open, who's waiting on whom, the next step. In Australian English, in the
   third person, with no judgement of the job seeker or advice on whether to hire them.

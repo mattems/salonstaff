@@ -116,13 +116,13 @@ function Onboarding() {
             ? me.features.freeListings
               ? "Posting jobs is free for now."
               : `Jobs are ${dollars(PRICING.singleListingCents)} a listing for ${PRICING.listingDurationDays} days.`
-            : "Each location is a salon with its own page. Its jobs, applicants and messages join your others here."
+            : "Each location gets its own page."
         }
       />
       <Progress current={stepIndex(step)} />
       {next && step.kind !== "pictures" && (
         <Notice title="Then back to where you were">
-          Once your salon is added, we'll take you straight back so you can get in touch.
+          Once your salon is added, we'll take you back to get in touch.
         </Notice>
       )}
 
@@ -152,7 +152,7 @@ function Onboarding() {
       {step.kind === "claim" && (
         <StepCard
           title={`Confirm you run ${step.listing.name}`}
-          description="Salons on Salon Staff are run by the people who own them. Prove it's yours and it's in your salons straight away."
+          description="Prove it's yours and it's added straight away."
           onBack={() => setStep(step.back)}
         >
           <ListingLine listing={step.listing} />
@@ -180,7 +180,7 @@ function Onboarding() {
       {step.kind === "pictures" && (
         <StepCard
           title={step.claimed ? `${step.salon.name} is yours` : `${step.salon.name} is set up`}
-          description="Now make its page look like you. Salons with a cover photo and logo stand out to job seekers. You can change them any time under Salon details."
+          description="Add a cover photo and logo so it stands out to job seekers."
         >
           <SalonPictures salon={step.salon} onChange={(salon) => setStep({ ...step, salon })} />
           <div className="flex flex-wrap items-center gap-3 border-t pt-4">
@@ -281,7 +281,7 @@ function FindStep({
   return (
     <StepCard
       title="What's your salon called?"
-      description={`Most salons are already in the ${BRAND.name} directory. We'll look for yours, so you can claim it rather than start from scratch.`}
+      description="Most salons are already listed. We'll find yours."
     >
       <form
         className="space-y-4"
@@ -428,8 +428,7 @@ function DetailsStep({
       {listed ? (
         <div className="space-y-4">
           <Notice title="That business is already listed">
-            The ABN belongs to a salon in our directory. Claim it instead of adding it again: its
-            page, address and history stay.
+            That ABN belongs to a salon in our directory. Claim it instead of adding it again.
           </Notice>
           <ListingLine listing={listed} />
           <div className="flex flex-wrap gap-2">

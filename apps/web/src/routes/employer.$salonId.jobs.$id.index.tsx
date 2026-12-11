@@ -36,6 +36,14 @@ export const Route = createFileRoute("/employer/$salonId/jobs/$id/")({
 
 const STATUS = { draft: "Draft", published: "Live", expired: "Expired", closed: "Closed" } as const;
 
+/** How a live job was paid for (`entitlementOf`'s `via`, or staff), as the salon reads it. */
+const PAID_VIA: Record<string, string> = {
+  free: "free",
+  free_period: "free launch period",
+  credit: "a listing you bought",
+  staff: "added by Salon Staff",
+};
+
 function JobPage() {
   const { job, applicants } = Route.useLoaderData();
   const search = Route.useSearch();
@@ -65,7 +73,7 @@ function JobPage() {
       {job.status === "published" && job.expiresAt && (
         <p className="text-muted-foreground text-sm">
           Live until {formatDate(job.expiresAt)}
-          {job.paidVia && ` (${job.paidVia.replace(/_/g, " ")})`}.
+          {job.paidVia && PAID_VIA[job.paidVia] && ` (${PAID_VIA[job.paidVia]})`}.
         </p>
       )}
       <Section title={`Applicants (${applicants.total})`}>
@@ -75,7 +83,7 @@ function JobPage() {
           onSearch={(next) => void navigate({ search: next, replace: true })}
           emptyMessage={
             job.status === "published"
-              ? "We'll email you as soon as someone applies."
+              ? "We'll let you know when someone applies."
               : "Publish the job to start getting applicants."
           }
         />

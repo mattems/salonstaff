@@ -127,8 +127,25 @@ export const SALON_APPLICATION_STATUS_VALUES = SALON_APPLICATION_STATUSES.map((s
   ...SalonApplicationStatus[],
 ];
 
-/** Statuses the applicant is told about when a salon moves their application there, unless the salon
- * chooses not to tell them (`notify: false`). */
+/**
+ * What can be in a conversation (D-19, D-51): a message, or a note. A note says the salon looked at
+ * the job seeker's number, an application moved along or was withdrawn, or the salon closed or
+ * reopened the conversation.
+ */
+export const MESSAGE_KINDS = [
+  "text",
+  "number_viewed",
+  "status_changed",
+  "withdrawn",
+  "closed",
+  "reopened",
+] as const;
+export type MessageKind = (typeof MESSAGE_KINDS)[number];
+
+/**
+ * Statuses the applicant is told about by default when a salon moves their application there
+ * (D-39). The salon can choose either way for any change (D-51); `notify` left out means this list.
+ */
 export const NOTIFIED_APPLICATION_STATUSES: readonly SalonApplicationStatus[] = [
   "shortlisted",
   "interview",
@@ -511,8 +528,7 @@ export const NOTIFICATION_TOPICS = [
     value: "applicants",
     side: "salon",
     label: "New applicants",
-    description:
-      "Someone applies for one of your salons' jobs (when the job tells you about applications).",
+    description: "Someone applies for one of your jobs.",
   },
   {
     value: "replies",
@@ -641,6 +657,10 @@ export const CONTACT_LIMITS = {
   conversationSummariesPerDay: 20,
   /** And for a whole salon's team together, so a big team can't run up the bill (B-5). */
   conversationSummariesPerSalonPerDay: 60,
+  /** Written messages before a conversation is worth a catch-up: fewer, it's quicker to read. */
+  catchUpFirstAfterMessages: 8,
+  /** Written messages since the last catch-up before another: it'd say the same again. */
+  catchUpAgainAfterMessages: 6,
 } as const;
 
 /**

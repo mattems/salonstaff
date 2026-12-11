@@ -243,7 +243,7 @@ function NotificationsCard({ push }: { push: PushStatus | null }) {
       ) : null}
       <Text variant="caption" color="textMuted">
         {mode === 'salon'
-          ? 'Notices about a salon itself (its team, a claim), sign-in codes and security emails always come. New applicants come only for jobs that tell you about applications, as chosen on the website.'
+          ? 'Team and claim notices, sign-in codes and security emails always come. Each job chooses who hears about its applicants.'
           : 'Sign-in codes and security emails always come.'}
       </Text>
     </>

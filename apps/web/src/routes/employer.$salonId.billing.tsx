@@ -97,9 +97,7 @@ function Billing() {
         }
       />
       {status === "success" && (
-        <Notice title="Thanks, your payment went through">
-          What you bought shows here once the payment is confirmed, usually within a minute.
-        </Notice>
+        <Notice title="Thanks, your payment went through">It shows here within a minute.</Notice>
       )}
       {status === "cancelled" && <Notice title="Payment cancelled">Nothing was charged.</Notice>}
       {!billing.billingOn && (
@@ -120,7 +118,7 @@ function Billing() {
                 staffFree &&
                 ` Free for your salon until ${formatDate(billing.freeUntil)}.`}
               {(!billing.freeListings || billing.listingCredits > 0) &&
-                ` You have ${billing.listingCredits} credit${billing.listingCredits === 1 ? "" : "s"}.`}
+                ` You have ${billing.listingCredits} listing${billing.listingCredits === 1 ? "" : "s"} left.`}
             </CardDescription>
           </CardHeader>
           {!billing.freeListings && (
@@ -139,8 +137,8 @@ function Billing() {
           <CardHeader>
             <CardTitle>Featured</CardTitle>
             <CardDescription>
-              {dollars(billing.prices.featuredCents)} to show a live job first in search for the
-              rest of its listing. Feature a job from its page.
+              {dollars(billing.prices.featuredCents)} to show a live job first in search until its
+              listing ends. Feature a job from its page.
             </CardDescription>
           </CardHeader>
         </Card>

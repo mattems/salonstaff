@@ -3,6 +3,7 @@
  * nowhere else: the API, web app and admin portal all call these.
  */
 import {
+  APPLICATION_STATUSES,
   type ApplicationStatus,
   type AuState,
   AWAITING_DECISION_STATUSES,
@@ -15,6 +16,7 @@ import {
   type ContactBy,
   type JobRole,
   NEW_JOB_ALERTS,
+  NOTIFIED_APPLICATION_STATUSES,
   PROGRESSED_STATUSES,
   type ProfileVisibility,
   type ReviewedCheckKind,
@@ -366,8 +368,10 @@ export function awaitingReply(input: {
   lastTextFrom: "salon" | "seeker" | null;
   salonActive: boolean;
   blocked: boolean;
+  /** The salon closed the conversation (D-51): nothing to answer. */
+  closed?: boolean;
 }): boolean {
-  return input.lastTextFrom === "salon" && input.salonActive && !input.blocked;
+  return input.lastTextFrom === "salon" && input.salonActive && !input.blocked && !input.closed;
 }
 
 /** A share link works only while the profile is public. */
@@ -883,11 +887,41 @@ export function formatDistance(km: number): string {
 
 // ---------- Conversations (D-17, D-19) ----------
 
+/**
+ * Whether a status change tells the applicant (D-39, D-51): as the salon chose, or, left out (apps
+ * from before), only for the statuses in `NOTIFIED_APPLICATION_STATUSES`. Never when nothing changed.
+ */
+export function statusChangeTold(input: {
+  from: ApplicationStatus;
+  to: SalonApplicationStatus;
+  notify: boolean | undefined;
+}): boolean {
+  if (input.from === input.to) return false;
+  return input.notify ?? NOTIFIED_APPLICATION_STATUSES.includes(input.to);
+}
+
+/**
+ * The plain line a note in a conversation is saved with (D-51), for apps that don't know the note
+ * and show it as a message. Apps that do word it for whoever is reading.
+ */
+export function noteBody(
+  kind: "status_changed" | "withdrawn" | "closed" | "reopened",
+  toStatus?: ApplicationStatus,
+): string {
+  if (kind === "status_changed") {
+    const label = APPLICATION_STATUSES.find((s) => s.value === toStatus)?.label ?? toStatus;
+    return `Application moved to ${label}`;
+  }
+  if (kind === "withdrawn") return "Application withdrawn";
+  return kind === "closed" ? "Conversation closed" : "Conversation reopened";
+}
+
 export type MessageBlocker =
   | "salon_suspended"
   | "wait_for_salon"
   | "not_taking_messages"
-  | "blocked_salon";
+  | "blocked_salon"
+  | "conversation_closed";
 
 /**
  * Why one side can't write in their conversation right now, or null if they can (D-19). The job
@@ -903,9 +937,12 @@ export function messageBlockerOf(input: {
   takesMessages?: boolean;
   /** For the job seeker: they blocked this salon (D-28). The salon just sees `not_taking_messages`. */
   blockedSalon?: boolean;
+  /** The salon closed the conversation (D-51). The salon writing reopens it, so only the job seeker is stopped. */
+  closed?: boolean;
 }): MessageBlocker | null {
   if (input.side === "seeker" && input.blockedSalon) return "blocked_salon";
   if (!input.salonActive) return "salon_suspended";
+  if (input.side === "seeker" && input.closed) return "conversation_closed";
   if (input.side === "salon" && input.takesMessages === false) return "not_taking_messages";
   if (input.side === "seeker" && !input.salonHasWritten) return "wait_for_salon";
   return null;
@@ -1044,4 +1081,30 @@ export function nextApplicationStatus(
     default:
       return null;
   }
+}
+
+// ---------- Catching up on a conversation with AI (D-30) ----------
+
+/** Why a conversation isn't worth a catch-up yet, or null when it is. */
+export type CatchUpBlocker = "too_short" | "one_sided" | "nothing_new";
+
+/**
+ * Whether a catch-up written with AI is worth having now. Only written messages count (not notes
+ * or number looks). The first needs `catchUpFirstAfterMessages` of them with both sides writing:
+ * a shorter conversation is quicker to read. Another needs `catchUpAgainAfterMessages` written
+ * since the newest catch-up, which covered the first `lastCovered` messages.
+ */
+export function catchUpBlocker(input: {
+  messages: readonly { kind: string; from: "salon" | "seeker" }[];
+  /** How many messages (of every kind) the newest catch-up covers; 0 for none yet. */
+  lastCovered: number;
+}): CatchUpBlocker | null {
+  const written = input.messages.filter((m) => m.kind === "text");
+  if (input.lastCovered > 0) {
+    const fresh = input.messages.slice(input.lastCovered).filter((m) => m.kind === "text");
+    return fresh.length >= CONTACT_LIMITS.catchUpAgainAfterMessages ? null : "nothing_new";
+  }
+  if (written.length < CONTACT_LIMITS.catchUpFirstAfterMessages) return "too_short";
+  const both = written.some((m) => m.from === "salon") && written.some((m) => m.from === "seeker");
+  return both ? null : "one_sided";
 }

@@ -93,14 +93,16 @@ export default function SalonAccountScreen() {
                 subtitle={`${salon.suburb} ${salon.state} · ${salon.role === 'owner' ? 'Owner' : 'Manager'}`}
                 onPress={web(`/employer/${salon.id}`)}
                 right={
-                  salon.status === 'active' ? undefined : <Pill label={salon.status} tone="danger" />
+                  salon.status === 'active' ? undefined : (
+                    <Pill label={salon.status === 'suspended' ? 'Suspended' : 'Removed'} tone="danger" />
+                  )
                 }
               />
             </View>
           ))}
         </Card>
         <Text variant="caption" color="textMuted">
-          Post and edit jobs, and change a salon’s details, team and billing, on the website.
+          Salon details, team and billing are on the website.
         </Text>
       </View>
 

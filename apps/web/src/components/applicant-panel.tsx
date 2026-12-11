@@ -3,11 +3,8 @@
  * funnel, without leaving the list. J and K step through the list, S moves them to the next stage
  * and X marks them not progressing.
  */
-import { NOTIFIED_APPLICATION_STATUSES } from "@salonstaff/shared";
 import { Button } from "@salonstaff/ui/components/button";
-import { Checkbox } from "@salonstaff/ui/components/checkbox";
 import { Kbd } from "@salonstaff/ui/components/kbd";
-import { Label } from "@salonstaff/ui/components/label";
 import {
   Sheet,
   SheetContent,
@@ -23,14 +20,15 @@ import { useEffect, useRef, useState } from "react";
 import {
   type Applicant,
   Checks,
+  MoveDialog,
   NEXT_STEP_LABEL,
   nameOf,
   nextStepOf,
+  type PendingMove,
   StageBadge,
   type Status,
   stageLabel,
   statusOf,
-  useMoveApplicants,
 } from "@/components/applicant-bits";
 import { PersonAvatar } from "@/components/person-avatar";
 import { ago, rightToWorkLabel, roleLabel } from "@/lib/format";
@@ -51,9 +49,8 @@ export function ApplicantPanel({
   onOpen: (id: string | undefined) => void;
   showSalon: boolean;
 }) {
-  const move = useMoveApplicants();
-  const [tell, setTell] = useState(true);
-  const [busy, setBusy] = useState(false);
+  // A move waiting for the salon to confirm it (D-51).
+  const [pending, setPending] = useState<PendingMove | null>(null);
   // Kept while they're open, so moving someone out of the list in view doesn't close them.
   const [shown, setShown] = useState<Applicant | null>(null);
   const index = useRef(0);
@@ -70,28 +67,22 @@ export function ApplicantPanel({
   const previous = found >= 0 ? items[found - 1] : items[index.current - 1];
   const next = found >= 0 ? items[found + 1] : items[index.current];
 
-  async function moveTo(to: Status) {
-    if (!applicant || busy || statusOf(applicant) === to) return;
-    setBusy(true);
-    try {
-      if (await move([applicant], to, tell))
-        setShown({ ...applicant, status: to, unreadMessages: 0 });
-    } finally {
-      setBusy(false);
-    }
+  function moveTo(to: Status) {
+    if (!applicant || pending || statusOf(applicant) === to) return;
+    setPending({ applicants: [applicant], to });
   }
 
   // Keys, while it's open and nobody is typing.
   const keys = useRef<(event: KeyboardEvent) => void>(() => {});
   keys.current = (event) => {
     const target = event.target as HTMLElement | null;
-    if (!applicant || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (!applicant || pending || event.metaKey || event.ctrlKey || event.altKey) return;
     if (target?.closest("input, textarea, select, [contenteditable=true]")) return;
     const step = nextStepOf(applicant);
     if (event.key === "j" && next) onOpen(next.id);
     else if (event.key === "k" && previous) onOpen(previous.id);
-    else if (event.key === "s" && step) void moveTo(step);
-    else if (event.key === "x" && statusOf(applicant) !== "declined") void moveTo("declined");
+    else if (event.key === "s" && step) moveTo(step);
+    else if (event.key === "x" && statusOf(applicant) !== "declined") moveTo("declined");
     else return;
     event.preventDefault();
   };
@@ -174,9 +165,8 @@ export function ApplicantPanel({
                       key={s}
                       size="sm"
                       variant={s === status ? "default" : "outline"}
-                      disabled={busy}
                       aria-pressed={s === status}
-                      onClick={() => void moveTo(s)}
+                      onClick={() => moveTo(s)}
                       className={cn(
                         "flex-1 rounded-none px-1 first:rounded-l-md last:rounded-r-md",
                         i > 0 && "-ml-px",
@@ -189,7 +179,7 @@ export function ApplicantPanel({
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {step && (
-                    <Button size="sm" disabled={busy} onClick={() => void moveTo(step)}>
+                    <Button size="sm" onClick={() => moveTo(step)}>
                       {NEXT_STEP_LABEL[step]} {person?.firstName}
                       <Kbd className="bg-primary-foreground/20 text-primary-foreground">S</Kbd>
                     </Button>
@@ -197,12 +187,7 @@ export function ApplicantPanel({
                   {status === "declined" ? (
                     <>
                       <StageBadge status="declined" />
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => void moveTo("viewed")}
-                      >
+                      <Button size="sm" variant="outline" onClick={() => moveTo("viewed")}>
                         Reconsider
                       </Button>
                     </>
@@ -210,26 +195,12 @@ export function ApplicantPanel({
                     <Button
                       size="sm"
                       variant="outline"
-                      disabled={busy}
                       className="text-destructive"
-                      onClick={() => void moveTo("declined")}
+                      onClick={() => moveTo("declined")}
                     >
                       Not progressing <Kbd>X</Kbd>
                     </Button>
                   )}
-                  <div
-                    className="ml-auto flex items-center gap-2"
-                    title={`Moving them to ${NOTIFIED_APPLICATION_STATUSES.map(stageLabel).join(", ").toLowerCase()} sends them a notice`}
-                  >
-                    <Checkbox
-                      id="panel-tell"
-                      checked={tell}
-                      onCheckedChange={(on) => setTell(on === true)}
-                    />
-                    <Label htmlFor="panel-tell" className="font-normal text-muted-foreground">
-                      Tell them
-                    </Label>
-                  </div>
                 </div>
               </section>
 
@@ -310,6 +281,14 @@ export function ApplicantPanel({
           </>
         )}
       </SheetContent>
+      <MoveDialog
+        pending={pending}
+        onClose={(moved) => {
+          if (moved && applicant && pending)
+            setShown({ ...applicant, status: pending.to, unreadMessages: 0 });
+          setPending(null);
+        }}
+      />
     </Sheet>
   );
 }

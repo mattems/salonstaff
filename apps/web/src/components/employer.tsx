@@ -41,10 +41,7 @@ export function SalonStatusBanner({ salon }: { salon: Pick<Salon, "status" | "st
       }
     >
       {salon.statusReason && <p>{salon.statusReason}</p>}
-      <p>
-        Your jobs aren't shown and you can't publish new ones. Contact support@salonstaff.com.au to
-        sort it out.
-      </p>
+      <p>Your jobs are hidden. Email support@salonstaff.com.au to sort it out.</p>
     </Notice>
   );
 }
@@ -66,7 +63,7 @@ export function EntitlementSummary({
     return `Free listings until ${formatDate(freeUntil)}.`;
   }
   if (entitlement.via === "credit") {
-    return `${listingCredits} listing credit${listingCredits === 1 ? "" : "s"} left.`;
+    return `${listingCredits} listing${listingCredits === 1 ? "" : "s"} left.`;
   }
   if (entitlement.reason === "suspended") return "You can't publish while the salon is suspended.";
   return (
@@ -81,10 +78,10 @@ export function EntitlementSummary({
 }
 
 const ABN_STATUS: Record<string, string> = {
-  verified: "ABN checked",
+  verified: "ABN verified",
   pending: "ABN being checked",
   failed: "ABN not verified",
-  not_started: "ABN not checked",
+  not_started: "ABN not checked yet",
   requires_input: "ABN needs attention",
 };
 
@@ -283,7 +280,7 @@ export function JobFields({
         />
       </div>
       <CheckboxField
-        label="Hide the pay from job seekers (they'll see the rest of the ad)"
+        label="Hide the pay on the ad"
         name="hidePay"
         defaultChecked={job?.hidePay ?? false}
       />
@@ -319,7 +316,7 @@ export function JobFields({
         rows={8}
         maxLength={8000}
         defaultValue={job?.description}
-        hint="What the job is, the salon, the team, hours and perks. At least 40 characters."
+        hint="The job, your team, hours and perks."
         error={e.description}
       />
       <TextAreaField
@@ -343,7 +340,7 @@ export function JobFields({
           error={e.minYearsExperience}
         />
         <CheckboxField
-          label="Hide the minimum from job seekers (you'll still see it)"
+          label="Hide the minimum on the ad"
           name="hideMinYearsExperience"
           defaultChecked={job?.hideMinYearsExperience ?? false}
         />
@@ -392,7 +389,7 @@ export function NotifyFields({
           onCheckedChange={(checked) => setEveryone(checked === true)}
         />
         <Label htmlFor={id} className="font-normal">
-          Everyone on the team, including people who join later
+          Everyone on the team, and anyone who joins later
         </Label>
       </div>
       {!everyone && (

@@ -118,6 +118,14 @@ export function conversationFacts(input: SummaryInput): string {
       lines.push(`[${when(m.createdAt)}] ${who} looked at ${seekerName}'s mobile number`);
       continue;
     }
+    if (m.kind !== "text") {
+      // A note (D-51): a status change, a withdrawal, closing or reopening.
+      const about = m.aboutJob ? ` (${m.aboutJob})` : "";
+      const told =
+        m.kind === "status_changed" && !m.seekerSees ? ", not told to the job seeker" : "";
+      lines.push(`[${when(m.createdAt)}] Note${about}: ${m.body}${told}`);
+      continue;
+    }
     const about = m.aboutJob ? `, about ${m.aboutJob}` : "";
     lines.push(`[${when(m.createdAt)}] ${who}${about}: ${m.body}`);
   }

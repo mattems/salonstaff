@@ -34,7 +34,7 @@ function ConfirmClaim() {
     <Page width="narrow">
       <Card>
         <CardHeader>
-          <CardTitle>Confirm you manage this business</CardTitle>
+          <CardTitle>Confirm you run this business</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           {!token ? (
@@ -43,12 +43,10 @@ function ConfirmClaim() {
             </Notice>
           ) : done ? (
             <>
-              <Notice title={`${done.salon.name} is yours`}>
-                You can post jobs now, free during your launch period.
-              </Notice>
+              <Notice title={`${done.salon.name} is yours`}>You can post jobs now.</Notice>
               <Button asChild>
                 <Link to="/employer/$salonId" params={{ salonId: done.salon.id }}>
-                  Go to your dashboard
+                  Open {done.salon.name}
                 </Link>
               </Button>
             </>

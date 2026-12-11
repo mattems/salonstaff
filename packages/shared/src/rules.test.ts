@@ -7,6 +7,7 @@ import {
   applicationIsActive,
   awaitingReply,
   boundingBox,
+  catchUpBlocker,
   cityNamed,
   claimMethods,
   claimRejectionMessage,
@@ -31,6 +32,7 @@ import {
   needsAction,
   newJobRadiusKm,
   nextApplicationStatus,
+  noteBody,
   plainLine,
   profileIsStale,
   profileStrength,
@@ -47,6 +49,7 @@ import {
   sidesOf,
   signInAllowed,
   spokenCode,
+  statusChangeTold,
   strengthLevel,
   VERIFICATION_SCORE_WEIGHTS,
   verificationLevel,
@@ -479,6 +482,7 @@ describe("awaiting their reply (D-50)", () => {
     ["no messages, only a number look", { ...open, lastTextFrom: null }, false],
     ["the salon is suspended", { ...open, salonActive: false }, false],
     ["they blocked the salon", { ...open, blocked: true }, false],
+    ["the salon closed the conversation", { ...open, closed: true }, false],
   ] as const)("%s: %s", (_label, input, expected) => {
     expect(awaitingReply(input)).toBe(expected);
   });
@@ -609,9 +613,36 @@ describe("messageBlockerOf", () => {
     ["seeker", { ...ok, blockedSalon: true }, "blocked_salon"],
     ["seeker", { ...ok, salonActive: false, blockedSalon: true }, "blocked_salon"],
     ["salon", { ...ok, blockedSalon: true }, null],
+    ["seeker", { ...ok, closed: true }, "conversation_closed"],
+    ["seeker", { ...ok, closed: true, blockedSalon: true }, "blocked_salon"],
+    ["salon", { ...ok, closed: true }, null],
   ] as const)("%s %j → %s", (side, input, blocker) =>
     expect(messageBlockerOf({ side, ...input })).toBe(blocker),
   );
+});
+
+describe("statusChangeTold (D-39, D-51)", () => {
+  it.each([
+    ["viewed", "shortlisted", undefined, true],
+    ["viewed", "declined", undefined, true],
+    ["submitted", "viewed", undefined, false],
+    ["declined", "viewed", undefined, false],
+    ["declined", "viewed", true, true],
+    ["viewed", "shortlisted", false, false],
+    ["shortlisted", "shortlisted", true, false],
+  ] as const)("%s → %s, notify %s: %s", (from, to, notify, told) =>
+    expect(statusChangeTold({ from, to, notify })).toBe(told),
+  );
+});
+
+describe("noteBody (D-51)", () => {
+  it.each([
+    ["status_changed", "shortlisted", "Application moved to Shortlisted"],
+    ["status_changed", "declined", "Application moved to Not progressing"],
+    ["withdrawn", undefined, "Application withdrawn"],
+    ["closed", undefined, "Conversation closed"],
+    ["reopened", undefined, "Conversation reopened"],
+  ] as const)("%s %s: %s", (kind, to, body) => expect(noteBody(kind, to)).toBe(body));
 });
 
 it("fillQuickReply", () => {
@@ -981,5 +1012,31 @@ describe("salonOnAccountDeletion", () => {
     ["a manager of a claimed listing", "manager", "directory", 1, "kept"],
   ] as const)("%s → %s", (_, role, source, otherOwners, expected) => {
     expect(salonOnAccountDeletion({ role, source, otherOwners })).toBe(expected);
+  });
+});
+
+describe("catchUpBlocker (D-30)", () => {
+  const text = (from: "salon" | "seeker") => ({ kind: "text", from });
+  const note = { kind: "status_changed", from: "salon" as const };
+  const talk = (n: number) => Array.from({ length: n }, (_, i) => text(i % 2 ? "seeker" : "salon"));
+  const first = CONTACT_LIMITS.catchUpFirstAfterMessages;
+  const again = CONTACT_LIMITS.catchUpAgainAfterMessages;
+  it.each([
+    ["nothing yet", [], 0, "too_short"],
+    ["a short back and forth", talk(2), 0, "too_short"],
+    ["notes don't count", [...talk(first - 1), note, note], 0, "too_short"],
+    ["enough, both writing", talk(first), 0, null],
+    ["enough, only the salon", Array.from({ length: first }, () => text("salon")), 0, "one_sided"],
+    ["just caught up", talk(first), first, "nothing_new"],
+    ["a few new since", talk(first + again - 1), first, "nothing_new"],
+    ["enough new since", talk(first + again), first, null],
+    [
+      "new notes alone",
+      [...talk(first), ...Array.from({ length: again }, () => note)],
+      first,
+      "nothing_new",
+    ],
+  ] as const)("%s", (_, messages, lastCovered, expected) => {
+    expect(catchUpBlocker({ messages, lastCovered })).toBe(expected);
   });
 });
