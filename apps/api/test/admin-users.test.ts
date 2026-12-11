@@ -400,9 +400,11 @@ describe("logging in as someone (local development only)", () => {
       admin<Body>(owner, "POST", `/users/${bea.id}/sign-in-as`, undefined, bindings);
     // Production, with or without Access in front.
     expect((await signInAs({ ENVIRONMENT: "production" })).status).toBe(404);
-    expect((await signInAs({ ...LOCAL, ENVIRONMENT: "production" })).status).toBe(404);
+    // Deployed without Access set up, the gate shuts the whole admin API (a 500, as for any
+    // missing setting) before the route is reached.
+    expect((await signInAs({ ...LOCAL, ENVIRONMENT: "production" })).status).toBe(500);
     // Unset counts as production.
-    expect((await signInAs({ ...LOCAL, ...UNSET })).status).toBe(404);
+    expect((await signInAs({ ...LOCAL, ...UNSET })).status).toBe(500);
     // ENVIRONMENT local, but Cloudflare Access set up.
     expect((await signInAs({})).status).toBe(404);
     expect(await auditFor(bea.uuid, "user.signed_in_as")).toEqual([]);
@@ -481,11 +483,16 @@ describe("deleting a person", () => {
     });
 
     expect(
-      (await admin(support, "DELETE", `/users/${ann.id}`, { confirmation: SKIP })).status,
+      (
+        await admin(support, "DELETE", `/users/${ann.id}`, {
+          reason: "Asked to be deleted",
+          confirmation: SKIP,
+        })
+      ).status,
     ).toBe(403);
-    expect((await admin<Body>(owner, "DELETE", `/users/${ann.id}`, {})).body.code).toBe(
-      "confirmation_required",
-    );
+    expect(
+      (await admin<Body>(owner, "DELETE", `/users/${ann.id}`, { reason: "Asked us to" })).body.code,
+    ).toBe("confirmation_required");
     const deleted = await admin(owner, "DELETE", `/users/${ann.id}`, {
       reason: "Asked us to",
       confirmation: SKIP,

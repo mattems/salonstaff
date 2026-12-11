@@ -197,6 +197,13 @@
       "when": 1796876907957,
       "tag": "0027_profile-activity",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796957843618,
+      "tag": "0028_job-removed",
+      "breakpoints": true
     }
   ]
 }

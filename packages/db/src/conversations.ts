@@ -11,6 +11,7 @@ import {
   contactLimitReached,
   type MessageBlocker,
   messageBlockerOf,
+  publicName,
   REPORTS_PER_DAY,
   type ReportReason,
   SALON_APPLICATION_STATUS_VALUES,
@@ -44,10 +45,10 @@ import {
   CONTACT_LIMIT_DETAIL,
   type Contact,
   jobsWithCounts,
-  notFoundCandidate,
   type SalonJob,
   salonAccessOf,
   salonsFor,
+  visibleOrThrow,
 } from "./salon";
 import {
   applications,
@@ -483,6 +484,7 @@ async function conversationsOf(db: Db, salonIds: string[]): Promise<SalonConvers
     .select({
       conversation: conversations,
       salonName: salons.name,
+      salonAbnStatus: salons.abnStatus,
       firstName: seekerProfiles.firstName,
       lastName: seekerProfiles.lastName,
       photoKey: seekerProfiles.photoKey,
@@ -525,6 +527,7 @@ async function conversationsOf(db: Db, salonIds: string[]): Promise<SalonConvers
           blockedSalon: r.blockedAt !== null,
           contactBy: r.contactBy,
           hasMobile: false,
+          salonVerified: r.salonAbnStatus === "verified",
         }).view,
     );
     const lastMessage = last.get(r.conversation.id) ?? null;
@@ -532,7 +535,10 @@ async function conversationsOf(db: Db, salonIds: string[]): Promise<SalonConvers
       conversationId: r.conversation.id,
       salon: { id: r.conversation.salonId, name: r.salonName },
       seekerId: r.conversation.seekerId,
-      name: `${r.firstName ?? ""} ${r.lastName ?? ""}`.trim(),
+      // Someone who has since hidden from the salon keeps only their first name and initial.
+      name: seen
+        ? `${r.firstName ?? ""} ${r.lastName ?? ""}`.trim()
+        : publicName(r.firstName ?? "", r.lastName ?? ""),
       photoKey: seen ? r.photoKey : null,
       lastMessage:
         lastMessage && lastMessage.from === "seeker" && !seen
@@ -573,15 +579,18 @@ export async function employerDesk(db: Db, userId: string) {
   /** Salons of theirs: all of them, or those of the IDs given (none for any other ID). */
   const only = (wanted: string[] | undefined) =>
     wanted?.length ? salonIds.filter((id) => wanted.includes(id)) : salonIds;
+  const activeIds = new Set(mine.filter((m) => m.salon.status === "active").map((m) => m.salon.id));
+  const active = (ids: string[]) => ids.filter((id) => activeIds.has(id));
   return {
     salons: mine,
     async jobs(salonIds?: string[]): Promise<SalonJob[]> {
       const ids = only(salonIds);
       return ids.length ? jobsWithCounts(db, inArray(jobs.salonId, ids)) : [];
     },
+    // A suspended salon's team sees none of its applicants or conversations (as on its own pages).
     search: (filters: ApplicantFilters, actor: Actor) =>
-      applicantQueries(db, only(filters.salonIds)).search(filters, actor),
-    conversations: (salonIds?: string[]) => conversationsOf(db, only(salonIds)),
+      applicantQueries(db, active(only(filters.salonIds))).search(filters, actor),
+    conversations: (salonIds?: string[]) => conversationsOf(db, active(only(salonIds))),
     unreadBySalon: () => unreadBySalon(db, salonIds),
   };
 }
@@ -612,7 +621,13 @@ export function salonConversations(db: Db, salonId: string) {
 
   async function applicantRow(applicationId: string) {
     const [row] = await select().where(
-      and(eq(applications.id, applicationId), eq(jobs.salonId, salonId), isNull(users.suspendedAt)),
+      and(
+        eq(applications.id, applicationId),
+        eq(jobs.salonId, salonId),
+        isNull(users.suspendedAt),
+        // A withdrawn application is the applicant's alone (D-27).
+        ne(applications.status, "withdrawn"),
+      ),
     );
     if (!row) {
       throw new ApiError("not_found", {
@@ -625,8 +640,7 @@ export function salonConversations(db: Db, salonId: string) {
 
   /** Someone the salon may see (D-13), with their name; not found otherwise. */
   async function personOf(seekerId: string, tx: Executor = db) {
-    const found = await salonAccessOf(tx, salonId, seekerId);
-    if (!found?.access.view) throw notFoundCandidate();
+    const found = visibleOrThrow(await salonAccessOf(tx, salonId, seekerId));
     const [profile] = await tx
       .select({
         firstName: seekerProfiles.firstName,
@@ -641,6 +655,113 @@ export function salonConversations(db: Db, salonId: string) {
       firstName: profile?.firstName ?? "",
       name: profile ? `${profile.firstName} ${profile.lastName}`.trim() : "",
     };
+  }
+
+  /**
+   * Whether someone on the team may write to this person now (D-19): who they are, the salon's
+   * standing, what it's about and the cold limits. Shared by a message and its dry run (B-7).
+   */
+  async function sendChecks(
+    tx: Executor,
+    seekerId: string,
+    input: { senderId: string; applicationId?: string | null | undefined },
+    lock: boolean,
+  ) {
+    // One salon's messages happen one at a time, so two at once can't both pass the limits.
+    const row = tx.select().from(salons).where(eq(salons.id, salonId));
+    const [locked] = lock ? await row.for("update") : await row;
+    const salon = locked as Salon;
+    const person = await personOf(seekerId, tx);
+    const blocker = messageBlockerOf({
+      side: "salon",
+      salonActive: salon?.status === "active",
+      salonHasWritten: true,
+      takesMessages: person.access.message,
+    });
+    if (blocker) throw BLOCKED[blocker]();
+    const applicationId = await aboutApplication(
+      tx,
+      salonId,
+      seekerId,
+      input.applicationId,
+      "salon",
+    );
+    const existing = await findConversation(tx, salonId, seekerId);
+    const replied = existing
+      ? Boolean(
+          (
+            await tx
+              .select({ id: conversationMessages.id })
+              .from(conversationMessages)
+              .where(
+                and(
+                  eq(conversationMessages.conversationId, existing.id),
+                  eq(conversationMessages.from, "seeker"),
+                ),
+              )
+              .limit(1)
+          )[0],
+        )
+      : false;
+    const cold = !person.applied && !replied;
+    if (cold) {
+      const dayAgo = new Date(Date.now() - DAY_MS);
+      const [today] = await tx
+        .select({
+          people: sql<number>`count(distinct ${conversationMessages.conversationId})::int`,
+          person: sql<number>`count(*) filter (where ${conversations.seekerId} = ${seekerId})::int`,
+        })
+        .from(conversationMessages)
+        .innerJoin(conversations, eq(conversations.id, conversationMessages.conversationId))
+        .where(
+          and(
+            eq(conversations.salonId, salonId),
+            eq(conversationMessages.from, "salon"),
+            eq(conversationMessages.kind, "text"),
+            sql`${conversationMessages.createdAt} > ${dayAgo}`,
+            // Still cold: they haven't applied here or replied.
+            sql`not exists (select 1 from ${conversationMessages} r
+              where r.conversation_id = ${conversations.id} and r."from" = 'seeker')`,
+            sql`not exists (select 1 from ${applications} a join ${jobs} j on j.id = a.job_id
+              where a.seeker_id = ${conversations.seekerId} and j.salon_id = ${salonId}
+              and a.status <> 'withdrawn')`,
+          ),
+        );
+      // The same person's cold messages from every salon they're on.
+      const [mine] = await tx
+        .select({
+          people: sql<number>`count(distinct ${conversationMessages.conversationId})::int`,
+        })
+        .from(conversationMessages)
+        .innerJoin(conversations, eq(conversations.id, conversationMessages.conversationId))
+        .where(
+          and(
+            eq(conversationMessages.senderId, input.senderId),
+            eq(conversationMessages.from, "salon"),
+            eq(conversationMessages.kind, "text"),
+            sql`${conversationMessages.createdAt} > ${dayAgo}`,
+            sql`not exists (select 1 from ${conversationMessages} r
+              where r.conversation_id = ${conversations.id} and r."from" = 'seeker')`,
+            sql`not exists (select 1 from ${applications} a join ${jobs} j on j.id = a.job_id
+              where a.seeker_id = ${conversations.seekerId} and j.salon_id = ${conversations.salonId}
+              and a.status <> 'withdrawn')`,
+          ),
+        );
+      const limit = contactLimitReached({
+        kind: "message",
+        cold,
+        salonColdToday: today?.people ?? 0,
+        personToday: today?.person ?? 0,
+        senderColdToday: mine?.people ?? 0,
+      });
+      if (limit) {
+        throw new ApiError("rate_limited", {
+          detail: CONTACT_LIMIT_DETAIL[limit],
+          hint: "Try again tomorrow, or once they reply.",
+        });
+      }
+    }
+    return { salon, person, applicationId, existing, cold };
   }
 
   /** A catch-up in the salon's conversation with someone it may still see; not found otherwise. */
@@ -727,6 +848,25 @@ export function salonConversations(db: Db, salonId: string) {
             eq(auditLog.actorId, userId),
             eq(auditLog.action, "conversation.summarised"),
             gt(auditLog.occurredAt, new Date(Date.now() - 24 * 60 * 60_000)),
+          ),
+        );
+      return row?.n ?? 0;
+    },
+
+    /**
+     * Catch-ups the salon's team has had written in the last 24 hours, together. Counted from the
+     * audit log, so deleting one doesn't give it back.
+     */
+    async salonSummariesToday(): Promise<number> {
+      const [row] = await db
+        .select({ n: count() })
+        .from(auditLog)
+        .where(
+          and(
+            eq(auditLog.action, "conversation.summarised"),
+            gt(auditLog.occurredAt, new Date(Date.now() - 24 * 60 * 60_000)),
+            sql`${auditLog.targetId} in (select c.id::text from ${conversations} c
+              where c.salon_id = ${salonId})`,
           ),
         );
       return row?.n ?? 0;
@@ -863,97 +1003,12 @@ export function salonConversations(db: Db, salonId: string) {
       room: string;
     }> {
       return db.transaction(async (tx) => {
-        // One salon's messages happen one at a time, so two at once can't both pass the limits.
-        const [locked] = await tx.select().from(salons).where(eq(salons.id, salonId)).for("update");
-        const salon = locked as Salon;
-        const person = await personOf(seekerId, tx);
-        const blocker = messageBlockerOf({
-          side: "salon",
-          salonActive: salon?.status === "active",
-          salonHasWritten: true,
-          takesMessages: person.access.message,
-        });
-        if (blocker) throw BLOCKED[blocker]();
-        const applicationId = await aboutApplication(
+        const { salon, person, applicationId, existing, cold } = await sendChecks(
           tx,
-          salonId,
           seekerId,
-          input.applicationId,
-          "salon",
+          input,
+          true,
         );
-        const existing = await findConversation(tx, salonId, seekerId);
-        const replied = existing
-          ? Boolean(
-              (
-                await tx
-                  .select({ id: conversationMessages.id })
-                  .from(conversationMessages)
-                  .where(
-                    and(
-                      eq(conversationMessages.conversationId, existing.id),
-                      eq(conversationMessages.from, "seeker"),
-                    ),
-                  )
-                  .limit(1)
-              )[0],
-            )
-          : false;
-        const cold = !person.applied && !replied;
-        if (cold) {
-          const dayAgo = new Date(Date.now() - DAY_MS);
-          const [today] = await tx
-            .select({
-              people: sql<number>`count(distinct ${conversationMessages.conversationId})::int`,
-              person: sql<number>`count(*) filter (where ${conversations.seekerId} = ${seekerId})::int`,
-            })
-            .from(conversationMessages)
-            .innerJoin(conversations, eq(conversations.id, conversationMessages.conversationId))
-            .where(
-              and(
-                eq(conversations.salonId, salonId),
-                eq(conversationMessages.from, "salon"),
-                eq(conversationMessages.kind, "text"),
-                sql`${conversationMessages.createdAt} > ${dayAgo}`,
-                // Still cold: they haven't applied here or replied.
-                sql`not exists (select 1 from ${conversationMessages} r
-                  where r.conversation_id = ${conversations.id} and r."from" = 'seeker')`,
-                sql`not exists (select 1 from ${applications} a join ${jobs} j on j.id = a.job_id
-                  where a.seeker_id = ${conversations.seekerId} and j.salon_id = ${salonId})`,
-              ),
-            );
-          // The same person's cold messages from every salon they're on.
-          const [mine] = await tx
-            .select({
-              people: sql<number>`count(distinct ${conversationMessages.conversationId})::int`,
-            })
-            .from(conversationMessages)
-            .innerJoin(conversations, eq(conversations.id, conversationMessages.conversationId))
-            .where(
-              and(
-                eq(conversationMessages.senderId, input.senderId),
-                eq(conversationMessages.from, "salon"),
-                eq(conversationMessages.kind, "text"),
-                sql`${conversationMessages.createdAt} > ${dayAgo}`,
-                sql`not exists (select 1 from ${conversationMessages} r
-                  where r.conversation_id = ${conversations.id} and r."from" = 'seeker')`,
-                sql`not exists (select 1 from ${applications} a join ${jobs} j on j.id = a.job_id
-                  where a.seeker_id = ${conversations.seekerId} and j.salon_id = ${conversations.salonId})`,
-              ),
-            );
-          const limit = contactLimitReached({
-            kind: "message",
-            cold,
-            salonColdToday: today?.people ?? 0,
-            personToday: today?.person ?? 0,
-            senderColdToday: mine?.people ?? 0,
-          });
-          if (limit) {
-            throw new ApiError("rate_limited", {
-              detail: CONTACT_LIMIT_DETAIL[limit],
-              hint: "Try again tomorrow, or once they reply.",
-            });
-          }
-        }
         const conversationId = existing?.id ?? (await conversationFor(tx, salonId, seekerId));
         const message = await addMessage(tx, {
           conversationId,
@@ -977,6 +1032,15 @@ export function salonConversations(db: Db, salonId: string) {
           room: roomOf(salonId, seekerId),
         };
       });
+    },
+
+    /** A dry run of `send`: every check it makes, without writing (or locking) anything. */
+    async checkSend(
+      seekerId: string,
+      input: { senderId: string; applicationId?: string | null | undefined },
+    ): Promise<{ cold: boolean }> {
+      const { cold } = await sendChecks(db, seekerId, input, false);
+      return { cold };
     },
 
     /**
@@ -1147,6 +1211,14 @@ export function seekerConversations(db: Db, userId: string) {
      * Their reply, once the salon has written. It's about the application given, or else the one
      * the salon last wrote about. Returns it, with who on the team to tell.
      */
+    /** A dry run of `send`: the conversation is theirs, open to them, and what it's about is. */
+    async checkSend(conversationId: string, applicationId?: string | null | undefined) {
+      const row = await own(conversationId);
+      const blocker = await blockerFor(db, row);
+      if (blocker) throw BLOCKED[blocker]();
+      await aboutApplication(db, row.salon.id, userId, applicationId, "seeker");
+    },
+
     async send(
       conversationId: string,
       input: { body: string; applicationId?: string | null | undefined },

@@ -3,6 +3,7 @@ import { decodeId, encodeId, uuidv7 } from "@salonstaff/shared";
 import { and, eq, ne, sql } from "drizzle-orm";
 import { generateKeyPair } from "jose";
 import { describe, expect, it } from "vitest";
+import { createApp, openApiDocument } from "../src/app";
 import { APP_ORIGIN, createTestApp, withDb } from "./helpers";
 import { ACCESS, ADMIN_ORIGIN, accessToken, admin, SKIP, staffMember, type Who } from "./staff";
 
@@ -22,52 +23,111 @@ const some = {
   staff: encodeId("staff", uuidv7()),
 };
 
-/** Every admin route, with a body it would accept. */
-const ROUTES: [string, string, unknown?][] = [
-  ["GET", "/me"],
-  ["GET", "/overview"],
-  ["GET", "/queues"],
-  ["GET", "/staff"],
-  ["POST", "/staff", { name: "X", email: "x@staff.test", role: "readonly", reason: "Testing" }],
-  ["PATCH", `/staff/${some.staff}`, { role: "readonly", reason: "Testing" }],
-  ["DELETE", `/staff/${some.staff}`, { reason: "Testing" }],
-  ["DELETE", `/staff/${some.staff}/passkeys`, { reason: "Testing" }],
-  ["GET", "/audit-log"],
-  ["GET", "/passkeys"],
-  ["POST", "/confirmations", { action: "user.ban", target: some.user }],
-  ["GET", "/users"],
-  ["GET", `/users/${some.user}`],
-  ["POST", `/users/${some.user}/flags`, { reason: "Testing" }],
-  ["POST", `/flags/${some.flag}/resolve`],
-  ["POST", `/users/${some.user}/ban`, { reason: "Testing" }],
-  ["POST", `/users/${some.user}/unban`],
-  ["POST", `/users/${some.user}/sign-out-everywhere`],
-  ["DELETE", `/users/${some.user}`, {}],
-  ["GET", "/salons"],
-  ["GET", `/salons/${some.salon}`],
-  ["POST", `/salons/${some.salon}/status`, { status: "suspended", reason: "Testing" }],
-  ["DELETE", `/salons/${some.salon}`, {}],
-  ["POST", `/salons/${some.salon}/abn`, { status: "verified" }],
-  ["POST", `/salons/${some.salon}/free-period`, { days: 30 }],
-  ["POST", `/salons/${some.salon}/credits`, { delta: 1, reason: "Testing" }],
-  ["POST", `/salons/${some.salon}/unclaim`],
-  [
-    "POST",
-    "/directory/listings",
-    { name: "Gate Hair", suburb: "Newtown", state: "NSW", postcode: "2042" },
-  ],
-  ["GET", "/jobs"],
-  ["POST", `/jobs/${some.job}/feature`, { featured: true }],
-  ["POST", `/jobs/${some.job}/take-down`, { reason: "Testing" }],
-  ["POST", `/jobs/${some.job}/relist`],
-  ["GET", "/payments"],
-  ["GET", "/checks"],
-  ["GET", `/checks/${some.check}/document`],
-  ["POST", `/checks/${some.check}/decision`, { decision: "verified" }],
-  ["GET", "/claims"],
-  ["POST", `/claims/${some.claim}/approve`, {}],
-  ["POST", `/claims/${some.claim}/reject`, { note: "Testing" }],
-];
+/**
+ * A body each admin route would accept, by method and path as the OpenAPI document gives them.
+ * The gate tests go through every route in the document, so a new route fails them until it
+ * has an entry here (security audit T-04).
+ */
+const BODIES: Record<string, unknown> = {
+  "GET /admin/v1/me": undefined,
+  "GET /admin/v1/overview": undefined,
+  "GET /admin/v1/queues": undefined,
+  "GET /admin/v1/staff": undefined,
+  "POST /admin/v1/staff": { name: "X", email: "x@staff.test", role: "readonly", reason: "Testing" },
+  "PATCH /admin/v1/staff/{id}": { role: "readonly", reason: "Testing" },
+  "DELETE /admin/v1/staff/{id}": { reason: "Testing" },
+  "DELETE /admin/v1/staff/{id}/passkeys": { reason: "Testing" },
+  "GET /admin/v1/local-staff": undefined,
+  "GET /admin/v1/audit-log": undefined,
+  "POST /admin/v1/confirmations": { action: "user.ban", target: some.user },
+  "GET /admin/v1/passkeys": undefined,
+  "POST /admin/v1/passkeys": { id: "x", name: "Laptop", response: {} },
+  "POST /admin/v1/passkeys/options": {},
+  "PATCH /admin/v1/passkeys/{id}": { name: "Laptop" },
+  "DELETE /admin/v1/passkeys/{id}": {},
+  "GET /admin/v1/users": undefined,
+  "GET /admin/v1/users/{id}": undefined,
+  "DELETE /admin/v1/users/{id}": { reason: "Testing" },
+  "POST /admin/v1/users/{id}/flags": { reason: "Testing" },
+  "POST /admin/v1/flags/{id}/resolve": undefined,
+  "POST /admin/v1/users/{id}/ban": { reason: "Testing" },
+  "POST /admin/v1/users/{id}/unban": undefined,
+  "POST /admin/v1/users/{id}/sign-out-everywhere": undefined,
+  "POST /admin/v1/users/{id}/sign-in-as": undefined,
+  "POST /admin/v1/users/{id}/reset-verifications": { reason: "Testing" },
+  "GET /admin/v1/salons": undefined,
+  "GET /admin/v1/salons/{id}": undefined,
+  "PATCH /admin/v1/salons/{id}": { suburb: "Newtown" },
+  "DELETE /admin/v1/salons/{id}": { reason: "Testing" },
+  "POST /admin/v1/salons/{id}/status": { status: "suspended", reason: "Testing" },
+  "POST /admin/v1/salons/{id}/abn": { status: "verified" },
+  "POST /admin/v1/salons/{id}/free-period": { days: 30 },
+  "POST /admin/v1/salons/{id}/credits": { delta: 1, reason: "Testing" },
+  "POST /admin/v1/salons/{id}/unclaim": {},
+  "POST /admin/v1/directory/listings": {
+    name: "Gate Hair",
+    suburb: "Newtown",
+    state: "NSW",
+    postcode: "2042",
+  },
+  "POST /admin/v1/directory/import": "form",
+  "GET /admin/v1/jobs": undefined,
+  "POST /admin/v1/jobs/{id}/feature": { featured: true },
+  "POST /admin/v1/jobs/{id}/take-down": { reason: "Testing" },
+  "POST /admin/v1/jobs/{id}/relist": {},
+  "GET /admin/v1/payments": undefined,
+  "GET /admin/v1/checks": undefined,
+  "GET /admin/v1/checks/{id}/document": undefined,
+  "POST /admin/v1/checks/{id}/decision": { decision: "verified" },
+  "GET /admin/v1/claims": undefined,
+  "POST /admin/v1/claims/{id}/approve": {},
+  "POST /admin/v1/claims/{id}/reject": { note: "Testing" },
+  "GET /admin/v1/reports": undefined,
+  "POST /admin/v1/reports/{id}/decision": { outcome: "dismissed" },
+  "GET /admin/v1/settings": undefined,
+  "PATCH /admin/v1/settings": { id_check: false },
+};
+
+/** Answers before anyone is known, locally only: the staff picker's list. Deployed it's a 404. */
+const OPEN = new Set(["GET /admin/v1/local-staff"]);
+
+/** Every admin route in the OpenAPI document, as `[method, path under /admin/v1, body]`. */
+function adminRoutes(): [string, string, unknown][] {
+  const paths = openApiDocument(createApp(), "admin").paths ?? {};
+  const found = Object.entries(paths).flatMap(([path, operations]) =>
+    Object.keys(operations ?? {}).map((method) => `${method.toUpperCase()} ${path}`),
+  );
+  expect(found.filter((route) => !Object.hasOwn(BODIES, route))).toEqual([]);
+  expect(Object.keys(BODIES).filter((route) => !found.includes(route))).toEqual([]);
+  return found.map((route) => {
+    const [method = "", path = ""] = route.split(" ");
+    const body = BODIES[route] === "form" ? csvForm() : BODIES[route];
+    return [method, path.replace("/admin/v1", "").replace("{id}", someIdFor(path)), body];
+  });
+}
+
+/** A made-up ID of the kind a path takes. */
+function someIdFor(path: string): string {
+  const kind = path.match(/\/admin\/v1\/([a-z-]+)\/\{id\}/)?.[1] ?? "";
+  const kinds: Record<string, string> = {
+    staff: some.staff,
+    passkeys: encodeId("passkey", uuidv7()),
+    users: some.user,
+    flags: some.flag,
+    salons: some.salon,
+    jobs: some.job,
+    checks: some.check,
+    claims: some.claim,
+    reports: encodeId("report", uuidv7()),
+  };
+  return kinds[kind] ?? "";
+}
+
+function csvForm() {
+  const form = new FormData();
+  form.append("file", new Blob(["name,suburb,state,postcode\n"]), "salons.csv");
+  return form;
+}
 
 describe("the staff gate", () => {
   it("lets in a staff member who came through Cloudflare Access", async () => {
@@ -80,15 +140,52 @@ describe("the staff gate", () => {
 
   it("refuses everyone who isn't staff, on every admin route", async () => {
     const nobody: Who = { email: `nobody-${crypto.randomUUID().slice(0, 8)}@example.test`, id: "" };
-    for (const [method, path, body] of ROUTES) {
+    for (const [method, path, body] of adminRoutes()) {
       const { status, body: problem } = await admin<Body>(nobody, method, path, body);
-      expect(`${method} ${path} ${status}`).toBe(`${method} ${path} 403`);
-      expect(problem.code).toBe("forbidden");
-      expect(problem.hint).toBeTruthy();
+      const expected = OPEN.has(`${method} /admin/v1${path}`) ? 404 : 403;
+      expect(`${method} ${path} ${status}`).toBe(`${method} ${path} ${expected}`);
+      if (expected === 403) {
+        expect(problem.code).toBe("forbidden");
+        expect(problem.hint).toBeTruthy();
+      }
     }
-    const form = new FormData();
-    form.append("file", new Blob(["name,suburb,state,postcode\n"]), "salons.csv");
-    expect((await admin(nobody, "POST", "/directory/import", form)).status).toBe(403);
+  });
+
+  it("turns away someone who isn't staff before reading what they sent", async () => {
+    // Security audit T-09: a body that would fail validation gets the same 403 as a good one, so
+    // the routes' rules aren't on show, and nothing is parsed for them.
+    const nobody: Who = { email: `nobody-${crypto.randomUUID().slice(0, 8)}@example.test`, id: "" };
+    for (const [method, path] of adminRoutes()) {
+      if (method === "GET" || OPEN.has(`${method} /admin/v1${path}`)) continue;
+      const { status } = await admin<Body>(nobody, method, path, { nonsense: [1, 2, 3] });
+      expect(`${method} ${path} ${status}`).toBe(`${method} ${path} 403`);
+    }
+    // No Access token at all, and a body that isn't even JSON.
+    const anonymous = await call(
+      "/admin/v1/staff",
+      {
+        method: "POST",
+        headers: { Origin: ADMIN_ORIGIN, "Content-Type": "application/json" },
+        body: "{not json",
+      },
+      ACCESS,
+    );
+    expect(anonymous.status).toBe(403);
+    // A staff member whose role can't do it is still told so, whatever the body.
+    const readonly = await staffMember("readonly");
+    expect((await admin(readonly, "POST", "/staff", BODIES["POST /admin/v1/staff"])).status).toBe(
+      403,
+    );
+    // A preflight isn't stopped.
+    const preflight = await call(
+      "/admin/v1/staff",
+      {
+        method: "OPTIONS",
+        headers: { Origin: ADMIN_ORIGIN, "Access-Control-Request-Method": "POST" },
+      },
+      ACCESS,
+    );
+    expect(preflight.status).toBeLessThan(300);
   });
 
   it("turns away a request with no Access token, or one Cloudflare didn't sign", async () => {
@@ -222,10 +319,11 @@ describe("staff roles", () => {
         admin(who, "POST", `/salons/${some.salon}/credits?dry_run=true`, {
           delta: 1,
           reason: "Testing",
+          confirmation: SKIP,
         }),
         admin(who, "POST", `/jobs/${some.job}/feature?dry_run=true`, { featured: true }),
-        admin(who, "DELETE", `/users/${some.user}?dry_run=true`, {}),
-        admin(who, "DELETE", `/salons/${some.salon}?dry_run=true`, {}),
+        admin(who, "DELETE", `/users/${some.user}?dry_run=true`, { reason: "Testing" }),
+        admin(who, "DELETE", `/salons/${some.salon}?dry_run=true`, { reason: "Testing" }),
         admin(who, "GET", "/staff"),
       ]);
     // 404: allowed in, then nothing with that ID.

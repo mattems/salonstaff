@@ -1,8 +1,8 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { INVITE_DAYS, invites } from "@salonstaff/db";
-import { ApiError, BRAND, plainLine } from "@salonstaff/shared";
+import { ApiError, BRAND, encodeId, isStandInEmail, plainLine } from "@salonstaff/shared";
 import { userActor } from "../lib/actor";
-import { appUrl, sendEmail } from "../lib/notify";
+import { appUrl, notify, sendEmail } from "../lib/notify";
 import { problemResponse } from "../lib/openapi";
 import { createRouter } from "../lib/router";
 import {
@@ -27,7 +27,6 @@ export const teamRoutes = createRouter();
 
 const TAGS = ["Salon"];
 const TEAM = "/v1/employer/salons/{salonId}/team";
-const NIL_UUID = "00000000-0000-0000-0000-000000000000";
 
 const MemberParams = SalonParams.extend({
   userId: pathParam("userId", "usr_01k6q2x8h4f7tbn3m9vz5cdr0e"),
@@ -100,26 +99,13 @@ teamRoutes.openapi(
       "owner",
     );
     const input = c.req.valid("json");
-    if (c.get("dryRun")) {
-      const now = new Date();
-      return c.json(
-        teamInviteJson({
-          id: NIL_UUID,
-          salonId: salon.id,
-          email: input.email,
-          role: input.role,
-          tokenHash: "",
-          expiresAt: new Date(now.getTime() + INVITE_DAYS * 86_400_000),
-          invitedBy: session.user.id,
-          createdAt: now,
-        }),
-        201,
-      );
-    }
     const { invite, token } = await team.invite(
       { email: input.email, role: input.role, invitedBy: session.user.id },
       actor,
+      c.get("dryRun"),
     );
+    // A dry run makes every check, and sends and saves nothing.
+    if (c.get("dryRun")) return c.json(teamInviteJson(invite), 201);
     const url = new URL(appUrl(c, "/invite"));
     url.searchParams.set("token", token);
     const from = session.user.name || "The owner";
@@ -154,7 +140,7 @@ teamRoutes.openapi(
     const params = c.req.valid("param");
     const { team, actor } = await requireSalon(c, params.salonId, "owner");
     const id = idFrom("invite", params.inviteId, "invite", TEAM_HINT);
-    if (!c.get("dryRun")) await team.cancelInvite(id, actor);
+    await team.cancelInvite(id, actor, c.get("dryRun"));
     return c.json({ cancelled: true as const }, 200);
   },
 );
@@ -183,7 +169,7 @@ teamRoutes.openapi(
     const params = c.req.valid("param");
     const { team, session, actor } = await requireSalon(c, params.salonId, "owner");
     const userId = memberIdFrom(params.userId);
-    if (!c.get("dryRun")) await team.setRole(userId, c.req.valid("json").role, actor);
+    await team.setRole(userId, c.req.valid("json").role, actor, c.get("dryRun"));
     const [members, pending] = await Promise.all([team.members(), team.invites()]);
     return c.json(
       {
@@ -222,7 +208,7 @@ teamRoutes.openapi(
         hint: "You can leave yourself: use your own `userId`.",
       });
     }
-    if (!c.get("dryRun")) await team.remove(userId, actor);
+    await team.remove(userId, actor, c.get("dryRun"));
     return c.json({ removed: true as const }, 200);
   },
 );
@@ -294,11 +280,26 @@ teamRoutes.openapi(
       });
     }
     const db = await c.get("db")();
-    const { salon, role } = await invites(db).accept(
+    const { salon, role, otherEmail } = await invites(db).accept(
       c.req.valid("param").token,
       session.user.id,
       userActor(c, session.user.id),
     );
+    // Anyone with the link may accept it; when it wasn't the address invited, the owners hear so.
+    if (otherEmail) {
+      const joined = isStandInEmail(otherEmail.acceptedBy)
+        ? "an account with no email address"
+        : otherEmail.acceptedBy;
+      for (const owner of otherEmail.owners) {
+        notify(c, owner, {
+          subject: `Someone joined ${salon.name} with a different email`,
+          title: `${otherEmail.invited}'s invite was accepted by ${joined}`,
+          body: `The invite to ${plainLine(salon.name)} you sent to ${otherEmail.invited} was accepted by ${joined}, as ${roleLabel(role)}. Invite links work with whichever account opens them. If that isn't who you meant, take them off the team.`,
+          action: "See your team",
+          url: appUrl(c, `/employer/${encodeId("salon", salon.id)}/team`),
+        });
+      }
+    }
     return c.json(mySalonJson(c.env, await freeListingsOf(c), salon, role), 200);
   },
 );

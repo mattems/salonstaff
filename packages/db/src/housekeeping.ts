@@ -11,6 +11,7 @@ import {
   profileViews,
   salonInvites,
   sessions,
+  staffConfirmations,
   verifications,
   webhookEvents,
 } from "./schema";
@@ -28,11 +29,16 @@ export function housekeeping(db: Db) {
 
     /**
      * What has expired and is only clutter (and old codes and tokens are better gone): sign-in
-     * codes, sessions and team invites past their time.
+     * codes, sessions, team invites and staff passkey challenges past their time.
      */
-    async dropExpired(): Promise<{ codes: number; sessions: number; invites: number }> {
+    async dropExpired(): Promise<{
+      codes: number;
+      sessions: number;
+      invites: number;
+      confirmations: number;
+    }> {
       const now = new Date();
-      const [codes, ended, invites] = await Promise.all([
+      const [codes, ended, invites, confirmations] = await Promise.all([
         db.delete(verifications).where(lt(verifications.expiresAt, now)).returning({
           id: verifications.id,
         }),
@@ -40,8 +46,16 @@ export function housekeeping(db: Db) {
         db.delete(salonInvites).where(lt(salonInvites.expiresAt, now)).returning({
           id: salonInvites.id,
         }),
+        db.delete(staffConfirmations).where(lt(staffConfirmations.expiresAt, now)).returning({
+          id: staffConfirmations.id,
+        }),
       ]);
-      return { codes: codes.length, sessions: ended.length, invites: invites.length };
+      return {
+        codes: codes.length,
+        sessions: ended.length,
+        invites: invites.length,
+        confirmations: confirmations.length,
+      };
     },
 
     /** Handled webhook IDs older than 30 days: no sender retries that long. */

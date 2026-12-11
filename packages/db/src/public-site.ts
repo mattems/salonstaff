@@ -280,11 +280,19 @@ export function publicSite(db: Db) {
     async redirect(path: string): Promise<string | null> {
       const [row] = await db.select().from(slugRedirects).where(eq(slugRedirects.path, path));
       if (!row) return null;
-      const table = row.kind === "job" ? jobs : salons;
-      const [target] = await db
-        .select({ state: table.state, suburbSlug: table.suburbSlug, slug: table.slug })
-        .from(table)
-        .where(eq(table.id, row.targetId));
+      // Only to a page that's there: an unlisted or suspended salon, or a job with no public page,
+      // would otherwise give away its new address.
+      const [target] =
+        row.kind === "job"
+          ? await db
+              .select({ state: jobs.state, suburbSlug: jobs.suburbSlug, slug: jobs.slug })
+              .from(jobs)
+              .innerJoin(salons, eq(salons.id, jobs.salonId))
+              .where(and(eq(jobs.id, row.targetId), publicJob()))
+          : await db
+              .select({ state: salons.state, suburbSlug: salons.suburbSlug, slug: salons.slug })
+              .from(salons)
+              .where(and(eq(salons.id, row.targetId), listedSalon()));
       if (!target) return null;
       const now = (row.kind === "job" ? jobPath : salonPath)(target);
       return now === path ? null : now;

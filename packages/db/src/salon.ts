@@ -102,6 +102,23 @@ export const notFoundCandidate = () =>
     hint: "Open a job's applicants, or a profile shared with you, and use its `candidateId`.",
   });
 
+/** A salon whose ABN isn't verified reaches only the people who applied to it (S-03). */
+export const unverifiedSalon = () =>
+  new ApiError("forbidden", {
+    detail: "Verify your ABN to contact people who haven't applied",
+    hint: "Until your salon's ABN is verified you can see and write to the people who applied to your jobs. Check the ABN on your salon's settings matches your business, or contact support to have it checked.",
+  });
+
+/**
+ * The person, if the salon may see them; otherwise why not: an unverified salon is told to verify
+ * its ABN, and anything else is not found.
+ */
+export function visibleOrThrow<T extends { access: SalonAccess }>(found: T | null): T {
+  if (found?.access.view) return found;
+  if (found?.access.needsVerifiedAbn) throw unverifiedSalon();
+  throw notFoundCandidate();
+}
+
 /**
  * What a salon may do with a person's profile (D-13, D-19), or null for nobody (no profile, or
  * banned).
@@ -129,6 +146,10 @@ export async function salonAccessOf(
     )
     .where(eq(users.id, userId));
   if (!person || person.suspendedAt) return null;
+  const [salon] = await tx
+    .select({ abnStatus: salons.abnStatus })
+    .from(salons)
+    .where(eq(salons.id, salonId));
   const [applied] = await tx
     .select({ id: applications.id })
     .from(applications)
@@ -148,6 +169,7 @@ export async function salonAccessOf(
     blockedSalon: person.blockedAt !== null,
     contactBy: person.contactBy,
     hasMobile: Boolean(person.phoneNumber),
+    salonVerified: salon?.abnStatus === "verified",
   });
   return {
     access,
@@ -605,6 +627,13 @@ export function salonScope(db: Db, salonId: string) {
       return db.transaction(async (tx) => {
         const salon = await salonRow(tx, true);
         const job = await jobRow(tx, jobId, true);
+        // (Security audit T-02, 2026-12-11) Staff took it down: only staff can bring it back.
+        if (job.removedAt) {
+          throw new ApiError("forbidden", {
+            detail: `Salon Staff took this job down${job.removedReason ? `: ${job.removedReason}` : ""}`,
+            hint: "Contact support@salonstaff.com.au if you think this is a mistake.",
+          });
+        }
         if (isLive(job)) return { job, charged: false };
         const entitlement = entitlementOf(salon, freeListings);
         if (!entitlement.ok) {
@@ -847,7 +876,10 @@ export function salonScope(db: Db, salonId: string) {
      */
     async candidate(userId: string): Promise<Candidate | null> {
       const found = await accessOf(userId);
-      if (!found?.access.view) return null;
+      if (!found?.access.view) {
+        if (found?.access.needsVerifiedAbn) throw unverifiedSalon();
+        return null;
+      }
       // A profile view for them to see (D-43): one a day per salon. A read, so no audit line.
       await db
         .insert(profileViews)
@@ -896,8 +928,7 @@ export function salonScope(db: Db, salonId: string) {
             hint: "Contact support if you think this is a mistake.",
           });
         }
-        const found = await accessOf(userId, tx);
-        if (!found?.access.view) throw notFoundCandidate();
+        const found = visibleOrThrow(await accessOf(userId, tx));
         if (!found.access.phone) {
           throw new ApiError("conflict", {
             detail: "This person doesn't share their number",

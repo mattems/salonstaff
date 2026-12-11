@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 import { profileInput } from "./fixtures";
 import { APP_ORIGIN, createTestApp, withDb } from "./helpers";
-import { admin, staffMember } from "./staff";
+import { admin, SKIP, staffMember } from "./staff";
 
 type Settings = { id_check: boolean; free_listings: boolean };
 type Me = { features: { idCheck: boolean; freeListings: boolean } };
@@ -14,7 +14,7 @@ type Me = { features: { idCheck: boolean; freeListings: boolean } };
 // job relies on it being on.
 afterAll(async () => {
   const owner = await staffMember("owner");
-  await admin(owner, "PATCH", "/settings", { id_check: false });
+  await admin(owner, "PATCH", "/settings", { id_check: false, confirmation: SKIP });
 });
 
 describe("site settings", () => {
@@ -27,14 +27,20 @@ describe("site settings", () => {
       site: (await sam.api<Me["features"]>("GET", "/v1/site/features")).body,
     });
 
-    const off = await admin<Settings>(owner, "PATCH", "/settings", { id_check: false });
+    const off = await admin<Settings>(owner, "PATCH", "/settings", {
+      id_check: false,
+      confirmation: SKIP,
+    });
     expect(off.body).toEqual({ id_check: false, free_listings: true });
     expect(await features()).toEqual({
       me: { idCheck: false, freeListings: true },
       site: { idCheck: false, freeListings: true },
     });
 
-    const on = await admin<Settings>(owner, "PATCH", "/settings", { id_check: true });
+    const on = await admin<Settings>(owner, "PATCH", "/settings", {
+      id_check: true,
+      confirmation: SKIP,
+    });
     expect(on.status).toBe(200);
     expect(on.body).toEqual({ id_check: true, free_listings: true });
     expect((await admin<Settings>(owner, "GET", "/settings")).body).toEqual({
@@ -62,25 +68,29 @@ describe("site settings", () => {
     // A dry run changes nothing; an empty change changes nothing either.
     const dry = await admin<Settings>(owner, "PATCH", "/settings?dry_run=true", {
       id_check: false,
+      confirmation: SKIP,
     });
     expect(dry.body).toEqual({ id_check: false, free_listings: true });
-    expect((await admin<Settings>(owner, "PATCH", "/settings", {})).body).toEqual({
+    expect(
+      (await admin<Settings>(owner, "PATCH", "/settings", { confirmation: SKIP })).body,
+    ).toEqual({
       id_check: true,
       free_listings: true,
     });
     const paid = await admin<Settings>(owner, "PATCH", "/settings?dry_run=true", {
       free_listings: false,
+      confirmation: SKIP,
     });
     expect(paid.body).toEqual({ id_check: true, free_listings: false });
     expect((await features()).site.freeListings).toBe(true);
 
-    await admin(owner, "PATCH", "/settings", { id_check: false });
+    await admin(owner, "PATCH", "/settings", { id_check: false, confirmation: SKIP });
     expect((await features()).me).toEqual({ idCheck: false, freeListings: true });
   });
 
   it("refuses to start an ID check deployed while it's off, but not locally", async () => {
     const owner = await staffMember("owner");
-    await admin(owner, "PATCH", "/settings", { id_check: false });
+    await admin(owner, "PATCH", "/settings", { id_check: false, confirmation: SKIP });
     const app = createTestApp();
     const mo = await app.person("Mo");
     expect((await mo.api("PUT", "/v1/me/profile", profileInput())).status).toBe(200);
@@ -114,7 +124,9 @@ describe("site settings", () => {
     const support = await staffMember("support");
     const readonly = await staffMember("readonly");
     expect((await admin(support, "GET", "/settings")).status).toBe(403);
-    expect((await admin(support, "PATCH", "/settings", { id_check: true })).status).toBe(403);
+    expect(
+      (await admin(support, "PATCH", "/settings", { id_check: true, confirmation: SKIP })).status,
+    ).toBe(403);
     expect((await admin(readonly, "GET", "/settings")).status).toBe(403);
   });
 });

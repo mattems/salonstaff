@@ -88,13 +88,15 @@ describe("the ID check with Vericheck", () => {
     // The reference is our user ID: never an email or a name. The key went only to Vericheck.
     expect(sent).toMatchObject({
       reference: row?.user_id,
-      request: { name: true, age_over: 18, document: true },
+      request: { name: true, age_over: 18 },
       remember: true,
       redirect_url: "salonstaff://verify-complete",
       test_outcome: "approved",
       authorization: `Bearer ${TEST_KEY}`,
     });
     expect(JSON.stringify(started.body)).not.toContain(TEST_KEY);
+    // Not the document's details (C-4): nothing reads them, and the receipt is kept.
+    expect((sent as { request: unknown }).request).toEqual({ name: true, age_over: 18 });
   });
 
   it("passes on session.approved, keeping only the receipt, the person ID and whether the name matched", async () => {

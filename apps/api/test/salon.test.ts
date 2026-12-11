@@ -472,7 +472,8 @@ describe("applicants", () => {
     expect(full.body.verification.score).toBe(65);
     expect(JSON.stringify(full.body)).not.toContain(seeker.email);
     expect(full.body.applications.map((x) => x.jobId)).toEqual([jobA.id]);
-    expect((await b.owner.api("GET", b.owner.at(`/candidates/${candidateId}`))).status).toBe(404);
+    // Nor can another salon: not verified, it reaches only its own applicants (S-03).
+    expect((await b.owner.api("GET", b.owner.at(`/candidates/${candidateId}`))).status).toBe(403);
     // Nor can a salon move another salon's applications along.
     expect(
       (

@@ -697,6 +697,10 @@ export const SalonJobSchema = JobDetailSchema.extend({
     .enum(["draft", "published", "expired", "closed"])
     .openapi({ description: "`expired`: published, but its 30 days are up." }),
   paidVia: z.string().nullable(),
+  removedReason: z.string().nullable().openapi({
+    description:
+      "Set when Salon Staff took the job down (security audit T-02): it has no public page and can't be published again.",
+  }),
   applicants: z.number().int(),
   newApplicants: z.number().int(),
   notifyUserIds: z.array(z.string()).nullable().openapi({

@@ -2193,6 +2193,10 @@
               "paidVia": {
                 "type": ["string", "null"]
               },
+              "removedReason": {
+                "type": ["string", "null"],
+                "description": "Set when Salon Staff took the job down (security audit T-02): it has no public page and can't be published again."
+              },
               "applicants": {
                 "type": "integer"
               },
@@ -2223,6 +2227,7 @@
               "hideMinYearsExperience",
               "status",
               "paidVia",
+              "removedReason",
               "applicants",
               "newApplicants",
               "notifyUserIds",
@@ -9506,6 +9511,16 @@
               }
             }
           },
+          "403": {
+            "description": "Your salon is suspended, or its ABN isn't verified yet",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Not found",
             "content": {
@@ -9595,6 +9610,16 @@
               }
             }
           },
+          "403": {
+            "description": "Your salon is suspended, or its ABN isn't verified yet",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Not found",
             "content": {
@@ -9652,6 +9677,16 @@
               }
             }
           },
+          "403": {
+            "description": "Your salon is suspended, or its ABN isn't verified yet",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Not found",
             "content": {
@@ -9668,7 +9703,7 @@
     "/v1/employer/salons/{salonId}/candidates/{userId}": {
       "get": {
         "summary": "A candidate's full profile",
-        "description": "Someone who applied to one of your jobs, or whose profile is open to salons and not hidden from yours (D-13): their full profile, verification, endorsements, how you can contact them (`contact`) and their applications to your salon. Referees' contact details come only with an application, and only where the referee agreed.",
+        "description": "Someone who applied to one of your jobs, or, once your salon's ABN is verified, whose profile is open to salons and not hidden from yours (D-13, S-03): their full profile, verification, endorsements, how you can contact them (`contact`) and their applications to your salon. Referees' contact details come only with an application, and only where the referee agreed.",
         "tags": ["Salon"],
         "parameters": [
           {
@@ -9703,6 +9738,16 @@
           },
           "401": {
             "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your salon is suspended, or its ABN isn't verified yet",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9771,7 +9816,7 @@
             }
           },
           "403": {
-            "description": "Your salon can't contact job seekers now",
+            "description": "Your salon can't contact job seekers now, or its ABN isn't verified for people who haven't applied",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9968,6 +10013,16 @@
               }
             }
           },
+          "403": {
+            "description": "Your salon is suspended, or its ABN isn't verified yet",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Not found",
             "content": {
@@ -10010,6 +10065,16 @@
           },
           "401": {
             "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your salon is suspended, or its ABN isn't verified yet",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10069,6 +10134,16 @@
           },
           "401": {
             "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your salon is suspended, or its ABN isn't verified yet",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10165,7 +10240,7 @@
     "/v1/employer/salons/{salonId}/candidates/{userId}/messages": {
       "post": {
         "summary": "Message someone",
-        "description": "Writes in your conversation with them, starting it if there isn't one: someone who applied to your salon, or whose profile you can see and who takes messages (their `contact.message`). Say which application it's about with `applicationId`. They're told by push and email (as their notification settings allow) and reply on Salon Staff; neither of you sees the other's email. Until they've applied or replied, your salon can start conversations with 25 new people a day, and write to each once a day.",
+        "description": "Writes in your conversation with them, starting it if there isn't one: someone who applied to your salon, or (once your salon's ABN is verified) whose profile you can see and who takes messages (their `contact.message`). Say which application it's about with `applicationId`. They're told by push and email (as their notification settings allow) and reply on Salon Staff; neither of you sees the other's email. Until they've applied or replied, your salon can start conversations with 25 new people a day, and write to each once a day.",
         "tags": ["Messages"],
         "parameters": [
           {
@@ -10241,7 +10316,7 @@
             }
           },
           "403": {
-            "description": "Your salon can't send messages now",
+            "description": "Your salon can't send messages now, or its ABN isn't verified for people who haven't applied",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10286,7 +10361,7 @@
     "/v1/employer/salons/{salonId}/candidates/{userId}/summary": {
       "post": {
         "summary": "Catch up on a conversation with AI",
-        "description": "Claude reads your conversation with this person and says where things stand: what's agreed, what's still open and the next step. It's kept in the conversation for your salon's team (`catchUps`), after the messages it covers; the job seeker never sees it. It doesn't mark their messages read. Needs at least 2 messages. 20 a day per person. Only the conversation goes to Anthropic: the salon's name, first names, the jobs it's about and the messages, never anyone's last name or verification details.",
+        "description": "Claude reads your conversation with this person and says where things stand: what's agreed, what's still open and the next step. It's kept in the conversation for your salon's team (`catchUps`), after the messages it covers; the job seeker never sees it. It doesn't mark their messages read. Needs at least 2 messages. 20 a day per person, and 60 a day for the salon's whole team. Very long conversations are cut to their newest messages. Only the conversation goes to Anthropic: the salon's name, first names, the jobs it's about and the messages, never anyone's last name or verification details.",
         "tags": ["Messages"],
         "parameters": [
           {
@@ -10321,6 +10396,16 @@
           },
           "401": {
             "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your salon is suspended, or its ABN isn't verified yet",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10464,6 +10549,16 @@
               }
             }
           },
+          "403": {
+            "description": "Your salon is suspended, or its ABN isn't verified yet",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Not found",
             "content": {
@@ -10515,6 +10610,16 @@
           },
           "401": {
             "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your salon is suspended, or its ABN isn't verified yet",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12318,7 +12423,7 @@
     "/v1/claims/{id}/review": {
       "post": {
         "summary": "Ask staff to check a claim instead",
-        "description": "For when the listing's email can't be reached. The emailed link stops working.",
+        "description": "For when the listing's email can't be reached. The emailed link stops working. Staff have only the ABN to go on, so a claim started without one is refused: start again with it.",
         "tags": ["Directory"],
         "parameters": [
           {
@@ -12338,6 +12443,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Claim"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The claim has no ABN for staff to check",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -12557,7 +12672,7 @@
       },
       "post": {
         "summary": "Write the endorsement",
-        "description": "Once only. They choose whether to show it on their profile; they can't change what you wrote. Your email address and phone are never shown on their profile; salons they apply to see them only if `contactOk`.",
+        "description": "Once only. They choose whether to show it on their profile; they can't change what you wrote. Your email address and phone are never shown on their profile; salons they apply to see them only if `contactOk`. Your salon is named beside it only if you tick `showSalon` (and your email is on a Salon Staff salon team).",
         "tags": ["Profiles"],
         "parameters": [
           {
@@ -12602,6 +12717,10 @@
                     "maxLength": 1000
                   },
                   "contactOk": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "showSalon": {
                     "type": "boolean",
                     "default": false
                   },

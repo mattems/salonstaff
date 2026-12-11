@@ -2,6 +2,7 @@ import type { PushDevice, PushPlatform } from "@salonstaff/db";
 import { type EmailSender, pushAsEmail } from "@salonstaff/email";
 import { importPKCS8, SignJWT } from "jose";
 import type { Env } from "../env";
+import { isLocal } from "./local";
 
 export interface PushMessage {
   /** Whose phone, for the local stand-in. */
@@ -180,7 +181,7 @@ export function pushesReachPhones(env: Env, platform: PushPlatform): boolean {
 export function pushSenderFromEnv(env: Env, email: () => EmailSender): PushSender | null {
   const apple = apnsSender(env);
   const google = fcmSender(env);
-  if (env.ENVIRONMENT === "local" && (!apple || !google)) {
+  if (isLocal(env) && (!apple || !google)) {
     // Locally, a phone whose push service isn't set up gets its pushes in Mailpit.
     return {
       async send(device, message) {

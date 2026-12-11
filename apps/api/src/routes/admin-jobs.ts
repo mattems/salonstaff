@@ -9,6 +9,7 @@ import type { Context } from "hono";
 import type { AppEnv } from "../env";
 import { problemResponse } from "../lib/openapi";
 import { decodeCursor, PaginationQuery } from "../lib/pagination";
+import { Confirmation, requireConfirmation } from "../lib/staff-confirmation";
 import { requireStaff } from "../lib/staff-context";
 import {
   admin,
@@ -34,6 +35,10 @@ const Job = z
     title: z.string(),
     status: z.enum(JOB_STATES),
     featured: z.boolean(),
+    removed_reason: z
+      .string()
+      .nullable()
+      .openapi({ description: "Why staff took it down, while it's `removed`." }),
     paid_via: z
       .string()
       .nullable()
@@ -62,6 +67,7 @@ function jobJson(row: { job: AdminJob; salon: JobRow["salon"]; applicants: numbe
     title: job.title,
     status: jobState(job),
     featured: job.featured,
+    removed_reason: job.removedReason,
     paid_via: job.paidVia,
     suburb: job.suburb,
     state: job.state,
@@ -85,7 +91,7 @@ admin.openapi(
     path: LIST,
     summary: "Search jobs",
     description:
-      "Newest first. `q` matches the title, the salon's name or the suburb. `status`: `live`, `expired` (past its date), `draft`, `closed` or `featured`.",
+      "Newest first. `q` matches the title, the salon's name or the suburb. `status`: `live`, `expired` (past its date), `draft`, `closed` (by its salon), `removed` (taken down by staff) or `featured`.",
     tags: ["Admin"],
     request: {
       query: PaginationQuery.extend({
@@ -137,28 +143,30 @@ admin.openapi(
     path: `${LIST}/{id}/take-down`,
     summary: "Take a job down",
     description:
-      "Closes a job that breaks the rules: spam, a scam, discrimination. The reason is recorded.",
+      "Removes a job that breaks the rules: spam, a scam, discrimination. It closes, its public page and its place in saved lists go, and its salon can't publish it again; only relisting it brings it back. The reason is recorded and shown to the salon.",
     tags: ["Admin"],
     request: { params: IdParams, body: body(z.object({ reason: Reason })) },
     responses: {
-      200: ok(Job, "The job, closed"),
+      200: ok(Job, "The job, removed"),
       ...errors,
       ...notFound,
-      409: problemResponse("It is already closed"),
+      409: problemResponse("It is already taken down"),
     },
   }),
   async (c) => {
     const { data, actor } = await requireStaff(c, "jobs:moderate");
     const row = await findJob(c, data);
     const { reason } = c.req.valid("json");
-    if (row.job.status === "closed") {
+    if (row.job.removedAt) {
       throw new ApiError("conflict", {
-        detail: "This job is already closed",
+        detail: "This job is already taken down",
         hint: "Relist it if it should be live again.",
       });
     }
-    if (c.get("dryRun"))
-      return c.json(jobJson({ ...row, job: { ...row.job, status: "closed" } }), 200);
+    if (c.get("dryRun")) {
+      const removed = { status: "closed" as const, removedAt: new Date(), removedReason: reason };
+      return c.json(jobJson({ ...row, job: { ...row.job, ...removed } }), 200);
+    }
     const job = await data.jobs.takeDown(row.job, reason, actor);
     return c.json(jobJson({ ...row, job }), 200);
   },
@@ -169,9 +177,10 @@ admin.openapi(
     method: "post",
     path: `${LIST}/{id}/relist`,
     summary: "Relist a job for free",
-    description: "Puts it live for a fresh 30 days without charging the salon (paid via `staff`).",
+    description:
+      "Puts it live for a fresh 30 days without charging the salon (paid via `staff`), and undoes a take-down. Confirmed with a passkey (action `job.relist`, target the job's ID).",
     tags: ["Admin"],
-    request: { params: IdParams },
+    request: { params: IdParams, body: body(z.object({ confirmation: Confirmation })) },
     responses: {
       200: ok(Job, "The job, live"),
       ...errors,
@@ -180,8 +189,16 @@ admin.openapi(
     },
   }),
   async (c) => {
-    const { data, actor } = await requireStaff(c, "jobs:moderate");
+    const ctx = await requireStaff(c, "jobs:moderate");
+    const { data } = ctx;
     const row = await findJob(c, data);
+    const actor = await requireConfirmation(
+      c,
+      ctx,
+      "job.relist",
+      encodeId("job", row.job.id),
+      c.req.valid("json").confirmation,
+    );
     if (row.salon.status !== "active") {
       throw new ApiError("conflict", {
         detail: `The salon is ${row.salon.status}, so its jobs stay hidden`,
@@ -194,7 +211,15 @@ admin.openapi(
       return c.json(
         jobJson({
           ...row,
-          job: { ...row.job, status: "published", paidVia: "staff", publishedAt: now, expiresAt },
+          job: {
+            ...row.job,
+            status: "published",
+            paidVia: "staff",
+            publishedAt: now,
+            expiresAt,
+            removedAt: null,
+            removedReason: null,
+          },
         }),
         200,
       );

@@ -1,10 +1,23 @@
 import { env } from "cloudflare:test";
 import { schema } from "@salonstaff/db";
-import { decodeId, encodeId, formatAbn } from "@salonstaff/shared";
+import { confirmationTargets, decodeId, encodeId, formatAbn } from "@salonstaff/shared";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import { postJob, salonOwner } from "./fixtures";
 import { createTestApp, withDb } from "./helpers";
-import { admin, auditFor, SKIP, seedJob, seedSalon, staffMember, testAbn, userIdOf } from "./staff";
+import {
+  ACCESS,
+  admin,
+  auditFor,
+  confirm,
+  register,
+  SKIP,
+  seedJob,
+  seedSalon,
+  staffMember,
+  testAbn,
+  userIdOf,
+} from "./staff";
 
 type Body = Record<string, unknown>;
 type Salon = {
@@ -116,10 +129,20 @@ describe("salon status", () => {
     const salon = await seedSalon({ logoKey: logo });
     await seedJob(salon.id);
     expect(
-      (await admin(support, "DELETE", `/salons/${id(salon)}`, { confirmation: SKIP })).status,
+      (
+        await admin(support, "DELETE", `/salons/${id(salon)}`, {
+          reason: "Closed down",
+          confirmation: SKIP,
+        })
+      ).status,
     ).toBe(403);
     expect(
-      (await admin(owner, "DELETE", `/salons/${id(salon)}`, { confirmation: SKIP })).status,
+      (
+        await admin(owner, "DELETE", `/salons/${id(salon)}`, {
+          reason: "Closed down",
+          confirmation: SKIP,
+        })
+      ).status,
     ).toBe(200);
     expect(await env.MEDIA.get(logo)).toBeNull();
     expect((await admin(owner, "GET", `/salons/${id(salon)}`)).status).toBe(404);
@@ -137,12 +160,22 @@ describe("billing levers", () => {
       400,
     );
     expect(
-      (await admin<Body>(support, "POST", path, { delta: 3, reason: "Goodwill" })).body
-        .listing_credits,
+      (
+        await admin<Body>(support, "POST", path, {
+          delta: 3,
+          reason: "Goodwill",
+          confirmation: SKIP,
+        })
+      ).body.listing_credits,
     ).toBe(4);
     expect(
-      (await admin<Body>(support, "POST", path, { delta: -10, reason: "Refunded" })).body
-        .listing_credits,
+      (
+        await admin<Body>(support, "POST", path, {
+          delta: -10,
+          reason: "Refunded",
+          confirmation: SKIP,
+        })
+      ).body.listing_credits,
     ).toBe(0);
     const audit = await auditFor(salon.id, "salon.credits_changed");
     expect(audit.map((row) => row.reason)).toEqual(["Goodwill", "Refunded"]);
@@ -156,7 +189,7 @@ describe("billing levers", () => {
       support,
       "POST",
       `/salons/${id(salon)}/free-period`,
-      { days: 30 },
+      { days: 30, confirmation: SKIP },
     );
     expect(new Date(extended.body.free_until).getTime()).toBeGreaterThan(
       Date.now() + 29 * 86_400_000,
@@ -165,7 +198,7 @@ describe("billing levers", () => {
       support,
       "POST",
       `/salons/${id(salon)}/free-period`,
-      { end: true },
+      { end: true, confirmation: SKIP },
     );
     expect(new Date(ended.body.free_until).getTime()).toBeLessThanOrEqual(Date.now());
     const actions = (await auditFor(salon.id)).map((row) => row.action);
@@ -182,8 +215,12 @@ describe("billing levers", () => {
       claimedAt: new Date(),
     });
     expect(
-      (await admin<Salon>(support, "POST", `/salons/${id(salon)}/abn`, { status: "verified" })).body
-        .abn_status,
+      (
+        await admin<Salon>(support, "POST", `/salons/${id(salon)}/abn`, {
+          status: "verified",
+          confirmation: SKIP,
+        })
+      ).body.abn_status,
     ).toBe("verified");
     const unclaimed = await admin<Salon & { source: string }>(
       support,
@@ -195,7 +232,12 @@ describe("billing levers", () => {
     expect((await admin(support, "POST", `/salons/${id(salon)}/unclaim`, {})).status).toBe(409);
     const noAbn = await seedSalon();
     expect(
-      (await admin(support, "POST", `/salons/${id(noAbn)}/abn`, { status: "verified" })).status,
+      (
+        await admin(support, "POST", `/salons/${id(noAbn)}/abn`, {
+          status: "verified",
+          confirmation: SKIP,
+        })
+      ).status,
     ).toBe(409);
   });
 });
@@ -370,11 +412,16 @@ describe("jobs", () => {
     expect(
       (await admin<Job>(support, "POST", `/jobs/${jobId}/take-down`, { reason: "Scam" })).body
         .status,
-    ).toBe("closed");
+    ).toBe("removed");
     expect(
       (await admin(support, "POST", `/jobs/${jobId}/take-down`, { reason: "Scam" })).status,
     ).toBe(409);
-    const relisted = await admin<Job>(support, "POST", `/jobs/${jobId}/relist`);
+    expect((await admin<Body>(support, "POST", `/jobs/${jobId}/relist`, {})).body.code).toBe(
+      "confirmation_required",
+    );
+    const relisted = await admin<Job>(support, "POST", `/jobs/${jobId}/relist`, {
+      confirmation: SKIP,
+    });
     expect(relisted.body).toMatchObject({ status: "live", paid_via: "staff" });
 
     const actions = (await auditFor(job.id)).map((row) => row.action);
@@ -401,5 +448,157 @@ describe("jobs", () => {
     );
     expect(status).toBe(200);
     expect(body.data.some((p) => p.salon.name === salon.name)).toBe(true);
+  });
+});
+
+describe("a job staff take down (security audit T-02)", () => {
+  it("loses its page, its place in saved lists and the sitemap, until staff relist it", async () => {
+    const app = createTestApp();
+    const support = await staffMember("support");
+    const { owner } = await salonOwner(app);
+    const job = await postJob(owner);
+    const seeker = await app.person("Saver");
+    await seeker.api("POST", `/v1/jobs/${job.id}/save`);
+    const page = async () => (await app.call(`/v1/jobs/by-path?path=${job.path}`)).status;
+    const saved = async () =>
+      (await seeker.api<{ items: { id: string }[] }>("GET", "/v1/me/saved")).body.items.map(
+        (j) => j.id,
+      );
+    const inSitemap = async () =>
+      (
+        (await (await app.call("/v1/site/sitemap")).json()) as { entries: { path: string }[] }
+      ).entries.some((e) => e.path === job.path);
+    const own = async () =>
+      (
+        await owner.api<{ status: string; removedReason: string | null }>(
+          "GET",
+          owner.at(`/jobs/${job.id}`),
+        )
+      ).body;
+    expect([await page(), await saved(), await inSitemap()]).toEqual([200, [job.id], true]);
+
+    const taken = await admin<Body>(support, "POST", `/jobs/${job.id}/take-down`, {
+      reason: "Scam",
+    });
+    expect(taken.body).toMatchObject({ status: "removed", removed_reason: "Scam" });
+    expect([await page(), await saved(), await inSitemap()]).toEqual([404, [], false]);
+    // Its salon sees why, and can't put it back up.
+    expect(await own()).toMatchObject({ status: "closed", removedReason: "Scam" });
+    const republished = await owner.api<Body>("POST", owner.at(`/jobs/${job.id}/publish`));
+    expect(republished.status).toBe(403);
+    expect(republished.body.hint).toBeTruthy();
+    expect(await page()).toBe(404);
+    const removed = await admin<{ data: { id: string }[] }>(support, "GET", "/jobs?status=removed");
+    expect(removed.body.data.map((j) => j.id)).toContain(job.id);
+
+    const relisted = await admin<Body>(support, "POST", `/jobs/${job.id}/relist`, {
+      confirmation: SKIP,
+    });
+    expect(relisted.body).toMatchObject({ status: "live", removed_reason: null });
+    expect([await page(), await saved(), await inSitemap()]).toEqual([200, [job.id], true]);
+    expect(await own()).toMatchObject({ removedReason: null });
+  });
+
+  it("can take down a job its salon already closed", async () => {
+    const app = createTestApp();
+    const support = await staffMember("support");
+    const { owner } = await salonOwner(app);
+    const job = await postJob(owner);
+    await owner.api("POST", owner.at(`/jobs/${job.id}/close`));
+    const taken = await admin<Body>(support, "POST", `/jobs/${job.id}/take-down`, {
+      reason: "Discriminatory wording",
+    });
+    expect(taken.body).toMatchObject({ status: "removed" });
+    expect((await owner.api("POST", owner.at(`/jobs/${job.id}/publish`))).status).toBe(403);
+  });
+});
+
+describe("passkeys for money and trust (security audit)", () => {
+  it("asks for one, deployed, before a free period, credits, an ABN, a relist or a setting", async () => {
+    const owner = await staffMember("owner");
+    const salon = await seedSalon({ abn: testAbn(), abnStatus: "pending" });
+    const job = await seedJob(salon.id, { status: "closed" });
+    const sid = id(salon);
+    for (const [method, path, body] of [
+      ["POST", `/salons/${sid}/free-period`, { days: 365 }],
+      ["POST", `/salons/${sid}/credits`, { delta: 100, reason: "Testing" }],
+      ["POST", `/salons/${sid}/abn`, { status: "verified" }],
+      ["POST", `/jobs/${encodeId("job", job.id)}/relist`, {}],
+      ["PATCH", "/settings", { free_listings: false }],
+      // Skipping is for local development only.
+      ["POST", `/salons/${sid}/free-period`, { days: 365, confirmation: SKIP }],
+    ] as const) {
+      const refused = await admin<Body>(owner, method, path, body, ACCESS);
+      expect(`${path} ${refused.status} ${refused.body.code}`).toBe(
+        `${path} 403 confirmation_required`,
+      );
+    }
+    expect(await auditFor(salon.id)).toEqual([]);
+    expect(await auditFor(job.id)).toEqual([]);
+  });
+
+  it("won't take an answer given for one value with another (T-08)", async () => {
+    const owner = await staffMember("owner");
+    const { device } = await register(owner);
+    const salon = await seedSalon({ abn: testAbn(), abnStatus: "pending", listingCredits: 0 });
+    const sid = id(salon);
+    const refused = async (method: string, path: string, body: Body) =>
+      (await admin<Body>(owner, method, path, body)).body.code;
+    const send = async (method: string, path: string, body: Body) =>
+      (await admin<Body>(owner, method, path, body)).status;
+
+    const target = {
+      freePeriod: confirmationTargets.freePeriod(sid, { days: 7 }),
+      credits: confirmationTargets.credits(sid, 1),
+      abn: confirmationTargets.abnStatus(sid, "failed"),
+      contact: confirmationTargets.salonContact(sid, { email: "front@salon.test" }),
+      settings: confirmationTargets.settings({ id_check: false }),
+    };
+    const pairs: [string, string, string, Body, Body][] = [
+      ["salon.free_period", "POST", `/salons/${sid}/free-period`, { days: 365 }, { days: 7 }],
+      [
+        "salon.credits",
+        "POST",
+        `/salons/${sid}/credits`,
+        { delta: 100, reason: "Testing" },
+        { delta: 1, reason: "Testing" },
+      ],
+      ["salon.verify_abn", "POST", `/salons/${sid}/abn`, { status: "verified" }, {}],
+      [
+        "salon.change_email",
+        "PATCH",
+        `/salons/${sid}`,
+        { email: "takeover@example.test" },
+        { email: "front@salon.test" },
+      ],
+    ];
+    const targets = [target.freePeriod, target.credits, target.abn, target.contact];
+    for (const [i, [action, method, path, swapped, meant]] of pairs.entries()) {
+      const answer = await confirm(owner, device, action, targets[i] as string);
+      expect(await refused(method, path, { ...swapped, confirmation: answer })).toBe(
+        "confirmation_required",
+      );
+      if (action === "salon.verify_abn") continue;
+      const fresh = await confirm(owner, device, action, targets[i] as string);
+      expect(await send(method, path, { ...meant, confirmation: fresh })).toBe(200);
+    }
+    // The phone can't ride on an email change's answer either.
+    const emailOnly = await confirm(owner, device, "salon.change_email", target.contact);
+    expect(
+      await refused("PATCH", `/salons/${sid}`, {
+        email: "front@salon.test",
+        phone: "0400000000",
+        confirmation: emailOnly,
+      }),
+    ).toBe("confirmation_required");
+    // Site settings: confirmed for the ID check, sent to switch paid listings on. (Only refused
+    // here: settings.test.ts owns the settings row.)
+    const idCheck = await confirm(owner, device, "settings.change", target.settings);
+    expect(
+      await refused("PATCH", "/settings", { free_listings: false, confirmation: idCheck }),
+    ).toBe("confirmation_required");
+
+    const after = await admin<Salon & { email: string | null }>(owner, "GET", `/salons/${sid}`);
+    expect(after.body.email).toBe("front@salon.test");
   });
 });

@@ -29,6 +29,7 @@ export async function housekeeping(db: Db, env: Env): Promise<void> {
       codes_expired: expired.codes,
       sessions_expired: expired.sessions,
       invites_expired: expired.invites,
+      confirmations_expired: expired.confirmations,
       photos_cleaned: photosCleaned,
     }),
   );

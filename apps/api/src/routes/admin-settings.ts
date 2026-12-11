@@ -4,7 +4,8 @@
  * change them in the admin portal's Settings; every change is audited.
  */
 import { createRoute, z } from "@hono/zod-openapi";
-import type { SiteSettings } from "@salonstaff/shared";
+import { confirmationTargets, type SiteSettings } from "@salonstaff/shared";
+import { Confirmation, requireConfirmation } from "../lib/staff-confirmation";
 import { requireStaff } from "../lib/staff-context";
 import { admin, body, errors, ok } from "./admin";
 
@@ -46,14 +47,22 @@ admin.openapi(
     path: SETTINGS,
     summary: "Change site settings",
     description:
-      "Changes the settings given and leaves the rest. Audited as `settings.changed`, with before and after. Takes effect straight away on the website, and in the app the next time it loads the account.",
+      "Changes the settings given and leaves the rest. Audited as `settings.changed`, with before and after. Takes effect straight away on the website, and in the app the next time it loads the account. Confirmed with a passkey (action `settings.change`, target `confirmationTargets.settings`: the switches given and their new values).",
     tags: ["Admin"],
-    request: { body: body(Settings.partial()) },
+    request: { body: body(Settings.partial().extend({ confirmation: Confirmation })) },
     responses: { 200: ok(Settings, "The settings, after"), ...errors },
   }),
   async (c) => {
-    const { data, staff, actor } = await requireStaff(c, "settings:manage");
-    const { id_check, free_listings } = c.req.valid("json");
+    const ctx = await requireStaff(c, "settings:manage");
+    const { data, staff } = ctx;
+    const { id_check, free_listings, confirmation } = c.req.valid("json");
+    const actor = await requireConfirmation(
+      c,
+      ctx,
+      "settings.change",
+      confirmationTargets.settings({ id_check, free_listings }),
+      confirmation,
+    );
     const changes: Partial<SiteSettings> = {
       ...(id_check === undefined ? {} : { idCheck: id_check }),
       ...(free_listings === undefined ? {} : { freeListings: free_listings }),

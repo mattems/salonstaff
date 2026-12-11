@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { stripMetadata } from "../src/lib/image-metadata";
+import { stripMetadata, UnreadableImage } from "../src/lib/image-metadata";
 
 const bytes = (...parts: (number[] | string)[]) =>
   new Uint8Array(
@@ -46,11 +46,52 @@ describe("stripMetadata", () => {
     expect(clean[2 + 29]).toBe(6);
   });
 
-  it("adds nothing to a JPEG that's already upright, and leaves a broken one alone", () => {
+  it("adds nothing to a JPEG that's already upright, and refuses a broken one", () => {
     const upright = bytes([0xff, 0xd8], [...jfif], [...segment(0xe1, exif(1))], [...scan]);
     expect(stripMetadata(upright, "image/jpeg")).toEqual(bytes([0xff, 0xd8], [...jfif], [...scan]));
     const broken = bytes([0xff, 0xd8, 0xff, 0xe1, 0xff, 0xff], "short");
-    expect(stripMetadata(broken, "image/jpeg")).toEqual(broken);
+    expect(() => stripMetadata(broken, "image/jpeg")).toThrow(UnreadableImage);
+    // Cut short in the middle of the picture: no end marker.
+    const truncated = bytes([0xff, 0xd8], [...jfif], [0xff, 0xda, 0x00, 0x02], "pixels");
+    expect(() => stripMetadata(truncated, "image/jpeg")).toThrow(UnreadableImage);
+  });
+
+  it("cuts a Motion Photo's video and the multi-picture index off a JPEG", () => {
+    // A phone's Motion Photo: the picture, then an MP4 after its end marker.
+    const video = bytes(
+      [0, 0, 0, 0x18],
+      "ftypmp42",
+      [0, 0, 0, 0],
+      "isommp42",
+      "the video, with sound",
+    );
+    const mpf = segment(
+      0xe2,
+      bytes("MPF\0", "MM", [0, 0x2a, 0, 0, 0, 8], "second picture at 9000"),
+    );
+    const icc = segment(0xe2, bytes("ICC_PROFILE\0", [1, 1], "colours"));
+    const photo = bytes([0xff, 0xd8], [...jfif], [...icc], [...mpf], [...scan], [...video]);
+    const clean = stripMetadata(photo, "image/jpeg");
+    expect(clean).toEqual(bytes([0xff, 0xd8], [...jfif], [...icc], [...scan]));
+    expect(text(clean)).not.toMatch(/video|MPF|second picture/);
+  });
+
+  it("follows a progressive JPEG's scans and keeps the data's stuffed bytes and restarts", () => {
+    const dht = segment(0xc4, bytes([0x10], [0xff, 0xd9, 0xff, 0x00]));
+    const progressive = bytes(
+      [0xff, 0xd8],
+      [...jfif],
+      [0xff, 0xda, 0x00, 0x02],
+      "first",
+      [0xff, 0x00, 0xff, 0xd0],
+      "scan",
+      [...dht],
+      [0xff, 0xda, 0x00, 0x02],
+      "second",
+      [0xff, 0xff, 0xd9],
+    );
+    const trailer = bytes("trailer after the end");
+    expect(stripMetadata(bytes([...progressive], [...trailer]), "image/jpeg")).toEqual(progressive);
   });
 
   it("takes text and Exif chunks out of a PNG", () => {
@@ -133,6 +174,14 @@ describe("stripMetadata", () => {
     expect([...clean.subarray(data + picture.length, data + picture.length + 12)]).toEqual([
       0, 0, 0, 0, 0x4d, 0x4d, 0, 0x2a, 0, 0, 0, 8,
     ]);
+  });
+
+  it("refuses a PNG or WebP whose chunks run past the end", () => {
+    const signature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+    const png = bytes(signature, [0, 0, 0, 0x40], "IHDR", "short");
+    expect(() => stripMetadata(png, "image/png")).toThrow(UnreadableImage);
+    const webp = bytes("RIFF", [30, 0, 0, 0], "WEBP", "VP8 ", [0x40, 0, 0, 0], "short");
+    expect(() => stripMetadata(webp, "image/webp")).toThrow(UnreadableImage);
   });
 
   it("takes Exif and XMP chunks out of a WebP and says so in its header", () => {

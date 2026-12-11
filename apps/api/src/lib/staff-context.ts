@@ -1,9 +1,10 @@
 import { type Actor, type BackOffice, backOffice, type Staff } from "@salonstaff/db";
 import { ApiError, type StaffPermission, staffCan } from "@salonstaff/shared";
-import type { Context } from "hono";
+import type { Context, MiddlewareHandler } from "hono";
 import { createRemoteJWKSet, type JWTVerifyGetKey, jwtVerify } from "jose";
 import type { AppEnv } from "../env";
 import { ConfigurationError, reviewAccount } from "./auth-config";
+import { isLocal as isLocalEnv } from "./local";
 
 export interface StaffContext {
   staff: Staff;
@@ -65,18 +66,28 @@ export const LOCAL_STAFF_HEADER = "X-Local-Staff";
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 /** Locally there is no Cloudflare Access: a staff picker in the portal says who you are. */
-export const isLocal = (c: Context<AppEnv>) => c.env.ENVIRONMENT === "local" && !c.env.ACCESS_AUD;
+export const isLocal = (c: Context<AppEnv>) => isLocalEnv(c.env);
+
+/** Who is calling, worked out once per request: by the gate middleware, then reused by routes. */
+const identified = new WeakMap<object, Promise<StaffContext>>();
 
 /**
- * The gate every admin route goes through. In order: did the request come
- * through Cloudflare Access, is the person Access let in a current staff
- * member, and does their staff role allow this? Staff have no Salon Staff
- * account or session: Access is their sign-in.
+ * Did the request come through Cloudflare Access (or, locally, the staff picker), from the admin
+ * portal, as a current staff member? Run as middleware on every `/admin/v1/*` route before its
+ * body is read or validated (`staffGate`), so someone who isn't staff learns nothing about the
+ * routes and gets nothing parsed. Staff have no Salon Staff account or session: Access is their
+ * sign-in.
  */
-export async function requireStaff(
-  c: Context<AppEnv>,
-  permission: StaffPermission,
-): Promise<StaffContext> {
+function identifyStaff(c: Context<AppEnv>): Promise<StaffContext> {
+  let found = identified.get(c);
+  if (!found) {
+    found = identify(c);
+    identified.set(c, found);
+  }
+  return found;
+}
+
+async function identify(c: Context<AppEnv>): Promise<StaffContext> {
   const accessEmail = await verifyAccess(c);
   // Access rides on a cookie, so a change must come from the admin portal, not another site (the
   // website included).
@@ -105,14 +116,7 @@ export async function requireStaff(
       hint: "Ask a staff owner to add you on the Staff screen. See docs/runbooks/add-a-staff-member.md.",
     });
   }
-  if (!staffCan(staff.role, permission)) {
-    throw new ApiError("forbidden", {
-      detail: `Your staff role (${staff.role}) does not include ${permission}`,
-      hint: "Ask a staff owner to do this, or to change your role.",
-    });
-  }
   await data.staff.seen(staff);
-
   return {
     staff,
     actor: {
@@ -123,6 +127,36 @@ export async function requireStaff(
     },
     data,
   };
+}
+
+/** Admin paths that answer before anyone is known: the local staff picker's list. */
+const OPEN_ADMIN_PATHS = new Set(["/admin/v1/local-staff"]);
+
+/**
+ * Middleware for `/admin/v1/*`, before any route reads its body (security audit T-09): only staff
+ * get further. Preflights are answered by CORS before this runs.
+ */
+export const staffGate: MiddlewareHandler<AppEnv> = async (c, next) => {
+  if (c.req.method !== "OPTIONS" && !OPEN_ADMIN_PATHS.has(c.req.path)) await identifyStaff(c);
+  await next();
+};
+
+/**
+ * What every admin route starts with: the staff member (already checked by `staffGate`), and
+ * whether their staff role allows this.
+ */
+export async function requireStaff(
+  c: Context<AppEnv>,
+  permission: StaffPermission,
+): Promise<StaffContext> {
+  const ctx = await identifyStaff(c);
+  if (!staffCan(ctx.staff.role, permission)) {
+    throw new ApiError("forbidden", {
+      detail: `Your staff role (${ctx.staff.role}) does not include ${permission}`,
+      hint: "Ask a staff owner to do this, or to change your role.",
+    });
+  }
+  return ctx;
 }
 
 /**

@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-10_
+_Last updated: 2026-12-11_
 
 ## Where things stand
 
@@ -8,6 +8,16 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- Security audit, pen test and fixes (2026-12-11, `docs/security-audit.md` top section, D-47):
+  no critical or high findings; every medium and low one fixed with a test, plus the design items.
+  Salons need a verified ABN to reach people who haven't applied; suspended salons can't read
+  job seekers' data; taken-down jobs are removed (migration `0028_job-removed`); staff money
+  actions and listing contact changes need a passkey bound to the value; the admin API refuses
+  non-staff before reading the body; one `isLocal` for every stand-in; cookie requests with a
+  foreign Origin are refused even with a bearer header; signed bearer tokens only (the app now
+  uses `set-auth-token` only); per-number code limits no longer lock people out; JPEG trailers
+  (Motion Photos) are cut and unreadable photos refused. Live attacks in
+  `apps/api/test/pentest.test.ts`.
 - Portfolio screen reworked (2026-12-11): in the app, + (top right) adds photos, which go up at once,
   each a faded tile filling in with its own bar (expo-file-system's native upload, `onProgress`);
   "x of 24 photos"; tap a photo to change its caption or delete it (`profile/portfolio-photo`);

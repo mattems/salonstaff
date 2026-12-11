@@ -301,7 +301,24 @@ async function handle(c: Context<AppEnv>, event: StripeEvent): Promise<void> {
       // A delayed method (a bank debit) completes checkout before the money arrives: wait for
       // `async_payment_succeeded`.
       if (session.payment_status === "unpaid") return;
-      await billing(db).fulfil(session.id, system);
+      // Granted only for what was asked: the amount, in dollars, for this payment (B-6).
+      const done = await billing(db).fulfil(session.id, system, {
+        amountCents: session.amount_total,
+        currency: session.currency,
+        paymentId: session.metadata?.paymentId ?? null,
+      });
+      if (done?.mismatch) {
+        console.error(
+          JSON.stringify({
+            level: "error",
+            event: "stripe_payment_mismatch",
+            request_id: c.get("requestId"),
+            checkout: session.id,
+            paymentId: done.id,
+            reason: done.mismatch,
+          }),
+        );
+      }
       return;
     }
     case "checkout.session.async_payment_failed":

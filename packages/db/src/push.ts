@@ -22,13 +22,25 @@ export function myPushDevice(db: Db, userId: string, sessionId: string) {
   return {
     /**
      * Records this session's phone (again on every launch: tokens can change). A token another
-     * session had moves to this one: it's the same phone, now signed in here.
+     * session had moves to this one: it's the same phone, now signed in here. When that session
+     * was someone else's (one phone, a new account), the move is audited against them, so a token
+     * taken from someone's phone to stop their pushes shows up in their history.
      */
     async register(device: PushDevice, actor: Actor): Promise<void> {
       await db.transaction(async (tx) => {
-        await tx
+        const moved = await tx
           .delete(pushDevices)
-          .where(and(eq(pushDevices.token, device.token), ne(pushDevices.sessionId, sessionId)));
+          .where(and(eq(pushDevices.token, device.token), ne(pushDevices.sessionId, sessionId)))
+          .returning({ userId: pushDevices.userId });
+        for (const from of new Set(moved.map((row) => row.userId))) {
+          if (from === userId) continue;
+          await recordAudit(tx, actor, {
+            action: "push.device_moved",
+            targetType: "user",
+            targetId: from,
+            after: { platform: device.platform, toUserId: userId },
+          });
+        }
         const [before] = await tx
           .select({ token: pushDevices.token })
           .from(pushDevices)

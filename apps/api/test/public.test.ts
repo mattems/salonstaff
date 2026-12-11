@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { postJob, salonOwner, testSuburb, uid } from "./fixtures";
 import { createTestApp, query } from "./helpers";
+import { admin, staffMember } from "./staff";
 
 const get = async <T>(app: ReturnType<typeof createTestApp>, path: string) => {
   const response = await app.call(path);
@@ -267,5 +268,37 @@ describe("the sitemap", () => {
     expect(paths.has(closed.path)).toBe(false);
     expect(paths.has(hiddenJob.path)).toBe(false);
     expect(paths.has(hidden.salon.path)).toBe(false);
+  });
+});
+
+describe("an old address (security audit C-10)", () => {
+  it("redirects only to a page that's there", async () => {
+    const app = createTestApp();
+    const name = `Moving ${uid()}`;
+    const { owner, salon } = await salonOwner(app, { name });
+    const job = await postJob(owner);
+    const renamed = await owner.api<{ path: string }>("PATCH", owner.at(), {
+      name: `${name} Studio`,
+    });
+    expect(renamed.status).toBe(200);
+    const redirect = async (path: string, kind: "salons" | "jobs") =>
+      get<{ kind?: string; redirect?: string }>(app, `/v1/${kind}/by-path?path=${path}`);
+    expect((await redirect(salon.path, "salons")).body.kind).toBe("redirect");
+    expect((await redirect(job.path, "jobs")).body.kind).toBe("redirect");
+
+    // Taken down by staff: no page, so the old address doesn't give away the new one.
+    const support = await staffMember("support");
+    await admin(support, "POST", `/jobs/${job.id}/take-down`, { reason: "Scam" });
+    expect((await redirect(job.path, "jobs")).status).toBe(404);
+    // Unlisted (D-38), then suspended: the same for the salon.
+    await owner.api("PATCH", owner.at(""), { listed: false });
+    expect((await redirect(salon.path, "salons")).status).toBe(404);
+    await owner.api("PATCH", owner.at(""), { listed: true });
+    expect((await redirect(salon.path, "salons")).body).toEqual({
+      kind: "redirect",
+      redirect: renamed.body.path,
+    });
+    await query(sql`update salons set status = 'suspended' where name = ${`${name} Studio`}`);
+    expect((await redirect(salon.path, "salons")).status).toBe(404);
   });
 });

@@ -87,7 +87,14 @@ export interface FilesToDelete {
 }
 
 /** Statuses a job can be filtered on in the admin portal. */
-export const ADMIN_JOB_FILTERS = ["live", "expired", "draft", "closed", "featured"] as const;
+export const ADMIN_JOB_FILTERS = [
+  "live",
+  "expired",
+  "draft",
+  "closed",
+  "removed",
+  "featured",
+] as const;
 export type AdminJobFilter = (typeof ADMIN_JOB_FILTERS)[number];
 
 /** Kinds of check staff review by hand. Identity is automatic (Vericheck). */
@@ -1250,7 +1257,8 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
           live: live(),
           expired: and(eq(jobs.status, "published"), lte(jobs.expiresAt, sql`now()`)),
           draft: eq(jobs.status, "draft"),
-          closed: eq(jobs.status, "closed"),
+          closed: and(eq(jobs.status, "closed"), isNull(jobs.removedAt)),
+          removed: isNotNull(jobs.removedAt),
           featured: eq(jobs.featured, true),
         };
         const where = and(
@@ -1298,9 +1306,15 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
       /** Closes a job that breaks the rules (spam, a scam, discrimination…). */
       async takeDown(job: AdminJob, reason: string, actor: Actor): Promise<AdminJob> {
         return db.transaction(async (tx) => {
+          // Closed and removed: no public page, and its salon can't publish it again.
           const [row] = await tx
             .update(jobs)
-            .set({ status: "closed" })
+            .set({
+              status: "closed",
+              featured: false,
+              removedAt: new Date(),
+              removedReason: reason,
+            })
             .where(eq(jobs.id, job.id))
             .returning();
           await recordAudit(tx, actor, {
@@ -1327,6 +1341,9 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
               featured: false,
               publishedAt: now,
               expiresAt,
+              // Relisting is how staff undo a take-down.
+              removedAt: null,
+              removedReason: null,
             })
             .where(eq(jobs.id, job.id))
             .returning();
@@ -1334,7 +1351,11 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
             action: "job.relisted",
             targetType: "job",
             targetId: job.id,
-            before: { status: job.status, expires_at: job.expiresAt?.toISOString() ?? null },
+            before: {
+              status: job.status,
+              expires_at: job.expiresAt?.toISOString() ?? null,
+              removed: job.removedAt !== null,
+            },
             after: { expires_at: expiresAt.toISOString() },
           });
           return row as AdminJob;

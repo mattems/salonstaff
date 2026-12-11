@@ -11,9 +11,9 @@
   website gets Vericheck's capture page (`url`), the app a one-off `captureToken` for Vericheck's
   React Native screens. Stripe Identity is removed. Locally, without a `VERICHECK_KEY`, the mock
   page still stands in.
-- **What a session asks for:** `{ name: true, age_over: 18, document: true }`: the name (compared
-  with the profile, D-16), whether they're 18 or over, and the document's type, issuing country
-  and expiry. Never the document number or birth date.
+- **What a session asks for:** `{ name: true, age_over: 18 }`: the name (compared with the
+  profile, D-16) and whether they're 18 or over. Never the document number, birth date or the
+  document's details (dropped 2026-12-11: nothing read them).
 - **Remembered:** `remember: true`, so a selfie-only re-check (`kind: "reverify"`) can be done
   later and Vericheck can flag the same face on two accounts. We keep its `person_id` on the
   check. Before an account is deleted, or staff reset someone's checks, the API asks Vericheck to
@@ -32,8 +32,7 @@ images off our servers as Stripe did, and its receipt is proof we can re-check w
 again.
 
 **Consequences.**
-- The receipt holds what the session asked for: the name on the document, the age result and the
-  document's type, country and expiry, signed by Vericheck. That's more than D-03's "verification
+- The receipt holds what the session asked for: the name on the document and the age result, signed by Vericheck. That's more than D-03's "verification
   ID only": it's kept so a pass can be proved. It's never shown to salons or sent to the website or
   app.
 - Salons still see only the badge and verification ID.

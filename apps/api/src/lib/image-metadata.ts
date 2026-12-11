@@ -1,10 +1,20 @@
 /**
  * Takes the metadata out of a photo before it's stored where anyone can fetch it: a phone photo
  * carries where it was taken (often someone's home), the device and the time. A JPEG keeps only
- * its orientation, so it still shows the right way up; a HEIC's metadata is blanked in place.
+ * its orientation, so it still shows the right way up, and nothing after the picture ends (a
+ * "Motion Photo" keeps a short video with sound there); a HEIC's metadata is blanked in place.
  *
- * Anything that doesn't parse is returned unchanged rather than refused.
+ * A file that doesn't parse throws `UnreadableImage`: it is refused, never stored as it came.
  */
+
+/** The picture's structure couldn't be followed, so its metadata can't be taken out. */
+export class UnreadableImage extends Error {
+  override name = "UnreadableImage";
+}
+
+const unreadable = (why: string): never => {
+  throw new UnreadableImage(why);
+};
 
 const concat = (parts: Uint8Array[]): Uint8Array => {
   const out = new Uint8Array(parts.reduce((n, part) => n + part.length, 0));
@@ -81,27 +91,83 @@ const orientationSegment = (orientation: number) =>
     0x00, // no more directories
   ]);
 
+/** Markers that stand alone, with no length after them: TEM and the restart markers. */
+const standalone = (marker: number) => marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7);
+
+/**
+ * Where the picture ends: the end of the EOI marker, following the scans from `at` (the first
+ * SOS). Inside a scan's data 0xFF is always followed by 0x00 or a restart marker; anything else
+ * is the next segment (tables between the scans of a progressive JPEG, another scan) or the end.
+ */
+function endOfImage(bytes: Uint8Array, start: number): number {
+  let at = start;
+  for (;;) {
+    // A segment: SOS and anything between scans has a length.
+    if (at + 4 > bytes.length) return unreadable("The picture stops before it ends");
+    const marker = bytes[at + 1] as number;
+    const length = ((bytes[at + 2] as number) << 8) | (bytes[at + 3] as number);
+    if (length < 2 || at + 2 + length > bytes.length)
+      return unreadable("A segment runs past the end");
+    at += 2 + length;
+    if (marker !== 0xda) continue;
+    // The scan's data, up to the next marker.
+    for (;;) {
+      if (at + 1 >= bytes.length) return unreadable("The picture stops before it ends");
+      if (bytes[at] !== 0xff) {
+        at++;
+        continue;
+      }
+      let next = bytes[at + 1] as number;
+      while (next === 0xff && at + 2 < bytes.length) {
+        at++;
+        next = bytes[at + 1] as number;
+      }
+      if (next === 0x00 || standalone(next)) {
+        at += 2;
+        continue;
+      }
+      if (next === 0xd9) return at + 2;
+      break;
+    }
+  }
+}
+
 function stripJpeg(bytes: Uint8Array): Uint8Array {
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return unreadable("Not a JPEG");
   const kept: Uint8Array[] = [];
   let orientation: number | null = null;
   let at = 2;
   while (at + 4 <= bytes.length) {
-    if (bytes[at] !== 0xff) return bytes;
+    if (bytes[at] !== 0xff) return unreadable("Expected a marker");
     const marker = bytes[at + 1] as number;
-    // The picture itself starts here: everything after is kept as it is.
+    // Fill bytes before a marker, and markers with no segment.
+    if (marker === 0xff) {
+      at++;
+      continue;
+    }
+    if (standalone(marker)) {
+      at += 2;
+      continue;
+    }
+    // The picture itself starts here and is kept as it is, up to its end. Nothing after it is.
     if (marker === 0xda) {
+      const end = endOfImage(bytes, at);
       const head = orientation && orientation !== 1 ? [orientationSegment(orientation)] : [];
-      return concat([bytes.subarray(0, 2), ...head, ...kept, bytes.subarray(at)]);
+      return concat([bytes.subarray(0, 2), ...head, ...kept, bytes.subarray(at, end)]);
     }
     const length = ((bytes[at + 2] as number) << 8) | (bytes[at + 3] as number);
-    if (length < 2 || at + 2 + length > bytes.length) return bytes;
+    if (length < 2 || at + 2 + length > bytes.length)
+      return unreadable("A segment runs past the end");
     const segment = bytes.subarray(at, at + 2 + length);
-    // APP1 (Exif, XMP), APP13 (IPTC) and comments go. Colour profiles and the rest stay.
-    if (marker === 0xe1) orientation ??= exifOrientation(segment.subarray(4));
-    else if (marker !== 0xed && marker !== 0xfe) kept.push(segment);
+    const body = segment.subarray(4);
+    // APP1 (Exif, XMP), APP13 (IPTC), comments, and APP2's multi-picture index (the extra
+    // pictures it points at were after the end) go. Colour profiles and the rest stay.
+    const multiPicture = marker === 0xe2 && ascii(body, 0, 4) === "MPF\0";
+    if (marker === 0xe1) orientation ??= exifOrientation(body);
+    else if (!multiPicture && marker !== 0xed && marker !== 0xfe) kept.push(segment);
     at += 2 + length;
   }
-  return bytes;
+  return unreadable("No picture in the file");
 }
 
 function stripPng(bytes: Uint8Array): Uint8Array {
@@ -110,14 +176,14 @@ function stripPng(bytes: Uint8Array): Uint8Array {
   let at = 8;
   while (at + 12 <= bytes.length) {
     const end = at + 12 + view.getUint32(at);
-    if (end > bytes.length) return bytes;
+    if (end > bytes.length) return unreadable("A chunk runs past the end");
     const type = ascii(bytes, at + 4, 4);
     if (!["eXIf", "tEXt", "zTXt", "iTXt", "tIME"].includes(type))
       kept.push(bytes.subarray(at, end));
     at = end;
     if (type === "IEND") return concat(kept);
   }
-  return bytes;
+  return unreadable("No end chunk");
 }
 
 function stripWebp(bytes: Uint8Array): Uint8Array {
@@ -127,7 +193,7 @@ function stripWebp(bytes: Uint8Array): Uint8Array {
   while (at + 8 <= bytes.length) {
     const size = view.getUint32(at + 4, true);
     const end = Math.min(at + 8 + size + (size % 2), bytes.length);
-    if (at + 8 + size > bytes.length) return bytes;
+    if (at + 8 + size > bytes.length) return unreadable("A chunk runs past the end");
     const type = ascii(bytes, at, 4);
     if (type === "VP8X" && size >= 1) {
       // The header says which extras follow: no Exif (0x08), no XMP (0x04).
@@ -179,7 +245,7 @@ function stripHeic(input: Uint8Array): Uint8Array {
     if (size === 2) return view.getUint16(at);
     if (size === 4) return view.getUint32(at);
     if (size === 8) return Number(view.getBigUint64(at));
-    throw new Error("An index field of an unexpected size");
+    return unreadable("An index field of an unexpected size");
   };
   const meta = [...boxes(bytes, 0, bytes.length)].find((box) => box.type === "meta");
   if (!meta) return input;
@@ -243,14 +309,17 @@ function stripHeic(input: Uint8Array): Uint8Array {
   return bytes;
 }
 
+/** The picture without its metadata. Throws `UnreadableImage` when it can't be followed. */
 export function stripMetadata(bytes: Uint8Array, type: string): Uint8Array {
   try {
     if (type === "image/jpeg") return stripJpeg(bytes);
     if (type === "image/png") return stripPng(bytes);
     if (type === "image/webp") return stripWebp(bytes);
     if (type === "image/heic") return stripHeic(bytes);
-  } catch {
-    // Not what it said it was, deep down: store it as it came.
+  } catch (error) {
+    // Not what it said it was, deep down (a read past the end, say).
+    if (error instanceof UnreadableImage) throw error;
+    throw new UnreadableImage(error instanceof Error ? error.message : String(error));
   }
   return bytes;
 }

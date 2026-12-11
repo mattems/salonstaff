@@ -1,4 +1,4 @@
-import { schema } from "@salonstaff/db";
+import { housekeeping, schema } from "@salonstaff/db";
 import { decodeId } from "@salonstaff/shared";
 import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -341,5 +341,42 @@ describe("resetting someone's passkeys", () => {
     const refused = await reset(matt, { ...matt, id: me });
     expect(refused.status).toBe(403);
     expect(refused.body).toMatchObject({ code: "forbidden" });
+  });
+});
+
+describe("old challenges (security audit T-14)", () => {
+  it("are deleted by the daily clean-up once they expire", async () => {
+    const matt = await staffMember("owner", "Matt");
+    const [expired, current] = await withDb((db) =>
+      db
+        .insert(schema.staffConfirmations)
+        .values([
+          {
+            id: crypto.randomUUID(),
+            staffId: matt.id,
+            kind: "confirm" as const,
+            challenge: "old",
+            expiresAt: new Date(Date.now() - 60_000),
+          },
+          {
+            id: crypto.randomUUID(),
+            staffId: matt.id,
+            kind: "confirm" as const,
+            challenge: "new",
+            expiresAt: new Date(Date.now() + 60_000),
+          },
+        ])
+        .returning(),
+    );
+    const { confirmations } = await withDb((db) => housekeeping(db).dropExpired());
+    expect(confirmations).toBeGreaterThanOrEqual(1);
+    const left = await withDb((db) =>
+      db
+        .select({ id: schema.staffConfirmations.id })
+        .from(schema.staffConfirmations)
+        .where(eq(schema.staffConfirmations.staffId, matt.id)),
+    );
+    expect(left.map((row) => row.id)).toEqual([current?.id]);
+    expect(expired).toBeDefined();
   });
 });

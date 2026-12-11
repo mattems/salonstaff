@@ -1,8 +1,9 @@
 import { salonScope } from "@salonstaff/db";
 import { decodeId } from "@salonstaff/shared";
+import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { postJob, salonOwner, uid } from "./fixtures";
-import { createTestApp, withDb } from "./helpers";
+import { createTestApp, query, withDb } from "./helpers";
 
 const SECRET = "whsec_test_secret_for_signatures";
 const STRIPE = { STRIPE_SECRET_KEY: "sk_test_not_a_real_key", STRIPE_WEBHOOK_SECRET: SECRET };
@@ -64,14 +65,21 @@ describe("billing", () => {
     const { owner, salon } = await salonOwner(app);
     const salonId = decodeId("salon", salon.id) as string;
     const ref = `cs_test_${uid()}`;
-    await withDb((db) =>
+    const payment = await withDb((db) =>
       salonScope(db, salonId).startPayment(
         { kind: "single_listing", amountCents: 4900, provider: "stripe", checkoutRef: ref },
         { type: "system" },
       ),
     );
 
-    const body = event("checkout.session.completed", { id: ref, object: "checkout.session" });
+    const body = event("checkout.session.completed", {
+      id: ref,
+      object: "checkout.session",
+      payment_status: "paid",
+      amount_total: 4900,
+      currency: "aud",
+      metadata: { paymentId: payment.id },
+    });
     const forged = await app.call("/v1/webhooks/stripe", {
       method: "POST",
       headers: { "Stripe-Signature": await stripeSignature(body, "whsec_someone_else") },
@@ -89,6 +97,45 @@ describe("billing", () => {
     }
     const billing = await owner.api<{ listingCredits: number }>("GET", owner.at("/billing"));
     expect(billing.body.listingCredits).toBe(1);
+  });
+
+  it.each([
+    ["a smaller amount", { amount_total: 100 }],
+    ["another currency", { currency: "usd" }],
+    ["no payment", { metadata: {} }],
+    ["another payment", { metadata: { paymentId: "00000000-0000-7000-8000-000000000000" } }],
+  ])("grants nothing for a checkout that paid %s, and fails it (B-6)", async (_label, change) => {
+    const app = createTestApp({ env: STRIPE });
+    const { owner, salon } = await salonOwner(app);
+    const salonId = decodeId("salon", salon.id) as string;
+    const ref = `cs_test_${uid()}`;
+    const payment = await withDb((db) =>
+      salonScope(db, salonId).startPayment(
+        { kind: "single_listing", amountCents: 4900, provider: "stripe", checkoutRef: ref },
+        { type: "system" },
+      ),
+    );
+    const body = event("checkout.session.completed", {
+      id: ref,
+      object: "checkout.session",
+      payment_status: "paid",
+      amount_total: 4900,
+      currency: "aud",
+      metadata: { paymentId: payment.id },
+      ...change,
+    });
+    const delivered = await app.call("/v1/webhooks/stripe", {
+      method: "POST",
+      headers: { "Stripe-Signature": await stripeSignature(body) },
+      body,
+    });
+    expect(delivered.status).toBe(200);
+    const billing = await owner.api<{ listingCredits: number }>("GET", owner.at("/billing"));
+    expect(billing.body.listingCredits).toBe(0);
+    const [row] = await query<{ status: string }>(
+      sql`select status from payments where id = ${payment.id}`,
+    );
+    expect(row?.status).toBe("failed");
   });
 });
 

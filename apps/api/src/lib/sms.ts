@@ -1,6 +1,7 @@
 import { type EmailSender, smsAsEmail } from "@salonstaff/email";
 import type { Env } from "../env";
 import { ConfigurationError } from "./auth-config";
+import { isLocal } from "./local";
 import { deliverTo, mayReach } from "./verify";
 
 export interface SmsSender {
@@ -21,7 +22,7 @@ export function callTwiml(say: string): string {
 
 /** Twilio when configured; locally, Mailpit (as an email to sms+<number>@local.test). */
 export function smsSenderFromEnv(env: Env, email: () => EmailSender): SmsSender {
-  const local = env.ENVIRONMENT === "local";
+  const local = isLocal(env);
   const twilio =
     env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN
       ? {

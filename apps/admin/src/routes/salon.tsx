@@ -1,4 +1,4 @@
-import { AU_STATES } from "@salonstaff/shared";
+import { AU_STATES, confirmationTargets } from "@salonstaff/shared";
 import { CardTable } from "@salonstaff/ui/card-table";
 import { Alert, AlertDescription, AlertTitle } from "@salonstaff/ui/components/alert";
 import { Badge } from "@salonstaff/ui/components/badge";
@@ -138,11 +138,16 @@ function EditDetails({ d }: { d: SalonDetail }) {
       run={async () => {
         const body = changed();
         // Claim codes go to the business email and phone, so a new one is confirmed with a passkey.
+        // The target carries the new values, so the answer can't be sent with others.
+        const contact = confirmationTargets.salonContact(d.salon.id, {
+          email: body.email,
+          phone: body.phone,
+        });
         const confirmation =
           "email" in body
-            ? await confirmWithPasskey("salon.change_email", d.salon.id)
+            ? await confirmWithPasskey("salon.change_email", contact)
             : "phone" in body
-              ? await confirmWithPasskey("salon.change_phone", d.salon.id)
+              ? await confirmWithPasskey("salon.change_phone", contact)
               : undefined;
         return unwrap(
           await api.PATCH("/admin/v1/salons/{id}", {
@@ -306,30 +311,38 @@ function Actions({ d }: { d: SalonDetail }) {
           <ActionDialog
             label="Verified"
             title="Mark the ABN verified"
-            description="It's active on the ABR and the business matches."
-            run={async () =>
-              unwrap(
+            description="It's active on the ABR and the business matches. Asks for your passkey."
+            run={async () => {
+              const confirmation = await confirmWithPasskey(
+                "salon.verify_abn",
+                confirmationTargets.abnStatus(salon.id, "verified"),
+              );
+              return unwrap(
                 await api.POST("/admin/v1/salons/{id}/abn", {
                   ...path,
-                  body: { status: "verified" },
+                  body: { status: "verified", confirmation },
                 }),
-              )
-            }
+              );
+            }}
             done="ABN verified"
           />
           <ActionDialog
             label="Failed"
             destructive
             title="Mark the ABN failed"
-            description="It isn't active, or it's another business's."
-            run={async () =>
-              unwrap(
+            description="It isn't active, or it's another business's. Asks for your passkey."
+            run={async () => {
+              const confirmation = await confirmWithPasskey(
+                "salon.verify_abn",
+                confirmationTargets.abnStatus(salon.id, "failed"),
+              );
+              return unwrap(
                 await api.POST("/admin/v1/salons/{id}/abn", {
                   ...path,
-                  body: { status: "failed" },
+                  body: { status: "failed", confirmation },
                 }),
-              )
-            }
+              );
+            }}
             done="ABN marked failed"
           />
         </Panel>
@@ -344,16 +357,21 @@ function Actions({ d }: { d: SalonDetail }) {
             <ActionDialog
               label="Extend"
               title="Extend the free period"
-              description="From its current end, or from today if it has ended."
+              description="From its current end, or from today if it has ended. Asks for your passkey."
               confirm="Extend"
-              run={async () =>
-                unwrap(
+              run={async () => {
+                const change = { days: Number(days) };
+                const confirmation = await confirmWithPasskey(
+                  "salon.free_period",
+                  confirmationTargets.freePeriod(salon.id, change),
+                );
+                return unwrap(
                   await api.POST("/admin/v1/salons/{id}/free-period", {
                     ...path,
-                    body: { days: Number(days) },
+                    body: { ...change, confirmation },
                   }),
-                )
-              }
+                );
+              }}
               done="Free period extended"
             >
               <NumberField
@@ -368,15 +386,19 @@ function Actions({ d }: { d: SalonDetail }) {
             <ActionDialog
               label="End now"
               title="End the free period now"
-              description="From now on a job needs a listing credit or the Salon Plan."
-              run={async () =>
-                unwrap(
+              description="From now on a job needs a listing credit or the Salon Plan. Asks for your passkey."
+              run={async () => {
+                const confirmation = await confirmWithPasskey(
+                  "salon.free_period",
+                  confirmationTargets.freePeriod(salon.id, { end: true }),
+                );
+                return unwrap(
                   await api.POST("/admin/v1/salons/{id}/free-period", {
                     ...path,
-                    body: { end: true },
+                    body: { end: true, confirmation },
                   }),
-                )
-              }
+                );
+              }}
               done="Free period ended"
             />
           </Panel>
@@ -387,6 +409,7 @@ function Actions({ d }: { d: SalonDetail }) {
             <ActionDialog
               label="Adjust credits"
               title="Adjust listing credits"
+              description="Asks for your passkey."
               confirm="Adjust"
               reason={{
                 label: "Reason",
@@ -394,14 +417,18 @@ function Actions({ d }: { d: SalonDetail }) {
                 required: true,
                 hint: "Recorded in the audit log.",
               }}
-              run={async (reason) =>
-                unwrap(
+              run={async (reason) => {
+                const confirmation = await confirmWithPasskey(
+                  "salon.credits",
+                  confirmationTargets.credits(salon.id, Number(delta)),
+                );
+                return unwrap(
                   await api.POST("/admin/v1/salons/{id}/credits", {
                     ...path,
-                    body: { delta: Number(delta), reason },
+                    body: { delta: Number(delta), reason, confirmation },
                   }),
-                )
-              }
+                );
+              }}
               done="Credits adjusted"
             >
               <NumberField
@@ -427,13 +454,18 @@ function Actions({ d }: { d: SalonDetail }) {
             destructive
             title={`Delete ${salon.name} permanently`}
             description="This can't be undone. Asks for your passkey."
-            reason={{ label: "Reason (optional)", required: false }}
+            reason={{
+              label: "Reason",
+              placeholder: "e.g. the business closed and asked us to",
+              required: true,
+              hint: "Recorded in the audit log.",
+            }}
             run={async (reason) => {
               const confirmation = await confirmWithPasskey("salon.delete", salon.id);
               return unwrap(
                 await api.DELETE("/admin/v1/salons/{id}", {
                   ...path,
-                  body: { ...(reason ? { reason } : {}), confirmation },
+                  body: { reason, confirmation },
                 }),
               );
             }}

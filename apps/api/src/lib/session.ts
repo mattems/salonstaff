@@ -73,6 +73,26 @@ export async function requireSalon(
   };
 }
 
+/**
+ * As `requireSalon`, for anything that reads or contacts job seekers: applicants, profiles,
+ * conversations, numbers, catch-ups. A suspended salon is refused them; its own settings, team and
+ * billing still open, so its owners can see why.
+ */
+export async function requireActiveSalon(
+  c: Context<AppEnv>,
+  salonParam: string,
+  need: "manager" | "owner" = "manager",
+) {
+  const found = await requireSalon(c, salonParam, need);
+  if (found.salon.status !== "active") {
+    throw new ApiError("forbidden", {
+      detail: "Your salon is suspended",
+      hint: "While it's suspended your salon can't see or contact job seekers. Contact support to find out why, or if you think this is a mistake.",
+    });
+  }
+  return found;
+}
+
 /** A prefixed ID from the request, or a 404 naming what wasn't found. */
 export function idFrom(kind: IdKind, value: string, what: string, hint: string): string {
   const id = decodeId(kind, value);

@@ -1,13 +1,16 @@
 /**
  * Site-wide switches (D-29). Owners only; each change is in the audit log as `settings.changed`.
  */
+
+import { confirmationTargets } from "@salonstaff/shared";
 import { Alert, AlertDescription, AlertTitle } from "@salonstaff/ui/components/alert";
 import { Label } from "@salonstaff/ui/components/label";
 import { Switch } from "@salonstaff/ui/components/switch";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { PageHeader, Section } from "@/components/page";
-import { api, errorMessage, unwrap } from "@/lib/api";
+import { api, unwrap } from "@/lib/api";
+import { confirmErrorMessage, confirmWithPasskey } from "@/lib/confirm";
 import { can, meQuery, queryClient, settingsQuery } from "@/lib/queries";
 
 export function SettingsPage() {
@@ -15,8 +18,14 @@ export function SettingsPage() {
   const allowed = me.data ? can(me.data, "settings:manage") : false;
   const settings = useQuery({ ...settingsQuery, enabled: allowed });
   const change = useMutation({
-    mutationFn: async (body: { id_check?: boolean; free_listings?: boolean }) =>
-      unwrap(await api.PATCH("/admin/v1/settings", { body })),
+    mutationFn: async (body: { id_check?: boolean; free_listings?: boolean }) => {
+      // Switches for the whole site, free listings among them: confirmed with a passkey.
+      const confirmation = await confirmWithPasskey(
+        "settings.change",
+        confirmationTargets.settings(body),
+      );
+      return unwrap(await api.PATCH("/admin/v1/settings", { body: { ...body, confirmation } }));
+    },
     onSuccess: async (after, body) => {
       queryClient.setQueryData(settingsQuery.queryKey, after);
       if (body.id_check !== undefined) {
@@ -25,7 +34,7 @@ export function SettingsPage() {
         toast.success(after.free_listings ? "Job listings are free" : "Job listings are paid");
       }
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(confirmErrorMessage(error)),
   });
   if (!me.data) return null;
 

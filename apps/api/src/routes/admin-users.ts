@@ -726,7 +726,7 @@ admin.openapi(
     tags: ["Admin"],
     request: {
       params: IdParams,
-      body: body(z.object({ reason: Reason.optional(), confirmation: Confirmation })),
+      body: body(z.object({ reason: Reason, confirmation: Confirmation })),
     },
     responses: {
       200: ok(z.object({ deleted: z.boolean() }), "They are gone"),

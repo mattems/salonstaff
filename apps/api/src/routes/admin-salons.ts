@@ -20,6 +20,7 @@ import {
 import {
   ApiError,
   AU_STATE_VALUES,
+  confirmationTargets,
   encodeId,
   entitlementOf,
   jobPath,
@@ -107,12 +108,14 @@ export const paymentJson = (payment: AdminPayment, salon: { id: string; name: st
 });
 
 /** Draft, live, expired (published but past its date) or closed. */
-export function jobState(job: AdminJob): "draft" | "live" | "expired" | "closed" {
+export function jobState(job: AdminJob): "draft" | "live" | "expired" | "closed" | "removed" {
+  if (job.removedAt) return "removed";
   if (job.status !== "published") return job.status;
   return job.expiresAt && job.expiresAt > new Date() ? "live" : "expired";
 }
 
-export const JOB_STATES = ["draft", "live", "expired", "closed"] as const;
+/** `removed`: staff took it down; it has no public page until relisted. */
+export const JOB_STATES = ["draft", "live", "expired", "closed", "removed"] as const;
 
 const SalonJob = z.object({
   id: z.string(),
@@ -437,7 +440,7 @@ admin.openapi(
     tags: ["Admin"],
     request: {
       params: IdParams,
-      body: body(z.object({ reason: Reason.optional(), confirmation: Confirmation })),
+      body: body(z.object({ reason: Reason, confirmation: Confirmation })),
     },
     responses: {
       200: ok(z.object({ deleted: z.boolean() }), "It is gone"),
@@ -467,9 +470,13 @@ admin.openapi(
     method: "post",
     path: `${LIST}/{id}/abn`,
     summary: "Mark a salon's ABN checked",
-    description: "After looking it up on the ABR: `verified` or `failed`.",
+    description:
+      "After looking it up on the ABR: `verified` or `failed`. A verified ABN shows the salon as verified to job seekers, so it's confirmed with a passkey (action `salon.verify_abn`, target `confirmationTargets.abnStatus`: the salon's ID and the status).",
     tags: ["Admin"],
-    request: { params: IdParams, body: body(z.object({ status: z.enum(["verified", "failed"]) })) },
+    request: {
+      params: IdParams,
+      body: body(z.object({ status: z.enum(["verified", "failed"]), confirmation: Confirmation })),
+    },
     responses: {
       200: ok(Salon, "The salon"),
       ...errors,
@@ -478,9 +485,17 @@ admin.openapi(
     },
   }),
   async (c) => {
-    const { data, actor } = await requireStaff(c, "salons:moderate");
+    const ctx = await requireStaff(c, "salons:moderate");
+    const { data } = ctx;
     const salon = await findSalon(c, data);
-    const { status } = c.req.valid("json");
+    const { status, confirmation } = c.req.valid("json");
+    const actor = await requireConfirmation(
+      c,
+      ctx,
+      "salon.verify_abn",
+      confirmationTargets.abnStatus(encodeId("salon", salon.id), status),
+      confirmation,
+    );
     if (!salon.abn) {
       throw new ApiError("conflict", {
         detail: "This salon has no ABN to check",
@@ -498,14 +513,14 @@ admin.openapi(
     path: `${LIST}/{id}/free-period`,
     summary: "Extend or end a salon's free period",
     description:
-      "`days` adds that many days, from today if it has already ended. `end: true` ends it now.",
+      "`days` adds that many days, from today if it has already ended. `end: true` ends it now. Confirmed with a passkey (action `salon.free_period`, target `confirmationTargets.freePeriod`: the salon's ID and the change).",
     tags: ["Admin"],
     request: {
       params: IdParams,
       body: body(
         z.union([
-          z.object({ days: z.number().int().min(1).max(365) }),
-          z.object({ end: z.literal(true) }),
+          z.object({ days: z.number().int().min(1).max(365), confirmation: Confirmation }),
+          z.object({ end: z.literal(true), confirmation: Confirmation }),
         ]),
       ),
     },
@@ -516,9 +531,18 @@ admin.openapi(
     },
   }),
   async (c) => {
-    const { data, actor } = await requireStaff(c, "salons:credits");
+    const ctx = await requireStaff(c, "salons:credits");
+    const { data } = ctx;
     const salon = await findSalon(c, data);
-    const change = c.req.valid("json");
+    const { confirmation, ...given } = c.req.valid("json");
+    const change = "end" in given ? { end: true as const } : { days: given.days };
+    const actor = await requireConfirmation(
+      c,
+      ctx,
+      "salon.free_period",
+      confirmationTargets.freePeriod(encodeId("salon", salon.id), change),
+      confirmation,
+    );
     if (c.get("dryRun")) {
       const now = Date.now();
       const from =
@@ -537,7 +561,7 @@ admin.openapi(
     path: `${LIST}/{id}/credits`,
     summary: "Give or take away listing credits",
     description:
-      "A positive `delta` gives free listings (goodwill, a partner deal); a negative one takes them away. Never below zero.",
+      "A positive `delta` gives free listings (goodwill, a partner deal); a negative one takes them away. Never below zero. Confirmed with a passkey (action `salon.credits`, target `confirmationTargets.credits`: the salon's ID and the delta).",
     tags: ["Admin"],
     request: {
       params: IdParams,
@@ -550,6 +574,7 @@ admin.openapi(
             .max(100)
             .refine((n) => n !== 0, "Give a number other than 0"),
           reason: Reason,
+          confirmation: Confirmation,
         }),
       ),
     },
@@ -560,9 +585,17 @@ admin.openapi(
     },
   }),
   async (c) => {
-    const { data, actor } = await requireStaff(c, "salons:credits");
+    const ctx = await requireStaff(c, "salons:credits");
+    const { data } = ctx;
     const salon = await findSalon(c, data);
-    const { delta, reason } = c.req.valid("json");
+    const { delta, reason, confirmation } = c.req.valid("json");
+    const actor = await requireConfirmation(
+      c,
+      ctx,
+      "salon.credits",
+      confirmationTargets.credits(encodeId("salon", salon.id), delta),
+      confirmation,
+    );
     if (c.get("dryRun"))
       return c.json({ listing_credits: Math.max(salon.listingCredits + delta, 0) }, 200);
     const changed = await data.salons.adjustCredits(salon, delta, reason, actor);
@@ -651,7 +684,7 @@ admin.openapi(
     path: `${LIST}/{id}`,
     summary: "Change a salon's details",
     description:
-      "Send only what changes; for address, phone, email, website, Instagram, TikTok and about, blank or `null` clears it. A new name, suburb or state gives the salon a new public address, and the old one redirects (as when its owner changes it). The email and phone are where claim codes go (D-22), so changing either is confirmed with a passkey (action `salon.change_email`, or `salon.change_phone` when only the phone changes; target the salon's ID).",
+      "Send only what changes; for address, phone, email, website, Instagram, TikTok and about, blank or `null` clears it. A new name, suburb or state gives the salon a new public address, and the old one redirects (as when its owner changes it). The email and phone are where claim codes go (D-22), so changing either is confirmed with a passkey (action `salon.change_email`, or `salon.change_phone` when only the phone changes; target `confirmationTargets.salonContact`: the salon's ID with the new email and phone, so the answer can't be sent with other values).",
     tags: ["Admin"],
     request: { params: IdParams, body: body(SalonChanges) },
     responses: { 200: ok(Salon, "The salon, changed"), ...errors, ...notFound },
@@ -670,7 +703,16 @@ admin.openapi(
         ? ("salon.change_phone" as const)
         : null;
     const actor = action
-      ? await requireConfirmation(c, ctx, action, encodeId("salon", salon.id), confirmation)
+      ? await requireConfirmation(
+          c,
+          ctx,
+          action,
+          confirmationTargets.salonContact(encodeId("salon", salon.id), {
+            email: changes.email,
+            phone: changes.phone,
+          }),
+          confirmation,
+        )
       : ctx.actor;
     if (c.get("dryRun")) {
       const given = Object.entries(changes).filter(([, value]) => value !== undefined);

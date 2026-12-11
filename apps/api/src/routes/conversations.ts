@@ -40,7 +40,7 @@ import {
   SalonConversationSummarySchema,
   SalonParams,
 } from "../lib/schemas";
-import { idFrom, requireSalon, requireSeeker } from "../lib/session";
+import { idFrom, requireActiveSalon, requireSeeker } from "../lib/session";
 import {
   candidateConversationJson,
   catchUpJson,
@@ -58,6 +58,9 @@ import {
  * profile, live while open (D-18); and the salon's list of everyone who applied.
  */
 export const conversationRoutes = createRouter();
+
+/** Why a salon's team is refused someone's details: its salon is suspended, or (for someone who hasn't applied) its ABN isn't verified yet (S-03). */
+const salonRefused = problemResponse("Your salon is suspended, or its ABN isn't verified yet");
 
 const SALON_TAGS = ["Messages"];
 const APPLICANT_TAGS = ["Applicants"];
@@ -190,11 +193,12 @@ conversationRoutes.openapi(
       200: json(SalonApplicantsSchema, "The applicants"),
       400: errors[400],
       401: errors[401],
+      403: salonRefused,
       404: errors[404],
     },
   }),
   async (c) => {
-    const { salon, actor } = await requireSalon(c, c.req.valid("param").salonId);
+    const { salon, actor } = await requireActiveSalon(c, c.req.valid("param").salonId);
     const filters = applicantFilters(c.req.valid("query"));
     const db = await c.get("db")();
     const result = await salonConversations(db, salon.id).search(filters, actor);
@@ -250,11 +254,12 @@ conversationRoutes.openapi(
         "The conversations",
       ),
       401: errors[401],
+      403: salonRefused,
       404: errors[404],
     },
   }),
   async (c) => {
-    const { salon } = await requireSalon(c, c.req.valid("param").salonId);
+    const { salon } = await requireActiveSalon(c, c.req.valid("param").salonId);
     const rows = await salonConversations(await c.get("db")(), salon.id).list();
     return c.json({ items: rows.map((row) => salonConversationSummaryJson(c.env, row)) }, 200);
   },
@@ -272,12 +277,13 @@ conversationRoutes.openapi(
     responses: {
       200: json(CandidateConversationSchema, "The conversation"),
       401: errors[401],
+      403: salonRefused,
       404: errors[404],
     },
   }),
   async (c) => {
     const { salonId, userId } = c.req.valid("param");
-    const { salon, session } = await requireSalon(c, salonId);
+    const { salon, session } = await requireActiveSalon(c, salonId);
     const seekerId = idFrom("user", userId, "candidate", candidateHint);
     const thread = await salonConversations(await c.get("db")(), salon.id).thread(
       seekerId,
@@ -300,7 +306,7 @@ conversationRoutes.openapi(
   async (c) => {
     requireWebSocket(c);
     const { salonId, userId } = c.req.valid("param");
-    const { salon, session } = await requireSalon(c, salonId);
+    const { salon, session } = await requireActiveSalon(c, salonId);
     const seekerId = idFrom("user", userId, "candidate", candidateHint);
     const { room, name } = await salonConversations(await c.get("db")(), salon.id).live(seekerId);
     return connectLive(c, room, { side: "salon", userId: session.user.id, name });
@@ -312,14 +318,16 @@ conversationRoutes.openapi(
     method: "post",
     path: "/v1/employer/salons/{salonId}/candidates/{userId}/messages",
     summary: "Message someone",
-    description: `Writes in your conversation with them, starting it if there isn't one: someone who applied to your salon, or whose profile you can see and who takes messages (their \`contact.message\`). Say which application it's about with \`applicationId\`. They're told by push and email (as their notification settings allow) and reply on Salon Staff; neither of you sees the other's email. Until they've applied or replied, your salon can start conversations with 25 new people a day, and write to each once a day.`,
+    description: `Writes in your conversation with them, starting it if there isn't one: someone who applied to your salon, or (once your salon's ABN is verified) whose profile you can see and who takes messages (their \`contact.message\`). Say which application it's about with \`applicationId\`. They're told by push and email (as their notification settings allow) and reply on Salon Staff; neither of you sees the other's email. Until they've applied or replied, your salon can start conversations with 25 new people a day, and write to each once a day.`,
     tags: SALON_TAGS,
     request: { params: CandidateParams, ...jsonBody(conversationMessageSchema) },
     responses: {
       201: json(MessageSchema, "Sent"),
       400: errors[400],
       401: errors[401],
-      403: problemResponse("Your salon can't send messages now"),
+      403: problemResponse(
+        "Your salon can't send messages now, or its ABN isn't verified for people who haven't applied",
+      ),
       404: errors[404],
       409: problemResponse("They don't take messages"),
       429: problemResponse("Today's limit for people who haven't applied or replied"),
@@ -327,12 +335,17 @@ conversationRoutes.openapi(
   }),
   async (c) => {
     const { salonId, userId } = c.req.valid("param");
-    const { salon, session, actor } = await requireSalon(c, salonId);
+    const { salon, session, actor } = await requireActiveSalon(c, salonId);
     const seekerId = idFrom("user", userId, "candidate", candidateHint);
     const input = c.req.valid("json");
     const applicationId = aboutId(input.applicationId);
-    if (c.get("dryRun")) return c.json(dryRunMessage("salon", session.user.name, input.body), 201);
-    const sent = await salonConversations(await c.get("db")(), salon.id).send(
+    const conversations = salonConversations(await c.get("db")(), salon.id);
+    if (c.get("dryRun")) {
+      // Every check the message would face (who, the salon, what it's about, today's limits).
+      await conversations.checkSend(seekerId, { senderId: session.user.id, applicationId });
+      return c.json(dryRunMessage("salon", session.user.name, input.body), 201);
+    }
+    const sent = await conversations.send(
       seekerId,
       { senderId: session.user.id, body: input.body, applicationId },
       actor,
@@ -378,12 +391,13 @@ conversationRoutes.openapi(
     method: "post",
     path: "/v1/employer/salons/{salonId}/candidates/{userId}/summary",
     summary: "Catch up on a conversation with AI",
-    description: `Claude reads your conversation with this person and says where things stand: what's agreed, what's still open and the next step. It's kept in the conversation for your salon's team (\`catchUps\`), after the messages it covers; the job seeker never sees it. It doesn't mark their messages read. Needs at least 2 messages. ${CONTACT_LIMITS.conversationSummariesPerDay} a day per person. Only the conversation goes to Anthropic: the salon's name, first names, the jobs it's about and the messages, never anyone's last name or verification details.`,
+    description: `Claude reads your conversation with this person and says where things stand: what's agreed, what's still open and the next step. It's kept in the conversation for your salon's team (\`catchUps\`), after the messages it covers; the job seeker never sees it. It doesn't mark their messages read. Needs at least 2 messages. ${CONTACT_LIMITS.conversationSummariesPerDay} a day per person, and ${CONTACT_LIMITS.conversationSummariesPerSalonPerDay} a day for the salon's whole team. Very long conversations are cut to their newest messages. Only the conversation goes to Anthropic: the salon's name, first names, the jobs it's about and the messages, never anyone's last name or verification details.`,
     tags: SALON_TAGS,
     request: { params: CandidateParams },
     responses: {
       200: json(ConversationSummarySchema, "The catch-up"),
       401: errors[401],
+      403: salonRefused,
       404: errors[404],
       409: problemResponse("Not enough to catch up on yet"),
       429: problemResponse("Today's catch-ups are used up"),
@@ -393,7 +407,7 @@ conversationRoutes.openapi(
   }),
   async (c) => {
     const { salonId, userId } = c.req.valid("param");
-    const { salon, session, actor } = await requireSalon(c, salonId);
+    const { salon, session, actor } = await requireActiveSalon(c, salonId);
     const seekerId = idFrom("user", userId, "candidate", candidateHint);
     const conversations = salonConversations(await c.get("db")(), salon.id);
     const source = await conversations.forSummary(seekerId);
@@ -404,11 +418,21 @@ conversationRoutes.openapi(
         hint: "A catch-up needs at least 2 messages. Read the conversation instead.",
       });
     }
-    const used = await conversations.summariesToday(session.user.id);
+    const [used, salonUsed] = await Promise.all([
+      conversations.summariesToday(session.user.id),
+      conversations.salonSummariesToday(),
+    ]);
     const limit = CONTACT_LIMITS.conversationSummariesPerDay;
     if (used >= limit) {
       throw new ApiError("rate_limited", {
         detail: `AI can catch you up on conversations ${limit} times a day`,
+        hint: "Try again tomorrow, or read the conversation.",
+      });
+    }
+    const salonLimit = CONTACT_LIMITS.conversationSummariesPerSalonPerDay;
+    if (salonUsed >= salonLimit) {
+      throw new ApiError("rate_limited", {
+        detail: `Your salon's team can have ${salonLimit} catch-ups written a day`,
         hint: "Try again tomorrow, or read the conversation.",
       });
     }
@@ -430,7 +454,7 @@ conversationRoutes.openapi(
           askedBy: session.user.name,
           hidden: false,
           createdAt: new Date().toISOString(),
-          remainingToday: limit - used,
+          remainingToday: Math.min(limit - used, salonLimit - salonUsed),
         },
         200,
       );
@@ -446,7 +470,10 @@ conversationRoutes.openapi(
       model: summariser.model,
     });
     c.header("Cache-Control", "private, no-store");
-    return c.json({ ...catchUpJson(saved), remainingToday: limit - used - 1 }, 200);
+    return c.json(
+      { ...catchUpJson(saved), remainingToday: Math.min(limit - used, salonLimit - salonUsed) - 1 },
+      200,
+    );
   },
 );
 
@@ -468,12 +495,13 @@ conversationRoutes.openapi(
       200: json(CatchUpSchema, "The catch-up"),
       400: errors[400],
       401: errors[401],
+      403: salonRefused,
       404: errors[404],
     },
   }),
   async (c) => {
     const { salonId, userId, id } = c.req.valid("param");
-    const { salon, session, actor } = await requireSalon(c, salonId);
+    const { salon, session, actor } = await requireActiveSalon(c, salonId);
     const seekerId = idFrom("user", userId, "candidate", candidateHint);
     const catchUpId = catchUpIdFrom(id);
     const { hidden } = c.req.valid("json");
@@ -504,12 +532,13 @@ conversationRoutes.openapi(
     responses: {
       204: { description: "Deleted" },
       401: errors[401],
+      403: salonRefused,
       404: errors[404],
     },
   }),
   async (c) => {
     const { salonId, userId, id } = c.req.valid("param");
-    const { salon, session, actor } = await requireSalon(c, salonId);
+    const { salon, session, actor } = await requireActiveSalon(c, salonId);
     const seekerId = idFrom("user", userId, "candidate", candidateHint);
     const catchUpId = catchUpIdFrom(id);
     const conversations = salonConversations(await c.get("db")(), salon.id);
@@ -534,12 +563,13 @@ conversationRoutes.openapi(
     responses: {
       200: json(SalonApplicantSchema, "The application"),
       401: errors[401],
+      403: salonRefused,
       404: errors[404],
     },
   }),
   async (c) => {
     const { salonId, id } = c.req.valid("param");
-    const { salon, actor } = await requireSalon(c, salonId);
+    const { salon, actor } = await requireActiveSalon(c, salonId);
     const applicationId = idFrom("application", id, "application", applicationHint);
     const applicant = await salonConversations(await c.get("db")(), salon.id).application(
       applicationId,
@@ -649,7 +679,11 @@ conversationRoutes.openapi(
     const id = idFrom("conversation", c.req.valid("param").id, "conversation", conversationHint);
     const input = c.req.valid("json");
     const applicationId = aboutId(input.applicationId);
-    if (c.get("dryRun")) return c.json(dryRunMessage("seeker", session.user.name, input.body), 201);
+    if (c.get("dryRun")) {
+      // Every check the message would face, without sending it.
+      await seekerConversations(await c.get("db")(), session.user.id).checkSend(id, applicationId);
+      return c.json(dryRunMessage("seeker", session.user.name, input.body), 201);
+    }
     const sent = await seekerConversations(await c.get("db")(), session.user.id).send(
       id,
       { body: input.body, applicationId },

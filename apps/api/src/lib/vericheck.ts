@@ -2,9 +2,11 @@
  * Vericheck (D-25): the ID check for job seekers. The API key stays here: the website and app
  * get only a session's capture link and token. Nothing else imports the Vericheck SDK.
  *
- * Kept from a pass: Vericheck's signed receipt and the remembered person's ID, nothing more
- * (no images, names, birth dates or document details). The name it reads is compared with the
- * profile and forgotten, as before (D-03, D-16).
+ * Kept from a pass: Vericheck's signed receipt and the remembered person's ID. The receipt is
+ * proof of the pass, so it holds what the session asked for (`IDENTITY_REQUEST`): the name on
+ * the document and whether they're 18 or over (D-25). No images, birth date or document number.
+ * The name is also compared with the profile (D-16); the receipt is never shown to salons or sent
+ * to the website or app.
  */
 import { ApiError } from "@salonstaff/shared";
 import { type ClaimsRequest, Vericheck, VericheckError, verifyWebhook } from "@vericheck/server";
@@ -17,10 +19,10 @@ export { VericheckError, verifyWebhook };
 
 /**
  * What a session asks the receipt to say (Matt, 2026-11-29): the name, to compare with the
- * profile; whether they're 18 or over; and the document's type, country and expiry. Never its
- * number.
+ * profile, and whether they're 18 or over. Not the document's type, country or expiry (dropped
+ * in the 2026-12-11 audit, C-4): nothing reads them, and the receipt is kept.
  */
-export const IDENTITY_REQUEST: ClaimsRequest = { name: true, age_over: 18, document: true };
+export const IDENTITY_REQUEST: ClaimsRequest = { name: true, age_over: 18 };
 
 /** Vericheck, when VERICHECK_KEY is set; else null. `send` replaces the network (tests). */
 export function vericheckFromEnv(env: Env, send?: typeof fetch): Vericheck | null {

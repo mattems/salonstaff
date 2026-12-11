@@ -238,13 +238,16 @@ export function createAuth(config: AuthConfig) {
           getTempName: () => "",
         },
       }),
-      bearer(),
+      // Only a signed token (what `set-auth-token` carries): a raw session token, from a database
+      // read or a backup, isn't enough to act as someone.
+      bearer({ requireSignature: true }),
     ],
 
     user: {
       additionalFields: {
         suspendedAt: { type: "date", required: false, input: false },
-        suspendedReason: { type: "string", required: false, input: false },
+        // Staff's note: never sent back to the person (`/get-session`).
+        suspendedReason: { type: "string", required: false, input: false, returned: false },
       },
     },
 

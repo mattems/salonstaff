@@ -45,7 +45,7 @@ import {
 import { idFrom, requireSeeker, requireUser } from "../lib/session";
 import {
   deleteUploads,
-  inspectUpload,
+  inspectPicture,
   mediaUrl,
   requireUploadAllowance,
   storeUpload,
@@ -345,7 +345,7 @@ meRoutes.openapi(
     // Before the dry run too: it reads the whole file like the real thing.
     await requireUploadAllowance(c.env, session.user.id);
     if (c.get("dryRun")) {
-      await inspectUpload(file, ["image"]);
+      await inspectPicture(file);
       return c.json({ photoUrl: null }, 200);
     }
     const { key } = await storeUpload(c.env, file, { bucket: "public", allow: ["image"] });
@@ -458,7 +458,7 @@ meRoutes.openapi(
     // Before the dry run too: it reads the whole file like the real thing.
     await requireUploadAllowance(c.env, session.user.id);
     if (c.get("dryRun")) {
-      await inspectUpload(file, ["image"]);
+      await inspectPicture(file);
       return c.json(
         {
           id: encodeId("portfolioItem", "00000000-0000-0000-0000-000000000000"),

@@ -1,4 +1,6 @@
 /** D-17, D-19: the salon's list of applicants, and the one conversation between a salon and a job seeker. */
+import { decodeId } from "@salonstaff/shared";
+import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
   APPLY,
@@ -8,9 +10,12 @@ import {
   readySeeker,
   type SalonPerson,
   salonOwner,
+  seekerWithProfile,
   uid,
+  verifiedSalonOwner,
+  verifyAbn,
 } from "./fixtures";
-import { createTestApp } from "./helpers";
+import { APP_ORIGIN, createTestApp, query } from "./helpers";
 
 type App = ReturnType<typeof createTestApp>;
 
@@ -273,5 +278,170 @@ describe("the conversation between a salon and a job seeker", () => {
     // More than the 20 a day there used to be.
     for (let i = 0; i < 21; i++) expect((await write(`Message ${i}`)).status).toBe(201);
     expect((await write("  ")).status).toBe(400);
+  });
+});
+
+describe("a salon whose ABN isn't verified (S-03)", () => {
+  it("reaches the people who applied, and nobody else", async () => {
+    const app = createTestApp();
+    const { owner, salon } = await salonOwner(app);
+    const job = await postJob(owner);
+    const applicant = await readySeeker(app, "Applied");
+    expect((await applicant.api("POST", `/v1/jobs/${job.id}/apply`, APPLY)).status).toBe(201);
+    const applicantId = (await applicant.api<{ id: string }>("GET", "/v1/me")).body.id;
+    const stranger = await seekerWithProfile(app, "Stranger");
+    const { shareCode } = (
+      await stranger.api<{ shareCode: string }>("PATCH", "/v1/me/profile/settings", {
+        visibility: "public",
+      })
+    ).body;
+    const strangerId = (await stranger.api<{ id: string }>("GET", "/v1/me")).body.id;
+
+    // Its applicant: open and written to.
+    expect((await owner.api("GET", owner.at(`/candidates/${applicantId}`))).status).toBe(200);
+    expect(
+      (await owner.api("POST", owner.at(`/candidates/${applicantId}/messages`), { body: "Hi!" }))
+        .status,
+    ).toBe(201);
+
+    // Anyone else: refused, saying how to get in, with nothing about them.
+    const refusals = [
+      await owner.api<{ detail: string; hint: string }>(
+        "GET",
+        owner.at(`/candidates/${strangerId}`),
+      ),
+      await owner.api<{ detail: string; hint: string }>(
+        "POST",
+        owner.at(`/candidates/${strangerId}/messages`),
+        { body: "Free for a trial?" },
+      ),
+      await owner.api<{ detail: string; hint: string }>(
+        "POST",
+        owner.at(`/candidates/${strangerId}/messages?dry_run=true`),
+        { body: "Free for a trial?" },
+      ),
+      await owner.api<{ detail: string; hint: string }>(
+        "POST",
+        owner.at(`/candidates/${strangerId}/phone?dry_run=true`),
+      ),
+      await owner.api<{ detail: string; hint: string }>(
+        "GET",
+        owner.at(`/candidates/${strangerId}/conversation`),
+      ),
+    ];
+    for (const refused of refusals) {
+      expect(refused.status).toBe(403);
+      expect(refused.body.detail).toBe("Verify your ABN to contact people who haven't applied");
+      expect(refused.body.hint).toBeTruthy();
+      expect(JSON.stringify(refused.body)).not.toContain("Sam");
+    }
+    expect(app.sent.filter((m) => m.to === stranger.email)).toEqual([]);
+    // Their share page offers it no way to contact them.
+    const page = await owner.api<{ viewer: { salons: { id: string }[] } }>(
+      "GET",
+      `/v1/profiles/${shareCode}`,
+    );
+    expect(page.body.viewer.salons).toEqual([]);
+
+    // Verified, it may.
+    await verifyAbn(salon.id);
+    expect((await owner.api("GET", owner.at(`/candidates/${strangerId}`))).status).toBe(200);
+    expect(
+      (
+        await owner.api<{ viewer: { salons: { id: string }[] } }>(
+          "GET",
+          `/v1/profiles/${shareCode}`,
+        )
+      ).body.viewer.salons,
+    ).toEqual([expect.objectContaining({ id: salon.id })]);
+  });
+});
+
+describe("a suspended salon (T-05)", () => {
+  it("can't see or contact job seekers, but its own pages still open", async () => {
+    const app = createTestApp();
+    const { owner, salon } = await salonOwner(app);
+    const job = await postJob(owner);
+    const seeker = await readySeeker(app, "Applied");
+    const applied = await seeker.api<{ id: string }>("POST", `/v1/jobs/${job.id}/apply`, APPLY);
+    expect(applied.status).toBe(201);
+    const candidateId = (await seeker.api<{ id: string }>("GET", "/v1/me")).body.id;
+    const say = (body: string) =>
+      owner.api("POST", owner.at(`/candidates/${candidateId}/messages`), { body });
+    expect((await say("Thanks for applying!")).status).toBe(201);
+    const desk = async () => ({
+      applicants: (await owner.api<Applicants>("GET", "/v1/employer/applicants")).body.items,
+      conversations: (
+        await owner.api<{ items: { salon: { id: string } }[] }>("GET", "/v1/employer/conversations")
+      ).body.items,
+    });
+    expect((await desk()).applicants).toHaveLength(1);
+    expect((await desk()).conversations).toHaveLength(1);
+
+    await query(
+      sql`update salons set status = 'suspended' where id = ${decodeId("salon", salon.id)}`,
+    );
+    const views = async () =>
+      (await seeker.api<{ profileViews: number }>("GET", "/v1/me/activity")).body.profileViews;
+    const viewsBefore = await views();
+
+    const refused = [
+      await owner.api<{ detail: string }>("GET", owner.at("/applicants")),
+      await owner.api<{ detail: string }>("GET", owner.at(`/jobs/${job.id}/applicants`)),
+      await owner.api<{ detail: string }>("GET", owner.at(`/applications/${applied.body.id}`)),
+      await owner.api<{ detail: string }>("GET", owner.at("/conversations")),
+      await owner.api<{ detail: string }>("GET", owner.at(`/candidates/${candidateId}`)),
+      await owner.api<{ detail: string }>(
+        "GET",
+        owner.at(`/candidates/${candidateId}/conversation`),
+      ),
+      await owner.api<{ detail: string }>("POST", owner.at(`/candidates/${candidateId}/summary`)),
+      await owner.api<{ detail: string }>("POST", owner.at(`/candidates/${candidateId}/phone`)),
+      await say("Still there?"),
+      await app.call(owner.at(`/candidates/${candidateId}/live`), {
+        headers: { Cookie: owner.cookie, Origin: APP_ORIGIN, Upgrade: "websocket" },
+      }),
+    ];
+    for (const res of refused) {
+      const status = "status" in res ? res.status : 0;
+      expect(status).toBe(403);
+    }
+    expect((refused[0] as { body: { detail: string } }).body.detail).toBe(
+      "Your salon is suspended",
+    );
+    // Opening their profile didn't count as a view.
+    expect(await views()).toBe(viewsBefore);
+    // Nor do they show across the person's salons.
+    expect(await desk()).toEqual({ applicants: [], conversations: [] });
+
+    // Its own settings, team and billing still open, so its owners can see why.
+    expect((await owner.api("GET", owner.at())).status).toBe(200);
+    expect((await owner.api("GET", owner.at("/team"))).status).toBe(200);
+    expect((await owner.api("GET", owner.at("/billing"))).status).toBe(200);
+  });
+});
+
+describe("the salon's list of conversations (T-06)", () => {
+  it("shows only a first name and initial for someone who has since hidden from the salon", async () => {
+    const app = createTestApp();
+    const { owner, salon } = await verifiedSalonOwner(app);
+    const seeker = await seekerWithProfile(app, "Hider");
+    const candidateId = (await seeker.api<{ id: string }>("GET", "/v1/me")).body.id;
+    expect(
+      (await owner.api("POST", owner.at(`/candidates/${candidateId}/messages`), { body: "Hi" }))
+        .status,
+    ).toBe(201);
+    const names = async () =>
+      (
+        await owner.api<{ items: { candidateId: string; name: string }[] }>(
+          "GET",
+          owner.at("/conversations"),
+        )
+      ).body.items
+        .filter((i) => i.candidateId === candidateId)
+        .map((i) => i.name);
+    expect((await names())[0]).toMatch(/^Sam Tester/);
+    await seeker.api("PUT", `/v1/me/hidden-salons/${salon.id}`);
+    expect(await names()).toEqual(["Sam T."]);
   });
 });

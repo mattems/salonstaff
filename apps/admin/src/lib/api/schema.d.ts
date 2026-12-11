@@ -555,8 +555,13 @@ export interface paths {
               | "claim.approve"
               | "salon.unclaim"
               | "salon.change_email"
-              | "salon.change_phone";
-            /** @description The ID or code of what is being changed, or `new` when adding something. */
+              | "salon.change_phone"
+              | "salon.free_period"
+              | "salon.credits"
+              | "salon.verify_abn"
+              | "job.relist"
+              | "settings.change";
+            /** @description The ID or code of what is being changed, or `new` when adding something. For changes whose value matters (a salon's claim email or phone, a free period, credits, an ABN status, site settings), the ID with the value, built by `confirmationTargets` in @salonstaff/shared. */
             target: string;
           };
         };
@@ -1080,7 +1085,7 @@ export interface paths {
       requestBody: {
         content: {
           "application/json": {
-            reason?: string;
+            reason: string;
             /** @description `id` and `response`: from `POST /admin/v1/confirmations` for this action and target, answered by your passkey. Not needed for a dry run. `skip: true` is accepted only in local development. */
             confirmation?: {
               id?: string;
@@ -1701,7 +1706,7 @@ export interface paths {
       requestBody: {
         content: {
           "application/json": {
-            reason?: string;
+            reason: string;
             /** @description `id` and `response`: from `POST /admin/v1/confirmations` for this action and target, answered by your passkey. Not needed for a dry run. `skip: true` is accepted only in local development. */
             confirmation?: {
               id?: string;
@@ -1749,7 +1754,7 @@ export interface paths {
     head?: never;
     /**
      * Change a salon's details
-     * @description Send only what changes; for address, phone, email, website, Instagram, TikTok and about, blank or `null` clears it. A new name, suburb or state gives the salon a new public address, and the old one redirects (as when its owner changes it). The email and phone are where claim codes go (D-22), so changing either is confirmed with a passkey (action `salon.change_email`, or `salon.change_phone` when only the phone changes; target the salon's ID).
+     * @description Send only what changes; for address, phone, email, website, Instagram, TikTok and about, blank or `null` clears it. A new name, suburb or state gives the salon a new public address, and the old one redirects (as when its owner changes it). The email and phone are where claim codes go (D-22), so changing either is confirmed with a passkey (action `salon.change_email`, or `salon.change_phone` when only the phone changes; target `confirmationTargets.salonContact`: the salon's ID with the new email and phone, so the answer can't be sent with other values).
      */
     patch: {
       parameters: {
@@ -1883,7 +1888,7 @@ export interface paths {
     put?: never;
     /**
      * Mark a salon's ABN checked
-     * @description After looking it up on the ABR: `verified` or `failed`.
+     * @description After looking it up on the ABR: `verified` or `failed`. A verified ABN shows the salon as verified to job seekers, so it's confirmed with a passkey (action `salon.verify_abn`, target `confirmationTargets.abnStatus`: the salon's ID and the status).
      */
     post: {
       parameters: {
@@ -1899,6 +1904,14 @@ export interface paths {
           "application/json": {
             /** @enum {string} */
             status: "verified" | "failed";
+            /** @description `id` and `response`: from `POST /admin/v1/confirmations` for this action and target, answered by your passkey. Not needed for a dry run. `skip: true` is accepted only in local development. */
+            confirmation?: {
+              id?: string;
+              response?: {
+                [key: string]: unknown;
+              };
+              skip?: boolean;
+            };
           };
         };
       };
@@ -1958,7 +1971,7 @@ export interface paths {
     put?: never;
     /**
      * Extend or end a salon's free period
-     * @description `days` adds that many days, from today if it has already ended. `end: true` ends it now.
+     * @description `days` adds that many days, from today if it has already ended. `end: true` ends it now. Confirmed with a passkey (action `salon.free_period`, target `confirmationTargets.freePeriod`: the salon's ID and the change).
      */
     post: {
       parameters: {
@@ -1974,10 +1987,26 @@ export interface paths {
           "application/json":
             | {
                 days: number;
+                /** @description `id` and `response`: from `POST /admin/v1/confirmations` for this action and target, answered by your passkey. Not needed for a dry run. `skip: true` is accepted only in local development. */
+                confirmation?: {
+                  id?: string;
+                  response?: {
+                    [key: string]: unknown;
+                  };
+                  skip?: boolean;
+                };
               }
             | {
                 /** @enum {boolean} */
                 end: true;
+                /** @description `id` and `response`: from `POST /admin/v1/confirmations` for this action and target, answered by your passkey. Not needed for a dry run. `skip: true` is accepted only in local development. */
+                confirmation?: {
+                  id?: string;
+                  response?: {
+                    [key: string]: unknown;
+                  };
+                  skip?: boolean;
+                };
               };
         };
       };
@@ -2030,7 +2059,7 @@ export interface paths {
     put?: never;
     /**
      * Give or take away listing credits
-     * @description A positive `delta` gives free listings (goodwill, a partner deal); a negative one takes them away. Never below zero.
+     * @description A positive `delta` gives free listings (goodwill, a partner deal); a negative one takes them away. Never below zero. Confirmed with a passkey (action `salon.credits`, target `confirmationTargets.credits`: the salon's ID and the delta).
      */
     post: {
       parameters: {
@@ -2046,6 +2075,14 @@ export interface paths {
           "application/json": {
             delta: number;
             reason: string;
+            /** @description `id` and `response`: from `POST /admin/v1/confirmations` for this action and target, answered by your passkey. Not needed for a dry run. `skip: true` is accepted only in local development. */
+            confirmation?: {
+              id?: string;
+              response?: {
+                [key: string]: unknown;
+              };
+              skip?: boolean;
+            };
           };
         };
       };
@@ -2302,7 +2339,7 @@ export interface paths {
     };
     /**
      * Search jobs
-     * @description Newest first. `q` matches the title, the salon's name or the suburb. `status`: `live`, `expired` (past its date), `draft`, `closed` or `featured`.
+     * @description Newest first. `q` matches the title, the salon's name or the suburb. `status`: `live`, `expired` (past its date), `draft`, `closed` (by its salon), `removed` (taken down by staff) or `featured`.
      */
     get: {
       parameters: {
@@ -2312,7 +2349,7 @@ export interface paths {
           /** @description The `next_cursor` from the previous page. Omit for the first page. */
           cursor?: string;
           q?: string;
-          status?: "live" | "expired" | "draft" | "closed" | "featured";
+          status?: "live" | "expired" | "draft" | "closed" | "removed" | "featured";
         };
         header?: never;
         path?: never;
@@ -2427,7 +2464,7 @@ export interface paths {
     put?: never;
     /**
      * Take a job down
-     * @description Closes a job that breaks the rules: spam, a scam, discrimination. The reason is recorded.
+     * @description Removes a job that breaks the rules: spam, a scam, discrimination. It closes, its public page and its place in saved lists go, and its salon can't publish it again; only relisting it brings it back. The reason is recorded and shown to the salon.
      */
     post: {
       parameters: {
@@ -2446,7 +2483,7 @@ export interface paths {
         };
       };
       responses: {
-        /** @description The job, closed */
+        /** @description The job, removed */
         200: {
           headers: {
             [name: string]: unknown;
@@ -2473,7 +2510,7 @@ export interface paths {
             "application/problem+json": components["schemas"]["Problem"];
           };
         };
-        /** @description It is already closed */
+        /** @description It is already taken down */
         409: {
           headers: {
             [name: string]: unknown;
@@ -2501,7 +2538,7 @@ export interface paths {
     put?: never;
     /**
      * Relist a job for free
-     * @description Puts it live for a fresh 30 days without charging the salon (paid via `staff`).
+     * @description Puts it live for a fresh 30 days without charging the salon (paid via `staff`), and undoes a take-down. Confirmed with a passkey (action `job.relist`, target the job's ID).
      */
     post: {
       parameters: {
@@ -2512,7 +2549,20 @@ export interface paths {
         };
         cookie?: never;
       };
-      requestBody?: never;
+      requestBody: {
+        content: {
+          "application/json": {
+            /** @description `id` and `response`: from `POST /admin/v1/confirmations` for this action and target, answered by your passkey. Not needed for a dry run. `skip: true` is accepted only in local development. */
+            confirmation?: {
+              id?: string;
+              response?: {
+                [key: string]: unknown;
+              };
+              skip?: boolean;
+            };
+          };
+        };
+      };
       responses: {
         /** @description The job, live */
         200: {
@@ -3220,7 +3270,7 @@ export interface paths {
     head?: never;
     /**
      * Change site settings
-     * @description Changes the settings given and leaves the rest. Audited as `settings.changed`, with before and after. Takes effect straight away on the website, and in the app the next time it loads the account.
+     * @description Changes the settings given and leaves the rest. Audited as `settings.changed`, with before and after. Takes effect straight away on the website, and in the app the next time it loads the account. Confirmed with a passkey (action `settings.change`, target `confirmationTargets.settings`: the switches given and their new values).
      */
     patch: {
       parameters: {
@@ -3236,6 +3286,14 @@ export interface paths {
             id_check?: boolean;
             /** @description Every salon publishes jobs free (D-32). Off: a job needs a listing credit ($49), or a free period staff gave the salon. */
             free_listings?: boolean;
+            /** @description `id` and `response`: from `POST /admin/v1/confirmations` for this action and target, answered by your passkey. Not needed for a dry run. `skip: true` is accepted only in local development. */
+            confirmation?: {
+              id?: string;
+              response?: {
+                [key: string]: unknown;
+              };
+              skip?: boolean;
+            };
           };
         };
       };
@@ -4208,6 +4266,8 @@ export interface components {
        */
       status: "draft" | "published" | "expired" | "closed";
       paidVia: string | null;
+      /** @description Set when Salon Staff took the job down (security audit T-02): it has no public page and can't be published again. */
+      removedReason: string | null;
       applicants: number;
       newApplicants: number;
       /** @description Who on the team is emailed about new applications. Null: everyone, including people who join later. */
@@ -5459,7 +5519,7 @@ export interface components {
         id: string;
         title: string;
         /** @enum {string} */
-        status: "draft" | "live" | "expired" | "closed";
+        status: "draft" | "live" | "expired" | "closed" | "removed";
         featured: boolean;
         paid_via: string | null;
         applicants: number;
@@ -5550,8 +5610,10 @@ export interface components {
       id: string;
       title: string;
       /** @enum {string} */
-      status: "draft" | "live" | "expired" | "closed";
+      status: "draft" | "live" | "expired" | "closed" | "removed";
       featured: boolean;
+      /** @description Why staff took it down, while it's `removed`. */
+      removed_reason: string | null;
       /** @description free, free_period, credit or staff (subscription before D-32). */
       paid_via: string | null;
       suburb: string;

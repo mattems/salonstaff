@@ -8,8 +8,10 @@
  * directory holds real salons' numbers, and they must never be texted or rung from a laptop. Or,
  * with `TWILIO_LOCAL_REDIRECT`, every one of them goes to that number (yours) instead.
  */
+
 import { ApiError } from "@salonstaff/shared";
 import type { Env } from "../env";
+import { isLocal } from "./local";
 
 export type VerifyChannel = "sms" | "call";
 
@@ -40,7 +42,7 @@ export const numbersIn = (list: string | undefined) =>
  * (`TWILIO_LOCAL_REDIRECT`, yours), or null. Never deployed.
  */
 export function localRedirect(env: Env): string | null {
-  if (env.ENVIRONMENT !== "local") return null;
+  if (!isLocal(env)) return null;
   const [number] = numbersIn(env.TWILIO_LOCAL_REDIRECT);
   return number ?? null;
 }
@@ -56,7 +58,7 @@ export function deliverTo(env: Env, to: string): string {
  * `TWILIO_LOCAL_REDIRECT` sends them all to yours.
  */
 export function mayReach(env: Env, to: string): boolean {
-  if (env.ENVIRONMENT !== "local") return true;
+  if (!isLocal(env)) return true;
   if (localRedirect(env)) return true;
   return numbersIn(env.TWILIO_LOCAL_ALLOW).has(to.replace(/[^\d+]/g, ""));
 }
@@ -100,12 +102,13 @@ export function phoneVerifyFromEnv(env: Env): PhoneVerify | null {
   };
 }
 
-/** Twilio's error, as something the person can act on. Logged in full. */
+/**
+ * Twilio's error, as something the person can act on. Logged by its code only: Twilio's message
+ * often repeats the number.
+ */
 function verifyProblem(status: number, body: unknown, channel: VerifyChannel): ApiError {
-  const { code, message } = (body ?? {}) as { code?: number; message?: string };
-  console.error(
-    JSON.stringify({ level: "error", event: "twilio_verify_failed", status, code, message }),
-  );
+  const { code } = (body ?? {}) as { code?: number };
+  console.error(JSON.stringify({ level: "error", event: "twilio_verify_failed", status, code }));
   // https://www.twilio.com/docs/api/errors
   if (code === 60203 || code === 60212 || status === 429) {
     return new ApiError("rate_limited", {

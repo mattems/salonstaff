@@ -1,8 +1,9 @@
 /**
  * Catches someone on a salon's team up on a conversation with a job seeker, with Claude. Only that
  * conversation goes to Anthropic: the salon's name, first names, the jobs it's about and the
- * messages. Never last names, contact details from profiles, or verification details. Nothing is
- * saved: the catch-up goes back to the person who asked, and only they see it.
+ * newest messages (at most `SUMMARY_MESSAGES`, and `SUMMARY_CHARS` of them). Never last names,
+ * contact details from profiles, or verification details. The catch-up is kept in the conversation
+ * for the salon's whole team (D-30); the job seeker never sees it.
  */
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
@@ -16,6 +17,12 @@ export const SUMMARISER_MODEL = "claude-opus-5-5";
 
 /** The newest messages sent: plenty for a catch-up, and it keeps the cost bounded. */
 export const SUMMARY_MESSAGES = 200;
+
+/**
+ * And no more than this much of their text (about 8k tokens): 200 long messages would otherwise
+ * make each catch-up cost many times a normal one (B-5).
+ */
+export const SUMMARY_CHARS = 30_000;
 
 const SUMMARY_MAX = 600;
 const POINT_MAX = 240;
@@ -61,6 +68,26 @@ const when = (date: Date) =>
  */
 const inert = (text: string) => text.replace(/</g, "‹").replace(/>/g, "›");
 
+/**
+ * The newest messages whose text fits in `max` characters, oldest first. The newest is always
+ * kept, cut to fit if it alone is longer.
+ */
+export function newestWithin(messages: ConversationMessage[], max: number): ConversationMessage[] {
+  const kept: ConversationMessage[] = [];
+  let used = 0;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i] as ConversationMessage;
+    const size = m.body.length;
+    if (used + size > max) {
+      if (kept.length === 0) kept.push({ ...m, body: m.body.slice(-max) });
+      break;
+    }
+    used += size;
+    kept.push(m);
+  }
+  return kept.reverse();
+}
+
 /** The conversation as plain lines for the model, oldest first, with no angle brackets. */
 export function conversationFacts(input: SummaryInput): string {
   const salonSide = `${input.salonName}'s team`;
@@ -78,7 +105,7 @@ export function conversationFacts(input: SummaryInput): string {
   } else {
     lines.push("", `${seekerName} hasn't applied to the salon: the salon found their profile.`);
   }
-  const shown = input.messages.slice(-SUMMARY_MESSAGES);
+  const shown = newestWithin(input.messages.slice(-SUMMARY_MESSAGES), SUMMARY_CHARS);
   const earlier = input.messages.length - shown.length;
   lines.push("", "Messages, oldest first:");
   if (earlier > 0) lines.push(`(${earlier} earlier messages not included)`);

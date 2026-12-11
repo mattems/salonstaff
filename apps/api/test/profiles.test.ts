@@ -8,10 +8,10 @@ import {
   legacySeeker,
   type Person,
   randomMobile,
-  salonOwner,
   seekerWithProfile,
   smsTo,
   uid,
+  verifiedSalonOwner,
 } from "./fixtures";
 import { APP_ORIGIN, codeFor, createTestApp, query } from "./helpers";
 
@@ -159,7 +159,7 @@ describe("salons contacting a job seeker", () => {
     const seeker = await seekerWithProfile(app, "Wanted");
     const mobile = await addMobile(app, seeker);
     const seekerId = await idOf(seeker);
-    const { owner, salon } = await salonOwner(app);
+    const { owner, salon } = await verifiedSalonOwner(app);
     const write = (body: string) =>
       owner.api("POST", owner.at(`/candidates/${seekerId}/messages`), { body });
 
@@ -239,7 +239,7 @@ describe("salons contacting a job seeker", () => {
 
   it("limits how many new people a salon writes to cold each day", async () => {
     const app = createTestApp();
-    const { owner } = await salonOwner(app);
+    const { owner } = await verifiedSalonOwner(app);
     const { CONTACT_LIMITS } = await import("@salonstaff/shared");
     for (let i = 0; i < CONTACT_LIMITS.messagesPerDay; i++) {
       const filler = await seekerWithProfile(app, `Filler${i}`);
@@ -263,7 +263,7 @@ describe("salons contacting a job seeker", () => {
     const app = createTestApp();
     const seeker = await seekerWithProfile(app, "Private");
     const seekerId = await idOf(seeker);
-    const { owner, salon } = await salonOwner(app);
+    const { owner, salon } = await verifiedSalonOwner(app);
 
     expect((await seeker.api("PUT", `/v1/me/hidden-salons/${salon.id}`)).status).toBe(200);
     const hidden = await seeker.api<{ items: { id: string }[] }>("GET", "/v1/me/hidden-salons");
@@ -287,7 +287,7 @@ describe("salons contacting a job seeker", () => {
     const app = createTestApp();
     const seeker = await seekerWithProfile(app, "Pay");
     const seekerId = await idOf(seeker);
-    const { owner } = await salonOwner(app);
+    const { owner } = await verifiedSalonOwner(app);
     const saved = await seeker.api<{ profile: { payMin: number | null } }>(
       "PUT",
       "/v1/me/profile/details",
@@ -313,7 +313,7 @@ describe("salons contacting a job seeker", () => {
     await query(
       sql`update users set email = ${`${uid()}@${PHONE_EMAIL_DOMAIN}`} where email = ${seeker.email}`,
     );
-    const { owner } = await salonOwner(app);
+    const { owner } = await verifiedSalonOwner(app);
     const before = app.sent.length;
     const sent = await owner.api("POST", owner.at(`/candidates/${seekerId}/messages`), {
       body: "Are you free for a chat this week?",
@@ -333,7 +333,7 @@ describe("salons contacting a job seeker", () => {
         contactBy: "email",
       })
     ).body;
-    const { owner, salon } = await salonOwner(app);
+    const { owner, salon } = await verifiedSalonOwner(app);
     const seen = await owner.api<{
       viewer: { salons: { id: string; candidateId: string; contact: unknown }[] };
     }>("GET", `/v1/profiles/${shareCode}`);
@@ -362,6 +362,7 @@ describe("endorsements", () => {
     body: "Sam ran our colour bar for three years and trained every apprentice we had.",
     contactOk: true,
     phone: "02 9000 1234",
+    showSalon: true,
   };
 
   async function ask(app: App, seeker: Person, refereeEmail: string) {
@@ -378,7 +379,7 @@ describe("endorsements", () => {
   it("asks by email, the referee writes it once, and the job seeker chooses to show it", async () => {
     const app = createTestApp();
     const seeker = await seekerWithProfile(app, "Endorsed");
-    const { owner, salon } = await salonOwner(app);
+    const { owner, salon } = await verifiedSalonOwner(app);
 
     expect(
       (
@@ -441,6 +442,32 @@ describe("endorsements", () => {
     expect(
       (await seeker.api<{ items: unknown[] }>("GET", "/v1/me/endorsements")).body.items,
     ).toEqual([]);
+  });
+
+  it("names the referee's salon only when they choose to (C-6)", async () => {
+    const app = createTestApp();
+    const seeker = await seekerWithProfile(app, "Private");
+    const { owner } = await verifiedSalonOwner(app);
+    const { token } = await ask(app, seeker, owner.email);
+    const { showSalon: _, ...withoutChoice } = written;
+    const sent = await app.call(`/v1/endorsements/${token}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: APP_ORIGIN },
+      body: JSON.stringify(withoutChoice),
+    });
+    expect(sent.status).toBe(201);
+    const mine = await seeker.api<{ items: { id: string; onSalonStaff: boolean }[] }>(
+      "GET",
+      "/v1/me/endorsements",
+    );
+    expect(mine.body.items[0]?.onSalonStaff).toBe(false);
+    await seeker.api("PATCH", `/v1/me/endorsements/${mine.body.items[0]?.id}`, { shown: true });
+    const seekerId = await idOf(seeker);
+    const candidate = await owner.api<{ endorsements: { onSalonStaff: unknown }[] }>(
+      "GET",
+      owner.at(`/candidates/${seekerId}`),
+    );
+    expect(candidate.body.endorsements.map((e) => e.onSalonStaff)).toEqual([null]);
   });
 
   it("can't be shown before it's written", async () => {

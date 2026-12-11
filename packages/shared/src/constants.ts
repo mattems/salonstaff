@@ -307,6 +307,13 @@ export const LIMITS = {
   otpMobilePerHour: 3,
   otpMobilePerDay: 5,
   /**
+   * A mobile that's already on an account: its owner can only sign in by it (D-41), so a stranger
+   * mustn't be able to use up its allowance from one address. Counted once per IP address an hour
+   * rather than per code, so using it up takes this many addresses (`withinDestinationLimit`).
+   */
+  otpKnownMobilePerHour: 10,
+  otpKnownMobilePerDay: 30,
+  /**
    * Codes one IP address may have sent at all, and new accounts it may make (D-41). Generous:
    * mobile networks put many people behind one address.
    */
@@ -575,6 +582,13 @@ export const CONTACT_LIMITS = {
   invitesPerDay: 20,
   /** Listings one account can start a claim on a day: each emails a business. */
   claimsPerDay: 5,
+  /**
+   * Wrong guesses at a listing's email or number (D-36) a day, on one listing from anyone and
+   * from one IP address on any listing: past either, claiming by code stops for the day, so the
+   * masked hint can't be guessed out from many accounts.
+   */
+  wrongClaimGuessesPerListing: 5,
+  wrongClaimGuessesPerIp: 10,
   /** Notices by text to one mobile (accounts with no email), an hour and a day. */
   smsNoticesPerHour: 5,
   smsNoticesPerDay: 15,
@@ -585,6 +599,8 @@ export const CONTACT_LIMITS = {
   aboutDraftEveryHours: 24,
   /** Catch-ups of a conversation someone on a salon's team can have written with AI a day: each one costs. */
   conversationSummariesPerDay: 20,
+  /** And for a whole salon's team together, so a big team can't run up the bill (B-5). */
+  conversationSummariesPerSalonPerDay: 60,
 } as const;
 
 /**

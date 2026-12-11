@@ -43,8 +43,10 @@ const EXEMPT_PATHS = ["/v1/auth/callback/apple", "/v1/webhooks/"];
 
 /**
  * Cross-site request forgery guard. A change made with a session cookie must
- * come from one of our own origins. Requests that authenticate with a token
- * carry no cookie authority, so they are exempt.
+ * come from one of our own origins. The app authenticates with a token and sends no Origin, so a
+ * bearer request without one is let through. But a browser always sends Origin on a cross-site
+ * change, and an invalid bearer token falls back to the cookie's session, so a cookie with a
+ * foreign Origin is refused whatever else the request carries (security audit 2026-12-11).
  */
 export function originCheck(): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
@@ -54,9 +56,10 @@ export function originCheck(): MiddlewareHandler<AppEnv> {
     const path = new URL(c.req.url).pathname;
     const isPublic = path.startsWith(PUBLIC_PATH);
     const isExempt = EXEMPT_PATHS.some((prefix) => path.startsWith(prefix));
-    if (!SAFE_METHODS.has(c.req.method) && usesCookie && !usesToken && !isPublic && !isExempt) {
+    if (!SAFE_METHODS.has(c.req.method) && usesCookie && !isPublic && !isExempt) {
       const origin = c.req.header("Origin");
-      if (!origin || !allowedOrigins(c).includes(origin)) {
+      const foreign = origin !== undefined && !allowedOrigins(c).includes(origin);
+      if (foreign || (origin === undefined && !usesToken)) {
         throw new ApiError("forbidden", {
           detail: "This request did not come from an allowed origin",
           hint: "Call the API from the website, or sign in with a bearer token (the mobile app).",
