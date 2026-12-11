@@ -83,6 +83,9 @@ Short rules per area. `CLAUDE.md` has the ones that apply everywhere.
 - Locally the "Development only" sign-in buttons sign in as the seeded job seeker or salon owner, or
   start a fresh job seeker at setup (`POST /v1/auth/dev-login`). "Text me a code" sends a real SMS
   to `TWILIO_LOCAL_REDIRECT`; email codes go to Mailpit.
+- The app builds with React Compiler: in a worklet, a shared value passed in as a prop is read and
+  written with `.get()` and `.set()`, never `.value` (the compiler would read `.value` while
+  rendering to memoise on it, and Reanimated warns "Reading from `value` during component render").
 
 ## Job seeker profiles (D-13)
 - Who may see or contact a profile is `salonAccessTo` in `packages/shared/src/rules.ts`; contact caps are

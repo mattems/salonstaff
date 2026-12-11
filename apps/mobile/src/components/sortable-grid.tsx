@@ -67,7 +67,7 @@ export function SortableGrid({
   const order = useSharedValue(keys);
   const joined = keys.join(',');
   useEffect(() => {
-    order.value = keys;
+    order.set(keys);
     // `joined` stands for `keys`: a new array with the same keys changes nothing.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [joined, order]);
@@ -166,7 +166,7 @@ function SortableTile({
       touchY.value = e.absoluteY;
     },
     onActivate: () => {
-      const at = slot(order.value.indexOf(id), size);
+      const at = slot(order.get().indexOf(id), size);
       startX.value = at.x;
       startY.value = at.y;
       x.value = at.x;
@@ -179,16 +179,16 @@ function SortableTile({
       // From the first touch, not from the lift: a finger that wandered while holding still lines up.
       x.value = startX.value + e.absoluteX - touchX.value;
       y.value = startY.value + e.absoluteY - touchY.value;
-      const n = order.value.length;
+      const n = order.get().length;
       const column = Math.min(COLUMNS - 1, Math.max(0, Math.round(x.value / (size + GAP))));
       const row = Math.max(0, Math.round(y.value / (size + GAP)));
       const to = Math.min(n - 1, row * COLUMNS + column);
-      if (to !== order.value.indexOf(id)) order.set(moved(order.value, id, to));
+      if (to !== order.get().indexOf(id)) order.set(moved(order.get(), id, to));
     },
     onDeactivate: () => {
       dragging.value = false;
       lift.value = withTiming(0, { duration: 220 });
-      scheduleOnRN(onDrop, order.value);
+      scheduleOnRN(onDrop, order.get());
     },
   });
   const tap = useTapGesture({
@@ -199,9 +199,11 @@ function SortableTile({
   });
   const gesture = useCompetingGestures(pan, tap);
 
+  // `order` is a prop: `get()` and `set()` rather than `.value`, which React Compiler would read
+  // while rendering, to memoise these callbacks on it (Reanimated warns of that).
   const style = useAnimatedStyle(() => {
     // Lifted: under the finger. Otherwise its place in the order, gliding there as others move.
-    const at = slot(order.value.indexOf(id), size);
+    const at = slot(order.get().indexOf(id), size);
     return {
       zIndex: lift.value > 0 ? 10 : 0,
       opacity: 1 - lift.value * 0.1,
