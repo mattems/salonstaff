@@ -13,12 +13,14 @@ import {
   Scripts,
   useLocation,
 } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
+import { NavigationProgress } from "@/components/navigation-progress";
 import { NotFound, PageError } from "@/components/page";
 import { PreviewBadge } from "@/components/preview-badge";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { holdingMark, isHolding } from "@/lib/holding-mode";
-import { currentUser } from "@/lib/session";
+import { currentUser, rememberMe } from "@/lib/session";
+import { useShownPathname } from "@/lib/shown-page";
 import { turnstileMark } from "@/lib/turnstile";
 import styles from "../styles.css?url";
 
@@ -89,7 +91,12 @@ const APP_VIEW = "app";
 
 function RootLayout() {
   const { me } = Route.useRouteContext();
-  const { pathname, search } = useLocation();
+  const { search } = useLocation();
+  // The frame goes with the page on screen: on a click the address changes at once, the page
+  // when the next one is ready (`useShownPathname`).
+  const pathname = useShownPathname();
+  // The server read who is signed in for this page: the next page needn't ask again.
+  useEffect(() => rememberMe(me), [me]);
   if ((search as { view?: unknown }).view === APP_VIEW) {
     return (
       <main className="flex-1">
@@ -112,6 +119,7 @@ function RootLayout() {
   if (ownFrame(pathname)) {
     return (
       <TooltipProvider>
+        <NavigationProgress />
         <Outlet />
         <Toaster />
         <EnvironmentBadge />
@@ -121,6 +129,7 @@ function RootLayout() {
   }
   return (
     <TooltipProvider>
+      <NavigationProgress />
       <SiteHeader me={me} />
       <main className="flex-1">
         <Outlet />

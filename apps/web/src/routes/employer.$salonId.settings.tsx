@@ -12,16 +12,18 @@ import { CheckboxField, FormMessage, SubmitButton, useAction } from "@/component
 import { PageHeader } from "@/components/page";
 import { SalonPictures } from "@/components/salon-pictures";
 import { api, unwrap } from "@/lib/api";
+import { layoutData } from "@/lib/salon-area";
 import { privatePage } from "@/lib/seo";
 import { forgetMe } from "@/lib/session";
 
 export const Route = createFileRoute("/employer/$salonId/settings")({
-  beforeLoad: ({ context, params }) => {
-    if (context.salon.role !== "owner") {
+  loader: async ({ params, parentMatchPromise }) => {
+    const salon = await layoutData(parentMatchPromise);
+    if (salon.role !== "owner") {
       throw redirect({ to: "/employer/$salonId", params: { salonId: params.salonId } });
     }
+    return salon;
   },
-  loader: ({ context }) => context.salon,
   head: () => privatePage("Salon details"),
   component: Settings,
 });

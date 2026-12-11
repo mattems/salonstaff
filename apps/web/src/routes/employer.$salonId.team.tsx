@@ -31,16 +31,20 @@ import { PageHeader } from "@/components/page";
 import { PersonAvatar } from "@/components/person-avatar";
 import { api, errorMessage, type Schemas, unwrap } from "@/lib/api";
 import { formatDate } from "@/lib/format";
+import { layoutData } from "@/lib/salon-area";
 import { privatePage } from "@/lib/seo";
 import { forgetMe } from "@/lib/session";
 
 /** A salon's team (D-11): owners and managers, and invites. Owners change it; anyone can leave. */
 export const Route = createFileRoute("/employer/$salonId/team")({
-  loader: async ({ context, params }) => {
-    const team = await api.GET("/v1/employer/salons/{salonId}/team", {
-      params: { path: { salonId: params.salonId } },
-    });
-    return { salon: context.salon, team: unwrap(team) };
+  loader: async ({ params, parentMatchPromise }) => {
+    const [salon, team] = await Promise.all([
+      layoutData(parentMatchPromise),
+      api.GET("/v1/employer/salons/{salonId}/team", {
+        params: { path: { salonId: params.salonId } },
+      }),
+    ]);
+    return { salon, team: unwrap(team) };
   },
   head: () => privatePage("Team"),
   component: Team,

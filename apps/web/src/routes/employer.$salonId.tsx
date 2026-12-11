@@ -7,13 +7,17 @@ import { api, unwrap } from "@/lib/api";
  * between them.
  */
 export const Route = createFileRoute("/employer/$salonId")({
-  beforeLoad: async ({ params }) => {
+  // Read alongside the page's own data, not before it (D-57): pages read it with `useSalon()`, or
+  // their loaders await `parentMatchPromise` (`layoutData`).
+  loader: async ({ params }) => {
     const result = await api.GET("/v1/employer/salons/{salonId}", {
       params: { path: { salonId: params.salonId } },
     });
     // Not (or no longer) on its team: back to your salons.
     if (result.response.status === 404) throw redirect({ to: "/employer" });
-    return { salon: unwrap(result) };
+    return unwrap(result);
   },
+  // On each of its pages, as before: what you can do here depends on it (your role, listings).
+  shouldReload: true,
   component: Outlet,
 });

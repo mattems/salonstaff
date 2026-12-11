@@ -16,6 +16,7 @@ import {
 import { FormMessage, SubmitButton, selectClass, useAction } from "@/components/form";
 import { PageHeader } from "@/components/page";
 import { api, unwrap } from "@/lib/api";
+import { layoutData, useSalons } from "@/lib/salon-area";
 import { privatePage } from "@/lib/seo";
 
 /**
@@ -26,24 +27,21 @@ export const Route = createFileRoute("/employer/jobs/new")({
   validateSearch: (search: Record<string, unknown>): { salon?: string | undefined } => ({
     salon: typeof search.salon === "string" ? search.salon : undefined,
   }),
-  beforeLoad: ({ context, search }) => {
-    const { salons } = context;
+  loaderDeps: ({ search }) => ({ salon: search.salon }),
+  loader: async ({ deps, parentMatchPromise }) => {
+    const path = { salonId: deps.salon ?? "" };
+    const [salons, salon, team] = await Promise.all([
+      layoutData(parentMatchPromise),
+      deps.salon ? api.GET("/v1/employer/salons/{salonId}", { params: { path } }) : null,
+      deps.salon ? api.GET("/v1/employer/salons/{salonId}/team", { params: { path } }) : null,
+    ]);
     if (salons.length === 0) throw redirect({ to: "/employer/onboarding" });
     const open = salons.filter((s) => s.status === "active");
     // Only one it could be for: that one.
-    if (!search.salon && open.length === 1) {
+    if (!deps.salon && open.length === 1) {
       throw redirect({ to: "/employer/jobs/new", search: { salon: open[0]?.id } });
     }
-  },
-  loaderDeps: ({ search }) => ({ salon: search.salon }),
-  loader: async ({ deps }) => {
-    if (!deps.salon) return null;
-    const path = { salonId: deps.salon };
-    const [salon, team] = await Promise.all([
-      api.GET("/v1/employer/salons/{salonId}", { params: { path } }),
-      api.GET("/v1/employer/salons/{salonId}/team", { params: { path } }),
-    ]);
-    if (salon.response.status === 404) return null;
+    if (!salon || !team || salon.response.status === 404) return null;
     return { salon: unwrap(salon), team: unwrap(team).members };
   },
   head: () => privatePage("Post a job"),
@@ -52,7 +50,7 @@ export const Route = createFileRoute("/employer/jobs/new")({
 
 function NewJob() {
   const chosen = Route.useLoaderData();
-  const { salons } = Route.useRouteContext();
+  const salons = useSalons();
   const navigate = Route.useNavigate();
   return (
     <div className="mx-auto w-full max-w-2xl space-y-6">

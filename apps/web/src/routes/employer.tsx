@@ -9,13 +9,18 @@ import { requireSignedIn } from "@/lib/session";
  * you're on, and each salon's own pages, in a sidebar. Your salons (with their unread counts)
  * are read again on each page, and every 30 seconds while the tab is showing, so the Messages
  * badge in the sidebar stays current.
+ *
+ * They're read by the loader, not `beforeLoad`, so alongside the page's own data rather than
+ * before it (D-57): a page under here reads them with `useSalons()`, or its loader awaits
+ * `parentMatchPromise`.
  */
 export const Route = createFileRoute("/employer")({
-  beforeLoad: async ({ context, location }) => {
-    const me = requireSignedIn(context.me, location.href, "employer");
-    const salons = unwrap(await api.GET("/v1/employer/salons")).items;
-    return { me, salons };
-  },
+  beforeLoad: ({ context, location }) => ({
+    me: requireSignedIn(context.me, location.href, "employer"),
+  }),
+  loader: async () => unwrap(await api.GET("/v1/employer/salons")).items,
+  // Every page, not only when this layout is first opened: the unread counts change.
+  shouldReload: true,
   component: EmployerLayout,
 });
 
@@ -23,7 +28,8 @@ export const Route = createFileRoute("/employer")({
 const UNREAD_EVERY_MS = 30_000;
 
 function EmployerLayout() {
-  const { me, salons: loaded } = Route.useRouteContext();
+  const { me } = Route.useRouteContext();
+  const loaded = Route.useLoaderData();
   const salons = useFreshSalons(loaded);
   return (
     <SalonShell me={me} salons={salons}>

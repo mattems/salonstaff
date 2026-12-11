@@ -24,6 +24,7 @@ import { EmptyState } from "@/components/page";
 import { PersonAvatar } from "@/components/person-avatar";
 import { api, errorMessage, type Schemas, unwrap } from "@/lib/api";
 import { ago, rightToWorkLabel, roleLabel } from "@/lib/format";
+import { useSalons } from "@/lib/salon-area";
 import { privatePage } from "@/lib/seo";
 
 interface MessagesSearch {
@@ -120,7 +121,7 @@ function Inbox({
   selected: string | undefined;
   className?: string;
 }) {
-  const { salons } = Route.useRouteContext();
+  const salons = useSalons();
   const several = salons.length > 1;
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
@@ -216,7 +217,7 @@ function Inbox({
  * screens, and open in a sheet otherwise.
  */
 function ThreadView({ salonId, thread }: { salonId: string; thread: Thread }) {
-  const { salons } = Route.useRouteContext();
+  const salons = useSalons();
   const salon = salons.find((s) => s.id === salonId);
   const navigate = useNavigate();
   const refresh = useRefresh();

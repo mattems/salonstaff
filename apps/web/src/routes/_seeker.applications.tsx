@@ -1,6 +1,7 @@
 import { Button } from "@salonstaff/ui/components/button";
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import { PageHeader } from "@/components/page";
+import { useShownPathname } from "@/lib/shown-page";
 
 /** The jobs a job seeker applied for, and the ones they saved for later. */
 export const Route = createFileRoute("/_seeker/applications")({
@@ -13,6 +14,8 @@ const TABS = [
 ] as const;
 
 function Jobs() {
+  // The tab on screen, not the address: it changes with the list, once it's ready.
+  const shown = useShownPathname();
   return (
     <div className="space-y-6">
       <PageHeader
@@ -24,8 +27,9 @@ function Jobs() {
           <Button key={tab.to} asChild variant="ghost" size="sm">
             <Link
               to={tab.to}
-              activeOptions={{ exact: "exact" in tab }}
-              activeProps={{ className: "bg-muted" }}
+              className={
+                ("exact" in tab ? shown === tab.to : shown.startsWith(tab.to)) ? "bg-muted" : ""
+              }
             >
               {tab.label}
             </Link>

@@ -5,6 +5,7 @@ import { Strength } from "@/components/account-profile";
 import { Page } from "@/components/page";
 import { api, orNull } from "@/lib/api";
 import { requireSignedIn } from "@/lib/session";
+import { useShownPathname } from "@/lib/shown-page";
 
 /**
  * A job seeker's profile and account: the sections on the left, the one chosen on the right. Their
@@ -68,6 +69,8 @@ const GROUPS: { label: string; items: { to: To; label: string; needsProfile?: tr
 
 function AccountLayout() {
   const { profile } = Route.useLoaderData();
+  // The section on screen, not the address: it changes with the page, once it's ready.
+  const shown = useShownPathname();
   return (
     <Page width="wide">
       <div className="grid gap-8 lg:grid-cols-[240px_minmax(0,1fr)]">
@@ -93,11 +96,10 @@ function AccountLayout() {
                       <li key={item.to}>
                         <Link
                           to={item.to}
-                          activeOptions={{ exact: true }}
-                          activeProps={{ className: "bg-muted font-medium" }}
                           aria-disabled={disabled || undefined}
                           className={cn(
                             "block rounded-md px-3 py-1.5 text-sm hover:bg-muted",
+                            shown === item.to && "bg-muted font-medium",
                             disabled && "text-muted-foreground",
                           )}
                         >

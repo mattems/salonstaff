@@ -58,6 +58,11 @@ Short rules per area. `CLAUDE.md` has the ones that apply everywhere.
 - Nothing preloads on hover by default (`router.tsx`): some page reads have effects (opening an
   application marks it viewed) and the account and salon areas don't need to be instant. Links for
   browsing public jobs and salons opt in: `<Link preload="intent">`, `<AppLink preload>`.
+- Pages change in one step (D-57). Anything around a page (a menu's highlight, breadcrumbs, the
+  frame or width) follows the page on screen, `useShownPathname()`, not the address
+  (`useLocation()`, `Link`'s `activeProps`). A layout reads its data in a `loader`, never in
+  `beforeLoad` (which runs before every loader): pages under the salon area read it with
+  `useSalons()` / `useSalon()`, or await `parentMatchPromise` alongside their own requests.
 
 ## Mobile app (`apps/mobile`)
 - It ships on iOS and Android: check a new screen on both (`npx expo run:android` on the emulator).

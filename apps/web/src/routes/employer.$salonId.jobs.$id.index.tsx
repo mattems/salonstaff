@@ -14,6 +14,7 @@ import {
 import { Notice, PageHeader, Section } from "@/components/page";
 import { ApiProblem, api, errorMessage, type Schemas, unwrap } from "@/lib/api";
 import { dollars, employmentLabel, formatDate, roleLabel } from "@/lib/format";
+import { useSalon } from "@/lib/salon-area";
 import { privatePage } from "@/lib/seo";
 
 export const Route = createFileRoute("/employer/$salonId/jobs/$id/")({
@@ -97,7 +98,7 @@ function JobActions({ job }: { job: Schemas["SalonJob"] }) {
   const { salonId } = Route.useParams();
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<ApiProblem | null>(null);
-  const { salon } = Route.useRouteContext();
+  const salon = useSalon();
   async function feature() {
     setPending(true);
     setProblem(null);

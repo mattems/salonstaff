@@ -22,9 +22,6 @@ import { privatePage } from "@/lib/seo";
  * each salon. With no salon yet you start by adding one.
  */
 export const Route = createFileRoute("/employer/")({
-  beforeLoad: ({ context }) => {
-    if (context.salons.length === 0) throw redirect({ to: "/employer/onboarding" });
-  },
   loader: async () => {
     const [jobs, conversations, salons] = await Promise.all([
       api.GET("/v1/employer/jobs"),
@@ -32,6 +29,7 @@ export const Route = createFileRoute("/employer/")({
       // The full details (launch terms, listings) of each salon.
       api.GET("/v1/employer/salons"),
     ]);
+    if (unwrap(salons).items.length === 0) throw redirect({ to: "/employer/onboarding" });
     return {
       jobs: unwrap(jobs).items,
       conversations: unwrap(conversations).items,
