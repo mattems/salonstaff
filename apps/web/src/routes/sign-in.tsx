@@ -19,7 +19,7 @@ import {
   TextField,
   useAction,
 } from "@/components/form";
-import { HumanCheck, useHumanToken } from "@/components/human-check";
+import { useHumanCheck } from "@/components/human-check";
 import { Notice, Page } from "@/components/page";
 import { ApiProblem, authCall, errorMessage } from "@/lib/api";
 import { isLocalApi } from "@/lib/environment";
@@ -93,89 +93,82 @@ function SignIn() {
           </p>
         </CardHeader>
         <CardContent className="space-y-6">
-          <HumanCheck>
-            {error && <Notice tone="destructive">{providerError(error)}</Notice>}
+          {error && <Notice tone="destructive">{providerError(error)}</Notice>}
+          {salon ? (
+            <>
+              <SocialButtons />
+              <div className="flex items-center gap-3 text-muted-foreground text-xs">
+                <Separator className="flex-1" />
+                or get a code
+                <Separator className="flex-1" />
+              </div>
+              <Tabs defaultValue="email">
+                <TabsList className="w-full">
+                  <TabsTrigger value="email">Email</TabsTrigger>
+                  <TabsTrigger value="mobile">Mobile</TabsTrigger>
+                </TabsList>
+                <TabsContent value="email" className="pt-4">
+                  <CodeSignIn channel="email" />
+                </TabsContent>
+                <TabsContent value="mobile" className="pt-4">
+                  <CodeSignIn channel="mobile" />
+                </TabsContent>
+              </Tabs>
+            </>
+          ) : lost ? (
+            <>
+              <CodeSignIn channel="email" recover />
+              <p className="text-center text-sm">
+                <Button
+                  type="button"
+                  variant="link"
+                  className="px-0"
+                  onClick={() => setLost(false)}
+                >
+                  Sign in with your mobile
+                </Button>
+              </p>
+            </>
+          ) : (
+            // Job seekers: their mobile only (D-41).
+            <>
+              <CodeSignIn channel="mobile" />
+              <p className="text-center text-sm">
+                <Button type="button" variant="link" className="px-0" onClick={() => setLost(true)}>
+                  Lost your number?
+                </Button>
+              </p>
+            </>
+          )}
+          <p className="text-center text-sm">
             {salon ? (
               <>
-                <SocialButtons />
-                <div className="flex items-center gap-3 text-muted-foreground text-xs">
-                  <Separator className="flex-1" />
-                  or get a code
-                  <Separator className="flex-1" />
-                </div>
-                <Tabs defaultValue="email">
-                  <TabsList className="w-full">
-                    <TabsTrigger value="email">Email</TabsTrigger>
-                    <TabsTrigger value="mobile">Mobile</TabsTrigger>
-                  </TabsList>
-                  <TabsContent value="email" className="pt-4">
-                    <CodeSignIn channel="email" />
-                  </TabsContent>
-                  <TabsContent value="mobile" className="pt-4">
-                    <CodeSignIn channel="mobile" />
-                  </TabsContent>
-                </Tabs>
-              </>
-            ) : lost ? (
-              <>
-                <CodeSignIn channel="email" recover />
-                <p className="text-center text-sm">
-                  <Button
-                    type="button"
-                    variant="link"
-                    className="px-0"
-                    onClick={() => setLost(false)}
-                  >
-                    Sign in with your mobile
-                  </Button>
-                </p>
+                Looking for work?{" "}
+                <Link to="/sign-in" search={{ next }} className="underline">
+                  Sign in with your mobile
+                </Link>
               </>
             ) : (
-              // Job seekers: their mobile only (D-41).
               <>
-                <CodeSignIn channel="mobile" />
-                <p className="text-center text-sm">
-                  <Button
-                    type="button"
-                    variant="link"
-                    className="px-0"
-                    onClick={() => setLost(true)}
-                  >
-                    Lost your number?
-                  </Button>
-                </p>
+                Hiring for a salon?{" "}
+                <Link to="/sign-in" search={{ as: "employer", next }} className="underline">
+                  Salon sign in
+                </Link>
               </>
             )}
-            <p className="text-center text-sm">
-              {salon ? (
-                <>
-                  Looking for work?{" "}
-                  <Link to="/sign-in" search={{ next }} className="underline">
-                    Sign in with your mobile
-                  </Link>
-                </>
-              ) : (
-                <>
-                  Hiring for a salon?{" "}
-                  <Link to="/sign-in" search={{ as: "employer", next }} className="underline">
-                    Salon sign in
-                  </Link>
-                </>
-              )}
-            </p>
-            {local && <DevLogin />}
-            <p className="text-center text-muted-foreground text-xs">
-              By signing in you agree to our{" "}
-              <Link to="/terms" className="underline">
-                terms of use
-              </Link>{" "}
-              and{" "}
-              <Link to="/privacy" className="underline">
-                privacy policy
-              </Link>
-              .
-            </p>
-          </HumanCheck>
+          </p>
+          {local && <DevLogin />}
+          <p className="text-center text-muted-foreground text-xs">
+            By signing in you agree to our{" "}
+            <Link to="/terms" className="underline">
+              terms of use
+            </Link>{" "}
+            and{" "}
+            <Link to="/privacy" className="underline">
+              privacy policy
+            </Link>
+            .
+          </p>
         </CardContent>
       </Card>
     </Page>
@@ -184,7 +177,7 @@ function SignIn() {
 
 function SocialButtons() {
   const { next, as } = Route.useSearch();
-  const human = useHumanToken();
+  const human = useHumanCheck();
   const [pending, setPending] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   async function start(provider: "google" | "apple", label: string) {
@@ -197,7 +190,7 @@ function SocialButtons() {
       const result = await authCall<{ url?: string }>(
         "sign-in/social",
         { provider, callbackURL: back.toString(), errorCallbackURL: back.toString() },
-        humanHeaders(await human()),
+        humanHeaders(await human.token()),
       );
       if (!result.url) throw new Error("No address to sign in at");
       window.location.href = result.url;
@@ -222,6 +215,7 @@ function SocialButtons() {
       <Button variant="outline" disabled={pending !== null} onClick={() => start("apple", "Apple")}>
         Continue with Apple
       </Button>
+      {human.box}
       <FormMessage message={message} />
     </div>
   );
@@ -250,10 +244,10 @@ function CodeSignIn({ channel, recover }: { channel: "email" | "mobile"; recover
   const send = useAction();
   const verify = useAction();
   const [sentTo, setSentTo] = useState<string | null>(null);
-  const human = useHumanToken();
+  const human = useHumanCheck();
 
   async function sendCode(to: string) {
-    const headers = humanHeaders(await human());
+    const headers = humanHeaders(await human.token());
     if (channel === "email") {
       await authCall("email-otp/send-verification-otp", { email: to, type: "sign-in" }, headers);
     } else {
@@ -297,6 +291,7 @@ function CodeSignIn({ channel, recover }: { channel: "email" | "mobile"; recover
           />
         )}
         <FormMessage message={send.message} />
+        {human.box}
         <SubmitButton pending={send.pending} className="w-full">
           Send me a code
         </SubmitButton>
@@ -335,6 +330,9 @@ function CodeSignIn({ channel, recover }: { channel: "email" | "mobile"; recover
         error={verify.errors.code}
       />
       <FormMessage message={verify.message} />
+      {/* For "Send a new code": a new code is a new check. */}
+      {human.box}
+      <FormMessage message={send.message} />
       <SubmitButton pending={verify.pending} className="w-full">
         Sign in
       </SubmitButton>

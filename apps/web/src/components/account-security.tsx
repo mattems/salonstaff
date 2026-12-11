@@ -33,11 +33,9 @@ import { Fragment, type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { CardTable } from "@/components/card-table";
 import { FormMessage, parse, SubmitButton, TextField, useAction } from "@/components/form";
-import { HumanCheck, useHumanToken } from "@/components/human-check";
 import { ApiProblem, api, authCall, errorMessage, type Schemas, unwrap } from "@/lib/api";
 import { ago, formatDate } from "@/lib/format";
 import { forgetMe } from "@/lib/session";
-import { humanHeaders } from "@/lib/turnstile";
 
 type Methods = Schemas["SignInMethods"];
 type Session = Schemas["SignInSession"];
@@ -53,7 +51,7 @@ export async function loadAccountSecurity() {
 
 export function AccountSecurity({ methods, sessions }: { methods: Methods; sessions: Session[] }) {
   return (
-    <HumanCheck>
+    <>
       <EmailCard email={methods.email} mobileOnly={methods.mobileOnly} />
       <MobileCard phoneNumber={methods.phoneNumber} />
       {/* D-41: job seekers sign in with their mobile only, so Google and Apple are for salon teams. */}
@@ -61,7 +59,7 @@ export function AccountSecurity({ methods, sessions }: { methods: Methods; sessi
         <SignInMethods methods={methods} />
       )}
       <Sessions sessions={sessions} />
-    </HumanCheck>
+    </>
   );
 }
 
@@ -94,11 +92,10 @@ export function EmailCard({
   const send = useAction();
   const confirm = useAction();
   const [sentTo, setSentTo] = useState<string | null>(null);
-  const human = useHumanToken();
 
+  // No Turnstile here: the account is signed in, and the API caps its codes (D-56).
   async function sendCode(to: string) {
-    const headers = humanHeaders(await human());
-    unwrap(await api.POST("/v1/me/email", { body: { email: to }, headers }));
+    unwrap(await api.POST("/v1/me/email", { body: { email: to } }));
     setSentTo(to);
   }
 
@@ -210,13 +207,9 @@ function MobileCard({ phoneNumber }: { phoneNumber: string | null }) {
   const send = useAction();
   const confirm = useAction();
   const [sentTo, setSentTo] = useState<string | null>(null);
-  const human = useHumanToken();
 
   async function sendCode(to: string) {
-    const headers = humanHeaders(await human());
-    const { sentTo } = unwrap(
-      await api.POST("/v1/me/mobile", { body: { phoneNumber: to }, headers }),
-    );
+    const { sentTo } = unwrap(await api.POST("/v1/me/mobile", { body: { phoneNumber: to } }));
     setSentTo(sentTo);
   }
 

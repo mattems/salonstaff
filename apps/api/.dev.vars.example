@@ -24,8 +24,8 @@ APPLE_KEY_ID=
 APPLE_PRIVATE_KEY=
 APPLE_BUNDLE_ID=au.com.salonstaff.app
 
-# Cloudflare Turnstile (D-41, docs/runbooks/turnstile.md): the website's code requests need a
-# person's token. This is Cloudflare's test secret, which always passes (empty: no check).
+# Cloudflare Turnstile (D-41, docs/runbooks/turnstile.md): the website's sign-in code requests
+# need a person's token. This is Cloudflare's test secret, which always passes (empty: no check).
 TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
 
 # Twilio (docs/runbooks/twilio.md): without it, SMS codes and calls go to Mailpit. With it, new

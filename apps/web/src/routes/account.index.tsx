@@ -23,7 +23,6 @@ import {
   TextField,
   useAction,
 } from "@/components/form";
-import { HumanCheck } from "@/components/human-check";
 import { Notice } from "@/components/page";
 import { api, unwrap } from "@/lib/api";
 import { privatePage } from "@/lib/seo";
@@ -65,9 +64,7 @@ function Basics() {
         <Notice title="Make your profile">
           First your email, then your name, where you are and the roles you're after.
         </Notice>
-        <HumanCheck>
-          <EmailCard email={null} mobileOnly setup />
-        </HumanCheck>
+        <EmailCard email={null} mobileOnly setup />
       </div>
     );
   }

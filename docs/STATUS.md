@@ -8,6 +8,14 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- Turnstile only when a code is asked for (D-56, 2026-12-12): the website's check runs when the
+  button is pressed, not when the page loads, and is taken down once it answers
+  (`useHumanCheck()`), so there's no box on the code screen and none on the account page. If
+  Turnstile wants a tick, the box shows just above the button with "Tick the box to show you're a
+  person.", and the form waits for it instead of failing after 20 seconds. Adding or changing an
+  email or mobile no longer needs a token; one account may ask for 5 of those codes an hour and 10
+  a day (`LIMITS.accountCodesPerHour`, `accountCodesPerDay`), the app included. A failed "Send a new
+  code" now says why. No migration.
 - The app's salon side runs the salon (D-55, 2026-12-12): post a job and edit one (the website's
   fields, About the role and What you need with bold, italic and lists, a salon picker past three
   salons), and a screen for each salon from Account: its jobs and applicants, logo and cover photo,
@@ -190,8 +198,8 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   The website's salon area and the admin portal show the same mark in the sidebar
   (`packages/ui/src/logomark.tsx`, 2026-12-11), drawn from the app icon's PNG in the text's colour,
   in place of the rounded-square placeholder.
-- Keeping bots out (D-41 step 7, 2026-12-08): Cloudflare Turnstile on the website's code requests
-  and Google or Apple sign-in, checked by the API; **off until Matt sets `TURNSTILE_SITE_KEY` and
+- Keeping bots out (D-41 step 7, 2026-12-08): Cloudflare Turnstile on the website's sign-in codes
+  and Google or Apple sign-in (D-56), checked by the API; **off until Matt sets `TURNSTILE_SITE_KEY` and
   `TURNSTILE_SECRET_KEY`** (docs/runbooks/turnstile.md; locally, Cloudflare's test keys). Twilio
   Lookup's line type refuses landlines and VoIP for a new mobile (docs/runbooks/twilio.md). Tighter
   `LIMITS`: 3 codes an hour and 5 a day to one mobile; per IP, 30 codes an hour (100 a day) and 10

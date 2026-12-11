@@ -344,6 +344,12 @@ export const LIMITS = {
   otpSendsPerIpPerDay: 100,
   newAccountsPerIpPerHour: 10,
   newAccountsPerIpPerDay: 30,
+  /**
+   * Codes one signed-in account may ask for to change its email or mobile (D-56), both together.
+   * Turnstile isn't asked for there, so this is what stops one account sending code after code.
+   */
+  accountCodesPerHour: 5,
+  accountCodesPerDay: 10,
   otpMaxAttempts: 5,
   otpTtlMinutes: 10,
   sessionDays: 60,

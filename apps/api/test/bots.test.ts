@@ -55,7 +55,7 @@ describe("Turnstile on the website (D-41)", () => {
     expect((await emailed("good")).status).toBe(200);
   });
 
-  it("asks for it before a Google or Apple sign-in, and when adding an email or mobile", async () => {
+  it("asks for it before a Google or Apple sign-in, but not from a signed-in account", async () => {
     const app = createTestApp({ humanCheck: turnstile });
     const social = await app.call(
       "/v1/auth/sign-in/social",
@@ -68,13 +68,14 @@ describe("Turnstile on the website (D-41)", () => {
     );
     expect(withToken.status).not.toBe(403);
 
+    // Adding or changing an email or mobile: capped per account instead (D-56).
     const person = await app.person("Human");
     const email = await person.api("POST", "/v1/me/email", {
       email: `new-${crypto.randomUUID().slice(0, 8)}@example.test`,
     });
-    expect(email.status).toBe(403);
+    expect(email.status).toBe(200);
     const mobile = await person.api("POST", "/v1/me/mobile", { phoneNumber: randomMobile() });
-    expect(mobile.status).toBe(403);
+    expect(mobile.status).toBe(200);
   });
 });
 
@@ -165,6 +166,24 @@ describe("tighter limits (D-41)", () => {
       );
     for (let i = 0; i < LIMITS.otpSendsPerIpPerHour; i++) expect((await ask()).status).toBe(200);
     expect((await ask()).status).toBe(429);
+  });
+
+  it("caps the codes one account asks for to change its email or mobile, both together (D-56)", async () => {
+    const app = createTestApp();
+    const person = await app.person("Capped");
+    const newEmail = () => `cap-${crypto.randomUUID().slice(0, 8)}@example.test`;
+    // Each to a new address, so only the account is the same.
+    const ask = (i: number) =>
+      i % 2 === 0
+        ? person.api("POST", "/v1/me/email", { email: newEmail() })
+        : person.api("POST", "/v1/me/mobile", { phoneNumber: randomMobile() });
+    for (let i = 0; i < LIMITS.accountCodesPerHour; i++) expect((await ask(i)).status).toBe(200);
+    const over = await person.api<{ hint: string }>("POST", "/v1/me/email", { email: newEmail() });
+    expect(over.status).toBe(429);
+    expect(over.body.hint).toContain("an account can ask for");
+    // Another account isn't held up by it.
+    const other = await app.person("Uncapped");
+    expect((await other.api("POST", "/v1/me/email", { email: newEmail() })).status).toBe(200);
   });
 
   it("makes only so many new accounts from one IP address", async () => {
