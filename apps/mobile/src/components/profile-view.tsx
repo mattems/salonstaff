@@ -264,7 +264,7 @@ function EmptySection({ title, hint, href }: { title: string; hint: string; href
     <Card>
       <SectionHeader title={title} actionLabel="Add" onAction={() => router.push(href)} />
       <Text variant="small" color="textMuted">
-        {hint} Salons see this section once it has something in it.
+        {hint}
       </Text>
     </Card>
   );

@@ -5,9 +5,11 @@ import {
   BRAND,
   encodeId,
   endorsementSchema,
+  hmacSha256Hex,
   publicName,
   SHARE_CODE_RE,
   sha256Hex,
+  shareLinkVisitor,
 } from "@salonstaff/shared";
 import { visitorActor } from "../lib/actor";
 import { appUrl, notify } from "../lib/notify";
@@ -37,7 +39,7 @@ profileRoutes.openapi(
     path: "/v1/profiles/{code}",
     summary: "A job seeker's shared profile",
     description:
-      "Through the share link they posted: their first name and last initial, work, skills, portfolio, endorsements and which checks they passed. Never their contact details, work rights or pay. Works only while their profile is public. Signed in on a salon's team, `viewer` says how you can contact them.",
+      "Through the share link they posted: their first name and last initial, work, skills, portfolio, endorsements and which checks they passed. Never their contact details, work rights or pay. Works only while their profile is public. Signed in on a salon's team, `viewer` says how you can contact them. Each different person who opens it counts once a day toward the job seeker's `linkVisitors` (D-49); link previews, crawlers and the job seeker themselves don't.",
     tags: TAGS,
     request: { params: z.object({ code: pathParam("code", "k7x2m9qd4h") }) },
     responses: { 200: json(SharedProfileSchema, "The profile"), 404: errors[404] },
@@ -46,9 +48,24 @@ profileRoutes.openapi(
     const { code } = c.req.valid("param");
     if (!SHARE_CODE_RE.test(code)) throw gone();
     const db = await c.get("db")();
-    const shared = await publicProfiles(db).byShareCode(code);
+    const profiles = publicProfiles(db);
+    const shared = await profiles.byShareCode(code);
     if (!shared) throw gone();
     const session = await c.get("session")();
+    // Counted for them to see (D-49), as a keyed hash: the IP address is never stored.
+    const visitor = shareLinkVisitor({
+      seekerId: shared.userId,
+      viewerId: session?.user.id ?? null,
+      ip: c.req.header("CF-Connecting-IP"),
+      userAgent: c.req.header("User-Agent"),
+    });
+    if (visitor && c.env.AUTH_SECRET) {
+      const key = await hmacSha256Hex(
+        c.env.AUTH_SECRET,
+        `share-link-visit:${shared.userId}:${visitor}`,
+      );
+      await profiles.recordVisit(shared.userId, key);
+    }
     let viewer = null;
     if (session && session.user.id !== shared.userId) {
       const mine = (await salonsFor(db).ofUser(session.user.id)).filter(

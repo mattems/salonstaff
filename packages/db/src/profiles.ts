@@ -7,7 +7,14 @@ import { and, asc, eq, gt, isNull } from "drizzle-orm";
 import { type Actor, recordAudit } from "./audit";
 import type { Db } from "./index";
 import type { Contact } from "./salon";
-import { salonMembers, salons, seekerEndorsements, seekerProfiles, users } from "./schema";
+import {
+  salonMembers,
+  salons,
+  seekerEndorsements,
+  seekerProfiles,
+  shareLinkVisits,
+  users,
+} from "./schema";
 import { type Endorsement, type FullProfile, fullProfileOf, type SeekerProfile } from "./seeker";
 
 export interface SharedProfile {
@@ -50,6 +57,17 @@ export function publicProfiles(db: Db) {
       if (!row || !shareLinkWorks(row.visibility)) return null;
       const full = await fullProfileOf(db, row.userId);
       return full ? { userId: row.userId, full } : null;
+    },
+
+    /**
+     * Someone opened their share link (D-49): once a visitor a day. `visitor` is already a keyed
+     * hash; the caller decides who counts. A read, so no audit line.
+     */
+    async recordVisit(seekerId: string, visitor: string): Promise<void> {
+      await db
+        .insert(shareLinkVisits)
+        .values({ seekerId, visitor, day: new Date().toISOString().slice(0, 10) })
+        .onConflictDoNothing();
     },
 
     asked,

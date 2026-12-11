@@ -4,6 +4,8 @@ import { SHARE_CODE_RE, shareCode } from "./crypto";
 import {
   abnNameMatches,
   aboutDraftReadiness,
+  applicationIsActive,
+  awaitingReply,
   boundingBox,
   cityNamed,
   claimMethods,
@@ -40,6 +42,7 @@ import {
   salonOnAccountDeletion,
   sameEmail,
   samePhone,
+  shareLinkVisitor,
   shareLinkWorks,
   sidesOf,
   signInAllowed,
@@ -451,6 +454,36 @@ describe("salonAccessTo", () => {
   });
 });
 
+describe("active applications (D-50)", () => {
+  it.each([
+    ["submitted", true, true],
+    ["submitted", false, false],
+    ["viewed", true, true],
+    ["viewed", false, false],
+    ["shortlisted", true, true],
+    ["shortlisted", false, true],
+    ["interview", false, true],
+    ["hired", true, false],
+    ["declined", true, false],
+    ["withdrawn", true, false],
+  ] as const)("%s, job live %s: %s", (status, jobLive, active) => {
+    expect(applicationIsActive({ status, jobLive })).toBe(active);
+  });
+});
+
+describe("awaiting their reply (D-50)", () => {
+  const open = { lastTextFrom: "salon", salonActive: true, blocked: false } as const;
+  it.each([
+    ["the salon wrote last", open, true],
+    ["they wrote last", { ...open, lastTextFrom: "seeker" }, false],
+    ["no messages, only a number look", { ...open, lastTextFrom: null }, false],
+    ["the salon is suspended", { ...open, salonActive: false }, false],
+    ["they blocked the salon", { ...open, blocked: true }, false],
+  ] as const)("%s: %s", (_label, input, expected) => {
+    expect(awaitingReply(input)).toBe(expected);
+  });
+});
+
 describe("share links", () => {
   it.each([
     ["public", true],
@@ -458,6 +491,64 @@ describe("share links", () => {
     ["hidden", false],
   ] as const)("work when %s: %s", (visibility, works) => {
     expect(shareLinkWorks(visibility)).toBe(works);
+  });
+
+  const safari =
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1";
+  const visit = { seekerId: "seeker", viewerId: null, ip: "203.0.113.7", userAgent: safari };
+  it.each([
+    ["someone signed out", visit, `ip:203.0.113.7|${safari}`],
+    ["someone signed in, by their account", { ...visit, viewerId: "jo" }, "user:jo"],
+    [
+      "signed in on another device, the same",
+      { ...visit, viewerId: "jo", ip: "198.51.100.2" },
+      "user:jo",
+    ],
+    ["the job seeker themselves", { ...visit, viewerId: "seeker" }, null],
+    ["no IP address, signed out", { ...visit, ip: null }, null],
+    ["no IP address, signed in", { ...visit, ip: null, viewerId: "jo" }, "user:jo"],
+    ["no browser", { ...visit, userAgent: null }, null],
+    ["a blank browser", { ...visit, userAgent: "  " }, null],
+    [
+      "Facebook's link preview",
+      {
+        ...visit,
+        userAgent: "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
+      },
+      null,
+    ],
+    ["WhatsApp's link preview", { ...visit, userAgent: "WhatsApp/2.23.20.0 A" }, null],
+    [
+      "Slack's link preview",
+      { ...visit, userAgent: "Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)" },
+      null,
+    ],
+    [
+      "iMessage's link preview",
+      {
+        ...visit,
+        userAgent:
+          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_11_1) AppleWebKit/601.2.4 (KHTML, like Gecko) Version/9.0.1 Safari/601.2.4 facebookexternalhit/1.1 Facebot Twitterbot/1.0",
+      },
+      null,
+    ],
+    [
+      "Googlebot",
+      {
+        ...visit,
+        userAgent: "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+      },
+      null,
+    ],
+    [
+      "a headless browser",
+      { ...visit, userAgent: "Mozilla/5.0 HeadlessChrome/120.0.0.0 Safari/537.36" },
+      null,
+    ],
+    ["curl", { ...visit, userAgent: "curl/8.7.1" }, null],
+    ["a signed-in bot", { ...visit, viewerId: "jo", userAgent: "python-requests/2.32" }, null],
+  ] as const)("visitor: %s", (_label, input, expected) => {
+    expect(shareLinkVisitor(input)).toBe(expected);
   });
 
   it("makes unguessable codes from unmistakable characters", () => {

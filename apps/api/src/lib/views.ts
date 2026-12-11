@@ -524,6 +524,7 @@ export const myConversationJson = (env: Env, row: SeekerConversationSummary) => 
   unreadMessages: row.unread,
   hidden: row.hidden,
   blocked: row.blocked,
+  awaitingReply: row.awaitingReply,
 });
 
 const salonRefJson = (salon: { id: string; name: string }) => ({
@@ -558,6 +559,7 @@ export const candidateConversationJson = (env: Env, thread: SalonThread) => ({
   applications: thread.applications.map(conversationApplicationJson),
   messages: thread.messages.map((m) => messageJson(env, m)),
   catchUps: thread.catchUps.map(catchUpJson),
+  contact: thread.contact,
   ...sendStateJson(thread.blocker),
 });
 

@@ -984,20 +984,39 @@
       "MyActivity": {
         "type": "object",
         "properties": {
+          "activeApplications": {
+            "type": "integer",
+            "description": "Applications still in play (D-50): shortlisted or at interview, or waiting on the salon while the job is live."
+          },
+          "awaitingReply": {
+            "type": "integer",
+            "description": "Conversations where the salon wrote last and you can reply (D-50). Not salons you blocked or that are suspended."
+          },
           "applications": {
             "type": "integer",
-            "description": "Applications you've sent and not withdrawn."
+            "description": "Applications you've sent and not withdrawn. The app no longer shows it (D-50); kept for older versions."
           },
           "seenBySalons": {
             "type": "integer",
-            "description": "Of those, the ones a salon has opened or moved on."
+            "description": "Of those, the ones a salon has opened or moved on. The app no longer shows it (D-50); kept for older versions."
           },
           "profileViews": {
             "type": "integer",
             "description": "Times salons opened your profile in the last 30 days, once a day per salon."
+          },
+          "linkVisitors": {
+            "type": "integer",
+            "description": "Different people who opened your share link in the last 30 days (D-49). Not you, link previews or crawlers."
           }
         },
-        "required": ["applications", "seenBySalons", "profileViews"]
+        "required": [
+          "activeApplications",
+          "awaitingReply",
+          "applications",
+          "seenBySalons",
+          "profileViews",
+          "linkVisitors"
+        ]
       },
       "SavedJobs": {
         "type": "object",
@@ -3183,6 +3202,9 @@
             },
             "description": "Catch-ups written with AI for your team, oldest first (D-30)."
           },
+          "contact": {
+            "$ref": "#/components/schemas/ContactOptions"
+          },
           "canSend": {
             "type": "boolean",
             "description": "Whether you can write in it now."
@@ -3199,6 +3221,7 @@
           "applications",
           "messages",
           "catchUps",
+          "contact",
           "canSend",
           "sendHint"
         ]
@@ -3353,6 +3376,10 @@
           "blocked": {
             "type": "boolean",
             "description": "You blocked this salon (D-28): it can't message you or see your number, and you can't write to it."
+          },
+          "awaitingReply": {
+            "type": "boolean",
+            "description": "The salon wrote last and you can reply (D-50): counted in `awaitingReply` on GET /v1/me/activity. Read or not."
           }
         },
         "required": [
@@ -3362,7 +3389,8 @@
           "lastMessageAt",
           "unreadMessages",
           "hidden",
-          "blocked"
+          "blocked",
+          "awaitingReply"
         ]
       },
       "MyConversationThread": {

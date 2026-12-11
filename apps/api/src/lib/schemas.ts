@@ -517,15 +517,28 @@ export const MyApplicationSchema = z
 /** How a job seeker's search is going, for their profile page (D-43). */
 export const MyActivitySchema = z
   .object({
-    applications: z
-      .number()
-      .int()
-      .openapi({ description: "Applications you've sent and not withdrawn." }),
+    activeApplications: z.number().int().openapi({
+      description:
+        "Applications still in play (D-50): shortlisted or at interview, or waiting on the salon while the job is live.",
+    }),
+    awaitingReply: z.number().int().openapi({
+      description:
+        "Conversations where the salon wrote last and you can reply (D-50). Not salons you blocked or that are suspended.",
+    }),
+    applications: z.number().int().openapi({
+      description:
+        "Applications you've sent and not withdrawn. The app no longer shows it (D-50); kept for older versions.",
+    }),
     seenBySalons: z.number().int().openapi({
-      description: "Of those, the ones a salon has opened or moved on.",
+      description:
+        "Of those, the ones a salon has opened or moved on. The app no longer shows it (D-50); kept for older versions.",
     }),
     profileViews: z.number().int().openapi({
       description: "Times salons opened your profile in the last 30 days, once a day per salon.",
+    }),
+    linkVisitors: z.number().int().openapi({
+      description:
+        "Different people who opened your share link in the last 30 days (D-49). Not you, link previews or crawlers.",
     }),
   })
   .openapi("MyActivity");
@@ -590,6 +603,10 @@ export const MyConversationSchema = z
     blocked: z.boolean().openapi({
       description:
         "You blocked this salon (D-28): it can't message you or see your number, and you can't write to it.",
+    }),
+    awaitingReply: z.boolean().openapi({
+      description:
+        "The salon wrote last and you can reply (D-50): counted in `awaitingReply` on GET /v1/me/activity. Read or not.",
     }),
   })
   .openapi("MyConversation");
@@ -851,6 +868,18 @@ export const CatchUpSchema = z
       "A catch-up of the conversation written with AI (D-30). The salon's team sees it in the thread; the job seeker never does.",
   });
 
+export const ContactOptionsSchema = z
+  .object({
+    message: z.boolean().openapi({
+      description:
+        "You can write to them in your conversation (POST …/candidates/{userId}/messages, D-19).",
+    }),
+    phone: z
+      .boolean()
+      .openapi({ description: "You can see their mobile (POST …/candidates/{userId}/phone)." }),
+  })
+  .openapi("ContactOptions");
+
 export const CandidateConversationSchema = z
   .object({
     candidateId: z.string().openapi({ example: "usr_01k6q2x8h4f7tbn3m9vz5cdr0e" }),
@@ -866,21 +895,10 @@ export const CandidateConversationSchema = z
     catchUps: z.array(CatchUpSchema).openapi({
       description: "Catch-ups written with AI for your team, oldest first (D-30).",
     }),
+    contact: ContactOptionsSchema,
     ...SendStateSchema,
   })
   .openapi("CandidateConversation");
-
-export const ContactOptionsSchema = z
-  .object({
-    message: z.boolean().openapi({
-      description:
-        "You can write to them in your conversation (POST …/candidates/{userId}/messages, D-19).",
-    }),
-    phone: z
-      .boolean()
-      .openapi({ description: "You can see their mobile (POST …/candidates/{userId}/phone)." }),
-  })
-  .openapi("ContactOptions");
 
 export const CandidateSchema = FullProfileSchema.extend({
   id: z.string().openapi({ example: "usr_01k6q2x8h4f7tbn3m9vz5cdr0e" }),

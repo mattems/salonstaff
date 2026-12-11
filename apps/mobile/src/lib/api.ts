@@ -223,6 +223,11 @@ async function readJson(response: Response): Promise<unknown> {
 /**
  * A multipart upload of a file on the phone, natively, reporting how much is sent (0 to 1) as it
  * goes: `fetch` can't. `fields` are the form's other fields. Same answers and errors as `upload`.
+ *
+ * On iOS it uses a foreground session. The default, a background one, crashes the app on its first
+ * upload in expo-file-system 58.0.15: building that session reads a main-actor list off the main
+ * thread, and Swift traps. A background session would not help anyway: if iOS ends the app, the
+ * JS promise and progress are gone.
  */
 async function uploadWithProgress<T>(
   path: string,
@@ -233,6 +238,7 @@ async function uploadWithProgress<T>(
   const file = new File(uri);
   const result = await file.upload(`${API_URL}${path}`, {
     uploadType: UploadType.MULTIPART,
+    sessionType: 'foreground',
     fieldName: 'file',
     mimeType: file.type || undefined,
     parameters: fields,

@@ -3745,12 +3745,18 @@ export interface components {
       listed: boolean;
     };
     MyActivity: {
-      /** @description Applications you've sent and not withdrawn. */
+      /** @description Applications still in play (D-50): shortlisted or at interview, or waiting on the salon while the job is live. */
+      activeApplications: number;
+      /** @description Conversations where the salon wrote last and you can reply (D-50). Not salons you blocked or that are suspended. */
+      awaitingReply: number;
+      /** @description Applications you've sent and not withdrawn. The app no longer shows it (D-50); kept for older versions. */
       applications: number;
-      /** @description Of those, the ones a salon has opened or moved on. */
+      /** @description Of those, the ones a salon has opened or moved on. The app no longer shows it (D-50); kept for older versions. */
       seenBySalons: number;
       /** @description Times salons opened your profile in the last 30 days, once a day per salon. */
       profileViews: number;
+      /** @description Different people who opened your share link in the last 30 days (D-49). Not you, link previews or crawlers. */
+      linkVisitors: number;
     };
     SavedJobs: {
       items: components["schemas"]["JobSummary"][];
@@ -4695,6 +4701,7 @@ export interface components {
       messages: components["schemas"]["Message"][];
       /** @description Catch-ups written with AI for your team, oldest first (D-30). */
       catchUps: components["schemas"]["CatchUp"][];
+      contact: components["schemas"]["ContactOptions"];
       /** @description Whether you can write in it now. */
       canSend: boolean;
       /** @description Why not, when you can't (the salon hasn't written yet, they don't take messages). */
@@ -4770,6 +4777,8 @@ export interface components {
       hidden: boolean;
       /** @description You blocked this salon (D-28): it can't message you or see your number, and you can't write to it. */
       blocked: boolean;
+      /** @description The salon wrote last and you can reply (D-50): counted in `awaitingReply` on GET /v1/me/activity. Read or not. */
+      awaitingReply: boolean;
     };
     MyConversationThread: components["schemas"]["MyConversation"] & {
       /** @description Your applications to this salon, newest first. */
