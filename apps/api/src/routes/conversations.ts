@@ -1,15 +1,11 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import {
-  type ConversationMessage,
-  salonConversations,
-  salonScope,
-  seeker,
-  seekerConversations,
-} from "@salonstaff/db";
+import { salonConversations, salonScope, seeker, seekerConversations } from "@salonstaff/db";
 import {
   APPLICANT_SORT_VALUES,
   ApiError,
+  type CatchUpBlocker,
   CONTACT_LIMITS,
+  catchUpBlocker,
   conversationMessageSchema,
   encodeId,
   publicName,
@@ -17,10 +13,9 @@ import {
   REPORT_REASONS,
   SALON_APPLICATION_STATUS_VALUES,
 } from "@salonstaff/shared";
-import type { Context } from "hono";
 import type { AppEnv } from "../env";
 import { userActor } from "../lib/actor";
-import { broadcast, connectLive, requireWebSocket } from "../lib/live";
+import { connectLive, deliver, requireWebSocket } from "../lib/live";
 import { appUrl, notify, sendEmail } from "../lib/notify";
 import { problemResponse } from "../lib/openapi";
 import { createRouter } from "../lib/router";
@@ -226,16 +221,12 @@ const dryRunMessage = (from: "salon" | "seeker", senderName: string, body: strin
   senderName: senderName.split(" ")[0] ?? null,
   senderPhotoUrl: null,
   body,
+  fromStatus: null,
+  toStatus: null,
+  teamOnly: false,
   about: null,
   createdAt: new Date().toISOString(),
 });
-
-/** Tells the room, and returns the message's JSON with who has the conversation open. */
-async function deliver(c: Context<AppEnv>, room: string, sent: ConversationMessage) {
-  const message = messageJson(c.env, sent);
-  const present = await broadcast(c, room, { type: "message", message });
-  return { message, present };
-}
 
 // ---------- The salon's side ----------
 
@@ -350,6 +341,7 @@ conversationRoutes.openapi(
       { senderId: session.user.id, body: input.body, applicationId },
       actor,
     );
+    if (sent.reopened) await deliver(c, sent.room, sent.reopened);
     const { message, present } = await deliver(c, sent.room, sent.message);
     const sender = sent.message.senderName ?? "Someone";
     // Someone with the conversation open has just seen it.
@@ -370,7 +362,56 @@ conversationRoutes.openapi(
   },
 );
 
+for (const closed of [true, false]) {
+  conversationRoutes.openapi(
+    createRoute({
+      method: "post",
+      path: `/v1/employer/salons/{salonId}/candidates/{userId}/conversation/${closed ? "close" : "reopen"}`,
+      summary: closed
+        ? "Close your conversation with someone"
+        : "Reopen your conversation with someone",
+      description: closed
+        ? "Closed, they can't write to your salon until it's reopened (D-51): by you, by writing to them, or by them applying for another of your jobs. Both sides see a note in the conversation. Closing it twice is fine."
+        : "They can write to your salon again (D-51). Both sides see a note in the conversation. Reopening an open one is fine.",
+      tags: SALON_TAGS,
+      request: { params: CandidateParams },
+      responses: {
+        200: json(
+          z.object({ closed: z.boolean() }).openapi("ConversationClosed"),
+          "Whether it's closed now",
+        ),
+        401: errors[401],
+        403: salonRefused,
+        404: errors[404],
+      },
+    }),
+    async (c) => {
+      const { salonId, userId } = c.req.valid("param");
+      const { scope, session, actor } = await requireActiveSalon(c, salonId);
+      const seekerId = idFrom("user", userId, "candidate", candidateHint);
+      if (c.get("dryRun")) {
+        await scope.access(seekerId);
+        return c.json({ closed }, 200);
+      }
+      const { note, room } = await scope.setConversationClosed(
+        seekerId,
+        closed,
+        session.user.id,
+        actor,
+      );
+      if (note) await deliver(c, room, note);
+      return c.json({ closed }, 200);
+    },
+  );
+}
+
 // ---------- A catch-up written with AI, for the salon's team ----------
+
+const CATCH_UP_HINTS: Record<CatchUpBlocker, string> = {
+  too_short: `A catch-up needs ${CONTACT_LIMITS.catchUpFirstAfterMessages} messages. Read the conversation instead.`,
+  one_sided: "A catch-up needs both of you to have written. Read the conversation instead.",
+  nothing_new: `Another catch-up needs ${CONTACT_LIMITS.catchUpAgainAfterMessages} new messages since the last one. Read the last one and what came after.`,
+};
 
 const ConversationSummarySchema = CatchUpSchema.extend({
   remainingToday: z
@@ -391,7 +432,7 @@ conversationRoutes.openapi(
     method: "post",
     path: "/v1/employer/salons/{salonId}/candidates/{userId}/summary",
     summary: "Catch up on a conversation with AI",
-    description: `Claude reads your conversation with this person and says where things stand: what's agreed, what's still open and the next step. It's kept in the conversation for your salon's team (\`catchUps\`), after the messages it covers; the job seeker never sees it. It doesn't mark their messages read. Needs at least 2 messages. ${CONTACT_LIMITS.conversationSummariesPerDay} a day per person, and ${CONTACT_LIMITS.conversationSummariesPerSalonPerDay} a day for the salon's whole team. Very long conversations are cut to their newest messages. Only the conversation goes to Anthropic: the salon's name, first names, the jobs it's about and the messages, never anyone's last name or verification details.`,
+    description: `Claude reads your conversation with this person and says where things stand: what's agreed, what's still open and the next step. It's kept in the conversation for your salon's team (\`catchUps\`), after the messages it covers; the job seeker never sees it. It doesn't mark their messages read. Needs ${CONTACT_LIMITS.catchUpFirstAfterMessages} messages with both sides writing, and ${CONTACT_LIMITS.catchUpAgainAfterMessages} new ones since the last catch-up. ${CONTACT_LIMITS.conversationSummariesPerDay} a day per person, and ${CONTACT_LIMITS.conversationSummariesPerSalonPerDay} a day for the salon's whole team. Very long conversations are cut to their newest messages. Only the conversation goes to Anthropic: the salon's name, first names, the jobs it's about and the messages, never anyone's last name or verification details.`,
     tags: SALON_TAGS,
     request: { params: CandidateParams },
     responses: {
@@ -411,11 +452,16 @@ conversationRoutes.openapi(
     const seekerId = idFrom("user", userId, "candidate", candidateHint);
     const conversations = salonConversations(await c.get("db")(), salon.id);
     const source = await conversations.forSummary(seekerId);
-    const texts = source.messages.filter((m) => m.kind === "text");
-    if (!source.conversationId || texts.length < 2) {
+    const blocker = source.conversationId
+      ? catchUpBlocker({ messages: source.messages, lastCovered: source.lastCovered })
+      : "too_short";
+    if (blocker || !source.conversationId) {
       throw new ApiError("conflict", {
-        detail: "There isn't enough to catch up on yet",
-        hint: "A catch-up needs at least 2 messages. Read the conversation instead.",
+        detail:
+          blocker === "nothing_new"
+            ? "Not much has been said since the last catch-up"
+            : "There isn't enough to catch up on yet",
+        hint: CATCH_UP_HINTS[blocker ?? "too_short"],
       });
     }
     const [used, salonUsed] = await Promise.all([
@@ -877,10 +923,11 @@ conversationRoutes.openapi(
       );
     }
     const wasWithdrawn = current.application.status === "withdrawn";
-    const { job } = await seeker(db, session.user.id).withdraw(
+    const { job, note, room } = await seeker(db, session.user.id).withdraw(
       applicationId,
       userActor(c, session.user.id),
     );
+    if (note) await deliver(c, room, note);
     if (!wasWithdrawn) {
       const profile = await seeker(db, session.user.id).profile();
       const who = profile ? publicName(profile.firstName, profile.lastName) : "An applicant";
@@ -889,11 +936,11 @@ conversationRoutes.openapi(
           topic: "applicants",
           subject: `${who} withdrew their application for ${job.title}`,
           title: `Application withdrawn: ${job.title}`,
-          body: `${who} withdrew their application for "${job.title}". It's no longer in your applicants.`,
-          action: "See the job",
+          body: `${who} withdrew their application for "${job.title}". It's no longer in your applicants. Close your conversation with them, or keep talking.`,
+          action: "Open the conversation",
           url: appUrl(
             c,
-            `/employer/${encodeId("salon", job.salonId)}/jobs/${encodeId("job", job.id)}`,
+            `/employer/messages?salon=${encodeId("salon", job.salonId)}&with=${encodeId("user", session.user.id)}`,
           ),
         });
       }

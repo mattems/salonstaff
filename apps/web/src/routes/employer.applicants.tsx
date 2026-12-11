@@ -31,10 +31,7 @@ function Applicants() {
   const navigate = Route.useNavigate();
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Applicants"
-        description="Everyone who applied for your jobs, and who's waiting on you."
-      />
+      <PageHeader title="Applicants" />
       <ApplicantsBrowser
         data={applicants}
         search={search}
@@ -45,7 +42,7 @@ function Applicants() {
           salonId: job.salon.id,
         }))}
         salons={salons}
-        emptyMessage="When someone applies for one of your jobs, they show up here."
+        emptyMessage="When someone applies for one of your jobs, they'll show up here."
       />
     </div>
   );

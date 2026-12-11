@@ -112,6 +112,9 @@ const SALON_PAGES = [
  * Pages that use the whole width beside the sidebar instead of a centred column: the applicants
  * list, on its own page and on each job's (D-40).
  */
+/** Pages that fill the space below the header edge to edge and scroll inside: Messages. */
+const isFull = (pathname: string) => pathname === "/employer/messages";
+
 const isWide = (pathname: string) =>
   pathname === "/employer/applicants" || /^\/employer\/[^/]+\/jobs\/[^/]+\/?$/.test(pathname);
 
@@ -261,7 +264,7 @@ export function SalonShell({
         <SidebarRail />
       </Sidebar>
 
-      <SidebarInset className="min-w-0">
+      <SidebarInset className={cn("min-w-0", isFull(pathname) && "h-svh overflow-hidden")}>
         <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
           <SidebarTrigger className="-ml-1" />
           <Separator
@@ -272,8 +275,9 @@ export function SalonShell({
         </header>
         <div
           className={cn(
-            "flex w-full min-w-0 flex-1 flex-col p-4 md:p-6",
-            !isWide(pathname) && "mx-auto max-w-6xl",
+            "flex w-full min-w-0 flex-1 flex-col",
+            isFull(pathname) ? "min-h-0" : "p-4 md:p-6",
+            !isWide(pathname) && !isFull(pathname) && "mx-auto max-w-6xl",
           )}
         >
           {children}

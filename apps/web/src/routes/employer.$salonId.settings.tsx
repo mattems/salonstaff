@@ -34,10 +34,7 @@ function Settings() {
   const router = useRouter();
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <PageHeader
-        title="Salon details"
-        description="A new name or suburb gives your salon and its jobs new addresses; the old ones redirect."
-      />
+      <PageHeader title="Salon details" />
       <SalonStatusBanner salon={salon} />
       <AbnBadge salon={salon} />
       <Card>
@@ -94,8 +91,7 @@ function Settings() {
         <CardHeader>
           <CardTitle>Directory listing</CardTitle>
           <CardDescription>
-            Unlisted, your salon has no page of its own: it's not in the directory, search or links.
-            Your jobs still show, with the salon's name.
+            Turned off, your salon has no page. Your jobs still show its name.
           </CardDescription>
         </CardHeader>
         <CardContent>

@@ -28,10 +28,7 @@ function EditJob() {
   const action = useAction();
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <PageHeader
-        title="Edit job"
-        description="A new title or suburb gives a live ad a new address; the old one redirects."
-      />
+      <PageHeader title="Edit job" />
       <Card>
         <CardContent>
           <form

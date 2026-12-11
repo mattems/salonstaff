@@ -19,7 +19,7 @@ export const Route = createFileRoute("/for-salons")({
     seo({
       title: "For salons: post hair and beauty jobs",
       description: loaderData?.freeListings
-        ? "Post hair and beauty jobs free. Later it's $49 a listing for 30 days, with featured jobs for $29."
+        ? `Post hair and beauty jobs free. Later it's ${dollars(PRICING.singleListingCents)} a listing for ${PRICING.listingDurationDays} days, with featured jobs for ${dollars(PRICING.featuredCents)}.`
         : `Post hair and beauty jobs for ${dollars(PRICING.singleListingCents)} a listing (${PRICING.listingDurationDays} days). Feature a job for ${dollars(PRICING.featuredCents)}.`,
       path: "/for-salons",
     }),

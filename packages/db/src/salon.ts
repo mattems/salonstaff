@@ -14,6 +14,7 @@ import {
   type JobInput,
   jobBaseSlug,
   LIMITS,
+  noteBody,
   PRICING,
   type SalonAccess,
   type SalonApplicationStatus,
@@ -26,7 +27,14 @@ import {
 import { and, count, desc, eq, gt, inArray, isNull, ne, type SQL, sql } from "drizzle-orm";
 import { type Actor, type Executor, recordAudit } from "./audit";
 import { type CheckSummary, summariesFor } from "./checks";
-import { addMessage, type ConversationMessage, conversationFor } from "./conversation-rows";
+import {
+  addMessage,
+  type ConversationMessage,
+  conversationFor,
+  findConversation,
+  roomOf,
+  setConversationClosed,
+} from "./conversation-rows";
 import type { Db } from "./index";
 import {
   applications,
@@ -649,7 +657,7 @@ export function salonScope(db: Db, salonId: string) {
             });
           }
           throw new ApiError("listing_needed", {
-            detail: "Publishing a job needs a listing credit",
+            detail: "You need a listing to publish this job",
             hint: "Buy a listing with POST /v1/employer/salons/{salonId}/billing/checkout, then publish again.",
           });
         }
@@ -661,7 +669,7 @@ export function salonScope(db: Db, salonId: string) {
             .returning({ id: salons.id });
           if (used.length === 0) {
             throw new ApiError("listing_needed", {
-              detail: "No listing credits left",
+              detail: "You have no listings left",
               hint: "Buy a single listing with POST /v1/employer/salons/{salonId}/billing/checkout, then publish again.",
             });
           }
@@ -813,18 +821,33 @@ export function salonScope(db: Db, salonId: string) {
       return row.application;
     },
 
-    /** Moves an application along. Returns what the caller needs to tell the person. */
+    /**
+     * Moves an application along (D-51): a note in the conversation with them (only the team sees
+     * it unless they're told), with the salon's message after it if they're told, and the
+     * conversation closed if asked. Returns what the caller needs to tell the person, and the notes
+     * and message for the live conversation.
+     */
     async setApplicationStatus(
       applicationId: string,
       status: SalonApplicationStatus,
       actor: Actor,
-      /** Whether the applicant is told, kept in the audit. */
-      told?: boolean,
+      options: {
+        /** Whether the applicant is told (`statusChangeTold`). */
+        told: boolean;
+        /** Who on the team made the change: the notes and message are theirs. */
+        senderId: string;
+        /** Sent with the change, only when they're told. */
+        message?: string | undefined;
+        closeConversation?: boolean | undefined;
+      },
     ): Promise<{
       application: Application;
       before: ApplicationStatus;
       job: Job;
       contact: Contact;
+      /** What went into the conversation, oldest first, for the live room. */
+      added: ConversationMessage[];
+      room: string;
     }> {
       return db.transaction(async (tx) => {
         const [row] = await tx
@@ -847,34 +870,139 @@ export function salonScope(db: Db, salonId: string) {
           )
           .for("update", { of: applications });
         if (!row) throw notFoundApplication();
+        const seekerId = row.application.seekerId;
+        const changed = row.application.status !== status;
+        const told = changed && options.told;
+        const message = told ? options.message?.trim() : undefined;
+        if (message) {
+          const found = await accessOf(seekerId, tx);
+          if (!found?.access.message) {
+            throw new ApiError("conflict", {
+              detail: "This person doesn't take messages",
+              hint: "Move them without a message, or call them if their profile shows a number.",
+            });
+          }
+        }
         const [updated] = await tx
           .update(applications)
-          .set(
-            row.application.status === status
-              ? { status }
-              : { status, statusChangedAt: new Date() },
-          )
+          .set(changed ? { status, statusChangedAt: new Date() } : { status })
           .where(eq(applications.id, applicationId))
           .returning();
-        if (row.application.status !== status) {
-          await recordAudit(tx, actor, {
-            action: "application.status_changed",
-            targetType: "application",
-            targetId: applicationId,
-            before: { status: row.application.status },
-            after: told === undefined ? { status } : { status, told },
-          });
+        const added: ConversationMessage[] = [];
+        if (changed || options.closeConversation) {
+          const conversationId = await conversationFor(tx, salonId, seekerId);
+          if (changed) {
+            await recordAudit(tx, actor, {
+              action: "application.status_changed",
+              targetType: "application",
+              targetId: applicationId,
+              before: { status: row.application.status },
+              after: { status, told, messaged: Boolean(message) },
+            });
+            added.push(
+              await addMessage(tx, {
+                conversationId,
+                from: "salon",
+                kind: "status_changed",
+                senderId: options.senderId,
+                body: noteBody("status_changed", status),
+                applicationId,
+                fromStatus: row.application.status,
+                toStatus: status,
+                seekerSees: told,
+              }),
+            );
+          }
+          if (message && !options.closeConversation) {
+            // Writing to them reopens a closed conversation, as a message does.
+            const reopened = await setConversationClosed(tx, {
+              conversationId,
+              closed: false,
+              from: "salon",
+              by: options.senderId,
+            });
+            if (reopened) added.push(reopened);
+          }
+          if (message) {
+            const sent = await addMessage(tx, {
+              conversationId,
+              from: "salon",
+              senderId: options.senderId,
+              body: message,
+              applicationId,
+            });
+            await recordAudit(tx, actor, {
+              action: "conversation.message_sent",
+              targetType: "conversation",
+              targetId: conversationId,
+              after: { from: "salon", messageId: sent.id, salonId, seekerId, cold: false },
+            });
+            added.push(sent);
+          }
+          if (options.closeConversation) {
+            const closed = await setConversationClosed(tx, {
+              conversationId,
+              closed: true,
+              from: "salon",
+              by: options.senderId,
+            });
+            if (closed) {
+              await recordAudit(tx, actor, {
+                action: "conversation.closed",
+                targetType: "conversation",
+                targetId: conversationId,
+                after: { salonId, seekerId },
+              });
+              added.push(closed);
+            }
+          }
         }
         return {
           application: updated as Application,
           before: row.application.status,
           job: row.job,
-          contact: {
-            userId: row.application.seekerId,
-            email: row.email,
-            phoneNumber: row.phoneNumber,
-          },
+          contact: { userId: seekerId, email: row.email, phoneNumber: row.phoneNumber },
+          added,
+          room: roomOf(salonId, seekerId),
         };
+      });
+    },
+
+    /**
+     * Closes or reopens the conversation with someone (D-51). Closed, they can't write to the
+     * salon until it's reopened. Returns the note, or null if it was already so.
+     */
+    async setConversationClosed(
+      seekerId: string,
+      closed: boolean,
+      userId: string,
+      actor: Actor,
+    ): Promise<{ note: ConversationMessage | null; room: string }> {
+      // Closing only stops them writing: allowed with someone the salon can no longer see.
+      if (!(await accessOf(seekerId))) throw notFoundCandidate();
+      return db.transaction(async (tx) => {
+        const found = await findConversation(tx, salonId, seekerId);
+        if (!found) {
+          throw new ApiError("not_found", {
+            detail: "You haven't a conversation with this person yet",
+            hint: "Write to them first, or move one of their applications along.",
+          });
+        }
+        const note = await setConversationClosed(tx, {
+          conversationId: found.id,
+          closed,
+          from: "salon",
+          by: userId,
+        });
+        if (note) {
+          await recordAudit(tx, actor, {
+            action: closed ? "conversation.closed" : "conversation.reopened",
+            targetType: "conversation",
+            targetId: found.id,
+            after: { salonId, seekerId },
+          });
+        }
+        return { note, room: roomOf(salonId, seekerId) };
       });
     },
 

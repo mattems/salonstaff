@@ -37,6 +37,13 @@ const MATCHES: Record<Show, (status: string) => boolean> = {
   all: () => true,
 };
 
+const EMPTY: Record<Show, string> = {
+  live: "No live jobs",
+  drafts: "No drafts",
+  ended: "No ended jobs",
+  all: "No jobs yet",
+};
+
 function Jobs() {
   const jobs = Route.useLoaderData();
   const { salons } = Route.useRouteContext();
@@ -49,11 +56,6 @@ function Jobs() {
     <div className="space-y-6">
       <PageHeader
         title="Jobs"
-        description={
-          salons.length > 1
-            ? "Every job at your salons. Open one to edit it, relist it or see who applied."
-            : "Your jobs. Open one to edit it, relist it or see who applied."
-        }
         actions={
           <Button asChild>
             <Link to="/employer/jobs/new" search={{ salon: search.salon }}>
@@ -84,9 +86,9 @@ function Jobs() {
       </div>
       {shown.length === 0 ? (
         <EmptyState
-          title={jobs.length === 0 ? "No jobs yet" : "Nothing here"}
+          title={jobs.length === 0 ? "No jobs yet" : EMPTY[show]}
           description={
-            jobs.length === 0 ? "Post your first job: it goes live straight away." : undefined
+            jobs.length === 0 ? "Post your first job to start getting applicants." : undefined
           }
           action={
             jobs.length === 0 && (

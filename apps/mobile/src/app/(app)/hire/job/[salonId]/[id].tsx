@@ -120,10 +120,7 @@ export default function SalonJobScreen() {
         {job.pay ? (
           <View style={styles.toggle}>
             <View style={styles.flex}>
-              <Text>Hide the pay</Text>
-              <Text variant="small" color="textSecondary">
-                Job seekers see the rest of the ad. You still see the pay here.
-              </Text>
+              <Text>Hide the pay on the ad</Text>
             </View>
             <Switch
               value={hidingPay ?? job.hidePay}
@@ -136,10 +133,7 @@ export default function SalonJobScreen() {
         {job.minYearsExperience ? (
           <View style={styles.toggle}>
             <View style={styles.flex}>
-              <Text>Hide the minimum experience</Text>
-              <Text variant="small" color="textSecondary">
-                Job seekers won’t see that you asked for {formatYearsWanted(job.minYearsExperience)}.
-              </Text>
+              <Text>Hide the minimum on the ad</Text>
             </View>
             <Switch
               value={hidingYears ?? job.hideMinYearsExperience}

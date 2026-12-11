@@ -8,6 +8,31 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- Salon Messages as a support desk (2026-12-11): fills the screen in three panes, the
+  conversations beside the sidebar (search by name; All, Unread, Closed), the conversation in the
+  middle with a slim header, and the person on the right (photo, headline, place and years, View
+  profile, Show number, checks, roles and work rights, each application with its status and
+  cover note of the application the conversation is about, others as one line). Quick replies (a
+  wide menu), Catch me up, Stage (opens the move dialog) and Close conversation sit with Send (⌘↵
+  or Ctrl↵ sends). Catch me up only shows, and the API only writes one, once 8 messages are
+  written with both sides writing, and 6 more since the last (`catchUpBlocker`, also in the app); closed and withdrew show as a bar above the composer, and closing can be undone
+  from its toast. Narrower than 1280px the details open in a sheet; on a phone one pane at a time.
+  `CandidateConversation` gained `candidate` and `verification` (not a profile view, D-43) and
+  `ConversationApplication.coverNote`. The job seeker's Inbox keeps its card layout.
+- Status changes in the conversation (D-51, 2026-12-11): every status change asks first ("Move
+  Jess from Viewed to Shortlisted?") with Tell them, a message while telling them, and Close the
+  conversation, on the website (Applicants list, board, panel and keys, an application's page,
+  Messages) and in the app (a sheet from the status pill). Status changes, withdrawals, closing
+  and reopening are notes in the thread; a change they weren't told about only the team sees. A
+  closed conversation takes nothing from the job seeker until the salon reopens it, writes, or
+  they apply again; Messages has Close/Reopen and, after a withdrawal, offers to close. Migration
+  `0030_conversation-notes`; `POST …/candidates/{userId}/conversation/close` and `/reopen`.
+- Salon owner wording pass (2026-12-11, `docs/salon-owner-review.md`): every salon page on the
+  website and the app's salon side read for wording and cut to a line or less: page intros dropped,
+  empty states per tab, one name for each thing ("listings", not credits; "Cover note"; "Hide the
+  pay on the ad"; "ABN verified"; Overview, not dashboard), a job's "Live until" no longer shows the
+  raw payment code, the Overview's fourth number is always Drafts, the new applicant email names
+  them in its text. No API shape changes or migrations. Not done: Needs action in the app's Applicants tab.
 - Profile tab numbers (D-50, 2026-12-11): Active (`applicationIsActive`), To reply
   (`awaitingReply`: the salon wrote last; those conversations are tagged "To reply" in the Inbox,
   `MyConversation.awaitingReply`), Salon views, and Link visits once above 0. One-line labels, no
@@ -139,6 +164,9 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   PNG) and the usage rules are in the Salon Staff brand kit, a design-system artifact; the solid
   marks there are for one-colour print only. Needs a prebuild and a new dev build before a phone
   shows it (`bun run app:prebuild`).
+  The website's salon area and the admin portal show the same mark in the sidebar
+  (`packages/ui/src/logomark.tsx`, 2026-12-11), drawn from the app icon's PNG in the text's colour,
+  in place of the rounded-square placeholder.
 - Keeping bots out (D-41 step 7, 2026-12-08): Cloudflare Turnstile on the website's code requests
   and Google or Apple sign-in, checked by the API; **off until Matt sets `TURNSTILE_SITE_KEY` and
   `TURNSTILE_SECRET_KEY`** (docs/runbooks/turnstile.md; locally, Cloudflare's test keys). Twilio

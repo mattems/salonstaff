@@ -357,7 +357,7 @@ export function webAddress(value: string): string | null {
   }
 }
 
-const NOT_A_WEBSITE = "Not a web address, like https://yoursalon.com.au";
+const NOT_A_WEBSITE = "Enter a web address, like https://yoursalon.com.au";
 
 export const salonSchema = z.object({
   name: trimmed(120).min(2, "Required"),
@@ -430,13 +430,17 @@ export const jobInputSchema = z
     requireQualification: z.boolean().default(false),
   })
   .refine((v) => !v.payMin || !v.payMax || v.payMax >= v.payMin, {
-    message: "Max pay must be at least min pay",
+    message: "Pay to can't be less than pay from",
     path: ["payMax"],
   });
 export type JobInput = z.infer<typeof jobInputSchema>;
 
 export const applicationStatusSchema = z.object({
   status: z.enum(SALON_APPLICATION_STATUS_VALUES),
-  /** Tell the applicant, for a status in `NOTIFIED_APPLICATION_STATUSES`. Left out means yes. */
+  /** Tell the applicant (D-51). Left out: yes for a status in `NOTIFIED_APPLICATION_STATUSES`. */
   notify: z.boolean().optional(),
+  /** A message sent with the change, in the conversation; only when they're told. */
+  message: trimmed(2000).optional(),
+  /** Close the conversation with them, so they can't write back (D-51). */
+  closeConversation: z.boolean().optional(),
 });

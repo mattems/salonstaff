@@ -14,6 +14,7 @@
 | [marketing-plan.md](marketing-plan.md) | Getting professionals in: A$500 a month of ads, Facebook groups, short videos, colleges; notes in [marketing-research/](marketing-research/) |
 | [job-sourcing-research.md](job-sourcing-research.md) | Research: where to get Australian hair & beauty jobs (aggregators, feeds, the law); notes in [job-sourcing-research/](job-sourcing-research/) |
 | [identity-check.md](identity-check.md) | The ID check (Vericheck, D-25): the endpoints the website and app call |
+| [salon-owner-review.md](salon-owner-review.md) | Wording review of every salon owner page, website and app (2026-12-11): what was fixed, what's left |
 | [security-audit.md](security-audit.md) | Security audit (2026-11-27): findings to fix, by severity |
 | [runbooks/](runbooks/) | How to do things: deploy, add staff, set up sign-in, rotate a secret… |
 | [applicant-trust.md](applicant-trust.md) | Proposal: stopping bots, spam and applicants without work rights or not in Australia |

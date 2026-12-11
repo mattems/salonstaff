@@ -5,6 +5,7 @@ import {
   type EmploymentType,
   type EndorsementRelationship,
   type JobRole,
+  type MessageKind,
   type NotificationTopic,
   type PayPeriod,
   type ProfileVisibility,
@@ -881,6 +882,9 @@ export const conversations = pgTable(
     salonReadAt: ts("salon_read_at"),
     /** When the job seeker last read it: the salon's messages after it are unread. */
     seekerReadAt: ts("seeker_read_at"),
+    /** Closed by the salon (D-51): the job seeker can't write until it's reopened. */
+    closedAt: ts("closed_at"),
+    closedBy: uuid("closed_by").references(() => users.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
   (table) => [
@@ -890,7 +894,10 @@ export const conversations = pgTable(
   ],
 );
 
-/** A message in a conversation, or a line saying the salon looked at the job seeker's number. */
+/**
+ * A message in a conversation, or a note in it (D-51): the salon looked at the job seeker's number,
+ * an application changed status or was withdrawn, or the salon closed or reopened it.
+ */
 export const conversationMessages = pgTable(
   "conversation_messages",
   {
@@ -899,11 +906,16 @@ export const conversationMessages = pgTable(
       .notNull()
       .references(() => conversations.id, { onDelete: "cascade" }),
     from: text("from").$type<"salon" | "seeker">().notNull(),
-    kind: text("kind").$type<"text" | "number_viewed">().notNull().default("text"),
+    kind: text("kind").$type<MessageKind>().notNull().default("text"),
     /** Who wrote it: the job seeker, or someone on the salon's team. Null once their account is gone. */
     senderId: uuid("sender_id").references(() => users.id, { onDelete: "set null" }),
-    /** Empty for a number look. */
+    /** Empty for a number look; a plain line for other notes, for apps that don't know them. */
     body: text("body").notNull().default(""),
+    /** For `status_changed`: what the application moved from and to. */
+    fromStatus: text("from_status").$type<ApplicationStatus>(),
+    toStatus: text("to_status").$type<ApplicationStatus>(),
+    /** False for a note only the salon's team sees: a status change the job seeker wasn't told. */
+    seekerSees: boolean("seeker_sees").notNull().default(true),
     /** The application it's about, if any. */
     applicationId: uuid("application_id").references(() => applications.id, {
       onDelete: "set null",

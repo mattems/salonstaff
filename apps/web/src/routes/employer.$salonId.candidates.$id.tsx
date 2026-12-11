@@ -1,10 +1,11 @@
 import { Badge } from "@salonstaff/ui/components/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@salonstaff/ui/components/card";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { stageLabel } from "@/components/applicant-bits";
 import { ContactActions } from "@/components/contact-actions";
 import { ProfileView, viewable } from "@/components/profile-view";
 import { api, unwrap } from "@/lib/api";
-import { applicationStatusLabel, formatDate } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 import { privatePage } from "@/lib/seo";
 
 export const Route = createFileRoute("/employer/$salonId/candidates/$id")({
@@ -58,7 +59,7 @@ function Candidate() {
                         {formatDate(application.createdAt)}
                       </span>
                     </span>
-                    <Badge variant="secondary">{applicationStatusLabel(application.status)}</Badge>
+                    <Badge variant="secondary">{stageLabel(application.status)}</Badge>
                   </li>
                 ))}
               </ul>

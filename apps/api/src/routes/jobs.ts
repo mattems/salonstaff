@@ -23,6 +23,7 @@ import {
   LIMITS,
   labelFor,
   parseJobsPath,
+  publicName,
 } from "@salonstaff/shared";
 import type { Context } from "hono";
 import type { AppEnv, Env } from "../env";
@@ -434,12 +435,14 @@ jobsRoutes.openapi(
     }
     const application = await me.apply(row.job.id, input, userActor(c, session.user.id));
     const team = await salonScope(db, row.salon.id).applicationContacts(row.job);
+    const profile = team.length ? await me.profile() : null;
+    const who = profile ? publicName(profile.firstName, profile.lastName) : "Someone";
     for (const contact of team) {
       notify(c, contact, {
         topic: "applicants",
         subject: `New applicant for ${row.job.title}`,
         title: `New applicant: ${row.job.title}`,
-        body: `Someone applied for "${row.job.title}" at ${row.salon.name}. Their profile and contact details are waiting for you.`,
+        body: `${who} applied for "${row.job.title}" at ${row.salon.name}. Have a look at their profile and get in touch.`,
         action: "Review applicants",
         url: appUrl(
           c,

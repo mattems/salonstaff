@@ -15,7 +15,7 @@ export const ERROR_CODES = {
   salon_suspended: { status: 403, title: "This salon has been suspended" },
   not_verified: { status: 403, title: "Verify your identity first" },
   cannot_apply: { status: 403, title: "You can't apply for this job" },
-  listing_needed: { status: 402, title: "A listing credit or the Salon Plan is needed to publish" },
+  listing_needed: { status: 402, title: "A listing is needed to publish" },
   not_found: { status: 404, title: "Not found" },
   billing_off: { status: 404, title: "Billing isn't switched on here" },
   not_configured: { status: 503, title: "This isn't set up here yet" },

@@ -77,7 +77,13 @@ function ApplicationPage() {
           <CardTitle>Application</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
-          <StatusSelect salonId={salonId} applicationId={applicant.id} status={applicant.status} />
+          <StatusSelect
+            salonId={salonId}
+            applicationId={applicant.id}
+            status={applicant.status}
+            name={person ? `${person.firstName} ${person.lastName}` : ""}
+            jobTitle={applicant.job.title}
+          />
           {person && (
             <p className="text-muted-foreground">
               {person.headline && (

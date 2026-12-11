@@ -408,8 +408,24 @@ export const directorySalonJson = (env: Env, { salon, liveJobs, distanceKm }: Di
   distanceKm: roundedKm(distanceKm),
 });
 
+/** Who someone is, in short, as a salon's lists show them (`CandidateSummary`). */
+const candidateSummaryJson = (env: Env, userId: string, p: SeekerProfile | null) =>
+  p
+    ? {
+        id: encodeId("user", userId),
+        firstName: p.firstName,
+        lastName: p.lastName,
+        headline: p.headline,
+        photoUrl: mediaUrl(env, p.photoKey),
+        suburb: p.suburb,
+        state: p.state,
+        roles: p.roles,
+        yearsExperience: p.yearsExperience,
+        rightToWork: p.rightToWork,
+      }
+    : null;
+
 export function applicantJson(env: Env, row: Applicant) {
-  const p = row.profile;
   return {
     id: encodeId("application", row.application.id),
     status: row.application.status,
@@ -417,20 +433,7 @@ export function applicantJson(env: Env, row: Applicant) {
     coverNote: row.application.coverNote,
     createdAt: row.application.createdAt.toISOString(),
     candidateId: encodeId("user", row.user.id),
-    candidate: p
-      ? {
-          id: encodeId("user", row.user.id),
-          firstName: p.firstName,
-          lastName: p.lastName,
-          headline: p.headline,
-          photoUrl: mediaUrl(env, p.photoKey),
-          suburb: p.suburb,
-          state: p.state,
-          roles: p.roles,
-          yearsExperience: p.yearsExperience,
-          rightToWork: p.rightToWork,
-        }
-      : null,
+    candidate: candidateSummaryJson(env, row.user.id, row.profile),
     verification: verificationJson(row.checks),
   };
 }
@@ -487,6 +490,9 @@ export const messageJson = (env: Env, m: ConversationMessage) => ({
   senderName: m.senderName,
   senderPhotoUrl: mediaUrl(env, m.senderPhotoKey),
   body: m.body,
+  fromStatus: m.fromStatus,
+  toStatus: m.toStatus,
+  teamOnly: !m.seekerSees,
   about:
     m.applicationId && m.aboutJob
       ? { applicationId: encodeId("application", m.applicationId), jobTitle: m.aboutJob }
@@ -501,6 +507,8 @@ const SEND_HINTS: Record<MessageBlocker, string> = {
   not_taking_messages:
     "They don't take messages from salons they haven't applied to. Call them instead, if their profile shows a number.",
   blocked_salon: "You blocked this salon. Unblock it to write to them again.",
+  conversation_closed:
+    "The salon closed this conversation. Apply for another of their jobs to write again.",
 };
 
 export const sendStateJson = (blocker: MessageBlocker | null) => ({
@@ -513,6 +521,7 @@ export const conversationApplicationJson = (a: ConversationApplication) => ({
   jobId: encodeId("job", a.jobId),
   jobTitle: a.jobTitle,
   status: a.status,
+  coverNote: a.coverNote,
   createdAt: a.createdAt.toISOString(),
 });
 
@@ -525,6 +534,7 @@ export const myConversationJson = (env: Env, row: SeekerConversationSummary) => 
   hidden: row.hidden,
   blocked: row.blocked,
   awaitingReply: row.awaitingReply,
+  closed: row.closed,
 });
 
 const salonRefJson = (salon: { id: string; name: string }) => ({
@@ -536,10 +546,12 @@ export const salonConversationSummaryJson = (env: Env, row: SalonConversationSum
   salon: salonRefJson(row.salon),
   candidateId: encodeId("user", row.seekerId),
   name: row.name,
+  jobTitle: row.jobTitle,
   photoUrl: mediaUrl(env, row.photoKey),
   lastMessage: row.lastMessage ? messageJson(env, row.lastMessage) : null,
   lastMessageAt: row.lastMessageAt.toISOString(),
   unreadMessages: row.unread,
+  closed: row.closed,
 });
 
 export const catchUpJson = (c: CatchUp) => ({
@@ -556,10 +568,13 @@ export const candidateConversationJson = (env: Env, thread: SalonThread) => ({
   candidateId: encodeId("user", thread.seekerId),
   name: thread.name,
   photoUrl: mediaUrl(env, thread.photoKey),
+  candidate: candidateSummaryJson(env, thread.seekerId, thread.profile),
+  verification: verificationJson(thread.checks),
   applications: thread.applications.map(conversationApplicationJson),
   messages: thread.messages.map((m) => messageJson(env, m)),
   catchUps: thread.catchUps.map(catchUpJson),
   contact: thread.contact,
+  closed: thread.closed,
   ...sendStateJson(thread.blocker),
 });
 

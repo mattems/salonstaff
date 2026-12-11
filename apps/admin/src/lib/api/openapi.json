@@ -3076,6 +3076,10 @@
           "name": {
             "type": "string"
           },
+          "jobTitle": {
+            "type": ["string", "null"],
+            "description": "The job of their newest application to your salon, which the conversation is about; null if they haven't applied."
+          },
           "photoUrl": {
             "type": ["string", "null"],
             "description": "Their profile photo, or null: show their initials (D-31)."
@@ -3098,16 +3102,22 @@
           "unreadMessages": {
             "type": "integer",
             "description": "Their messages your team hasn't read."
+          },
+          "closed": {
+            "type": "boolean",
+            "description": "Your team closed it (D-51): they can't write until it's reopened."
           }
         },
         "required": [
           "salon",
           "candidateId",
           "name",
+          "jobTitle",
           "photoUrl",
           "lastMessage",
           "lastMessageAt",
-          "unreadMessages"
+          "unreadMessages",
+          "closed"
         ]
       },
       "Message": {
@@ -3124,8 +3134,40 @@
           },
           "kind": {
             "type": "string",
-            "enum": ["text", "number_viewed"],
-            "description": "`text`, or `number_viewed`: a line saying the salon looked at the job seeker's number (no body)."
+            "enum": ["text", "number_viewed", "status_changed", "withdrawn", "closed", "reopened"],
+            "description": "`text`, or a note (D-51): `number_viewed` (the salon looked at the job seeker's number, no body), `status_changed` (an application moved from `fromStatus` to `toStatus`; the job seeker sees it only if they were told), `withdrawn` (the job seeker withdrew the application in `about`), `closed` or `reopened` (the salon closed the conversation, or it was reopened). Notes have a plain `body` for apps that don't know them."
+          },
+          "fromStatus": {
+            "type": ["string", "null"],
+            "enum": [
+              "submitted",
+              "viewed",
+              "shortlisted",
+              "interview",
+              "hired",
+              "declined",
+              "withdrawn",
+              null
+            ],
+            "description": "For `status_changed`: where the application was."
+          },
+          "toStatus": {
+            "type": ["string", "null"],
+            "enum": [
+              "submitted",
+              "viewed",
+              "shortlisted",
+              "interview",
+              "hired",
+              "declined",
+              "withdrawn",
+              null
+            ],
+            "description": "For `status_changed`: where it is now."
+          },
+          "teamOnly": {
+            "type": "boolean",
+            "description": "Only the salon's team sees it: a status change the job seeker wasn't told about. Always false for the job seeker."
           },
           "senderName": {
             "type": ["string", "null"],
@@ -3161,6 +3203,9 @@
           "id",
           "from",
           "kind",
+          "fromStatus",
+          "toStatus",
+          "teamOnly",
           "senderName",
           "senderPhotoUrl",
           "body",
@@ -3181,6 +3226,20 @@
           "photoUrl": {
             "type": ["string", "null"],
             "description": "Their profile photo, or null: show their initials (D-31)."
+          },
+          "candidate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CandidateSummary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who they are, as your applicants list shows them, while you may see their profile; null once you can't (they withdrew, or hid it). Doesn't count as a profile view (D-43)."
+          },
+          "verification": {
+            "$ref": "#/components/schemas/Verification"
           },
           "applications": {
             "type": "array",
@@ -3205,6 +3264,10 @@
           "contact": {
             "$ref": "#/components/schemas/ContactOptions"
           },
+          "closed": {
+            "type": "boolean",
+            "description": "Your team closed it (D-51): they can't write back. Writing to them reopens it, as does POST …/conversation/reopen."
+          },
           "canSend": {
             "type": "boolean",
             "description": "Whether you can write in it now."
@@ -3218,10 +3281,13 @@
           "candidateId",
           "name",
           "photoUrl",
+          "candidate",
+          "verification",
           "applications",
           "messages",
           "catchUps",
           "contact",
+          "closed",
           "canSend",
           "sendHint"
         ]
@@ -3251,13 +3317,17 @@
               "withdrawn"
             ]
           },
+          "coverNote": {
+            "type": ["string", "null"],
+            "description": "What they wrote when applying."
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
             "example": "2026-11-25T03:00:00.000Z"
           }
         },
-        "required": ["id", "jobId", "jobTitle", "status", "createdAt"]
+        "required": ["id", "jobId", "jobTitle", "status", "coverNote", "createdAt"]
       },
       "CatchUp": {
         "type": "object",
@@ -3309,6 +3379,15 @@
           "createdAt"
         ],
         "description": "A catch-up of the conversation written with AI (D-30). The salon's team sees it in the thread; the job seeker never does."
+      },
+      "ConversationClosed": {
+        "type": "object",
+        "properties": {
+          "closed": {
+            "type": "boolean"
+          }
+        },
+        "required": ["closed"]
       },
       "ConversationSummary": {
         "allOf": [
@@ -3380,6 +3459,10 @@
           "awaitingReply": {
             "type": "boolean",
             "description": "The salon wrote last and you can reply (D-50): counted in `awaitingReply` on GET /v1/me/activity. Read or not."
+          },
+          "closed": {
+            "type": "boolean",
+            "description": "The salon closed it (D-51): you can't write until it's reopened, which applying for another of its jobs does."
           }
         },
         "required": [
@@ -3390,7 +3473,8 @@
           "unreadMessages",
           "hidden",
           "blocked",
-          "awaitingReply"
+          "awaitingReply",
+          "closed"
         ]
       },
       "MyConversationThread": {

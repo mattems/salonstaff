@@ -139,14 +139,10 @@ export default function SalonApplicationScreen() {
             onChange={setStatus}
           />
         </View>
-        <Text variant="caption" color="textMuted">
-          Tap the status to change it. For shortlisted, interview, hired or not progressing, you choose
-          whether to tell them.
-        </Text>
         {application.coverNote ? (
           <View style={styles.note}>
             <Text variant="overline" color="textMuted">
-              Their note
+              Cover note
             </Text>
             <Text selectable>{application.coverNote}</Text>
           </View>

@@ -105,9 +105,10 @@ function Overview() {
         />
         <Stat label="Waiting for a reply" value={waiting.length} to="/employer/messages" />
         <Stat
-          label={several ? "Salons" : "Drafts"}
-          value={several ? salons.length : jobs.filter((j) => j.status === "draft").length}
-          to={several ? undefined : "/employer/jobs"}
+          label="Drafts"
+          value={jobs.filter((j) => j.status === "draft").length}
+          to="/employer/jobs"
+          search={{ show: "drafts" }}
         />
       </div>
 
@@ -115,7 +116,6 @@ function Overview() {
         <Card>
           <CardHeader>
             <CardTitle>Waiting for a reply</CardTitle>
-            <CardDescription>People who've written to you.</CardDescription>
             <CardAction>
               <Button asChild size="sm" variant="outline">
                 <Link to="/employer/messages">All messages</Link>
@@ -152,9 +152,6 @@ function Overview() {
       <Card>
         <CardHeader>
           <CardTitle>Live jobs</CardTitle>
-          <CardDescription>
-            {live.length === 0 ? "Nothing live right now." : "Ads people can apply for now."}
-          </CardDescription>
           <CardAction>
             <Button asChild size="sm" variant="outline">
               <Link to="/employer/jobs">All jobs</Link>
@@ -165,7 +162,7 @@ function Overview() {
           <CardContent>
             <EmptyState
               title="No live jobs"
-              description="Post a job: it goes live straight away."
+              description="Post a job to start getting applicants."
               action={
                 <Button asChild>
                   <Link to="/employer/jobs/new">Post a job</Link>
@@ -225,22 +222,17 @@ function Stat({
 }: {
   label: string;
   value: number;
-  to?: "/employer/jobs" | "/employer/applicants" | "/employer/messages" | undefined;
-  search?: { status: "submitted" };
+  to: "/employer/jobs" | "/employer/applicants" | "/employer/messages";
+  search?: { status: "submitted" } | { show: "drafts" };
 }) {
-  const body = (
-    <Card size="sm" className={to ? "transition-colors hover:bg-muted/50" : undefined}>
-      <CardHeader>
-        <CardDescription>{label}</CardDescription>
-        <CardTitle className="text-3xl tabular-nums">{value}</CardTitle>
-      </CardHeader>
-    </Card>
-  );
-  return to ? (
+  return (
     <Link to={to} search={search}>
-      {body}
+      <Card size="sm" className="transition-colors hover:bg-muted/50">
+        <CardHeader>
+          <CardDescription>{label}</CardDescription>
+          <CardTitle className="text-3xl tabular-nums">{value}</CardTitle>
+        </CardHeader>
+      </Card>
     </Link>
-  ) : (
-    body
   );
 }

@@ -1,8 +1,9 @@
 /**
  * Small pieces of the Applicants page (D-17): how a stage, the checks and what's needed read, and
- * moving applicants along the funnel, one or several at a time, asking whether to tell them.
+ * moving applicants along the funnel, one or several at a time, asking first (D-51).
  */
 import {
+  fillQuickReply,
   NOTIFIED_APPLICATION_STATUSES,
   needsAction,
   nextApplicationStatus,
@@ -21,10 +22,20 @@ import {
   AlertDialogTitle,
 } from "@salonstaff/ui/components/alert-dialog";
 import { Badge } from "@salonstaff/ui/components/badge";
+import { Button } from "@salonstaff/ui/components/button";
 import { Checkbox } from "@salonstaff/ui/components/checkbox";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@salonstaff/ui/components/dropdown-menu";
 import { Label } from "@salonstaff/ui/components/label";
+import { Textarea } from "@salonstaff/ui/components/textarea";
 import { cn } from "@salonstaff/ui/lib/utils";
 import { useRouter } from "@tanstack/react-router";
+import { CheckIcon, ChevronDownIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { api, errorMessage, type Schemas, unwrap } from "@/lib/api";
@@ -49,7 +60,7 @@ export const NEXT_STEP_LABEL: Partial<Record<Status, string>> = {
 
 export const statusOf = (applicant: Applicant) => applicant.status as Status;
 export const nextStepOf = (applicant: Applicant) => nextApplicationStatus(statusOf(applicant));
-export const nameOf = (applicant: Applicant) =>
+export const nameOf = (applicant: Pick<Movable, "candidate">) =>
   applicant.candidate
     ? `${applicant.candidate.firstName} ${applicant.candidate.lastName}`
     : "Deleted account";
@@ -85,7 +96,13 @@ const CHECK_LABELS = [
 ] as const;
 
 /** Which checks passed, as small badges: short in lists, spelt out in the panel. */
-export function Checks({ applicant, long = false }: { applicant: Applicant; long?: boolean }) {
+export function Checks({
+  applicant,
+  long = false,
+}: {
+  applicant: Pick<Applicant, "verification">;
+  long?: boolean;
+}) {
   const features = useFeatures();
   const score = applicant.verification.score;
   return (
@@ -115,26 +132,57 @@ export function Checks({ applicant, long = false }: { applicant: Applicant; long
   );
 }
 
-/** Changes applications' status, telling them or not. Resolves to how many changed. */
+/**
+ * What moving an application needs: a salon's applicant, or one put together where only the
+ * application is at hand (a conversation, an application's page).
+ */
+export interface Movable {
+  id: string;
+  status: string;
+  salon: { id: string; name?: string };
+  job?: { title: string };
+  candidate: { firstName: string; lastName: string } | null;
+}
+
+/** How a move goes (D-51): tell them or not, a message with it, and closing the conversation. */
+export interface MoveOptions {
+  tell: boolean;
+  /** Sent to each, with `{firstName}` (and `{job}`, `{salon}`) filled in. Only when telling them. */
+  message: string;
+  close: boolean;
+}
+
+/** Changes applications' status. Resolves to how many changed. */
 export function useMoveApplicants() {
   const router = useRouter();
-  return async (applicants: Applicant[], to: Status, tell: boolean) => {
+  return async (applicants: Movable[], to: Status, options: MoveOptions) => {
     const results = await Promise.allSettled(
-      applicants.map(async (applicant) =>
-        unwrap(
+      applicants.map(async (applicant) => {
+        const message = options.tell
+          ? fillQuickReply(options.message, {
+              firstName: applicant.candidate?.firstName ?? "",
+              job: applicant.job?.title ?? "",
+              salon: applicant.salon.name ?? "",
+            }).trim()
+          : "";
+        return unwrap(
           await api.PATCH("/v1/employer/salons/{salonId}/applications/{id}", {
             params: { path: { salonId: applicant.salon.id, id: applicant.id } },
-            body: { status: to, notify: tell },
+            body: {
+              status: to,
+              notify: options.tell,
+              ...(message ? { message } : {}),
+              ...(options.close ? { closeConversation: true } : {}),
+            },
           }),
-        ),
-      ),
+        );
+      }),
     );
     const failed = results.filter((r) => r.status === "rejected");
     const moved = results.length - failed.length;
-    const told = tell && NOTIFIED_APPLICATION_STATUSES.includes(to);
     if (moved > 0) {
       toast.success(
-        `${applicants.length === 1 ? nameOf(applicants[0] as Applicant) : `${moved} applicants`} moved to ${stageLabel(to)}${told ? ": they've been told" : ""}`,
+        `${applicants.length === 1 ? nameOf(applicants[0] as Movable) : `${moved} applicants`} moved to ${stageLabel(to)}${options.tell ? ": they've been told" : ""}`,
       );
     }
     if (failed[0]) toast.error(errorMessage((failed[0] as PromiseRejectedResult).reason));
@@ -145,11 +193,14 @@ export function useMoveApplicants() {
 
 /** A move waiting for the salon to confirm it: who, and to which stage. */
 export interface PendingMove {
-  applicants: Applicant[];
+  applicants: Movable[];
   to: Status;
 }
 
-/** Asks before moving one or several applicants, and whether to tell them. */
+/**
+ * Asks before moving one or several applicants (D-51): from where to where, whether to tell them
+ * (with a message if so), and whether to close the conversation.
+ */
 export function MoveDialog({
   pending,
   onClose,
@@ -157,22 +208,6 @@ export function MoveDialog({
   pending: PendingMove | null;
   onClose: (moved: boolean) => void;
 }) {
-  const move = useMoveApplicants();
-  const [tell, setTell] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const one = pending?.applicants.length === 1 ? pending.applicants[0] : undefined;
-  const who = one ? nameOf(one) : `${pending?.applicants.length ?? 0} applicants`;
-  const notified = !!pending && NOTIFIED_APPLICATION_STATUSES.includes(pending.to);
-  async function confirm() {
-    if (!pending) return;
-    setBusy(true);
-    try {
-      const moved = await move(pending.applicants, pending.to, tell);
-      onClose(moved > 0);
-    } finally {
-      setBusy(false);
-    }
-  }
   return (
     <AlertDialog
       open={!!pending}
@@ -180,45 +215,146 @@ export function MoveDialog({
         if (!open) onClose(false);
       }}
     >
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>
-            {pending?.to === "declined"
-              ? `Mark ${who} as not progressing?`
-              : `Move ${who} to ${pending ? stageLabel(pending.to) : ""}?`}
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            {notified
-              ? `You can tell ${one ? "them" : "each of them"} by email or text, or move ${one ? "them" : "them all"} quietly.`
-              : "They aren't told about this stage."}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        {notified && (
-          <div className="flex items-center gap-2">
-            <Checkbox
-              id="tell-them"
-              checked={tell}
-              onCheckedChange={(on) => setTell(on === true)}
+      {/* A fresh form for each move, with that stage's default for telling them. */}
+      {pending && (
+        <MoveForm
+          key={`${pending.to}:${pending.applicants.map((a) => a.id).join()}`}
+          pending={pending}
+          onClose={onClose}
+        />
+      )}
+    </AlertDialog>
+  );
+}
+
+function MoveForm({
+  pending,
+  onClose,
+}: {
+  pending: PendingMove;
+  onClose: (moved: boolean) => void;
+}) {
+  const move = useMoveApplicants();
+  const [tell, setTell] = useState(NOTIFIED_APPLICATION_STATUSES.includes(pending.to));
+  const [message, setMessage] = useState("");
+  const [close, setClose] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const one = pending.applicants.length === 1 ? pending.applicants[0] : undefined;
+  const from = new Set(pending.applicants.map((a) => a.status));
+  const fromLabel = from.size === 1 ? stageLabel([...from][0] ?? "") : null;
+  const who = one ? nameOf(one) : `${pending.applicants.length} applicants`;
+  const them = one?.candidate?.firstName ?? "them";
+  const declining = pending.to === "declined";
+  async function confirm() {
+    setBusy(true);
+    try {
+      const moved = await move(pending.applicants, pending.to, { tell, message, close });
+      onClose(moved > 0);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <AlertDialogContent>
+      <AlertDialogHeader>
+        <AlertDialogTitle>
+          Move {who}
+          {fromLabel ? ` from ${fromLabel}` : ""} to {stageLabel(pending.to)}?
+        </AlertDialogTitle>
+        <AlertDialogDescription className="sr-only">
+          Choose whether to tell {them}, add a message and close the conversation.
+        </AlertDialogDescription>
+      </AlertDialogHeader>
+      <div className="grid gap-4">
+        <div className="flex items-center gap-2">
+          <Checkbox id="move-tell" checked={tell} onCheckedChange={(on) => setTell(on === true)} />
+          <Label htmlFor="move-tell">Tell {them}</Label>
+        </div>
+        {tell && (
+          <div className="grid gap-2">
+            <Label htmlFor="move-message">Message (optional)</Label>
+            <Textarea
+              id="move-message"
+              rows={3}
+              maxLength={2000}
+              value={message}
+              onChange={(event) => setMessage(event.target.value)}
+              placeholder={one ? `Write to ${them}…` : "Hi {firstName}, …"}
             />
-            <Label htmlFor="tell-them">
-              Tell {one?.candidate ? one.candidate.firstName : "them"}
-            </Label>
+            {!one && (
+              <p className="text-muted-foreground text-xs">
+                Each person gets it with their own name for {"{firstName}"}.
+              </p>
+            )}
           </div>
         )}
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            disabled={busy}
-            variant={pending?.to === "declined" ? "destructive" : "default"}
-            onClick={(event) => {
-              event.preventDefault();
-              void confirm();
-            }}
-          >
-            {pending?.to === "declined" ? "Not progressing" : "Move"}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+        <div className="grid gap-1">
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id="move-close"
+              checked={close}
+              onCheckedChange={(on) => setClose(on === true)}
+            />
+            <Label htmlFor="move-close">Close the conversation</Label>
+          </div>
+          {close && (
+            <p className="pl-6 text-muted-foreground text-xs">
+              {one ? `${them} can't` : "They can't"} write back until you reopen it.
+            </p>
+          )}
+        </div>
+      </div>
+      <AlertDialogFooter>
+        <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
+        <AlertDialogAction
+          disabled={busy}
+          variant={declining ? "destructive" : "default"}
+          onClick={(event) => {
+            event.preventDefault();
+            void confirm();
+          }}
+        >
+          {declining ? "Not progressing" : `Move to ${stageLabel(pending.to)}`}
+        </AlertDialogAction>
+      </AlertDialogFooter>
+    </AlertDialogContent>
+  );
+}
+
+/**
+ * Where an application is up to, as a button that moves it: pick a stage, then confirm in the move
+ * dialog (D-51). Beside Send in a conversation, where the next step usually comes up.
+ */
+export function StageMenu({ applicant }: { applicant: Movable }) {
+  const [pending, setPending] = useState<PendingMove | null>(null);
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button type="button" size="sm" variant="outline">
+            <span className="text-muted-foreground">Stage:</span>
+            {stageLabel(applicant.status)}
+            <ChevronDownIcon aria-hidden />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" side="top">
+          <DropdownMenuLabel>Move to</DropdownMenuLabel>
+          {SALON_APPLICATION_STATUSES.map((s) => (
+            <DropdownMenuItem
+              key={s.value}
+              disabled={s.value === applicant.status}
+              variant={s.value === "declined" ? "destructive" : "default"}
+              onSelect={() => setPending({ applicants: [applicant], to: s.value })}
+            >
+              {stageLabel(s.value)}
+              {s.value === applicant.status && (
+                <CheckIcon className="ml-auto" aria-label="Where it is now" />
+              )}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <MoveDialog pending={pending} onClose={() => setPending(null)} />
+    </>
   );
 }

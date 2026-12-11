@@ -112,7 +112,7 @@ teamRoutes.openapi(
     sendEmail(c, invite.email, {
       subject: `Join ${salon.name} on ${BRAND.name}`,
       title: `${from} invited you to ${salon.name}`,
-      body: `You're invited to help run ${plainLine(salon.name)} on ${BRAND.name} as ${roleLabel(invite.role)}: posting jobs and looking after applicants${invite.role === "owner" ? ", the salon's details, billing and team" : ""}. The link lasts ${INVITE_DAYS} days.`,
+      body: `Join ${plainLine(salon.name)} on ${BRAND.name} as ${roleLabel(invite.role)} to post jobs and look after applicants${invite.role === "owner" ? ", and run the salon's details, billing and team" : ""}. The link lasts ${INVITE_DAYS} days.`,
       action: "Accept the invite",
       url: url.toString(),
       footer: "If you didn't expect this, ignore this email: nothing changes.",

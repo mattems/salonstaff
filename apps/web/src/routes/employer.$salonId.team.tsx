@@ -59,7 +59,7 @@ function Team() {
     <div className="space-y-6">
       <PageHeader
         title="Team"
-        description="Managers post jobs and look after applicants. Owners can also change the salon's details, billing and team. A salon always has at least one owner."
+        description="Managers handle jobs and applicants. Owners also run details, billing and the team."
       />
       <Card>
         <CardHeader>
@@ -243,9 +243,7 @@ function InviteCard() {
     <Card>
       <CardHeader>
         <CardTitle>Invite someone</CardTitle>
-        <CardDescription>
-          We email them a link that lasts 7 days. They can sign in or sign up however they like.
-        </CardDescription>
+        <CardDescription>They get an email with a link that lasts 7 days.</CardDescription>
       </CardHeader>
       <CardContent>
         <form

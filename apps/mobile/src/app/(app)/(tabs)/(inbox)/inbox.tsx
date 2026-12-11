@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { Fragment, useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { noteLine } from '@/components/chat';
 import { Card } from '@/components/card';
 import { Icon } from '@/components/icon';
 import { SalonLogo } from '@/components/job-card';
@@ -81,7 +82,7 @@ function standing(item: MyConversation) {
 function preview(item: MyConversation) {
   const last = item.lastMessage;
   if (!last) return '';
-  if (last.kind === 'number_viewed') return 'Looked at your number';
+  if (last.kind !== 'text') return noteLine(last, 'seeker');
   return `${last.from === 'seeker' ? 'You: ' : ''}${last.body}`;
 }
 

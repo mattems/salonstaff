@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { Fragment, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { noteLine } from '@/components/chat';
 import { Card } from '@/components/card';
 import { Icon } from '@/components/icon';
 import { ProfilePhoto } from '@/components/profile-photo';
@@ -75,7 +76,7 @@ export default function MessagesScreen() {
 function preview(item: SalonConversation) {
   const last = item.lastMessage;
   if (!last) return '';
-  if (last.kind === 'number_viewed') return 'Looked at their number';
+  if (last.kind !== 'text') return noteLine(last, 'salon');
   return `${last.from === 'salon' ? `${last.senderName ?? 'You'}: ` : ''}${last.body}`;
 }
 

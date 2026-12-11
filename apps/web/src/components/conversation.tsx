@@ -3,6 +3,8 @@
  * it's on screen (D-18): new messages and "typing…" arrive over a WebSocket.
  */
 import {
+  APPLICATION_STATUSES,
+  catchUpBlocker,
   LIVE_TIMING,
   type LiveConnection,
   type LiveSocket,
@@ -25,6 +27,13 @@ import { Bubble, BubbleContent } from "@salonstaff/ui/components/bubble";
 import { Button } from "@salonstaff/ui/components/button";
 import { Card } from "@salonstaff/ui/components/card";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@salonstaff/ui/components/dropdown-menu";
+import { Kbd } from "@salonstaff/ui/components/kbd";
+import {
   Message,
   MessageAvatar,
   MessageContent,
@@ -42,9 +51,17 @@ import {
 import { Spinner } from "@salonstaff/ui/components/spinner";
 import { Textarea } from "@salonstaff/ui/components/textarea";
 import { useMatch, useRouter } from "@tanstack/react-router";
-import { ChevronDownIcon, ChevronRightIcon, SparklesIcon, Trash2Icon } from "lucide-react";
+import {
+  ChevronDownIcon,
+  ChevronRightIcon,
+  SendIcon,
+  SparklesIcon,
+  Trash2Icon,
+  ZapIcon,
+} from "lucide-react";
 import {
   type FormEvent,
+  type ReactNode,
   type RefObject,
   useEffect,
   useLayoutEffect,
@@ -155,6 +172,9 @@ export function Conversation({
   emptyMessage,
   livePath,
   catchUps,
+  pane = false,
+  banner,
+  actions,
 }: {
   messages: ChatMessage[];
   /** Which side is reading: their messages sit on the right. */
@@ -177,10 +197,18 @@ export function Conversation({
     setHidden: (id: string, hidden: boolean) => Promise<unknown>;
     remove: (id: string) => Promise<unknown>;
   };
+  /** Fills the space it's given, with no card around it: the salon's Messages page. */
+  pane?: boolean;
+  /** Something to say just above the composer: that it's closed, or that they withdrew. */
+  banner?: ReactNode;
+  /** More of the conversation's actions, beside Send (closing it). */
+  actions?: ReactNode;
 }) {
   const router = useRouter();
   const action = useAction();
   const [draft, setDraft] = useState("");
+  const composer = useRef<HTMLTextAreaElement>(null);
+  const sendKeys = useSendKeys();
   const { arrived, typing, live } = useLive(livePath, me);
   const messages = arrived.reduce(withMessage, loaded);
   // Whether you were reading the newest message when the view last moved.
@@ -188,7 +216,13 @@ export function Conversation({
   // The catch-up asked for here last, to scroll down to it once it's in the thread.
   const [asked, setAsked] = useState<string | null>(null);
   const catching = useAction();
-  const written = messages.filter((m) => m.kind === "text").length;
+  // Only when it's worth it: enough said, and enough new since the last one (D-30).
+  const canCatchUp =
+    !!catchUps &&
+    catchUpBlocker({
+      messages,
+      lastCovered: Math.max(0, ...catchUps.items.map((c) => c.messagesSummarised)),
+    }) === null;
   // Each catch-up goes after the last message it covers (messages are never taken back).
   const catchUpsAfter = new Map<string, CatchUp[]>();
   for (const item of catchUps?.items ?? []) {
@@ -212,6 +246,49 @@ export function Conversation({
     });
   }
 
+  // Beside the composer: quick replies, a catch-up with AI, and the page's own actions.
+  const tools = (
+    <>
+      {quickReplies.length > 0 && canSend && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" size="sm" variant="ghost">
+              <ZapIcon />
+              Quick replies
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" side="top" className="w-[min(28rem,calc(100vw-2rem))]">
+            {quickReplies.map((reply) => (
+              <DropdownMenuItem
+                key={reply.label}
+                onSelect={() => {
+                  setDraft(reply.text);
+                  composer.current?.focus();
+                }}
+                className="flex-col items-start gap-0.5"
+              >
+                <span>{reply.label}</span>
+                <span className="line-clamp-3 text-muted-foreground text-xs">{reply.text}</span>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+      {canCatchUp && (
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          onClick={askForCatchUp}
+          disabled={catching.pending}
+        >
+          {catching.pending ? <Spinner /> : <SparklesIcon />}
+          {catching.pending ? "Catching you up…" : "Catch me up"}
+        </Button>
+      )}
+    </>
+  );
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const body = draft.trim();
@@ -225,22 +302,7 @@ export function Conversation({
   }
 
   return (
-    <Card className="h-[min(40rem,75vh)] gap-0 py-0">
-      {catchUps && written >= CATCH_UP_FROM && (
-        <div className="flex items-center justify-end gap-3 border-b px-4 py-2">
-          <FormMessage message={catching.message} />
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            onClick={askForCatchUp}
-            disabled={catching.pending}
-          >
-            {catching.pending ? <Spinner /> : <SparklesIcon />}
-            {catching.pending ? "Catching you up…" : "Catch me up"}
-          </Button>
-        </div>
-      )}
+    <Frame pane={pane}>
       <MessageScrollerProvider autoScroll defaultScrollPosition="end">
         <MessageScroller className="flex-1">
           <MessageScrollerViewport
@@ -273,9 +335,10 @@ export function Conversation({
                         About {about}
                       </p>
                     )}
-                    {message.kind === "number_viewed" ? (
+                    {message.kind !== "text" ? (
                       <p className="text-center text-muted-foreground text-xs">
-                        {numberLine(message, me)} · {ago(message.createdAt)}
+                        {noteLine(message, me)} · {ago(message.createdAt)}
+                        {message.teamOnly && " · Only your team sees this"}
                       </p>
                     ) : (
                       <Message align={align}>
@@ -332,50 +395,75 @@ export function Conversation({
           />
         </MessageScroller>
       </MessageScrollerProvider>
-      {canSend ? (
-        <form onSubmit={submit} className="space-y-2 border-t p-4">
-          {quickReplies.length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              {quickReplies.map((reply) => (
-                <Button
-                  key={reply.label}
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setDraft(reply.text)}
-                >
-                  {reply.label}
+      <div className="border-t">
+        {banner}
+        {canSend ? (
+          <form onSubmit={submit} className="space-y-2 p-3">
+            <Textarea
+              ref={composer}
+              value={draft}
+              onChange={(e) => {
+                setDraft(e.target.value);
+                live.current?.typing();
+              }}
+              onKeyDown={(event) => {
+                // ⌘↵ or Ctrl↵ sends; ↵ alone is a new line.
+                if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                  event.preventDefault();
+                  event.currentTarget.form?.requestSubmit();
+                }
+              }}
+              placeholder={placeholder}
+              maxLength={2000}
+              rows={3}
+              aria-label="Message"
+              className="max-h-60 resize-none"
+            />
+            <FormMessage message={action.message} />
+            <FormMessage message={catching.message} />
+            <div className="flex flex-wrap items-center gap-1">
+              {tools}
+              <div className="ml-auto flex items-center gap-2">
+                {actions}
+                <Button type="submit" size="sm" disabled={action.pending || !draft.trim()}>
+                  {action.pending ? <Spinner /> : <SendIcon />}
+                  Send
+                  <Kbd className="hidden bg-primary-foreground/20 text-primary-foreground sm:inline-flex">
+                    {sendKeys}
+                  </Kbd>
                 </Button>
-              ))}
+              </div>
             </div>
-          )}
-          <Textarea
-            value={draft}
-            onChange={(e) => {
-              setDraft(e.target.value);
-              live.current?.typing();
-            }}
-            placeholder={placeholder}
-            maxLength={2000}
-            rows={3}
-            aria-label="Message"
-          />
-          <FormMessage message={action.message} />
-          <div className="flex justify-end">
-            <Button type="submit" disabled={action.pending || !draft.trim()}>
-              {action.pending ? "Sending…" : "Send"}
-            </Button>
+          </form>
+        ) : (
+          <div className="flex flex-wrap items-center gap-2 p-3">
+            {sendHint && <p className="text-muted-foreground text-sm">{sendHint}</p>}
+            <FormMessage message={catching.message} />
+            <div className="ml-auto flex items-center gap-1">
+              {tools}
+              {actions}
+            </div>
           </div>
-        </form>
-      ) : (
-        sendHint && <p className="border-t p-4 text-muted-foreground text-sm">{sendHint}</p>
-      )}
-    </Card>
+        )}
+      </div>
+    </Frame>
   );
 }
 
-/** A catch-up needs this many written messages (the API's minimum). */
-const CATCH_UP_FROM = 2;
+/** "⌘↵" on a Mac, "Ctrl↵" elsewhere: read after the page loads, as the server can't tell. */
+function useSendKeys() {
+  const [keys, setKeys] = useState("Ctrl↵");
+  useEffect(() => {
+    if (/Mac|iPhone|iPad/.test(navigator.userAgent)) setKeys("⌘↵");
+  }, []);
+  return keys;
+}
+
+/** The conversation's box: a card of its own, or the whole pane it's given. */
+function Frame({ pane, children }: { pane: boolean; children: ReactNode }) {
+  if (pane) return <div className="flex min-h-0 flex-1 flex-col">{children}</div>;
+  return <Card className="h-[min(40rem,75vh)] gap-0 py-0">{children}</Card>;
+}
 
 /**
  * A catch-up written with AI, in the thread where it was asked for. Only the person who asked
@@ -429,10 +517,7 @@ function CatchUpCard({
               ))}
             </ul>
           )}
-          <p className="text-xs">
-            Only your salon's team sees this, not the job seeker. AI can get things wrong: check the
-            messages before you rely on it.
-          </p>
+          <p className="text-xs">Only your team sees this. AI can get things wrong.</p>
         </AlertDescription>
       )}
       <AlertAction>
@@ -470,9 +555,40 @@ function aboutBefore(messages: ChatMessage[], index: number) {
 }
 
 /** "Sam looked at your number", or "…their number" to the salon. */
-function numberLine(message: ChatMessage, me: ChatMessage["from"]) {
-  const who = message.senderName ?? (me === "seeker" ? "The salon" : "Someone on your team");
-  return `${who} looked at ${me === "seeker" ? "your" : "their"} number`;
+/** A note in the conversation (D-51), as the side reading it says it. */
+export function noteLine(message: ChatMessage, me: ChatMessage["from"]) {
+  const salonSide = message.senderName ?? (me === "seeker" ? "The salon" : "Someone on your team");
+  const job = message.about ? ` for ${message.about.jobTitle}` : "";
+  switch (message.kind) {
+    case "number_viewed":
+      return `${salonSide} looked at ${me === "seeker" ? "your" : "their"} number`;
+    case "status_changed": {
+      const to = message.toStatus ? noteStage(message.toStatus, me) : "";
+      if (me === "seeker") {
+        return message.toStatus === "declined"
+          ? `The salon isn't progressing your application${job}`
+          : `Your application${job} moved to ${to}`;
+      }
+      const from = message.fromStatus ? noteStage(message.fromStatus, me) : "";
+      return `${salonSide} moved the application${job} from ${from} to ${to}`;
+    }
+    case "withdrawn":
+      return me === "seeker"
+        ? `You withdrew your application${job}`
+        : `${message.senderName ?? "They"} withdrew their application${job}`;
+    case "closed":
+      return `${salonSide} closed the conversation`;
+    case "reopened":
+      return `${salonSide} reopened the conversation`;
+    default:
+      return message.body;
+  }
+}
+
+/** A stage's name in a note: the salon reads "New", the job seeker "Submitted". */
+function noteStage(status: string, me: ChatMessage["from"]) {
+  if (me === "salon" && status === "submitted") return "New";
+  return APPLICATION_STATUSES.find((s) => s.value === status)?.label ?? status;
 }
 
 /** How close to the bottom still counts as reading the newest message. */

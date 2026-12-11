@@ -76,7 +76,7 @@ export function ContactActions({
           ))}
       </div>
       <p className="text-muted-foreground text-xs">
-        {firstName} sees your messages, and that you looked at their number, in their inbox.
+        {firstName} sees in their inbox that you looked at their number.
       </p>
     </div>
   );

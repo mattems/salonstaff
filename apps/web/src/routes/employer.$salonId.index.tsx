@@ -42,7 +42,7 @@ function Dashboard() {
                 Your public page
               </AppLink>
             ) : (
-              "Not in the directory: your jobs show without a link to the salon"
+              "Not in the directory"
             )}
           </>
         }
@@ -82,7 +82,7 @@ function Dashboard() {
         </Card>
         <Card size="sm">
           <CardHeader>
-            <CardTitle>Business</CardTitle>
+            <CardTitle>ABN</CardTitle>
             <CardDescription className="space-y-1">
               <AbnBadge salon={salon} />
             </CardDescription>
@@ -102,7 +102,7 @@ function Dashboard() {
       {jobs.length === 0 ? (
         <EmptyState
           title="No jobs yet"
-          description="Post your first job: it goes live straight away."
+          description="Post your first job to start getting applicants."
           action={
             salon.status === "active" && (
               <Button asChild>

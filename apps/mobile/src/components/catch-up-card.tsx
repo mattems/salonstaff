@@ -83,8 +83,7 @@ export function CatchUpCard({
             </View>
           ))}
           <Text variant="caption" color="textMuted">
-            Only your salon&apos;s team sees this, not the job seeker. AI can get things wrong: check
-            the messages before you rely on it.
+            Only your team sees this. AI can get things wrong.
           </Text>
         </>
       ) : null}

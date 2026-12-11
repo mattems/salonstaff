@@ -3,12 +3,13 @@
  * per salon and job seeker, D-19: `roomOf` in @salonstaff/db), and telling the room about a new
  * message.
  */
-import { roomAudience } from "@salonstaff/db";
+import { type ConversationMessage, roomAudience } from "@salonstaff/db";
 import { ApiError } from "@salonstaff/shared";
 import type { Context } from "hono";
 import type { AppEnv } from "../env";
 import { type LiveEvent, PARTICIPANT_HEADER, type Participant } from "../live/protocol";
 import { allowedOrigins } from "./actor";
+import { messageJson } from "./views";
 
 function room(c: Context<AppEnv>, name: string) {
   const rooms = c.env.CONVERSATIONS;
@@ -60,12 +61,27 @@ export async function broadcast(
   c: Context<AppEnv>,
   roomName: string,
   event: LiveEvent,
+  /** Only the salon's team: a note the job seeker doesn't see (D-51). */
+  teamOnly = false,
 ): Promise<Set<string>> {
   try {
-    const allowed = await roomAudience(await c.get("db")(), roomName);
+    const seekerId = roomName.split(":")[1];
+    const allowed = (await roomAudience(await c.get("db")(), roomName)).filter(
+      (id) => !teamOnly || id !== seekerId,
+    );
     return new Set(await room(c, roomName).broadcast(event, allowed));
   } catch (error) {
     console.error("Live conversation unreachable", error);
     return new Set();
   }
+}
+
+/**
+ * Tells the room about something new in the conversation, and returns its JSON with who has the
+ * conversation open. A note only the team sees (D-51) doesn't reach the job seeker.
+ */
+export async function deliver(c: Context<AppEnv>, room: string, sent: ConversationMessage) {
+  const message = messageJson(c.env, sent);
+  const present = await broadcast(c, room, { type: "message", message }, !sent.seekerSees);
+  return { message, present };
 }
