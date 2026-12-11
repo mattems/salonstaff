@@ -445,3 +445,32 @@ describe("the salon's list of conversations (T-06)", () => {
     expect(await names()).toEqual(["Sam T."]);
   });
 });
+
+describe("a salon's conversation with someone", () => {
+  it("says how the team can reach them, and isn't a profile view (D-43)", async () => {
+    const app = createTestApp();
+    const { owner } = await salonOwner(app);
+    const job = await postJob(owner);
+    const seeker = await readySeeker(app, "Inbox");
+    await apply(seeker, job.id);
+    const candidateId = (await seeker.api<{ id: string }>("GET", "/v1/me")).body.id;
+    const views = async () =>
+      (await seeker.api<{ profileViews: number }>("GET", "/v1/me/activity")).body.profileViews;
+
+    const thread = await owner.api<{ contact: { message: boolean; phone: boolean } }>(
+      "GET",
+      owner.at(`/candidates/${candidateId}/conversation`),
+    );
+    expect(thread.status).toBe(200);
+    expect(await views()).toBe(0);
+
+    // The same options as the full profile, which does count.
+    const profile = await owner.api<{ contact: { message: boolean; phone: boolean } }>(
+      "GET",
+      owner.at(`/candidates/${candidateId}`),
+    );
+    expect(thread.body.contact).toEqual(profile.body.contact);
+    expect(thread.body.contact.message).toBe(true);
+    expect(await views()).toBe(1);
+  });
+});

@@ -8,6 +8,7 @@ import {
   type ApplicantSort,
   type ApplicationStatus,
   AWAITING_DECISION_STATUSES,
+  awaitingReply,
   contactLimitReached,
   type MessageBlocker,
   messageBlockerOf,
@@ -238,6 +239,11 @@ export interface SalonThread {
   /** Catch-ups written with AI for the team (D-30), oldest first. Never the job seeker's to see. */
   catchUps: CatchUp[];
   blocker: MessageBlocker | null;
+  /**
+   * How the team can reach them: write, or see their mobile. Here so the inbox needn't load the
+   * full profile, which counts as a profile view (D-43).
+   */
+  contact: { message: boolean; phone: boolean };
 }
 
 /** A catch-up of a conversation written with AI, as someone on the salon's team sees it (D-30). */
@@ -815,6 +821,7 @@ export function salonConversations(db: Db, salonId: string) {
           salonHasWritten: true,
           takesMessages: person.access.message,
         }),
+        contact: { message: person.access.message, phone: person.access.phone },
       };
     },
 
@@ -1078,7 +1085,21 @@ export interface SeekerConversationSummary {
   hidden: boolean;
   /** They blocked this salon (D-28): it can't message them, and they can't write to it. */
   blocked: boolean;
+  /** The salon wrote last and they can reply (`awaitingReply`, D-50). */
+  awaitingReply: boolean;
 }
+
+/**
+ * Who sent the newest text message in the current row of `conversations`: "salon", "seeker", or
+ * null with none. Number looks are left out: they aren't something to answer (D-50).
+ */
+export const lastTextFromSql = sql<"salon" | "seeker" | null>`(
+  select ${conversationMessages.from} from ${conversationMessages}
+  where ${conversationMessages.conversationId} = ${conversations.id}
+    and ${conversationMessages.kind} = 'text'
+  order by ${conversationMessages.createdAt} desc, ${conversationMessages.id} desc
+  limit 1
+)`;
 
 export interface SeekerThread extends SeekerConversationSummary {
   applications: ConversationApplication[];
@@ -1105,6 +1126,7 @@ export function seekerConversations(db: Db, userId: string) {
         unread: unreadIn("salon"),
         hidden: seekerHiddenSalons.salonId,
         blockedAt: seekerHiddenSalons.blockedAt,
+        lastTextFrom: lastTextFromSql,
       })
       .from(conversations)
       .innerJoin(salons, eq(salons.id, conversations.salonId))
@@ -1130,6 +1152,11 @@ export function seekerConversations(db: Db, userId: string) {
       unread: r.unread,
       hidden: r.hidden !== null,
       blocked: r.blockedAt !== null,
+      awaitingReply: awaitingReply({
+        lastTextFrom: r.lastTextFrom,
+        salonActive: r.salon.status === "active",
+        blocked: r.blockedAt !== null,
+      }),
     }));
   };
 

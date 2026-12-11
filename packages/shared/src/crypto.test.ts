@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { verificationReference } from "./crypto";
+import { hmacSha256Hex, verificationReference } from "./crypto";
 import { educationSchema, jobInputSchema } from "./schemas";
 
 describe("verificationReference", () => {
@@ -11,6 +11,18 @@ describe("verificationReference", () => {
       seen.add(ref);
     }
     expect(seen.size).toBe(200);
+  });
+});
+
+describe("hmacSha256Hex", () => {
+  it("matches RFC 4231's test case 2", async () => {
+    expect(await hmacSha256Hex("Jefe", "what do ya want for nothing?")).toBe(
+      "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843",
+    );
+  });
+
+  it("differs by key", async () => {
+    expect(await hmacSha256Hex("a", "same")).not.toBe(await hmacSha256Hex("b", "same"));
   });
 });
 

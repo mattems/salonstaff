@@ -10,7 +10,7 @@
   splash screen hides), the headline, and chips for open to work, suburb and, once checked, Verified.
   The rest is a sheet that scrolls up over it; once it's covered, the header shows their name in
   place of the logo. Settings is the last row under Account.
-- **In the sheet.** Three numbers (Applications, Seen by salons, Profile views), the strength word
+- **In the sheet.** Three numbers (Applications, Seen by salons, Profile views; replaced by D-50), the strength word
   in italic serif with the two most valuable things to add as soft tiles, View profile and Share,
   then plain rows for "Your profile" and "Account" (a dot marks a row with something to add, in
   place of "+N%"), and Sign out as a link. Delete account is at the end of Settings, not on the tab. The tab bar stays the system's own.

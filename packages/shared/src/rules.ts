@@ -3,6 +3,7 @@
  * nowhere else: the API, web app and admin portal all call these.
  */
 import {
+  type ApplicationStatus,
   type AuState,
   AWAITING_DECISION_STATUSES,
   CAPITAL_CITIES,
@@ -14,6 +15,7 @@ import {
   type ContactBy,
   type JobRole,
   NEW_JOB_ALERTS,
+  PROGRESSED_STATUSES,
   type ProfileVisibility,
   type ReviewedCheckKind,
   type SalonApplicationStatus,
@@ -341,8 +343,62 @@ export function salonAccessTo(input: SalonAccessInput): SalonAccess {
   };
 }
 
+/**
+ * An application still in play, for the job seeker's Profile tab (D-50). Shortlisted or at
+ * interview: yes, even once the ad closes. Waiting on the salon: only while the job is live, so
+ * an ad that closed without an answer stops counting. Decided or withdrawn: no.
+ */
+export function applicationIsActive(input: {
+  status: ApplicationStatus;
+  jobLive: boolean;
+}): boolean {
+  const status = input.status as SalonApplicationStatus;
+  if (PROGRESSED_STATUSES.includes(status)) return true;
+  return AWAITING_DECISION_STATUSES.includes(status) && input.jobLive;
+}
+
+/**
+ * A conversation waiting on the job seeker's reply (D-50): the salon wrote last, and they can
+ * still write back (the salon is active and they haven't blocked it). A number look isn't
+ * something to answer, so `lastTextFrom` is who sent the newest text message.
+ */
+export function awaitingReply(input: {
+  lastTextFrom: "salon" | "seeker" | null;
+  salonActive: boolean;
+  blocked: boolean;
+}): boolean {
+  return input.lastTextFrom === "salon" && input.salonActive && !input.blocked;
+}
+
 /** A share link works only while the profile is public. */
 export const shareLinkWorks = (visibility: ProfileVisibility) => visibility === "public";
+
+/**
+ * Link previews, crawlers and scripts: they open a posted link without anyone looking. Matched in
+ * the browser's User-Agent.
+ */
+const NOT_A_PERSON =
+  /bot\b|bot\/|crawl|spider|slurp|preview|facebookexternalhit|facebookcatalog|meta-external|whatsapp|telegram|discord|slack|skype|embedly|vkshare|pinterest|redditbot|applebot|google-|googleother|bingpreview|headless|lighthouse|curl\/|wget|python|go-http|okhttp|axios|node-fetch|undici|postman|insomnia|httpclient/i;
+
+/**
+ * Who opened a share link, for counting different visitors (D-49), or null when it doesn't count:
+ * the job seeker themselves, a link preview or crawler, or a request with no IP address or
+ * browser. Signed in, it's the account, so one person on two devices counts once. The caller
+ * hashes the answer with a secret before storing it.
+ */
+export function shareLinkVisitor(input: {
+  seekerId: string;
+  viewerId: string | null;
+  ip: string | null | undefined;
+  userAgent: string | null | undefined;
+}): string | null {
+  if (input.viewerId === input.seekerId) return null;
+  const agent = input.userAgent?.trim();
+  if (!agent || NOT_A_PERSON.test(agent)) return null;
+  if (input.viewerId) return `user:${input.viewerId}`;
+  const ip = input.ip?.trim();
+  return ip ? `ip:${ip}|${agent}` : null;
+}
 
 /** "Jess", "Taylor" → "Jess T.": the name on a share page. */
 export function publicName(firstName: string, lastName: string): string {

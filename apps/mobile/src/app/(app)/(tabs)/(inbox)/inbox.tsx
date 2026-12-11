@@ -97,6 +97,7 @@ function Row({ item, onPress }: { item: MyConversation; onPress: () => void }) {
       accessibilityLabel={[
         item.salon.name,
         label,
+        item.awaitingReply ? 'waiting for your reply' : null,
         unread ? 'unread' : null,
         said,
         timeAgo(item.lastMessageAt),
@@ -111,6 +112,8 @@ function Row({ item, onPress }: { item: MyConversation; onPress: () => void }) {
             {item.salon.name}
           </Text>
           {label ? <Pill label={label} /> : null}
+          {/* Read or not, the salon wrote last: the Profile tab's "To reply to" counts these (D-50). */}
+          {item.awaitingReply ? <Pill label="To reply" tone="brand" /> : null}
           <Text variant="caption" color={unread ? 'brand' : 'textMuted'}>
             {timeAgo(item.lastMessageAt)}
           </Text>

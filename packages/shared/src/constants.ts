@@ -142,6 +142,12 @@ export const AWAITING_DECISION_STATUSES: readonly SalonApplicationStatus[] = [
   "viewed",
 ];
 
+/**
+ * Applications the salon has taken further: still active once the ad closes, as salons often close
+ * it when interviews start (D-50).
+ */
+export const PROGRESSED_STATUSES: readonly SalonApplicationStatus[] = ["shortlisted", "interview"];
+
 /** Where an applicant can still withdraw from: not once it's decided (D-27). */
 export const WITHDRAWABLE_STATUSES: readonly ApplicationStatus[] = [
   "submitted",

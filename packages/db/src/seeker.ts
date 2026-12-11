@@ -6,12 +6,14 @@ import {
   type AboutStyle,
   ApiError,
   type ApplyInput,
+  AWAITING_DECISION_STATUSES,
   CONTACT_LIMITS,
   type EducationInput,
   type EndorsementRequestInput,
   type ExperienceInput,
   nameChangeExpiresIdentity,
   PROFILE_LIMITS,
+  PROGRESSED_STATUSES,
   type ProfileDetailsInput,
   type ProfileSettingsInput,
   type SeekerProfileInput,
@@ -24,15 +26,18 @@ import {
   and,
   asc,
   count,
+  countDistinct,
   desc,
   eq,
   gt,
   gte,
   inArray,
   isNotNull,
+  isNull,
   max,
   ne,
   notInArray,
+  or,
   sql,
 } from "drizzle-orm";
 import { type Actor, type Executor, recordAudit } from "./audit";
@@ -45,12 +50,13 @@ import {
   verifiedContactOf,
 } from "./checks";
 import { codeLimits } from "./code-limits";
-import { blockSalon, seekerConversations, seekerUnreadSql } from "./conversations";
+import { blockSalon, lastTextFromSql, seekerConversations, seekerUnreadSql } from "./conversations";
 import type { Db } from "./index";
 import { type MySalon, salonsFor } from "./salon";
 import {
   applications,
   auditLog,
+  conversations,
   jobs,
   portfolioItems,
   type profileContacts,
@@ -64,11 +70,12 @@ import {
   seekerExperience,
   seekerHiddenSalons,
   seekerProfiles,
+  shareLinkVisits,
   users,
 } from "./schema";
 import { readSiteSettings } from "./site-settings";
 import { releaseSalonsOf } from "./team";
-import { type JobWithSalon, publicJob } from "./visibility";
+import { type JobWithSalon, liveJob, publicJob } from "./visibility";
 
 export type User = typeof users.$inferSelect;
 export type SeekerProfile = typeof seekerProfiles.$inferSelect;
@@ -204,12 +211,18 @@ export interface Account {
 
 /** How their search is going, for their profile page (D-43). */
 export interface MyActivity {
+  /** Applications still in play (`applicationIsActive`, D-50). */
+  activeApplications: number;
+  /** Conversations where the salon wrote last and they can reply (`awaitingReply`, D-50). */
+  awaitingReply: number;
   /** Applications they've sent and not withdrawn. */
   applications: number;
   /** Of those, the ones a salon has opened or moved on. */
   seenBySalons: number;
   /** Salons that opened their profile in the last 30 days, counted once a day each. */
   profileViews: number;
+  /** Different people who opened their share link in the last 30 days (D-49). */
+  linkVisitors: number;
 }
 
 /** Statuses that are the salon's doing, so they count as seen and as updates. */
@@ -1178,7 +1191,7 @@ export function seeker(db: Db, userId: string) {
 
     async activity(): Promise<MyActivity> {
       const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-      const [[sent], [views]] = await Promise.all([
+      const [[sent], [active], [waiting], [views], [visitors]] = await Promise.all([
         db
           .select({
             applications: count(),
@@ -1188,15 +1201,58 @@ export function seeker(db: Db, userId: string) {
           })
           .from(applications)
           .where(and(eq(applications.seekerId, userId), ne(applications.status, "withdrawn"))),
+        // `applicationIsActive` in SQL: taken further, or waiting on the salon while the job is live.
+        db
+          .select({ n: count() })
+          .from(applications)
+          .innerJoin(jobs, eq(jobs.id, applications.jobId))
+          .innerJoin(salons, eq(salons.id, jobs.salonId))
+          .where(
+            and(
+              eq(applications.seekerId, userId),
+              or(
+                inArray(applications.status, [...PROGRESSED_STATUSES]),
+                and(inArray(applications.status, [...AWAITING_DECISION_STATUSES]), liveJob()),
+              ),
+            ),
+          ),
+        // `awaitingReply` in SQL: the newest text message is the salon's, the salon is active and
+        // they haven't blocked it.
+        db
+          .select({ n: count() })
+          .from(conversations)
+          .innerJoin(salons, eq(salons.id, conversations.salonId))
+          .leftJoin(
+            seekerHiddenSalons,
+            and(
+              eq(seekerHiddenSalons.userId, userId),
+              eq(seekerHiddenSalons.salonId, conversations.salonId),
+            ),
+          )
+          .where(
+            and(
+              eq(conversations.seekerId, userId),
+              eq(salons.status, "active"),
+              isNull(seekerHiddenSalons.blockedAt),
+              sql`${lastTextFromSql} = 'salon'`,
+            ),
+          ),
         db
           .select({ n: count() })
           .from(profileViews)
           .where(and(eq(profileViews.seekerId, userId), gte(profileViews.day, since))),
+        db
+          .select({ n: countDistinct(shareLinkVisits.visitor) })
+          .from(shareLinkVisits)
+          .where(and(eq(shareLinkVisits.seekerId, userId), gte(shareLinkVisits.day, since))),
       ]);
       return {
+        activeApplications: active?.n ?? 0,
+        awaitingReply: waiting?.n ?? 0,
         applications: sent?.applications ?? 0,
         seenBySalons: sent?.seen ?? 0,
         profileViews: views?.n ?? 0,
+        linkVisitors: visitors?.n ?? 0,
       };
     },
 

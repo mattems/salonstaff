@@ -1141,3 +1141,21 @@ export const profileViews = pgTable(
   },
   (table) => [primaryKey({ columns: [table.seekerId, table.salonId, table.day] })],
 );
+
+/**
+ * Someone opened a job seeker's share link (D-49): at most one row per visitor a day, so the job
+ * seeker sees how many different people looked in the last 30 days. `visitor` is a keyed hash
+ * of the account, or of the IP address and browser when signed out: never the address itself.
+ */
+export const shareLinkVisits = pgTable(
+  "share_link_visits",
+  {
+    seekerId: uuid("seeker_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    visitor: text("visitor").notNull(),
+    day: date("day", { mode: "string" }).notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [primaryKey({ columns: [table.seekerId, table.visitor, table.day] })],
+);

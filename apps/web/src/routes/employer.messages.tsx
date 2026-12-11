@@ -36,25 +36,18 @@ export const Route = createFileRoute("/employer/messages")({
   loader: async ({ deps }) => {
     const path = { salonId: deps.salon ?? "" };
     const open = Boolean(deps.salon && deps.with);
-    const [list, thread, candidate] = await Promise.all([
+    // The thread carries the contact options: loading the full profile here would count a
+    // profile view each time the team reads their messages (D-43).
+    const [list, thread] = await Promise.all([
       api.GET("/v1/employer/conversations"),
       open && deps.with
         ? api.GET("/v1/employer/salons/{salonId}/candidates/{userId}/conversation", {
             params: { path: { ...path, userId: deps.with } },
           })
         : Promise.resolve(null),
-      open && deps.with
-        ? api.GET("/v1/employer/salons/{salonId}/candidates/{userId}", {
-            params: { path: { ...path, userId: deps.with } },
-          })
-        : Promise.resolve(null),
     ]);
     const found = thread && thread.response.status !== 404 ? unwrap(thread) : null;
-    return {
-      items: unwrap(list).items,
-      thread: found,
-      contact: found && candidate?.response.ok ? unwrap(candidate).contact : null,
-    };
+    return { items: unwrap(list).items, thread: found, contact: found?.contact ?? null };
   },
   head: () => privatePage("Messages"),
   component: Messages,

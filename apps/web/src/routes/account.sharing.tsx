@@ -21,19 +21,28 @@ import { roleLabel } from "@/lib/format";
 import { absolute, privatePage } from "@/lib/seo";
 
 export const Route = createFileRoute("/account/sharing")({
-  loader: async () => unwrap(await api.GET("/v1/me/hidden-salons")),
+  loader: async () => {
+    const [hidden, activity] = await Promise.all([
+      api.GET("/v1/me/hidden-salons"),
+      api.GET("/v1/me/activity"),
+    ]);
+    // Only a line on the share link: the page still works without it.
+    return { hidden: unwrap(hidden), linkVisitors: activity.data?.linkVisitors ?? null };
+  },
   head: () => privatePage("Visibility and sharing"),
   component: Sharing,
 });
 
 function Sharing() {
   const full = useMyProfile();
-  const hidden = Route.useLoaderData();
+  const { hidden, linkVisitors } = Route.useLoaderData();
   if (!full) return <NeedsProfile />;
   return (
     <div className="space-y-6">
       <Visibility settings={full.settings} />
-      {full.settings.sharePath && <ShareLink full={full} sharePath={full.settings.sharePath} />}
+      {full.settings.sharePath && (
+        <ShareLink full={full} sharePath={full.settings.sharePath} visitors={linkVisitors} />
+      )}
       <HiddenSalons salons={hidden.items} />
     </div>
   );
@@ -93,7 +102,16 @@ function Visibility({ settings }: { settings: Schemas["ProfileSettings"] }) {
 // The share link and a post image
 // ---------------------------------------------------------------------------
 
-function ShareLink({ full, sharePath }: { full: MyProfile; sharePath: string }) {
+function ShareLink({
+  full,
+  sharePath,
+  visitors,
+}: {
+  full: MyProfile;
+  sharePath: string;
+  /** Different people who opened it in the last 30 days (D-49), or null if that didn't load. */
+  visitors: number | null;
+}) {
   const refresh = useRefresh();
   const [renewing, setRenewing] = useState(false);
   const p = full.profile;
@@ -176,6 +194,12 @@ function ShareLink({ full, sharePath }: { full: MyProfile; sharePath: string }) 
               Copy
             </Button>
           </div>
+          {visitors !== null && (
+            <p className="text-muted-foreground text-sm">
+              {visitors === 1 ? "1 person" : `${visitors} people`} opened your link in the last 30
+              days. Not you, and not link previews.
+            </p>
+          )}
           <div className="flex flex-wrap gap-2">
             {typeof navigator !== "undefined" && "share" in navigator && (
               <Button type="button" size="sm" onClick={nativeShare}>

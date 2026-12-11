@@ -254,27 +254,30 @@ export default function ProfileScreen() {
             <View style={styles.statsBlock}>
               <View style={[styles.stats, { borderColor: theme.border }]}>
                 <Stat
-                  value={activity.data?.applications}
-                  label="Applications sent"
+                  value={activity.data?.activeApplications}
+                  label="Active"
                   onPress={() => router.push('/applications')}
                 />
                 <Stat
-                  value={activity.data?.seenBySalons}
-                  label="Applications opened"
+                  value={activity.data?.awaitingReply}
+                  label="To reply"
                   divided
-                  onPress={() => router.push('/applications')}
+                  onPress={() => router.push('/inbox')}
                 />
-                <Stat value={activity.data?.profileViews} label="Profile views" />
+                <Stat value={activity.data?.profileViews} label="Salon views" divided />
+                {/* Only once someone has opened it: a 0 here reads as a nudge they didn't ask for. */}
+                {activity.data?.linkVisitors ? (
+                  <Stat
+                    value={activity.data.linkVisitors}
+                    label="Link visits"
+                    divided
+                    onPress={() => router.push('/profile/sharing')}
+                  />
+                ) : null}
               </View>
               {!activity.data && activity.error ? (
                 <ErrorBanner message="We couldn’t load these numbers. Pull down to try again." />
-              ) : (
-                // The middle one counts applications, the last one visits: they needn't agree.
-                <Text variant="caption" color="textMuted">
-                  Opened: your applications a salon has looked at. Profile views: times a salon
-                  opened your profile in the last 30 days.
-                </Text>
-              )}
+              ) : null}
             </View>
           ) : null}
 
@@ -441,11 +444,11 @@ function Stat({
       accessibilityLabel={`${value ?? ''} ${label}`}
       style={({ pressed }) => [
         styles.stat,
-        divided && { borderLeftWidth: StyleSheet.hairlineWidth, borderRightWidth: StyleSheet.hairlineWidth, borderColor: theme.border },
+        divided && { borderLeftWidth: StyleSheet.hairlineWidth, borderColor: theme.border },
         pressed && styles.pressed,
       ]}>
       <Text style={[styles.statValue, { color: theme.text }]}>{value ?? ' '}</Text>
-      <Text variant="small" color="textSecondary" numberOfLines={2} style={styles.statLabel}>
+      <Text variant="small" color="textSecondary" numberOfLines={1} style={styles.statLabel}>
         {label}
       </Text>
     </Pressable>

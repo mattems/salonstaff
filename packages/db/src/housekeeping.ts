@@ -11,6 +11,7 @@ import {
   profileViews,
   salonInvites,
   sessions,
+  shareLinkVisits,
   staffConfirmations,
   verifications,
   webhookEvents,
@@ -75,6 +76,16 @@ export function housekeeping(db: Db) {
         .delete(profileViews)
         .where(lt(profileViews.day, cutoff))
         .returning({ day: profileViews.day });
+      return rows.length;
+    },
+
+    /** Share link visits past the 30 days job seekers see (D-49). */
+    async dropOldShareLinkVisits(days = 30): Promise<number> {
+      const cutoff = new Date(Date.now() - days * 24 * 60 * 60_000).toISOString().slice(0, 10);
+      const rows = await db
+        .delete(shareLinkVisits)
+        .where(lt(shareLinkVisits.day, cutoff))
+        .returning({ day: shareLinkVisits.day });
       return rows.length;
     },
 

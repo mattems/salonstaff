@@ -8,6 +8,19 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- Profile tab numbers (D-50, 2026-12-11): Active (`applicationIsActive`), To reply
+  (`awaitingReply`: the salon wrote last; those conversations are tagged "To reply" in the Inbox,
+  `MyConversation.awaitingReply`), Salon views, and Link visits once above 0. One-line labels, no
+  text under them; View profile lost its intro paragraph too. New
+  `activeApplications` and `awaitingReply` in `GET /v1/me/activity`; `applications` and
+  `seenBySalons` kept there for older app versions.
+- Share link visitors (D-49, 2026-12-11): different people who opened a job seeker's share link
+  in the last 30 days, `linkVisitors` in `GET /v1/me/activity`. On the app's Profile tab once
+  above 0 (taps to Visibility and sharing) and a line under the link on the website's sharing
+  page. One row per visitor a day in `share_link_visits` (migration `0029_share-link-visits`),
+  the visitor a keyed hash of the account, or of IP and browser when signed out
+  (`shareLinkVisitor` in `rules.ts`, `hmacSha256Hex`). Not the job seeker, link previews or
+  crawlers. Housekeeping drops rows past 30 days.
 - App UX pass (2026-12-11, D-48): the job seeker side of the app walked through as a user and
   every finding fixed. Shared pieces: `ErrorView` says it once and its Try again spins, `StaleBanner`
   when a refresh fails over old data, a screen left on an error retries on focus, "5 min ago".
@@ -64,8 +77,11 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   Who (no heading) and Done.
 - Profile tab redesign (D-43, 2026-12-10): mockup A in the app. Photo in a strength-coloured ring,
   name in Instrument Serif, headline and chips fixed at the top, the rest a sheet that scrolls over
-  it; Settings is a row under Account, Delete account at the end of Settings. Numbers: Applications, Seen by salons, Profile views
-  (`GET /v1/me/activity`; views recorded from now on, once a day per salon, in `profile_views`). The
+  it; Settings is a row under Account, Delete account at the end of Settings. Numbers (now D-50): Applications, Seen by salons, Profile views
+  (`GET /v1/me/activity`; views recorded from now on, once a day per salon, in `profile_views`,
+  when a salon loads the full profile: `GET …/candidates/{userId}`, on the website's candidate page
+  and the app's candidate and application screens. The salon inbox doesn't count: its contact
+  options come with the conversation, `CandidateConversation.contact`). The
   Applications tab has a badge for salons' status changes since it was last opened
   (`applicationUpdates`, `POST /v1/me/applications/seen`). Migration `0027_profile-activity`.
 - Profile strength in the app (D-24, 2026-12-10): a word (`strengthLevel` in `rules.ts`: Just
