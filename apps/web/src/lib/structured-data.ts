@@ -1,5 +1,11 @@
 /** schema.org JSON-LD for job ads and salon pages (D-07). */
-import { BRAND, type EmploymentType, JOB_ROLES } from "@salonstaff/shared";
+import {
+  BRAND,
+  type EmploymentType,
+  JOB_ROLES,
+  parseRichText,
+  type RichLine,
+} from "@salonstaff/shared";
 import type { Schemas } from "./api";
 import { absolute } from "./seo";
 
@@ -17,12 +23,26 @@ const UNIT = { hour: "HOUR", week: "WEEK", year: "YEAR" } as const;
 const escapeHtml = (text: string) =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-/** Google wants the description as HTML: paragraphs from the plain text. */
+const lineHtml = (line: RichLine) =>
+  line
+    .map((span) => {
+      let html = escapeHtml(span.text);
+      if (span.italic) html = `<em>${html}</em>`;
+      if (span.bold) html = `<strong>${html}</strong>`;
+      return html;
+    })
+    .join("");
+
+/** Google wants the description as HTML: the ad's formatted text (D-54), every word escaped. */
 const asHtml = (...texts: (string | null)[]) =>
   texts
     .filter((text): text is string => Boolean(text))
-    .flatMap((text) => text.split(/\n{2,}/))
-    .map((part) => `<p>${escapeHtml(part).replace(/\n/g, "<br>")}</p>`)
+    .flatMap(parseRichText)
+    .map((block) => {
+      if (block.type === "paragraph") return `<p>${block.lines.map(lineHtml).join("<br>")}</p>`;
+      const tag = block.type === "bullets" ? "ul" : "ol";
+      return `<${tag}>${block.items.map((item) => `<li>${lineHtml(item)}</li>`).join("")}</${tag}>`;
+    })
     .join("");
 
 export function jobPosting(job: Schemas["JobDetail"]) {

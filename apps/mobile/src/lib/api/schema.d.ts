@@ -4812,7 +4812,7 @@ export interface paths {
         put?: never;
         /**
          * Post a job
-         * @description Saved as a draft, or published for 30 days with `publish: true`. Publishing is free while listings are free; otherwise it uses a free period we gave the salon, then a listing credit. With none of those it's refused (`listing_needed`) and nothing is saved.
+         * @description Saved as a draft, or published for 30 days with `publish: true`. Publishing is free while listings are free; otherwise it uses a free period we gave the salon, then a listing credit. With none of those it's refused (`listing_needed`) and nothing is saved. `description` and `requirements` are formatted text (D-54; see `JobDetail`). The title, description and requirements may not hold a phone number, email address, link or social media handle: people apply through Salon Staff, and it's refused (`validation_failed`, the field in `errors`).
          */
         post: {
             parameters: {
@@ -9640,7 +9640,9 @@ export interface components {
             viewer: components["schemas"]["JobViewer"] | null;
         };
         JobDetail: components["schemas"]["JobSummary"] & {
+            /** @description Formatted text (D-54): `**bold**`, `*italic*`, lines starting `- ` (bullets) or `1. ` (numbered), a blank line between paragraphs, and `\` before a character to keep it as written. Nothing else: no links or HTML. Show it with `parseRichText` from `packages/shared`, or as it is. */
             description: string;
+            /** @description Formatted text (D-54): `**bold**`, `*italic*`, lines starting `- ` (bullets) or `1. ` (numbered), a blank line between paragraphs, and `\` before a character to keep it as written. Nothing else: no links or HTML. Show it with `parseRichText` from `packages/shared`, or as it is. */
             requirements: string | null;
             requireQualification: boolean;
             /**

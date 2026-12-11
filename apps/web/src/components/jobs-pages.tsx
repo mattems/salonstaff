@@ -11,6 +11,7 @@ import {
   JOB_ROLES,
   type JobRole,
   jobsLandingPath,
+  richTextPlain,
 } from "@salonstaff/shared";
 import { Badge } from "@salonstaff/ui/components/badge";
 import { Separator } from "@salonstaff/ui/components/separator";
@@ -25,6 +26,7 @@ import { JobSearch, type JobSearchValues } from "./job-search";
 import { Breadcrumbs, JobList, Pagination } from "./listing";
 import { describeNear, isNear, nearParams, nearQuery } from "./near-me";
 import { EmptyState, Page, Section } from "./page";
+import { RichText } from "./rich-text";
 
 export type JobsLanding = Extract<Schemas["JobsPath"], { kind: "landing" }>;
 export type JobAd = Extract<Schemas["JobsPath"], { kind: "job" }>;
@@ -64,7 +66,7 @@ export async function searchJobs(values: JobSearchValues, page = 1): Promise<Job
 
 const describeJob = (job: Schemas["JobDetail"]) => {
   const pay = job.pay ? ` ${job.pay}.` : "";
-  const text = job.description.replace(/\s+/g, " ").trim();
+  const text = richTextPlain(job.description).replace(/\s+/g, " ").trim();
   const intro = `${employmentLabel(job.employmentType)} ${roleLabel(job.role).toLowerCase()} job at ${job.salon.name} in ${job.suburb} ${job.state}.${pay}`;
   const full = `${intro} ${text}`;
   return full.length > 160 ? `${full.slice(0, 157).trimEnd()}…` : full;
@@ -264,11 +266,11 @@ function JobAdView({ ad }: { ad: JobAd }) {
           </header>
           <Separator />
           <Section title="About the role">
-            <p className="whitespace-pre-line leading-relaxed">{job.description}</p>
+            <RichText source={job.description} />
           </Section>
           {job.requirements && (
             <Section title="What you'll need">
-              <p className="whitespace-pre-line leading-relaxed">{job.requirements}</p>
+              <RichText source={job.requirements} />
             </Section>
           )}
           {ad.otherJobs.length > 0 && (

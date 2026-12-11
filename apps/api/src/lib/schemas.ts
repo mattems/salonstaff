@@ -431,9 +431,12 @@ export const JobSummarySchema = z
   })
   .openapi("JobSummary");
 
+const RICH_TEXT =
+  "Formatted text (D-54): `**bold**`, `*italic*`, lines starting `- ` (bullets) or `1. ` (numbered), a blank line between paragraphs, and `\\` before a character to keep it as written. Nothing else: no links or HTML. Show it with `parseRichText` from `packages/shared`, or as it is.";
+
 export const JobDetailSchema = JobSummarySchema.extend({
-  description: z.string(),
-  requirements: z.string().nullable(),
+  description: z.string().openapi({ description: RICH_TEXT }),
+  requirements: z.string().nullable().openapi({ description: RICH_TEXT }),
   requireQualification: z.boolean(),
   minYearsExperience: z.number().int().nullable().openapi({
     example: 2,

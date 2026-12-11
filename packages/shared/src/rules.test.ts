@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CONTACT_LIMITS } from "./constants";
+import { contactDetailIn } from "./contact-details";
 import { SHARE_CODE_RE, shareCode } from "./crypto";
 import {
   abnNameMatches,
@@ -1059,4 +1060,47 @@ describe("catchUpBlocker (D-30)", () => {
   ] as const)("%s", (_, messages, lastCovered, expected) => {
     expect(catchUpBlocker({ messages, lastCovered })).toBe(expected);
   });
+});
+
+describe("contactDetailIn (D-54)", () => {
+  it.each([
+    ["Email jobs@willowash.com.au", "email"],
+    ["send to jess (at) gmail (dot) com", "email"],
+    ["jess[at]hotmail[dot]com", "email"],
+    ["Call 0412 345 678", "phone"],
+    ["Call 0412345678", "phone"],
+    ["Call 0412-345-678 today", "phone"],
+    ["Ring (02) 9123 4567", "phone"],
+    ["Ring 9123 4567", "phone"],
+    ["+61 412 345 678", "phone"],
+    ["1300 123 456", "phone"],
+    ["13 12 34", "phone"],
+    ["NZ: 021 123 4567", "phone"],
+    ["Call 0412 345 678 2024", "phone"],
+    ["Visit www.willowash.com.au", "link"],
+    ["https://bit.ly/xyz", "link"],
+    ["Book at willowandash.com", "link"],
+    ["see our site salon.co.nz", "link"],
+    ["Follow @willowandash", "social"],
+    ["Instagram: willowandash", "social"],
+    ["IG - willow.ash", "social"],
+  ] as const)("%j has a %s", (text, kind) => expect(contactDetailIn(text)).toBe(kind));
+
+  it.each([
+    "Senior colourist, full time, Tuesday to Saturday",
+    "$38–$45 per hour, plus 10% retail commission",
+    "Pay $4000-5000 a month",
+    "$45,000 - $55,000 a year",
+    "Worked here 2019-2020 and 2021 2022",
+    "Certificate III in Hairdressing (SHB30416)",
+    "Surry Hills NSW 2010",
+    "At least 4 years' experience, 5* reviews",
+    "We're on Instagram, come say hi",
+    "Cert. III or e.g. equivalent",
+    "Level 2, 123 Crown St",
+    "ABN 12 345 678 901",
+    // One run of digits is a reference, not a short phone number.
+    "Colourist 91234567",
+    "Stylist a131234b",
+  ])("%j has none", (text) => expect(contactDetailIn(text)).toBeNull());
 });

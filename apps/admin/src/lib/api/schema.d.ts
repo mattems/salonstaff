@@ -4157,7 +4157,9 @@ export interface components {
       viewer: components["schemas"]["JobViewer"] | null;
     };
     JobDetail: components["schemas"]["JobSummary"] & {
+      /** @description Formatted text (D-54): `**bold**`, `*italic*`, lines starting `- ` (bullets) or `1. ` (numbered), a blank line between paragraphs, and `\` before a character to keep it as written. Nothing else: no links or HTML. Show it with `parseRichText` from `packages/shared`, or as it is. */
       description: string;
+      /** @description Formatted text (D-54): `**bold**`, `*italic*`, lines starting `- ` (bullets) or `1. ` (numbered), a blank line between paragraphs, and `\` before a character to keep it as written. Nothing else: no links or HTML. Show it with `parseRichText` from `packages/shared`, or as it is. */
       requirements: string | null;
       requireQualification: boolean;
       /**

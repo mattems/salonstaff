@@ -508,7 +508,7 @@ employerRoutes.openapi(
     method: "post",
     path: "/v1/employer/salons/{salonId}/jobs",
     summary: "Post a job",
-    description: `Saved as a draft, or published for ${PRICING.listingDurationDays} days with \`publish: true\`. Publishing is free while listings are free; otherwise it uses a free period we gave the salon, then a listing credit. With none of those it's refused (\`listing_needed\`) and nothing is saved.`,
+    description: `Saved as a draft, or published for ${PRICING.listingDurationDays} days with \`publish: true\`. Publishing is free while listings are free; otherwise it uses a free period we gave the salon, then a listing credit. With none of those it's refused (\`listing_needed\`) and nothing is saved. \`description\` and \`requirements\` are formatted text (D-54; see \`JobDetail\`). The title, description and requirements may not hold a phone number, email address, link or social media handle: people apply through Salon Staff, and it's refused (\`validation_failed\`, the field in \`errors\`).`,
     tags: TAGS,
     request: { params: SalonParams, ...jsonBody(NewJobBody) },
     responses: {
