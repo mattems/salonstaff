@@ -9,14 +9,39 @@ export function timeAgo(iso: string, now = Date.now()): string {
   const seconds = Math.max(0, Math.round((now - then) / 1000));
   if (seconds < 60) return 'Just now';
   const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 60) return `${minutes} min ago`;
   const hours = Math.round(minutes / 60);
   if (hours < 24) return `${hours}h ago`;
   const days = Math.round(hours / 24);
   if (days < 7) return `${days}d ago`;
   const weeks = Math.round(days / 7);
   if (days < 30) return `${weeks}w ago`;
-  return new Date(iso).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
+  // Past a month it is a date, with the year once it isn't this one.
+  const date = new Date(iso);
+  return date.toLocaleDateString('en-AU', {
+    day: 'numeric',
+    month: 'short',
+    ...(date.getFullYear() === new Date(now).getFullYear() ? {} : { year: 'numeric' }),
+  });
+}
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/**
+ * When a message was sent, for a conversation: "2:41 pm" today, "Tue 2:41 pm" in the last week,
+ * then "3 Dec, 2:41 pm", with the year once it isn't this one.
+ */
+export function messageTime(iso: string, now = Date.now()): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const today = new Date(now);
+  const time = `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${d.getHours() < 12 ? 'am' : 'pm'}`;
+  const startOfDay = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const daysAgo = Math.round((startOfDay(today) - startOfDay(d)) / 86_400_000);
+  if (daysAgo <= 0) return time;
+  if (daysAgo < 7) return `${WEEKDAYS[d.getDay()]} ${time}`;
+  const year = d.getFullYear() === today.getFullYear() ? '' : ` ${d.getFullYear()}`;
+  return `${d.getDate()} ${MONTHS[d.getMonth()]}${year}, ${time}`;
 }
 
 export function formatDate(iso: string): string {
@@ -56,6 +81,12 @@ export function initials(first?: string | null, last?: string | null, fallback =
 export function formatAuMobile(e164: string): string {
   const m = e164.match(/^\+61(4\d{2})(\d{3})(\d{3})$/);
   return m ? `0${m[1]} ${m[2]} ${m[3]}` : e164;
+}
+
+/** As `formatAuMobile`, and New Zealand's too: `+64211234567` → `021 123 4567`. */
+export function formatMobile(e164: string): string {
+  const nz = e164.match(/^\+64(2\d)(\d{3})(\d{3,5})$/);
+  return nz ? `0${nz[1]} ${nz[2]} ${nz[3]}` : formatAuMobile(e164);
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

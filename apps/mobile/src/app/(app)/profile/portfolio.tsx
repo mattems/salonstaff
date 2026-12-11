@@ -1,8 +1,20 @@
 import { PROFILE_LIMITS } from '@salonstaff/shared';
 import { Image } from 'expo-image';
-import { Stack, useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Stack, useFocusEffect, useRouter } from 'expo-router';
+import { HeaderHeightContext } from 'expo-router/react-navigation';
+import { useCallback, useContext, useEffect, useState, useSyncExternalStore } from 'react';
+import {
+  AccessibilityInfo,
+  Alert,
+  BackHandler,
+  Platform,
+  Pressable,
+  RefreshControl,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import Animated, { useAnimatedRef, useScrollOffset } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
@@ -11,14 +23,14 @@ import { useToolbarIcon } from '@/components/header-items';
 import { Icon } from '@/components/icon';
 import { profileSection } from '@/components/needs-profile';
 import { ProgressBar } from '@/components/progress-bar';
-import { Screen } from '@/components/screen';
 import { SortableGrid } from '@/components/sortable-grid';
-import { ErrorBanner, ErrorView, LoadingView } from '@/components/state-views';
+import { ErrorBanner, ErrorView, LoadingView, StaleBanner } from '@/components/state-views';
 import { Text } from '@/components/text';
 import { Radius, Spacing } from '@/constants/theme';
-import { useMyProfile } from '@/hooks/use-my-profile';
+import { updateMyProfile, useMyProfile } from '@/hooks/use-my-profile';
 import { useTheme } from '@/hooks/use-theme';
 import { api, errorMessage, type MyProfile, type PortfolioItem, type UploadFile } from '@/lib/api';
+import { useUser } from '@/lib/auth';
 import { mediaUrl } from '@/lib/config';
 import { pickImages } from '@/lib/pick-image';
 
@@ -30,51 +42,96 @@ type Upload = { key: string; file: UploadFile; progress: number; problem: string
 let uploadCount = 0;
 
 /**
+ * The photos going up, kept outside the screen: leaving Portfolio mid-upload doesn't lose their
+ * tiles, and one that failed is still there, marked, on coming back.
+ */
+let uploads: Upload[] = [];
+/** Whose they are: another account signing in on this phone starts with none. */
+let uploadsOwner: string | null = null;
+const uploadListeners = new Set<() => void>();
+
+function setUploads(change: (prev: Upload[]) => Upload[]) {
+  uploads = change(uploads);
+  for (const listener of uploadListeners) listener();
+}
+function subscribeUploads(listener: () => void) {
+  uploadListeners.add(listener);
+  return () => uploadListeners.delete(listener);
+}
+const patchUpload = (key: string, change: Partial<Upload>) =>
+  setUploads((prev) => prev.map((u) => (u.key === key ? { ...u, ...change } : u)));
+const dropUpload = (key: string) => setUploads((prev) => prev.filter((u) => u.key !== key));
+
+/** One at a time, in order; one that fails stays, marked, to try again or remove. */
+async function send(list: Upload[]) {
+  for (const upload of list) {
+    patchUpload(upload.key, { progress: 0, problem: null });
+    try {
+      const item = await api.addPortfolioPhoto(upload.file, undefined, (progress) =>
+        patchUpload(upload.key, { progress }),
+      );
+      updateMyProfile((full) => ({ ...full, portfolio: [...full.portfolio, item] }));
+      dropUpload(upload.key);
+    } catch (err) {
+      patchUpload(upload.key, { problem: errorMessage(err) });
+    }
+  }
+}
+
+/**
  * Their portfolio as a grid. + (top right) adds photos, which go up at once, each with its own bar;
  * tapping a photo opens it to change its caption or delete it; holding one and dragging puts them
- * in order; Select picks several to delete together.
+ * in order (the grid scrolls when it's dragged to the top or bottom); Select picks several to
+ * delete together.
  */
 function PortfolioScreen() {
   const theme = useTheme();
   const router = useRouter();
+  const user = useUser();
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
+  const headerHeight = useContext(HeaderHeightContext) ?? 0;
   const { data, error, loading, refreshing, reload, refresh, setData } = useMyProfile();
-  const [uploads, setUploads] = useState<Upload[]>([]);
+  const sent = useSyncExternalStore(subscribeUploads, () => uploads);
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [dragging, setDragging] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const scrollRef = useAnimatedRef<Animated.ScrollView>();
+  const scrollOffset = useScrollOffset(scrollRef);
+
+  useEffect(() => {
+    if (uploadsOwner !== user.id) {
+      uploadsOwner = user.id;
+      setUploads(() => []);
+    }
+  }, [user.id]);
+
+  // Android's back button leaves select mode first, not the screen.
+  useFocusEffect(
+    useCallback(() => {
+      if (!selecting) return;
+      const back = BackHandler.addEventListener('hardwareBackPress', () => {
+        setSelecting(false);
+        setSelected(new Set());
+        return true;
+      });
+      return () => back.remove();
+    }, [selecting]),
+  );
 
   if (loading && !data) return <LoadingView />;
   if (error && !data) return <ErrorView message={error} onRetry={reload} />;
   if (!data) return null;
   const items = data.portfolio;
+  const uploading = uploadsOwner === user.id ? sent : [];
   const byId = new Map(items.map((item) => [item.id, item]));
-  const room = PROFILE_LIMITS.portfolio - items.length - uploads.length;
-  const sending = uploads.some((u) => !u.problem);
+  const room = PROFILE_LIMITS.portfolio - items.length - uploading.length;
+  const sending = uploading.some((u) => !u.problem);
 
   const setItems = (change: (items: PortfolioItem[]) => PortfolioItem[]) =>
     setData((prev) => (prev ? { ...prev, portfolio: change(prev.portfolio) } : prev));
-  const patchUpload = (key: string, change: Partial<Upload>) =>
-    setUploads((prev) => prev.map((u) => (u.key === key ? { ...u, ...change } : u)));
-  const dropUpload = (key: string) => setUploads((prev) => prev.filter((u) => u.key !== key));
-
-  /** One at a time, in order; one that fails stays, marked, to try again or remove. */
-  async function send(list: Upload[]) {
-    for (const upload of list) {
-      patchUpload(upload.key, { progress: 0, problem: null });
-      try {
-        const item = await api.addPortfolioPhoto(upload.file, undefined, (progress) =>
-          patchUpload(upload.key, { progress }),
-        );
-        setItems((prev) => [...prev, item]);
-        dropUpload(upload.key);
-      } catch (err) {
-        patchUpload(upload.key, { problem: errorMessage(err) });
-      }
-    }
-  }
 
   /** Several from the library at once, up to the room left (D-13's limit), sent straight away. */
   async function choose() {
@@ -103,10 +160,16 @@ function PortfolioScreen() {
   }
 
   function failedUpload(upload: Upload) {
-    Alert.alert('This photo didn’t go up', upload.problem ?? undefined, [
-      { text: 'Remove it', style: 'destructive', onPress: () => dropUpload(upload.key) },
-      { text: 'Try again', onPress: () => void send([upload]) },
-    ]);
+    Alert.alert(
+      'This photo didn’t go up',
+      upload.problem ?? undefined,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Remove it', style: 'destructive', onPress: () => dropUpload(upload.key) },
+        { text: 'Try again', onPress: () => void send([upload]) },
+      ],
+      { cancelable: true },
+    );
   }
 
   /** Shown in the new order at once; put back if the API refuses it. */
@@ -124,12 +187,14 @@ function PortfolioScreen() {
   }
 
   function toggle(id: string) {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+    const next = new Set(selected);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setSelected(next);
+    // The header's count changes silently for a screen reader: say it.
+    AccessibilityInfo.announceForAccessibility(
+      next.size === 1 ? '1 photo selected' : `${next.size} photos selected`,
+    );
   }
 
   function stopSelecting() {
@@ -168,7 +233,7 @@ function PortfolioScreen() {
   }
 
   const renderTile = (key: string, size: number) => {
-    const upload = uploads.find((u) => u.key === key);
+    const upload = uploading.find((u) => u.key === key);
     if (upload) return <UploadTile upload={upload} size={size} onPress={() => failedUpload(upload)} />;
     const item = byId.get(key);
     if (!item) return null;
@@ -196,7 +261,14 @@ function PortfolioScreen() {
     );
   };
 
-  const any = items.length + uploads.length > 0;
+  const any = items.length + uploading.length > 0;
+  const atLimit = items.length >= PROFILE_LIMITS.portfolio;
+  /** "Photo 3 of 12", then its caption if it has one: photos without one don't all read the same. */
+  const labelOf = (id: string) => {
+    const caption = byId.get(id)?.caption;
+    const place = `Photo ${items.findIndex((item) => item.id === id) + 1} of ${items.length}`;
+    return caption ? `${place}: ${caption}` : place;
+  };
   return (
     <View style={styles.flex}>
       {selecting ? (
@@ -213,18 +285,45 @@ function PortfolioScreen() {
         onSelect={() => (selecting ? stopSelecting() : setSelecting(true))}
         onAdd={choose}
       />
-      <Screen refreshing={refreshing} onRefresh={refresh} scrollEnabled={!dragging}>
+      {/* Its own scroll view, not `Screen`: the grid scrolls it while a photo is dragged to an edge. */}
+      <Animated.ScrollView
+        ref={scrollRef}
+        contentContainerStyle={styles.content}
+        scrollEnabled={!dragging}
+        scrollEventThrottle={16}
+        contentInsetAdjustmentBehavior="automatic"
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={refresh}
+            tintColor={theme.brand}
+            colors={[theme.brand]}
+          />
+        }>
+        <StaleBanner message={error} onRetry={reload} />
+        {/* Above the grid: under 24 photos it would be off the screen. */}
+        <ErrorBanner message={problem} />
         {any ? (
           <View style={styles.section}>
             <Text variant="smallStrong" color="textSecondary">
-              {`${items.length} of ${PROFILE_LIMITS.portfolio} photos`}
+              {atLimit
+                ? `${items.length} of ${PROFILE_LIMITS.portfolio} photos, which is the most. Delete one to add another.`
+                : `${items.length} of ${PROFILE_LIMITS.portfolio} photos`}
             </Text>
             <SortableGrid
               keys={items.map((item) => item.id)}
-              fixed={uploads.map((u) => u.key)}
+              fixed={uploading.map((u) => u.key)}
               sortable={!selecting && !sending && items.length > 1}
               renderTile={renderTile}
-              labelOf={(id) => byId.get(id)?.caption ?? 'Portfolio photo'}
+              labelOf={labelOf}
+              selectedOf={selecting ? (id) => selected.has(id) : undefined}
+              scroller={{
+                ref: scrollRef,
+                offset: scrollOffset,
+                // Android's header sits above the scroll view; iOS's floats over its top.
+                top: headerHeight,
+                bottom: windowHeight - insets.bottom,
+              }}
               onPressTile={(id) =>
                 selecting
                   ? toggle(id)
@@ -250,8 +349,7 @@ function PortfolioScreen() {
             <Button title="Choose photos" icon="camera" onPress={choose} />
           </Card>
         )}
-        <ErrorBanner message={problem} />
-      </Screen>
+      </Animated.ScrollView>
       {selecting ? (
         <View
           style={[
@@ -376,6 +474,13 @@ function PortfolioHeader({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  // As `Screen` lays its content out.
+  content: {
+    paddingHorizontal: Spacing.five,
+    paddingTop: Spacing.four,
+    gap: Spacing.four,
+    paddingBottom: Spacing.seven,
+  },
   section: { gap: Spacing.three },
   tile: { flex: 1, borderRadius: Radius.sm, overflow: 'hidden' },
   image: { width: '100%', height: '100%' },

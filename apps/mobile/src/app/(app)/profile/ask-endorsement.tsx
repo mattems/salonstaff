@@ -10,8 +10,10 @@ import { ErrorBanner } from '@/components/state-views';
 import { Text } from '@/components/text';
 import { TextField } from '@/components/text-field';
 import { useDiscardPrompt } from '@/hooks/use-discard-prompt';
+import { addMyEndorsement } from '@/hooks/use-my-endorsements';
 import { ApiProblem, api, errorMessage } from '@/lib/api';
 import { issuesOf, type FieldErrors } from '@/lib/form-errors';
+import { countHint } from '@/lib/profile-details';
 
 export default profileSection(AskEndorsementScreen);
 
@@ -36,7 +38,7 @@ function AskEndorsementScreen() {
     setErrors({});
     setSending(true);
     try {
-      await api.askForEndorsement(parsed.data);
+      addMyEndorsement(await api.askForEndorsement(parsed.data));
       leave();
       router.back();
     } catch (err) {
@@ -67,6 +69,7 @@ function AskEndorsementScreen() {
           label="Their name"
           value={form.refereeName}
           onChangeText={set('refereeName')}
+          maxLength={80}
           error={errors.refereeName}
         />
         <TextField
@@ -76,6 +79,7 @@ function AskEndorsementScreen() {
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType="email-address"
+          maxLength={254}
           error={errors.refereeEmail}
         />
         <TextField
@@ -85,6 +89,7 @@ function AskEndorsementScreen() {
           multiline
           maxLength={300}
           placeholder="Would you mind writing a few words about our time at…"
+          hint={countHint(form.note, 300, true)}
           error={errors.note}
         />
       </Card>

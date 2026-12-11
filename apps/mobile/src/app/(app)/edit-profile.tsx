@@ -1,6 +1,7 @@
 import {
-  AU_STATES,
+  BRAND,
   JOB_ROLES,
+  labelFor,
   nameChangeExpiresIdentity,
   RIGHT_TO_WORK,
   seekerProfileSchema,
@@ -11,11 +12,12 @@ import {
   type RightToWork,
 } from '@salonstaff/shared';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 
 import { AiButton } from '@/components/ai-button';
 import { AiWriteSheet, draftTime } from '@/components/ai-write-sheet';
+import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Chip } from '@/components/chip';
 import { Icon } from '@/components/icon';
@@ -29,11 +31,12 @@ import { YearsStepper } from '@/components/years-stepper';
 import { Spacing } from '@/constants/theme';
 import { FormToolbar } from '@/components/form-toolbar';
 import { useDiscardPrompt } from '@/hooks/use-discard-prompt';
-import { useMyProfile } from '@/hooks/use-my-profile';
+import { publishMyProfile, useMyProfile } from '@/hooks/use-my-profile';
 import { useRequest } from '@/hooks/use-request';
 import { useTheme } from '@/hooks/use-theme';
 import { ApiProblem, api, errorMessage, type SeekerProfile } from '@/lib/api';
 import { useAuth, useUser } from '@/lib/auth';
+import { countHint, handleFrom, isHandle } from '@/lib/profile-details';
 import { aboutDraftOfMyProfile } from '@/lib/profile-strength';
 
 const MAX_ROLES = 6;
@@ -66,7 +69,8 @@ function initialForm(p: SeekerProfile | null): Form {
     state: p?.state,
     postcode: p?.postcode ?? '',
     roles: p?.roles ?? [],
-    yearsExperience: p ? String(p.yearsExperience) : '',
+    // A new profile starts at 0, which the stepper shows as "Under a year": it can be saved as is.
+    yearsExperience: String(p?.yearsExperience ?? 0),
     instagram: p?.instagram ?? '',
     tiktok: p?.tiktok ?? '',
     rightToWork: p?.rightToWork,
@@ -74,9 +78,39 @@ function initialForm(p: SeekerProfile | null): Form {
   };
 }
 
+type Place = { suburb: string; state: AuState };
+
+/** What each field is called on the form, to name the ones that need fixing. */
+const FIELD_NAMES: Record<keyof Form, string> = {
+  firstName: 'First name',
+  lastName: 'Last name',
+  headline: 'Headline',
+  about: 'About',
+  suburb: 'Suburb',
+  state: 'Suburb',
+  postcode: 'Postcode',
+  roles: 'Roles',
+  yearsExperience: 'Years of experience',
+  instagram: 'Instagram',
+  tiktok: 'TikTok',
+  rightToWork: 'Right to work',
+  openToWork: 'Open to work',
+};
+
+const NOT_A_HANDLE = 'Just your handle: letters, numbers, full stops and underscores';
+
+/** "Check First name and Postcode." The message sits by Save, away from the fields, so it names them. */
+function checkMessage(errors: FieldErrors): string {
+  const names = [...new Set((Object.keys(errors) as (keyof Form)[]).map((k) => FIELD_NAMES[k]))];
+  if (!names.length) return 'Check the highlighted fields.';
+  const last = names.pop();
+  return `Check ${names.length ? `${names.join(', ')} and ${last}` : last}.`;
+}
+
 /** Friendlier messages for zod's generic enum/number errors. */
 const FALLBACK_MESSAGES: Partial<Record<keyof Form, string>> = {
-  state: 'Choose your state',
+  state: 'Enter your postcode to find your suburb',
+  suburb: 'Enter your postcode to find your suburb',
   rightToWork: 'Choose your work rights',
   yearsExperience: 'Enter a whole number of years (0–60)',
   roles: `Pick between 1 and ${MAX_ROLES} roles`,
@@ -84,6 +118,7 @@ const FALLBACK_MESSAGES: Partial<Record<keyof Form, string>> = {
 
 export default function EditProfileScreen() {
   const router = useRouter();
+  const theme = useTheme();
   const user = useUser();
   const { refresh } = useAuth();
 
@@ -107,6 +142,71 @@ export default function EditProfileScreen() {
   const [draftError, setDraftError] = useState<string | null>(null);
   const changed = JSON.stringify(form) !== JSON.stringify(initial);
   const leave = useDiscardPrompt(changed);
+  // Once we've checked their right to work, it isn't theirs to change here: the check is of that answer.
+  const workRightsVerified = user.verification.rightToWork === 'verified' && !!user.profile;
+
+  // Their postcode gives the suburb and state, as in setup: nothing to type but the postcode.
+  const [found, setFound] = useState<{ postcode: string; places?: Place[]; problem?: string; missing?: boolean }>();
+  const [lookups, setLookups] = useState(0);
+  const postcodeComplete = /^\d{4}$/.test(form.postcode);
+  const lookup = postcodeComplete && found?.postcode === form.postcode ? found : undefined;
+  const looking = postcodeComplete && !lookup;
+  const places = lookup?.places ?? [];
+  const savedPostcode = initial.postcode;
+
+  useEffect(() => {
+    if (!postcodeComplete) return;
+    const postcode = form.postcode;
+    let alive = true;
+    api
+      .suburbsIn(postcode)
+      .then(({ suburbs }) => {
+        if (!alive) return;
+        setFound({ postcode, places: suburbs });
+        setForm((f) => {
+          if (f.postcode !== postcode) return f;
+          // The suburb they have stays (their saved one, or one already picked); else the only one is chosen.
+          if (f.suburb && (postcode === savedPostcode || suburbs.some((s) => s.suburb === f.suburb)))
+            return f;
+          const only = suburbs.length === 1 ? suburbs[0] : undefined;
+          return only ? { ...f, suburb: only.suburb, state: only.state } : f;
+        });
+      })
+      .catch((err: unknown) => {
+        if (!alive) return;
+        const missing = err instanceof ApiProblem && err.status === 404;
+        setFound({ postcode, missing, problem: missing ? 'We can’t find that postcode.' : errorMessage(err) });
+      });
+    return () => {
+      alive = false;
+    };
+  }, [postcodeComplete, form.postcode, savedPostcode, lookups]);
+
+  function setPostcode(text: string) {
+    const postcode = text.replace(/\D/g, '').slice(0, 4);
+    if (postcode === form.postcode) return;
+    // A different postcode: its suburb has to be found again (their saved one comes back with its postcode).
+    const back = postcode === initial.postcode;
+    setForm((f) => ({
+      ...f,
+      postcode,
+      suburb: back ? initial.suburb : '',
+      state: back ? initial.state : undefined,
+    }));
+    setErrors((e) => ({ ...e, postcode: undefined, suburb: undefined, state: undefined }));
+  }
+
+  function choosePlace(place: Place) {
+    setForm((f) => ({ ...f, suburb: place.suburb, state: place.state }));
+    setErrors((e) => ({ ...e, suburb: undefined, state: undefined }));
+  }
+
+  /** A link to the profile, an @ or a space, typed or pasted, comes down to the handle. */
+  function setHandle(key: 'instagram' | 'tiktok', text: string) {
+    const handle = handleFrom(text);
+    setForm((f) => ({ ...f, [key]: handle }));
+    setErrors((e) => ({ ...e, [key]: isHandle(handle) ? undefined : NOT_A_HANDLE }));
+  }
 
   function set<K extends keyof Form>(key: K, value: Form[K]) {
     setForm((f) => ({ ...f, [key]: value }));
@@ -147,21 +247,25 @@ export default function EditProfileScreen() {
     setFormError(null);
     const raw = {
       ...form,
-      instagram: form.instagram.trim().replace(/^@+/, ''),
-      tiktok: form.tiktok.trim().replace(/^@+/, ''),
+      instagram: handleFrom(form.instagram),
+      tiktok: handleFrom(form.tiktok),
       yearsExperience: form.yearsExperience.trim() === '' ? undefined : form.yearsExperience.trim(),
     };
     const parsed = seekerProfileSchema.safeParse(raw);
-    if (!parsed.success) {
-      const next: FieldErrors = {};
-      for (const issue of parsed.error.issues) {
+    const handles: FieldErrors = {
+      ...(isHandle(raw.instagram) ? {} : { instagram: NOT_A_HANDLE }),
+      ...(isHandle(raw.tiktok) ? {} : { tiktok: NOT_A_HANDLE }),
+    };
+    if (!parsed.success || Object.keys(handles).length) {
+      const next: FieldErrors = { ...handles };
+      for (const issue of parsed.success ? [] : parsed.error.issues) {
         const key = issue.path[0] as keyof Form | undefined;
         if (!key || next[key]) continue;
         const generic = issue.code === 'invalid_value' || issue.code === 'invalid_type';
-        next[key] = (generic && FALLBACK_MESSAGES[key]) || issue.message;
+        next[key] = ((generic || key === 'suburb') && FALLBACK_MESSAGES[key]) || issue.message;
       }
       setErrors(next);
-      setFormError('Check the highlighted fields.');
+      setFormError(checkMessage(next));
       return;
     }
 
@@ -187,7 +291,7 @@ export default function EditProfileScreen() {
   async function persist(input: SeekerProfileInput, expiresId: boolean) {
     setSaving(true);
     try {
-      await api.saveProfile(input);
+      publishMyProfile(await api.saveProfile(input));
       await refresh();
       leave();
       if (expiresId) router.replace('/verification');
@@ -200,8 +304,10 @@ export default function EditProfileScreen() {
           next[key] ??= message;
         }
         setErrors(next);
+        setFormError(`${errorMessage(err)}. ${checkMessage(next)}`);
+      } else {
+        setFormError(errorMessage(err));
       }
-      setFormError(errorMessage(err));
     } finally {
       setSaving(false);
     }
@@ -224,6 +330,7 @@ export default function EditProfileScreen() {
                 onChangeText={(v) => set('firstName', v)}
                 autoComplete="given-name"
                 textContentType="givenName"
+                maxLength={60}
                 error={errors.firstName}
               />
             </View>
@@ -234,6 +341,7 @@ export default function EditProfileScreen() {
                 onChangeText={(v) => set('lastName', v)}
                 autoComplete="family-name"
                 textContentType="familyName"
+                maxLength={60}
                 error={errors.lastName}
               />
             </View>
@@ -244,6 +352,7 @@ export default function EditProfileScreen() {
             onChangeText={(v) => set('headline', v)}
             placeholder="e.g. Senior colourist"
             maxLength={120}
+            hint={countHint(form.headline, 120)}
             error={errors.headline}
           />
           <TextField
@@ -253,6 +362,7 @@ export default function EditProfileScreen() {
             placeholder="Your experience, specialties and what you’re looking for."
             multiline
             maxLength={2000}
+            hint={countHint(form.about, 2000, true)}
             error={errors.about}
           />
           {draftable ? (
@@ -274,8 +384,8 @@ export default function EditProfileScreen() {
           <TextField
             label="Instagram (optional)"
             value={form.instagram}
-            onChangeText={(v) => set('instagram', v)}
-            placeholder="@yourhandle"
+            onChangeText={(v) => setHandle('instagram', v)}
+            placeholder="yourhandle"
             autoCapitalize="none"
             autoCorrect={false}
             maxLength={60}
@@ -284,8 +394,8 @@ export default function EditProfileScreen() {
           <TextField
             label="TikTok (optional)"
             value={form.tiktok}
-            onChangeText={(v) => set('tiktok', v)}
-            placeholder="@yourhandle"
+            onChangeText={(v) => setHandle('tiktok', v)}
+            placeholder="yourhandle"
             autoCapitalize="none"
             autoCorrect={false}
             maxLength={60}
@@ -294,39 +404,63 @@ export default function EditProfileScreen() {
         </Section>
 
         <Section title="Location">
-          <View style={styles.row}>
-            <View style={styles.grow2}>
-              <TextField
-                label="Suburb"
-                value={form.suburb}
-                onChangeText={(v) => set('suburb', v)}
-                autoComplete="postal-address-locality"
-                error={errors.suburb}
-              />
+          <TextField
+            label="Postcode"
+            value={form.postcode}
+            onChangeText={setPostcode}
+            keyboardType="number-pad"
+            maxLength={4}
+            autoComplete="postal-code"
+            textContentType="postalCode"
+            placeholder="3065"
+            hint="Your suburb comes from it. Salons only see your suburb."
+            error={errors.postcode ?? lookup?.problem}
+            style={styles.postcode}
+          />
+          {looking ? <ActivityIndicator color={theme.brand} style={styles.start} /> : null}
+          {lookup?.problem && !lookup.missing ? (
+            <Button
+              title="Try again"
+              variant="ghost"
+              size="sm"
+              style={styles.start}
+              onPress={() => {
+                setFound(undefined);
+                setLookups((n) => n + 1);
+              }}
+            />
+          ) : null}
+          {form.suburb && form.state ? (
+            <View style={styles.place}>
+              <Icon name="location" size={18} color={theme.brand} />
+              <Text variant="bodyStrong">
+                {form.suburb}, {form.state}
+              </Text>
             </View>
-            <View style={styles.flex}>
-              <TextField
-                label="Postcode"
-                value={form.postcode}
-                onChangeText={(v) => set('postcode', v.replace(/\D/g, ''))}
-                keyboardType="number-pad"
-                maxLength={4}
-                autoComplete="postal-code"
-                error={errors.postcode}
-              />
-            </View>
-          </View>
-          <FieldLabel label="State" error={errors.state} />
-          <View style={styles.wrap}>
-            {AU_STATES.map((s) => (
-              <Chip
-                key={s.value}
-                label={s.value}
-                selected={form.state === s.value}
-                onPress={() => set('state', s.value)}
-              />
-            ))}
-          </View>
+          ) : !looking && (errors.suburb || errors.state) ? (
+            <Text variant="caption" color="danger">
+              {errors.suburb ?? errors.state}
+            </Text>
+          ) : null}
+          {places.length > 1 ? (
+            <>
+              <FieldLabel label="Which suburb?" />
+              <View style={styles.wrap}>
+                {places.map((place) => (
+                  <Chip
+                    key={`${place.suburb}-${place.state}`}
+                    label={
+                      places.some((o) => o.state !== place.state)
+                        ? `${place.suburb}, ${place.state}`
+                        : place.suburb
+                    }
+                    selected={form.suburb === place.suburb && form.state === place.state}
+                    onPress={() => choosePlace(place)}
+                  />
+                ))}
+              </View>
+            </>
+          ) : null}
         </Section>
 
         <Section title="Work">
@@ -360,11 +494,25 @@ export default function EditProfileScreen() {
               {errors.rightToWork}
             </Text>
           ) : null}
-          <RadioList
-            options={RIGHT_TO_WORK}
-            value={form.rightToWork}
-            onChange={(v) => set('rightToWork', v)}
-          />
+          {workRightsVerified && form.rightToWork ? (
+            <Card>
+              <View style={styles.place}>
+                <Icon name="verified" size={18} color={theme.success} />
+                <Text variant="bodyStrong" style={styles.flex}>
+                  {labelFor(RIGHT_TO_WORK, form.rightToWork)}
+                </Text>
+              </View>
+              <Text variant="small" color="textSecondary">
+                {`We’ve verified this, so it can’t be changed here. If your work rights have changed, email ${BRAND.supportEmail}.`}
+              </Text>
+            </Card>
+          ) : (
+            <RadioList
+              options={RIGHT_TO_WORK}
+              value={form.rightToWork}
+              onChange={(v) => set('rightToWork', v)}
+            />
+          )}
         </Section>
 
         <Card style={styles.switchRow}>
@@ -374,8 +522,13 @@ export default function EditProfileScreen() {
           <Switch
             value={form.openToWork}
             onValueChange={(v) => set('openToWork', v)}
+            accessibilityLabel="Open to work"
           />
         </Card>
+
+        {/* Save again down here, where a long form ends, with what's wrong beside it. */}
+        <ErrorBanner message={formError} />
+        <Button title="Save" disabled={!changed} loading={saving} onPress={() => void save()} />
       </Screen>
       <AiWriteSheet
         visible={aiSheet}
@@ -429,7 +582,6 @@ function FieldLabel({ label, error }: { label: string; error?: string }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  grow2: { flex: 2 },
   section: { gap: Spacing.three },
   row: { flexDirection: 'row', gap: Spacing.three },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
@@ -437,4 +589,7 @@ const styles = StyleSheet.create({
   inlineError: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   switchRow: { flexDirection: 'row', alignItems: 'center' },
   draft: { gap: Spacing.two },
+  postcode: { alignSelf: 'flex-start', minWidth: 120 },
+  start: { alignSelf: 'flex-start' },
+  place: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
 });

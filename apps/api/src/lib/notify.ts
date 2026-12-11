@@ -1,6 +1,7 @@
 import {
   type Contact,
   codeLimits,
+  jobAlerts,
   notificationSettings,
   pushDevicesOf,
   unreadOnAppIcon,
@@ -10,6 +11,9 @@ import {
   BRAND,
   CONTACT_LIMITS,
   encodeId,
+  JOB_ROLES,
+  jobPath,
+  labelFor,
   type NotificationTopic,
   plainLine,
 } from "@salonstaff/shared";
@@ -188,6 +192,70 @@ async function pushTo(
     outcomes.push({ platform: device.platform, sandbox: device.sandbox, outcome });
   }
   logPush(c, { topic, phones: outcomes });
+}
+
+/** Pushes sent at once when one job goes to many people. */
+const PUSHES_AT_ONCE = 20;
+
+/**
+ * Tells job seekers nearby that a job has just gone live (D-48), by push only: those
+ * `jobAlerts.forNewJob` finds (open to work, the role is one of theirs, within their travel
+ * distance, "New jobs near you" pushes on). Call it once, when a job is first published. The push
+ * links to the job's public page, which the app opens as its own job screen. Runs after the
+ * response, a few phones at a time; a failure is logged and never fails the request.
+ */
+export function announceJob(c: Context<AppEnv>, jobId: string): void {
+  const topic = "new_jobs" as const;
+  const sender = pushSenderFromEnv(c.env, c.get("email"));
+  if (!sender) {
+    logPush(c, { topic, skipped: "cannot_send" });
+    return;
+  }
+  const task = (async () => {
+    const db = await c.get("db")();
+    const alert = await jobAlerts(db).forNewJob(jobId);
+    if (!alert) return;
+    const { job, salon, people } = alert;
+    const message = {
+      title: plainLine(`New job: ${job.title}`),
+      body: `${labelFor(JOB_ROLES, job.role)} at ${plainLine(salon.name)} in ${job.suburb} ${job.state}. Tap to see the job.`,
+      url: appUrl(c, jobPath(job)),
+    };
+    const sends = people.flatMap(({ userId, devices }) =>
+      devices.map((device) => ({ userId, device })),
+    );
+    const devices = pushDevicesOf(db);
+    const tally = { sent: 0, failed: 0, forgotten: 0 };
+    for (let i = 0; i < sends.length; i += PUSHES_AT_ONCE) {
+      await Promise.all(
+        sends.slice(i, i + PUSHES_AT_ONCE).map(async ({ userId, device }) => {
+          try {
+            // No icon number: it's left as it was (counting it would be a read per person).
+            if (await sender.send(device, { userId, ...message })) {
+              tally.sent++;
+            } else {
+              tally.forgotten++;
+              await devices.forget(device.token);
+            }
+          } catch (error) {
+            tally.failed++;
+            logFailure(c, error);
+          }
+        }),
+      );
+    }
+    console.log(
+      JSON.stringify({
+        level: "info",
+        event: "push_new_job",
+        request_id: c.get("requestId"),
+        job: encodeId("job", job.id),
+        people: people.length,
+        ...tally,
+      }),
+    );
+  })().catch((error: unknown) => logFailure(c, error));
+  c.get("background")(task);
 }
 
 interface PushOutcome {

@@ -14,6 +14,7 @@ import { Route as SeekerRouteImport } from './routes/_seeker'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as EmployerRouteImport } from './routes/employer'
 import { Route as ForSalonsRouteImport } from './routes/for-salons'
+import { Route as HelpRouteImport } from './routes/help'
 import { Route as HowWeVerifyRouteImport } from './routes/how-we-verify'
 import { Route as InviteRouteImport } from './routes/invite'
 import { Route as PrivacyRouteImport } from './routes/privacy'
@@ -91,6 +92,11 @@ const EmployerRoute = EmployerRouteImport.update({
 const ForSalonsRoute = ForSalonsRouteImport.update({
   id: '/for-salons',
   path: '/for-salons',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HelpRoute = HelpRouteImport.update({
+  id: '/help',
+  path: '/help',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HowWeVerifyRoute = HowWeVerifyRouteImport.update({
@@ -374,6 +380,7 @@ export interface FileRoutesByFullPath {
   '/account': typeof AccountRouteWithChildren
   '/employer': typeof EmployerRouteWithChildren
   '/for-salons': typeof ForSalonsRoute
+  '/help': typeof HelpRoute
   '/how-we-verify': typeof HowWeVerifyRoute
   '/invite': typeof InviteRoute
   '/privacy': typeof PrivacyRoute
@@ -432,6 +439,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/for-salons': typeof ForSalonsRoute
+  '/help': typeof HelpRoute
   '/how-we-verify': typeof HowWeVerifyRoute
   '/invite': typeof InviteRoute
   '/privacy': typeof PrivacyRoute
@@ -492,6 +500,7 @@ export interface FileRoutesById {
   '/account': typeof AccountRouteWithChildren
   '/employer': typeof EmployerRouteWithChildren
   '/for-salons': typeof ForSalonsRoute
+  '/help': typeof HelpRoute
   '/how-we-verify': typeof HowWeVerifyRoute
   '/invite': typeof InviteRoute
   '/privacy': typeof PrivacyRoute
@@ -554,6 +563,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/employer'
     | '/for-salons'
+    | '/help'
     | '/how-we-verify'
     | '/invite'
     | '/privacy'
@@ -612,6 +622,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/for-salons'
+    | '/help'
     | '/how-we-verify'
     | '/invite'
     | '/privacy'
@@ -671,6 +682,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/employer'
     | '/for-salons'
+    | '/help'
     | '/how-we-verify'
     | '/invite'
     | '/privacy'
@@ -733,6 +745,7 @@ export interface RootRouteChildren {
   AccountRoute: typeof AccountRouteWithChildren
   EmployerRoute: typeof EmployerRouteWithChildren
   ForSalonsRoute: typeof ForSalonsRoute
+  HelpRoute: typeof HelpRoute
   HowWeVerifyRoute: typeof HowWeVerifyRoute
   InviteRoute: typeof InviteRoute
   PrivacyRoute: typeof PrivacyRoute
@@ -788,6 +801,13 @@ declare module '@tanstack/react-router' {
       path: '/for-salons'
       fullPath: '/for-salons'
       preLoaderRoute: typeof ForSalonsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/help': {
+      id: '/help'
+      path: '/help'
+      fullPath: '/help'
+      preLoaderRoute: typeof HelpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/how-we-verify': {
@@ -1296,6 +1316,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountRoute: AccountRouteWithChildren,
   EmployerRoute: EmployerRouteWithChildren,
   ForSalonsRoute: ForSalonsRoute,
+  HelpRoute: HelpRoute,
   HowWeVerifyRoute: HowWeVerifyRoute,
   InviteRoute: InviteRoute,
   PrivacyRoute: PrivacyRoute,

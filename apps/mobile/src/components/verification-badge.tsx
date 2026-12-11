@@ -22,7 +22,9 @@ type Badge = {
 };
 
 /**
- * What the badge says. Normally the level, which needs the ID first (ID verified, then work-ready).
+ * What the badge says, the one name every screen uses for where someone is: "Not verified yet",
+ * "ID verified" or "Work-ready" (`VERIFICATION_LEVELS`). "Verified" on its own is only ever one
+ * check's status. Normally the level, which needs the ID first (ID verified, then work-ready).
  * While the ID check is off (D-29) it leaves the ID out, as the Verification screen does, unless
  * they already have one: then only the right to work counts.
  */
@@ -31,7 +33,7 @@ export function badgeOf(v: Verification, idCheckOffered: boolean): Badge {
   if (!idCheckOffered && v.identity === 'not_started') {
     return rightToWork
       ? {
-          label: 'Right to work checked',
+          label: 'Right to work verified',
           tone: 'success',
           checks: [{ label: 'Right to work', done: true }],
           complete: true,
@@ -128,7 +130,7 @@ function CheckMark({ done, label, color }: { done: boolean; label: string; color
     <View
       style={styles.check}
       accessible
-      accessibilityLabel={`${label}: ${done ? 'checked' : 'not checked yet'}`}>
+      accessibilityLabel={`${label}: ${done ? 'verified' : 'not verified yet'}`}>
       <Icon name={done ? 'done' : 'circle'} size={16} color={done ? color : theme.textMuted} />
       <Text variant="smallStrong" color={done ? 'text' : 'textMuted'}>
         {label}

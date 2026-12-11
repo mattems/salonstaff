@@ -18,7 +18,7 @@ const TODO: Record<ProfilePart, { action: string; href: Href; icon: IconName }> 
   endorsement: { action: 'Ask for an endorsement', href: '/profile/endorsements', icon: 'quote' },
 };
 
-export type ProfileTodo = { part: ProfilePart; points: number } & (typeof TODO)[ProfilePart];
+export type ProfileTodo = { part: ProfilePart; points: number; action: string; href: Href; icon: IconName };
 
 /**
  * How complete their profile is (the shared rule the website uses too, D-24), and what to do next,
@@ -36,7 +36,25 @@ export function strengthOfMyProfile(
     identityVerified: full.verification.identity === 'verified',
     idCheckOffered,
   });
-  return { score, todo: missing.map((m) => ({ part: m.part, points: m.points, ...TODO[m.part] })) };
+  return {
+    score,
+    todo: missing.map((m) => ({
+      part: m.part,
+      points: m.points,
+      ...TODO[m.part],
+      ...(m.part === 'portfolio' ? { action: photosToAdd(full.portfolio.length) } : {}),
+    })),
+  };
+}
+
+/** The strength rule wants this many portfolio photos. */
+const PHOTOS_WANTED = 3;
+
+/** "Add 3 photos of your work", or how many more once they've some: "Add 1 more photo of your work". */
+function photosToAdd(have: number): string {
+  const more = Math.max(1, PHOTOS_WANTED - have);
+  if (have <= 0) return `Add ${PHOTOS_WANTED} photos of your work`;
+  return `Add ${more} more ${more === 1 ? 'photo' : 'photos'} of your work`;
 }
 
 /** Whether AI may write their headline and about yet (D-26), and what's still to add, with where. */

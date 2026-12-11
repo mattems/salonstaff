@@ -20,6 +20,7 @@ export default function SetupPhotoScreen() {
   const photoUrl = user?.profile?.photoUrl ?? null;
 
   async function choose() {
+    if (busy) return;
     setError(null);
     try {
       const file = await pickImage({ square: true });
@@ -44,7 +45,8 @@ export default function SetupPhotoScreen() {
           <ErrorBanner message={error} />
           {photoUrl ? (
             <>
-              <Button title="Continue" onPress={() => next('photo')} />
+              {/* Not while a new photo is on its way up: it would be left half done. */}
+              <Button title="Continue" disabled={busy} onPress={() => next('photo')} />
               <Button
                 title="Choose a different photo"
                 variant="ghost"
@@ -55,7 +57,7 @@ export default function SetupPhotoScreen() {
           ) : (
             <>
               <Button title="Choose a photo" icon="camera" loading={busy} onPress={choose} />
-              <Button title="Not now" variant="ghost" onPress={() => next('photo')} />
+              <Button title="Not now" variant="ghost" disabled={busy} onPress={() => next('photo')} />
             </>
           )}
         </>

@@ -13,7 +13,7 @@ import { useSetup } from '@/lib/setup';
 const POINTS: { icon: IconName; text: string }[] = [
   { icon: 'chat', text: 'A salon messages you about a job' },
   { icon: 'applications', text: 'Your application moves along' },
-  { icon: 'eye', text: 'A salon looks at your number' },
+  { icon: 'eye', text: 'A salon gets your mobile number to call you' },
 ];
 
 /**
@@ -26,6 +26,7 @@ export default function SetupNotificationsScreen() {
   const [asking, setAsking] = useState(false);
 
   async function turnOn() {
+    if (asking) return;
     setAsking(true);
     try {
       await turnPushOn();

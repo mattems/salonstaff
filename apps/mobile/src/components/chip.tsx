@@ -31,6 +31,8 @@ export function Chip({
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
+      // 36pt tall: the slop brings the touch target to 44.
+      hitSlop={4}
       accessibilityState={{ selected: !!selected, disabled: !!disabled }}
       style={({ pressed }) => [
         styles.chip,

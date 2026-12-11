@@ -1,4 +1,5 @@
 import { MenuView } from '@expo/ui/community/menu';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { FIELD_ROW } from '@/components/date-field';
@@ -16,7 +17,8 @@ const ordinal = (date: Date) => date.getFullYear() * 12 + date.getMonth();
 /**
  * A month and year, with no day (a role's start and end). Neither platform's date picker picks a
  * month alone, so the label sits on the left and the month and year on the right, each a capsule
- * that opens a native menu. `value` and `onChange` use the first of the month.
+ * that opens a native menu. `value` and `onChange` use the first of the month. `value` may be null
+ * (not chosen yet): the capsules then say "Month" and "Year", and `onChange` waits for both.
  */
 export function MonthField({
   label,
@@ -27,27 +29,33 @@ export function MonthField({
   error,
 }: {
   label: string;
-  value: Date;
+  value: Date | null;
   onChange: (date: Date) => void;
   minimumDate?: Date;
   maximumDate?: Date;
   error?: string | null;
 }) {
   const theme = useTheme();
-  const month = value.getMonth();
-  const year = value.getFullYear();
+  // The half chosen so far, while there's no value yet.
+  const [half, setHalf] = useState<{ month?: number; year?: number }>({});
+  const month = value ? value.getMonth() : half.month;
+  const year = value ? value.getFullYear() : half.year;
   const lowest = minimumDate ? ordinal(minimumDate) : -Infinity;
   const highest = maximumDate ? ordinal(maximumDate) : Infinity;
 
   // Picking a year can land outside the range (March of this year, when it's only January):
   // the month moves to the nearest one allowed.
-  const pick = (y: number, m: number) => {
+  const pick = (y: number | undefined, m: number | undefined) => {
+    if (y === undefined || m === undefined) {
+      setHalf({ year: y, month: m });
+      return;
+    }
     const n = Math.min(Math.max(y * 12 + m, lowest), highest);
     onChange(new Date(Math.floor(n / 12), n % 12, 1));
   };
 
   const lastYear = maximumDate?.getFullYear() ?? new Date().getFullYear();
-  const firstYear = Math.min(minimumDate?.getFullYear() ?? lastYear - YEARS_BACK, year);
+  const firstYear = Math.min(minimumDate?.getFullYear() ?? lastYear - YEARS_BACK, year ?? lastYear);
   const years: number[] = [];
   for (let y = lastYear; y >= firstYear; y--) years.push(y);
 
@@ -64,12 +72,13 @@ export function MonthField({
           <MenuView
             title={`${label}: month`}
             actions={MONTHS.map((name, m) => {
-              const n = year * 12 + m;
+              // Without a year yet, every month can be picked: the year then settles it.
+              const n = year === undefined ? null : year * 12 + m;
               return {
                 id: String(m),
                 title: name,
                 state: m === month ? 'on' : 'off',
-                attributes: { disabled: n < lowest || n > highest },
+                attributes: { disabled: n !== null && (n < lowest || n > highest) },
               };
             })}
             onPressAction={({ nativeEvent }) => pick(year, Number(nativeEvent.event))}>
@@ -77,8 +86,12 @@ export function MonthField({
               style={[styles.value, capsule]}
               accessible
               accessibilityRole="button"
-              accessibilityLabel={`${label} month: ${MONTHS[month]}. Change`}>
-              <Text variant="bodyStrong">{MONTHS[month]}</Text>
+              accessibilityLabel={
+                month === undefined ? `${label} month: not chosen` : `${label} month: ${MONTHS[month]}. Change`
+              }>
+              <Text variant="bodyStrong" color={month === undefined ? 'textMuted' : 'text'}>
+                {month === undefined ? 'Month' : MONTHS[month]}
+              </Text>
             </View>
           </MenuView>
           <MenuView
@@ -93,8 +106,12 @@ export function MonthField({
               style={[styles.value, capsule]}
               accessible
               accessibilityRole="button"
-              accessibilityLabel={`${label} year: ${year}. Change`}>
-              <Text variant="bodyStrong">{year}</Text>
+              accessibilityLabel={
+                year === undefined ? `${label} year: not chosen` : `${label} year: ${year}. Change`
+              }>
+              <Text variant="bodyStrong" color={year === undefined ? 'textMuted' : 'text'}>
+                {year === undefined ? 'Year' : year}
+              </Text>
             </View>
           </MenuView>
         </View>
@@ -116,6 +133,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two - 1,
     borderRadius: Radius.sm,
+    // A 44pt target for a small capsule.
+    minHeight: 44,
+    justifyContent: 'center',
   },
   // The two capsules sit closer together than the label and the capsules.
   pair: { flexDirection: 'row', gap: Spacing.two },

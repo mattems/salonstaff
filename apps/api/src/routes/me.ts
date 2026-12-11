@@ -17,6 +17,7 @@ import {
   experienceSchema,
   PROFILE_LIMITS,
   profileDetailsSchema,
+  salonOnAccountDeletion,
   salonPath,
   seekerProfileSchema,
   sidesOf,
@@ -42,7 +43,7 @@ import {
   PortfolioItemSchema,
   pathParam,
 } from "../lib/schemas";
-import { idFrom, requireSeeker, requireUser } from "../lib/session";
+import { idFrom, jobMarksFor, requireSeeker, requireUser } from "../lib/session";
 import {
   deleteUploads,
   inspectPicture,
@@ -87,12 +88,14 @@ export function meJson(c: Context<AppEnv>, account: Account) {
     createdAt: user.createdAt.toISOString(),
     profile: profile ? profileJson(c.env, profile) : null,
     verification: verificationJson(checks),
-    salons: salons.map(({ salon, role }) => ({
+    salons: salons.map(({ salon, role, otherOwners }) => ({
       id: encodeId("salon", salon.id),
       name: salon.name,
       path: salonPath(salon),
       status: salon.status,
       role,
+      // The rule `releaseSalonsOf` deletes by, so what's shown is what happens.
+      onAccountDeletion: salonOnAccountDeletion({ role, source: salon.source, otherOwners }),
     })),
     unreadMessages,
     applicationUpdates,
@@ -741,6 +744,49 @@ meRoutes.openapi(
 
 meRoutes.openapi(
   createRoute({
+    method: "put",
+    path: "/v1/me/education/{id}",
+    summary: "Change a qualification or course",
+    description:
+      "Send the whole entry, as for adding one: a field left out is cleared. Not once its certificate is verified or waiting for review (409): the check is for the entry as it was sent.",
+    tags: TAGS,
+    request: {
+      params: z.object({ id: pathParam("id", "edu_01k6q2x8h4f7tbn3m9vz5cdr0e") }),
+      ...jsonBody(educationSchema),
+    },
+    responses: {
+      200: json(MyProfileSchema, "Your profile"),
+      400: errors[400],
+      401: errors[401],
+      403: errors[403],
+      404: errors[404],
+      409: problemResponse("Its certificate is verified or waiting for review"),
+    },
+  }),
+  async (c) => {
+    const session = await requireSeeker(c);
+    const id = idFrom(
+      "education",
+      c.req.valid("param").id,
+      "qualification",
+      "Get your profile with GET /v1/me/profile and use an `id` from there.",
+    );
+    const input = c.req.valid("json");
+    const db = await c.get("db")();
+    const scope = seeker(db, session.user.id);
+    const changed = await scope.updateEducation(
+      id,
+      input,
+      userActor(c, session.user.id),
+      !c.get("dryRun"),
+    );
+    if (!changed) throw notYours("qualification");
+    return c.json(await fullProfile(c, db, session.user.id), 200);
+  },
+);
+
+meRoutes.openapi(
+  createRoute({
     method: "delete",
     path: "/v1/me/education/{id}",
     summary: "Remove a qualification or course",
@@ -795,9 +841,10 @@ meRoutes.openapi(
   async (c) => {
     const session = await requireUser(c);
     const rows = await seeker(await c.get("db")(), session.user.id).applications();
+    const marks = await jobMarksFor(c, rows);
     return c.json(
       {
-        items: rows.map((row) => myApplicationJson(c.env, row)),
+        items: rows.map((row) => myApplicationJson(c.env, row, marks)),
       },
       200,
     );
@@ -857,7 +904,8 @@ meRoutes.openapi(
   async (c) => {
     const session = await requireUser(c);
     const rows = await seeker(await c.get("db")(), session.user.id).saved();
-    return c.json({ items: rows.map((row) => jobSummaryJson(c.env, row)) }, 200);
+    const marks = await jobMarksFor(c, rows);
+    return c.json({ items: rows.map((row) => jobSummaryJson(c.env, row, marks)) }, 200);
   },
 );
 

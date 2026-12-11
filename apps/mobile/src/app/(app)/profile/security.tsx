@@ -5,7 +5,7 @@ import { Alert, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Screen } from '@/components/screen';
-import { ErrorBanner, ErrorView, LoadingView } from '@/components/state-views';
+import { ErrorBanner, ErrorView, LoadingView, StaleBanner } from '@/components/state-views';
 import { RowDivider, SwipeRow } from '@/components/swipe-row';
 import { Text } from '@/components/text';
 import { TextField } from '@/components/text-field';
@@ -43,6 +43,7 @@ export default function SecurityScreen() {
 
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>
+      <StaleBanner message={error} onRetry={reload} />
       <CodeChange kind="email" current={data.methods.email} onChanged={changed} />
       <CodeChange kind="mobile" current={data.methods.phoneNumber} onChanged={changed} />
       {/* D-41: job seekers sign in with their mobile only, so Google and Apple are for salon teams. */}
@@ -63,7 +64,11 @@ const COPY = {
     none: 'Add one to sign in with a code and get notices by email.',
     current: (value: string) => value,
     caption: null,
+    open: (has: boolean) => (has ? 'Change email' : 'Add email'),
+    send: 'Email me a code',
     sent: 'It lasts 10 minutes. Not arriving? If that address is on another account, we’ve emailed it how to sign in there instead.',
+    resent: 'New code sent. Check your email.',
+    different: 'Different email',
     done: (has: boolean) => (has ? 'Email changed' : 'Email added'),
   },
   mobile: {
@@ -72,7 +77,11 @@ const COPY = {
     none: 'Add one to sign in by SMS.',
     current: (value: string) => formatAuMobile(value),
     caption: 'Salons see it only if you let them.',
+    open: (has: boolean) => (has ? 'Change mobile' : 'Add mobile'),
+    send: 'Text me a code',
     sent: 'It lasts 10 minutes. Australian or NZ mobiles only.',
+    resent: 'New code sent by SMS.',
+    different: 'Different mobile',
     done: (has: boolean) => (has ? 'Mobile changed' : 'Mobile added'),
   },
 } as const;
@@ -87,13 +96,18 @@ function CodeChange({
   onChanged: () => Promise<void>;
 }) {
   const copy = COPY[kind];
+  // With one on the account already, the form stays shut until they ask to change it.
+  const [open, setOpen] = useState(!current);
   const [value, setValue] = useState('');
   const [code, setCode] = useState('');
   const [sentTo, setSentTo] = useState<string | null>(null);
-  const [fieldError, setFieldError] = useState<string | null>(null);
+  // Each field keeps its own error: one about the code never shows under the address.
+  const [valueError, setValueError] = useState<string | null>(null);
+  const [codeError, setCodeError] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  // Which button is working, so the spinner is on the one they tapped.
+  const [busy, setBusy] = useState<'send' | 'resend' | 'confirm' | null>(null);
 
   async function send(to?: string) {
     setProblem(null);
@@ -105,48 +119,70 @@ function CodeChange({
           ? emailChangeSchema.safeParse({ email: value })
           : mobileChangeSchema.safeParse({ phoneNumber: value });
       if (!parsed.success) {
-        setFieldError(parsed.error.issues[0]?.message ?? 'Check this');
+        setValueError(parsed.error.issues[0]?.message ?? 'Check this');
         return;
       }
       target = 'email' in parsed.data ? parsed.data.email : parsed.data.phoneNumber;
     }
-    setFieldError(null);
-    setBusy(true);
+    setValueError(null);
+    setCodeError(null);
+    setBusy(to ? 'resend' : 'send');
     try {
       if (kind === 'email') await api.changeEmail(target);
       else await api.changeMobile(target);
       setSentTo(target);
       setCode('');
+      if (to) setNotice(copy.resent);
     } catch (err) {
       setProblem(errorMessage(err));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
   async function confirm() {
     if (!sentTo) return;
+    setNotice(null);
     if (!/^\d{6}$/.test(code.trim())) {
-      setFieldError('Enter the 6-digit code');
+      setCodeError('Enter the 6-digit code');
       return;
     }
-    setFieldError(null);
+    setCodeError(null);
     setProblem(null);
-    setBusy(true);
+    setBusy('confirm');
     try {
       if (kind === 'email') await api.confirmEmail(sentTo, code.trim());
       else await api.confirmMobile(sentTo, code.trim());
       setSentTo(null);
       setValue('');
+      setCode('');
+      setOpen(false);
       setNotice(copy.done(!!current));
       await onChanged();
     } catch (err) {
-      if (err instanceof ApiProblem && err.field('code')) setFieldError(err.field('code') ?? null);
+      if (err instanceof ApiProblem && err.field('code')) setCodeError(err.field('code') ?? null);
       else setProblem(errorMessage(err));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
+
+  /** Back to the address (a different one), or shut the form: nothing from the last try stays. */
+  function reset(stayOpen: boolean) {
+    setSentTo(null);
+    setCode('');
+    setValueError(null);
+    setCodeError(null);
+    setProblem(null);
+    setNotice(null);
+    setOpen(stayOpen);
+  }
+
+  const noticeText = notice ? (
+    <Text variant="small" color="success" accessibilityLiveRegion="polite">
+      {notice}
+    </Text>
+  ) : null;
 
   return (
     <View style={styles.section}>
@@ -163,29 +199,51 @@ function CodeChange({
             {copy.none}
           </Text>
         )}
-        {sentTo === null ? (
+        {!open ? (
+          <>
+            {noticeText}
+            <Button
+              title={copy.open(!!current)}
+              variant="outline"
+              size="sm"
+              onPress={() => {
+                setNotice(null);
+                setOpen(true);
+              }}
+            />
+          </>
+        ) : sentTo === null ? (
           <>
             <TextField
               label={copy.label(!!current)}
               value={value}
               onChangeText={(v) => {
                 setValue(v);
-                setFieldError(null);
+                setValueError(null);
               }}
               autoCapitalize="none"
               autoCorrect={false}
               keyboardType={kind === 'email' ? 'email-address' : 'phone-pad'}
               placeholder={kind === 'email' ? 'you@example.com' : '0412 345 678'}
               hint={kind === 'mobile' ? 'Australian, or a NZ one starting +64.' : undefined}
-              error={fieldError}
+              error={valueError}
             />
             <ErrorBanner message={problem} />
-            {notice ? (
-              <Text variant="small" color="success">
-                {notice}
-              </Text>
+            <Button
+              title={copy.send}
+              variant="secondary"
+              loading={busy === 'send'}
+              onPress={() => send()}
+            />
+            {current ? (
+              <Button
+                title="Cancel"
+                variant="ghost"
+                size="sm"
+                disabled={busy !== null}
+                onPress={() => reset(false)}
+              />
             ) : null}
-            <Button title="Send a code" variant="secondary" loading={busy} onPress={() => send()} />
           </>
         ) : (
           <>
@@ -197,24 +255,40 @@ function CodeChange({
             <TextField
               label="Code"
               value={code}
-              onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))}
+              onChangeText={(v) => {
+                setCode(v.replace(/\D/g, '').slice(0, 6));
+                setCodeError(null);
+              }}
               keyboardType="number-pad"
               textContentType="oneTimeCode"
               autoComplete="one-time-code"
               maxLength={6}
               autoFocus
-              error={fieldError}
+              error={codeError}
             />
             <ErrorBanner message={problem} />
-            <Button title={kind === 'email' ? (current ? 'Change email' : 'Add email') : current ? 'Change mobile' : 'Add mobile'} loading={busy} onPress={confirm} />
+            {noticeText}
+            <Button
+              title={copy.open(!!current)}
+              loading={busy === 'confirm'}
+              disabled={busy !== null}
+              onPress={confirm}
+            />
             <View style={styles.row}>
-              <Button title="Send a new code" variant="ghost" size="sm" disabled={busy} onPress={() => send(sentTo)} />
               <Button
-                title={kind === 'email' ? 'Different email' : 'Different number'}
+                title="Send a new code"
                 variant="ghost"
                 size="sm"
-                disabled={busy}
-                onPress={() => setSentTo(null)}
+                loading={busy === 'resend'}
+                disabled={busy !== null}
+                onPress={() => send(sentTo)}
+              />
+              <Button
+                title={copy.different}
+                variant="ghost"
+                size="sm"
+                disabled={busy !== null}
+                onPress={() => reset(true)}
               />
             </View>
           </>
@@ -353,6 +427,19 @@ function Sessions({ sessions, onChange }: { sessions: SignInSession[]; onChange:
     }
   }
 
+  /** Asks first: the other device needs a code to get back in. */
+  function signOut(session: SignInSession) {
+    if (pending !== null) return;
+    Alert.alert(`Sign out ${session.device}?`, 'It will need a new code to sign in again.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Sign out',
+        style: 'destructive',
+        onPress: () => void run(session.id, () => api.signOutSession(session.id)),
+      },
+    ]);
+  }
+
   return (
     <View style={styles.section}>
       <Text variant="overline" color="textMuted">
@@ -362,32 +449,34 @@ function Sessions({ sessions, onChange }: { sessions: SignInSession[]; onChange:
         {sessions.map((session, i) => {
           const name = `${session.device}${session.current ? ' (this device)' : ''}`;
           const details = (
-            <>
+            <View style={styles.flex}>
               <Text variant="bodyStrong">{name}</Text>
               <Text variant="small" color="textSecondary">
                 Last used {formatDate(session.lastActiveAt)}
               </Text>
-            </>
+            </View>
           );
           return (
             <Fragment key={session.id}>
               {i > 0 ? <RowDivider /> : null}
               {/* This device signs out from the Profile tab, not here. */}
               {session.current ? (
-                <View style={styles.plainRow}>{details}</View>
+                <View style={styles.item}>{details}</View>
               ) : (
                 <SwipeRow
                   label={name}
-                  actions={[
-                    {
-                      label: 'Sign out',
-                      tone: 'danger',
-                      onPress: () => {
-                        if (pending === null) void run(session.id, () => api.signOutSession(session.id));
-                      },
-                    },
-                  ]}>
-                  {details}
+                  actions={[{ label: 'Sign out', tone: 'danger', onPress: () => signOut(session) }]}>
+                  <View style={styles.device}>
+                    {details}
+                    <Button
+                      title="Sign out"
+                      size="sm"
+                      variant="outline"
+                      loading={pending === session.id}
+                      disabled={pending !== null}
+                      onPress={() => signOut(session)}
+                    />
+                  </View>
                 </SwipeRow>
               )}
             </Fragment>
@@ -395,19 +484,14 @@ function Sessions({ sessions, onChange }: { sessions: SignInSession[]; onChange:
         })}
       </Card>
       {others > 0 ? (
-        <>
-          <Text variant="caption" color="textMuted">
-            Swipe left to sign out.
-          </Text>
-          <Button
-            title="Sign out everywhere else"
-            variant="ghost"
-            size="sm"
-            loading={pending === 'others'}
-            disabled={pending !== null}
-            onPress={() => run('others', api.signOutOthers)}
-          />
-        </>
+        <Button
+          title="Sign out everywhere else"
+          variant="ghost"
+          size="sm"
+          loading={pending === 'others'}
+          disabled={pending !== null}
+          onPress={() => run('others', api.signOutOthers)}
+        />
       ) : null}
     </View>
   );
@@ -426,5 +510,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.four,
     paddingVertical: Spacing.three,
   },
-  plainRow: { paddingHorizontal: Spacing.four, paddingVertical: Spacing.three },
+  device: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
 });

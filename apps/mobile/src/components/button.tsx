@@ -56,6 +56,8 @@ export function Button({
       accessibilityRole="button"
       accessibilityState={{ disabled: !!isDisabled, busy: loading }}
       disabled={isDisabled}
+      // A small button is 36pt tall: the touch reaches 44pt.
+      hitSlop={size === 'sm' ? { top: 4, bottom: 4 } : undefined}
       style={({ pressed }) => [
         styles.base,
         size === 'sm' ? styles.sm : styles.md,

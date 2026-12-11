@@ -129,6 +129,13 @@ export function errorMessage(err: unknown, fallback = 'Something went wrong. Ple
   return fallback;
 }
 
+/** The same, followed by the API's hint (what to do about it) when it sent one. */
+export function errorWithHint(err: unknown) {
+  const message = errorMessage(err);
+  if (!(err instanceof ApiProblem) || !err.hint) return message;
+  return `${message.replace(/[.!?]?$/, (end) => end || '.')} ${err.hint}`;
+}
+
 // ---------- Session wiring (set by AuthProvider) ----------
 
 let authToken: string | null = null;
@@ -425,6 +432,8 @@ export const api = {
     unwrap(await client.DELETE('/v1/me/experience/{id}', { params: path(id) })),
   addEducation: async (body: EducationInput) =>
     unwrap(await client.POST('/v1/me/education', { body })),
+  updateEducation: async (id: string, body: EducationInput) =>
+    unwrap(await client.PUT('/v1/me/education/{id}', { params: path(id), body })),
   removeEducation: async (id: string) =>
     unwrap(await client.DELETE('/v1/me/education/{id}', { params: path(id) })),
 
@@ -434,6 +443,8 @@ export const api = {
     unwrap(await client.POST('/v1/me/endorsements', { body })),
   showEndorsement: async (id: string, shown: boolean) =>
     unwrap(await client.PATCH('/v1/me/endorsements/{id}', { params: path(id), body: { shown } })),
+  resendEndorsement: async (id: string) =>
+    unwrap(await client.POST('/v1/me/endorsements/{id}/resend', { params: path(id) })),
   removeEndorsement: async (id: string) =>
     unwrap(await client.DELETE('/v1/me/endorsements/{id}', { params: path(id) })),
 

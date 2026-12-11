@@ -90,7 +90,9 @@ export default function WelcomeScreen() {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [page, setPage] = useState(0);
-  const [stillOnly, setStillOnly] = useState(false);
+  // Reduce Motion, once the phone has said (null until then): nothing moves before it's known.
+  const [reduceMotion, setReduceMotion] = useState<boolean | null>(null);
+  const stillOnly = reduceMotion !== false;
   const [clip, setClip] = useState(0);
   // The slides' words sit just above the dots and buttons, however tall they are.
   const [footerHeight, setFooterHeight] = useState(insets.bottom + 240);
@@ -131,7 +133,8 @@ export default function WelcomeScreen() {
   // as the S settles to its size. With Reduce Motion, straight to the end.
   const [reveal] = useState(() => new Animated.Value(0));
   useEffect(() => {
-    if (stillOnly) {
+    if (reduceMotion === null) return;
+    if (reduceMotion) {
       reveal.setValue(1);
       return;
     }
@@ -144,7 +147,7 @@ export default function WelcomeScreen() {
     });
     intro.start();
     return () => intro.stop();
-  }, [reveal, stillOnly]);
+  }, [reveal, reduceMotion]);
   const windowStyle = {
     opacity: reveal.interpolate({ inputRange: [0, 1], outputRange: [1, DIM] }),
     transform: [{ scale: reveal.interpolate({ inputRange: [0, 1], outputRange: [1.08, 1] }) }],
@@ -171,9 +174,9 @@ export default function WelcomeScreen() {
   useEffect(() => {
     let alive = true;
     void AccessibilityInfo.isReduceMotionEnabled().then((on) => {
-      if (alive) setStillOnly(on);
+      if (alive) setReduceMotion(on);
     });
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setStillOnly);
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
     return () => {
       alive = false;
       sub.remove();

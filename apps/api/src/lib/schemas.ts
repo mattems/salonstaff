@@ -297,6 +297,10 @@ export const OwnSalonSummarySchema = z
     path: z.string(),
     status: z.enum(["active", "suspended", "removed"]),
     role: z.enum(["owner", "manager"]).openapi({ description: "Your role on the salon's team." }),
+    onAccountDeletion: z.enum(["deleted", "unclaimed", "kept"]).openapi({
+      description:
+        "What happens to this salon if you delete your account (DELETE /v1/me). `deleted`: you made it and are its only owner, so it goes with its jobs. `unclaimed`: a directory listing you claimed and are the only owner of, which goes back to being unclaimed. `kept`: it has another owner, or you're a manager.",
+    }),
   })
   .openapi("OwnSalonSummary");
 
@@ -416,6 +420,13 @@ export const JobSummarySchema = z
     publishedAt: Timestamp.nullable(),
     expiresAt: Timestamp.nullable(),
     salon: SalonSummarySchema,
+    applied: z.boolean().openapi({
+      description:
+        "You've applied for it and not withdrawn. Always false when signed out, and on a salon's own view of its jobs.",
+    }),
+    saved: z.boolean().openapi({
+      description: "It's in your saved jobs. Always false when signed out.",
+    }),
   })
   .openapi("JobSummary");
 
@@ -447,6 +458,11 @@ export const ApplyBlockerSchema = z.enum([
 export const ViewerSchema = z
   .object({
     applied: z.boolean(),
+    applicationId: z.string().nullable().openapi({
+      example: "app_01k6q2x8h4f7tbn3m9vz5cdr0e",
+      description:
+        "Your application for this job, when you've applied and not withdrawn: open it with GET /v1/me/applications/{id}.",
+    }),
     saved: z.boolean(),
     canApply: z.boolean(),
     blocker: ApplyBlockerSchema.nullable().openapi({
@@ -484,6 +500,10 @@ export const MyApplicationSchema = z
   .object({
     id: z.string().openapi({ example: "app_01k6q2x8h4f7tbn3m9vz5cdr0e" }),
     status: ApplicationStatusSchema,
+    statusChangedAt: Timestamp.nullable().openapi({
+      description:
+        "When the salon last moved it on (opened it, shortlisted, interview, hired or not progressing). Null while they haven't.",
+    }),
     coverNote: z.string().nullable(),
     createdAt: Timestamp,
     job: JobSummarySchema,

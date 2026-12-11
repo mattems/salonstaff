@@ -8,6 +8,25 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- App UX pass (2026-12-11, D-48): the job seeker side of the app walked through as a user and
+  every finding fixed. Shared pieces: `ErrorView` says it once and its Try again spins, `StaleBanner`
+  when a refresh fails over old data, a screen left on an error retries on focus, "5 min ago".
+  Sign-up: one code box for SMS and email codes (`components/code-input.tsx`), a way out of setup,
+  setup answers kept across a restart (`lib/setup-draft.ts`), Terms line on every sign-in mode.
+  Jobs: the feed opens on the person's state, failed filters never show old jobs, Applied/Saved
+  marks from the API (`JobSummary.applied`/`saved`, `viewer.applicationId`), Apply warns on
+  "Need sponsorship" and keeps the Send button in place, applications ordered by
+  `statusChangedAt` with a status note, Apply again after withdrawing. Profile: row values on the
+  Profile tab, postcode lookup in Basics, qualifications editable (`PUT /v1/me/education/{id}`),
+  endorsement requests re-sent (`POST /v1/me/endorsements/{id}/resend`), a visible menu beside
+  every swipe. Account: Help in Settings (`HELP_PATH`, the website's new `/help`), change email
+  and mobile behind buttons, devices sign out by button, a failed check says why
+  (`Check.message`), delete account names what happens to each salon
+  (`salons[].onAccountDeletion`). Inbox: real message times, hide/block undo in the
+  conversation. New: "New jobs near you" pushes (D-48, topic `new_jobs`, push only, first publish
+  only) and searching a capital city by name (`CAPITAL_CITIES`). No migrations.
+  Not done: near-me/radius search in the app, city search beyond the eight capitals, a job's
+  status on its "Applied" button. Checked on the iOS simulator only: Android and dark mode not run.
 - Security audit, pen test and fixes (2026-12-11, `docs/security-audit.md` top section, D-47):
   no critical or high findings; every medium and low one fixed with a test, plus the design items.
   Salons need a verified ABN to reach people who haven't applied; suspended salons can't read

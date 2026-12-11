@@ -1,4 +1,10 @@
-import { NOTIFICATION_TOPICS, type NotificationTopic } from '@salonstaff/shared';
+import {
+  BRAND,
+  HELP_PATH,
+  NOTIFICATION_TOPICS,
+  PUSH_ONLY_TOPICS,
+  type NotificationTopic,
+} from '@salonstaff/shared';
 import * as Application from 'expo-application';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Device from 'expo-device';
@@ -7,6 +13,7 @@ import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Linking,
   Platform,
   Pressable,
   Share,
@@ -20,7 +27,7 @@ import { Icon } from '@/components/icon';
 import { ListRow } from '@/components/list-row';
 import { Screen } from '@/components/screen';
 import { SegmentedControl } from '@/components/segmented-control';
-import { ErrorBanner } from '@/components/state-views';
+import { ErrorBanner, StaleBanner } from '@/components/state-views';
 import { RowDivider } from '@/components/swipe-row';
 import { Switch } from '@/components/switch';
 import { Text } from '@/components/text';
@@ -28,7 +35,7 @@ import { Spacing } from '@/constants/theme';
 import { usePushStatus } from '@/hooks/use-push-status';
 import { useRequest } from '@/hooks/use-request';
 import { useTheme } from '@/hooks/use-theme';
-import { api, errorMessage, type NotificationPreferences } from '@/lib/api';
+import { api, errorMessage, type Me, type NotificationPreferences } from '@/lib/api';
 import {
   APPEARANCE_CHOICES,
   type AppearanceChoice,
@@ -59,6 +66,7 @@ export default function SettingsScreen() {
       <NotificationsCard push={push.status} />
       <LockCard />
       <AppearanceCard />
+      <HelpCard />
       <AboutCard />
       <DeleteAccountCard />
       {__DEV__ ? <DeveloperCard /> : null}
@@ -98,9 +106,10 @@ function PushCard({ status, check }: { status: PushStatus | null; check: () => v
     mode === 'salon'
       ? 'Turn them on to hear the moment someone applies or writes back to your salon.'
       : 'Turn them on to hear the moment a salon writes to you.';
+  // The main switch wins: the topics' Push switches only work while it's on.
   const caption = {
-    on: null,
-    off: `Off on this phone. ${why}`,
+    on: 'The main switch for this phone. Each Push switch below works only while this is on.',
+    off: `Off on this phone, so the Push switches below are off too. ${why}`,
     not_asked: why,
     blocked: `Turned off in ${PHONE_SETTINGS}. Turning this on opens them.`,
   }[status];
@@ -157,6 +166,7 @@ function NotificationsCard({ push }: { push: PushStatus | null }) {
         </Text>
       ) : null}
 
+      <StaleBanner message={data ? error : null} onRetry={reload} />
       {data ? (
         topics.map((topic) => (
           <View key={topic.value} style={styles.section}>
@@ -167,18 +177,38 @@ function NotificationsCard({ push }: { push: PushStatus | null }) {
               {/* With push notifications off on this phone, its switches can't send anything. */}
               <Toggle
                 label="Push"
+                accessibilityLabel={`${topic.label}: push notifications`}
+                description={
+                  push === 'on'
+                    ? undefined
+                    : push === 'unavailable'
+                      ? 'This build can’t receive push notifications'
+                      : 'Off: push notifications are off on this phone'
+                }
                 value={push === 'on' && data[topic.value].push}
                 disabled={saving || push !== 'on'}
                 onChange={(on) => change(topic.value, 'push', on)}
               />
-              <RowDivider />
-              <Toggle
-                label="Email"
-                value={hasEmail && data[topic.value].email}
-                disabled={saving || !hasEmail}
-                onChange={(on) => change(topic.value, 'email', on)}
-              />
+              {/* Some only ever go by push (D-48): no email to switch. */}
+              {PUSH_ONLY_TOPICS.includes(topic.value) ? null : (
+                <>
+                  <RowDivider />
+                  <Toggle
+                    label="Email"
+                    accessibilityLabel={`${topic.label}: email`}
+                    description={hasEmail ? undefined : 'Off: no email on your account yet'}
+                    value={hasEmail && data[topic.value].email}
+                    disabled={saving || !hasEmail}
+                    onChange={(on) => change(topic.value, 'email', on)}
+                  />
+                </>
+              )}
             </Card>
+            {topic.value === 'new_jobs' ? (
+              <Text variant="caption" color="textMuted">
+                Uses the roles and travel distance on your profile.
+              </Text>
+            ) : null}
           </View>
         ))
       ) : (
@@ -222,23 +252,37 @@ function NotificationsCard({ push }: { push: PushStatus | null }) {
 
 function Toggle({
   label,
+  accessibilityLabel,
+  description,
   value,
   disabled,
   onChange,
 }: {
   label: string;
+  /** What VoiceOver calls the switch, when the label alone ("Push") doesn't say what it's for. */
+  accessibilityLabel?: string;
+  /** Under the label: why the switch can't be used, say. */
+  description?: string;
   value: boolean;
   disabled?: boolean;
   onChange: (value: boolean) => void;
 }) {
   return (
     <View style={styles.toggle}>
-      <Text style={styles.flex}>{label}</Text>
+      <View style={styles.flex}>
+        <Text>{label}</Text>
+        {description ? (
+          <Text variant="caption" color="textMuted">
+            {description}
+          </Text>
+        ) : null}
+      </View>
       <Switch
         value={value}
         disabled={disabled}
         onValueChange={onChange}
-        accessibilityLabel={label}
+        accessibilityLabel={accessibilityLabel ?? label}
+        accessibilityHint={description}
       />
     </View>
   );
@@ -249,11 +293,17 @@ function Toggle({
 function LockCard() {
   const { kind, enabled, setEnabled } = useBiometricLock();
   const [busy, setBusy] = useState(false);
+  // They cancelled or it didn't recognise them: it stays off, and says so.
+  const [notConfirmed, setNotConfirmed] = useState(false);
   if (!kind) return null;
   async function change(on: boolean) {
     setBusy(true);
+    setNotConfirmed(false);
     try {
-      await setEnabled(on);
+      const changed = await setEnabled(on);
+      if (on && !changed) setNotConfirmed(true);
+    } catch {
+      if (on) setNotConfirmed(true);
     } finally {
       setBusy(false);
     }
@@ -269,6 +319,11 @@ function LockCard() {
       <Text variant="caption" color="textMuted">
         When you open the app, and after 5 minutes away.
       </Text>
+      {notConfirmed ? (
+        <Text variant="caption" color="danger" accessibilityLiveRegion="polite">
+          {kind} wasn’t confirmed, so it’s still off. Turn it on to try again.
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -295,6 +350,43 @@ function AppearanceCard() {
         }}
         accessibilityLabel="Appearance"
       />
+    </View>
+  );
+}
+
+// ---------- Help ----------
+
+/** The website's help page, and the support address, as on the website's footer. */
+function HelpCard() {
+  const user = useUser();
+  const router = useRouter();
+  async function emailSupport() {
+    try {
+      await Linking.openURL(`mailto:${BRAND.supportEmail}`);
+    } catch {
+      // No mail app set up on this phone.
+      Alert.alert('Email us', `Write to ${BRAND.supportEmail} and we’ll get back to you.`);
+    }
+  }
+  return (
+    <View style={styles.section}>
+      <Text variant="overline" color="textMuted">
+        Help
+      </Text>
+      <Card style={styles.list}>
+        <LinkRow label="Help and contact" onPress={() => openSitePage(HELP_PATH)} />
+        <RowDivider />
+        <LinkRow label="Email support" detail={BRAND.supportEmail} onPress={emailSupport} />
+        {user.sides.seeker ? (
+          <>
+            <RowDivider />
+            <LinkRow label="How we verify documents" onPress={() => router.push('/how-we-verify')} />
+          </>
+        ) : null}
+      </Card>
+      <Text variant="caption" color="textMuted">
+        Questions, a problem with the app, or a check that didn’t go through: email us.
+      </Text>
     </View>
   );
 }
@@ -329,14 +421,30 @@ function AboutCard() {
 }
 
 /** A row that opens something, padded like the switch rows above it. */
-function LinkRow({ label, onPress }: { label: string; onPress: () => void }) {
+function LinkRow({
+  label,
+  detail,
+  onPress,
+}: {
+  label: string;
+  /** Under the label (the address it writes to). */
+  detail?: string;
+  onPress: () => void;
+}) {
   const theme = useTheme();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="link"
       style={({ pressed }) => [styles.toggle, pressed && { opacity: 0.6 }]}>
-      <Text style={styles.flex}>{label}</Text>
+      <View style={styles.flex}>
+        <Text>{label}</Text>
+        {detail ? (
+          <Text variant="caption" color="textMuted">
+            {detail}
+          </Text>
+        ) : null}
+      </View>
       <Icon name="chevronRight" size={14} color={theme.textMuted} />
     </Pressable>
   );
@@ -385,15 +493,45 @@ function DeveloperCard() {
   );
 }
 
+/** "A", "A and B", "A, B and C". */
+function listOf(names: string[]) {
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? '');
+}
+
+/** What deleting the account does to each of their salons (`onAccountDeletion`), by name. */
+function salonsOnDeletion(salons: Me['salons']) {
+  const named = (fate: Me['salons'][number]['onAccountDeletion']) =>
+    salons.filter((salon) => salon.onAccountDeletion === fate).map((salon) => salon.name);
+  const deleted = named('deleted');
+  const unclaimed = named('unclaimed');
+  const kept = named('kept');
+  const one = (names: string[]) => names.length === 1;
+  return [
+    deleted.length
+      ? `${listOf(deleted)} will be deleted too, with ${one(deleted) ? 'its' : 'their'} jobs and applicants.`
+      : null,
+    unclaimed.length
+      ? `${listOf(unclaimed)} ${one(unclaimed) ? 'goes back to being an unclaimed listing' : 'go back to being unclaimed listings'}.`
+      : null,
+    kept.length
+      ? `${listOf(kept)} ${one(kept) ? 'stays with its other owners' : 'stay with their other owners'}, without you on the team.`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
 /** Deleting the account, kept at the end of Settings rather than on the Profile tab (D-43). */
 function DeleteAccountCard() {
   const { signOut } = useAuth();
+  const user = useUser();
   const [deleting, setDeleting] = useState(false);
 
   function confirmDelete() {
+    const salons = salonsOnDeletion(user.salons);
     Alert.alert(
       'Delete your account?',
-      'Your profile, verification records, applications and saved jobs are deleted for good.',
+      `Your account, profile, photos, verification records, applications, messages and saved jobs are deleted for good, and you’re signed out everywhere.${salons ? ` ${salons}` : ''} This can’t be undone.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {

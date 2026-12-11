@@ -28,6 +28,8 @@ export default function LostNumberScreen() {
   const [sending, setSending] = useState(false);
 
   async function emailCode() {
+    // The keyboard's Go key gets here too.
+    if (sending) return;
     setError(null);
     const parsed = requestCodeSchema.safeParse({ email: email.trim() });
     const address = parsed.success ? parsed.data.email : undefined;

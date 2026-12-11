@@ -3,7 +3,13 @@
  * `salonTeam(db, salonId)` is for the salon's own people; `invites(db)` is for whoever opens a link.
  * A salon always keeps at least one owner.
  */
-import { ApiError, CONTACT_LIMITS, randomToken, sha256Hex } from "@salonstaff/shared";
+import {
+  ApiError,
+  CONTACT_LIMITS,
+  randomToken,
+  salonOnAccountDeletion,
+  sha256Hex,
+} from "@salonstaff/shared";
 import { and, asc, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm";
 import { type Actor, type Executor, recordAudit } from "./audit";
 import { codeLimits } from "./code-limits";
@@ -121,7 +127,7 @@ export async function releaseSalonsOf(
   const deleted: Salon[] = [];
   const unclaimed: Salon[] = [];
   for (const { salon } of owned) {
-    const [another] = await tx
+    const others = await tx
       .select({ userId: salonMembers.userId })
       .from(salonMembers)
       .where(
@@ -130,10 +136,15 @@ export async function releaseSalonsOf(
           eq(salonMembers.role, "owner"),
           ne(salonMembers.userId, userId),
         ),
-      )
-      .limit(1);
-    if (another) continue;
-    if (salon.source === "owner") {
+      );
+    // The same rule GET /v1/me shows each salon's `onAccountDeletion` by.
+    const outcome = salonOnAccountDeletion({
+      role: "owner",
+      source: salon.source,
+      otherOwners: others.length,
+    });
+    if (outcome === "kept") continue;
+    if (outcome === "deleted") {
       await tx.delete(salons).where(eq(salons.id, salon.id));
       await recordAudit(tx, actor, {
         action: "salon.deleted",

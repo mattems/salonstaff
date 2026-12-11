@@ -2,7 +2,7 @@ import { PROFILE_VISIBILITY, type ProfileVisibility } from '@salonstaff/shared';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { Fragment, useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
@@ -12,7 +12,7 @@ import { QrCode } from '@/components/qr-code';
 import { RadioList } from '@/components/radio-list';
 import { Screen } from '@/components/screen';
 import { SearchField } from '@/components/search-field';
-import { ErrorBanner, ErrorView, LoadingView } from '@/components/state-views';
+import { ErrorBanner, ErrorView, LoadingView, StaleBanner } from '@/components/state-views';
 import { RowDivider, SwipeRow } from '@/components/swipe-row';
 import { Text } from '@/components/text';
 import { Radius, Spacing } from '@/constants/theme';
@@ -31,6 +31,11 @@ const VISIBILITY_ICONS: Record<ProfileVisibility, IconName> = {
 };
 const VISIBILITY_OPTIONS = PROFILE_VISIBILITY.map((option) => ({
   ...option,
+  // The shared wording for Hidden reads awkwardly on a phone: said plainly here.
+  description:
+    option.value === 'hidden'
+      ? 'No one can find you. A salon sees your profile only when you apply to it.'
+      : option.description,
   icon: VISIBILITY_ICONS[option.value],
 }));
 
@@ -51,6 +56,7 @@ function SharingScreen() {
 
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>
+      <StaleBanner message={error} onRetry={reload} />
       <Visibility value={data.profile.settings.visibility} onSaved={setSettings} />
       {data.profile.settings.sharePath ? (
         <ShareLink full={data.profile} sharePath={data.profile.settings.sharePath} onRenewed={setSettings} />
@@ -60,7 +66,7 @@ function SharingScreen() {
   );
 }
 
-// ---------- Who can see it ----------
+// ---------- Who can see your profile ----------
 
 function Visibility({
   value,
@@ -69,28 +75,39 @@ function Visibility({
   value: ProfileVisibility;
   onSaved: (settings: Schemas['ProfileSettings']) => void;
 }) {
+  const theme = useTheme();
   const [problem, setProblem] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+  // What they just tapped, shown as chosen straight away; put back if the save fails.
+  const [choice, setChoice] = useState<ProfileVisibility | null>(null);
+  const saving = choice !== null;
 
   async function choose(visibility: ProfileVisibility) {
     if (visibility === value || saving) return;
     setProblem(null);
-    setSaving(true);
+    setChoice(visibility);
     try {
       onSaved(await api.saveSettings({ visibility }));
     } catch (err) {
-      setProblem(errorMessage(err));
+      setProblem(`That wasn’t saved. ${errorMessage(err)}`);
     } finally {
-      setSaving(false);
+      setChoice(null);
     }
   }
 
   return (
     <View style={styles.section}>
       <Text variant="overline" color="textMuted">
-        Who can see it
+        Who can see your profile
       </Text>
-      <RadioList options={VISIBILITY_OPTIONS} value={value} onChange={choose} />
+      <RadioList options={VISIBILITY_OPTIONS} value={choice ?? value} onChange={choose} />
+      {saving ? (
+        <View style={styles.saving} accessibilityLiveRegion="polite">
+          <ActivityIndicator size="small" color={theme.brand} />
+          <Text variant="caption" color="textMuted">
+            Saving…
+          </Text>
+        </View>
+      ) : null}
       <ErrorBanner message={problem} />
     </View>
   );
@@ -127,7 +144,7 @@ function ShareLink({
   }
 
   function renew() {
-    Alert.alert('Make a new link?', 'The old link stops working straight away.', [
+    Alert.alert('Make a new link?', 'The old link and QR code stop working straight away.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'New link',
@@ -153,7 +170,9 @@ function ShareLink({
       </Text>
       <Card>
         <Text variant="small" color="textSecondary">
-          Shows your first name and last initial, never your contact details, work rights or pay.
+          Anyone with this link sees a public version of your profile: your first name and last
+          initial, never your contact details, work rights or pay. Salons that can view your profile
+          on Salon Staff also see your work rights.
         </Text>
         <View style={styles.qr}>
           <QrCode value={url} size={200} />
@@ -181,6 +200,9 @@ function ShareLink({
         </Pressable>
         <Button title="Share" onPress={() => shareProfile(full, url)} />
         <Button title="Make a new link" variant="ghost" size="sm" loading={renewing} onPress={renew} />
+        <Text variant="caption" color="textMuted" style={styles.center}>
+          A new link stops the old link and QR code working.
+        </Text>
       </Card>
     </View>
   );
@@ -226,6 +248,23 @@ function HiddenSalons({ salons, onChange }: { salons: HiddenSalon[]; onChange: (
     }
   }
 
+  /** Showing the profile to a blocked salon unblocks it too (D-28): say so, and ask first. */
+  function unhide(salon: HiddenSalon) {
+    if (pending !== null) return;
+    if (!salon.blocked) {
+      void setHidden(salon.id, false);
+      return;
+    }
+    Alert.alert(
+      `Unblock and unhide ${salon.name}?`,
+      'You blocked this salon. Unhiding it unblocks it too: it can see your profile and contact you again, like any other salon.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Unblock and unhide', onPress: () => void setHidden(salon.id, false) },
+      ],
+    );
+  }
+
   return (
     <View style={styles.section}>
       <Text variant="overline" color="textMuted">
@@ -233,31 +272,44 @@ function HiddenSalons({ salons, onChange }: { salons: HiddenSalon[]; onChange: (
       </Text>
       {salons.length ? (
         <Card style={styles.list}>
-          {salons.map((salon, i) => (
-            <Fragment key={salon.id}>
-              {i > 0 ? <RowDivider /> : null}
-              <SwipeRow
-                label={`${salon.name}, ${salon.suburb}`}
-                actions={[
-                  {
-                    label: 'Unhide',
-                    onPress: () => {
-                      if (pending === null) void setHidden(salon.id, false);
-                    },
-                  },
-                ]}>
-                <SalonText
-                  name={salon.name}
-                  place={`${salon.suburb}, ${salon.state}${salon.blocked ? ' · Blocked' : ''}`}
-                />
-              </SwipeRow>
-            </Fragment>
-          ))}
+          {salons.map((salon, i) => {
+            const action = salon.blocked ? 'Unblock and unhide' : 'Unhide';
+            return (
+              <Fragment key={salon.id}>
+                {i > 0 ? <RowDivider /> : null}
+                <SwipeRow
+                  label={`${salon.name}, ${salon.suburb}, ${salon.blocked ? 'blocked and hidden' : 'hidden'}`}
+                  actions={[
+                    // Short enough for the swipe button; the blocked one asks before doing both.
+                    { label: salon.blocked ? 'Unblock' : 'Unhide', onPress: () => unhide(salon) },
+                  ]}>
+                  {/* The long label goes under the name; the short one beside it. */}
+                  <View style={salon.blocked ? styles.hiddenStacked : styles.hiddenRow}>
+                    <SalonText
+                      name={salon.name}
+                      place={`${salon.suburb}, ${salon.state} · ${salon.blocked ? 'Blocked and hidden' : 'Hidden'}`}
+                      fill={!salon.blocked}
+                    />
+                    <Button
+                      title={action}
+                      size="sm"
+                      variant="outline"
+                      loading={pending === salon.id}
+                      disabled={pending !== null}
+                      onPress={() => unhide(salon)}
+                      style={salon.blocked ? styles.start : undefined}
+                    />
+                  </View>
+                </SwipeRow>
+              </Fragment>
+            );
+          })}
         </Card>
       ) : null}
       <Text variant="caption" color="textMuted">
-        They can’t see or contact you unless you apply to them.
-        {salons.length ? ' Swipe left to unhide.' : ''}
+        {salons.length
+          ? 'These salons can’t see or contact you unless you apply to them. Blocking a salon in a conversation hides you from it too, and it stays hidden after you unblock it there: unhide it here to show it your profile again.'
+          : 'A salon you hide from can’t see or contact you unless you apply to it. Salons you block in a conversation are listed here too.'}
       </Text>
       <SearchField
         value={query}
@@ -297,9 +349,9 @@ function HiddenSalons({ salons, onChange }: { salons: HiddenSalon[]; onChange: (
   );
 }
 
-function SalonText({ name, place }: { name: string; place: string }) {
+function SalonText({ name, place, fill = true }: { name: string; place: string; fill?: boolean }) {
   return (
-    <View style={styles.flex}>
+    <View style={fill ? styles.flex : undefined}>
       <Text variant="bodyStrong">{name}</Text>
       <Text variant="small" color="textSecondary">
         {place}
@@ -311,6 +363,10 @@ function SalonText({ name, place }: { name: string; place: string }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   section: { gap: Spacing.two },
+  saving: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  hiddenRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  hiddenStacked: { gap: Spacing.two },
+  start: { alignSelf: 'flex-start' },
   link: {
     flexDirection: 'row',
     alignItems: 'center',

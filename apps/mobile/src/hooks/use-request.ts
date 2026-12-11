@@ -5,6 +5,7 @@ import { errorMessage } from '@/lib/api';
 
 type RequestState<T> = {
   data: T | undefined;
+  /** With `data` too, the last refresh failed and `data` is from before: show a `StaleBanner`. */
   error: string | null;
   /** First load (no data yet). */
   loading: boolean;
@@ -35,6 +36,11 @@ export function useRequest<T>(fetcher: () => Promise<T>, { key = null, refetchOn
     fetcherRef.current = fetcher;
   });
   const seq = useRef(0);
+  // A screen left showing an error tries again when it is looked at again.
+  const failed = useRef(false);
+  useEffect(() => {
+    failed.current = state.error !== null;
+  });
 
   const run = useCallback(async (mode: 'load' | 'reload' | 'refresh') => {
     const id = ++seq.current;
@@ -59,7 +65,7 @@ export function useRequest<T>(fetcher: () => Promise<T>, { key = null, refetchOn
 
   useFocusEffect(
     useCallback(() => {
-      if (refetchOnFocus) void run('load');
+      if (refetchOnFocus || failed.current) void run('load');
     }, [run, refetchOnFocus]),
   );
 

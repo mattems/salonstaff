@@ -78,11 +78,13 @@ export function PhoneField({
             onChangeDigits(mobileDigits(digits, other));
           }}
           accessibilityRole="button"
-          accessibilityLabel={`${current.name}, plus ${current.code}`}
-          accessibilityHint={`Switches to a ${MOBILE_COUNTRIES[other].name} number`}
+          hitSlop={{ top: 6, bottom: 6 }}
+          accessibilityLabel={`Country: ${current.name}, plus ${current.code}`}
+          accessibilityHint={`Switches to ${MOBILE_COUNTRIES[other].name}, plus ${MOBILE_COUNTRIES[other].code}`}
           style={[styles.prefix, { borderRightColor: theme.border }]}>
           <Text variant="bodyStrong">{`${current.flag} +${current.code}`}</Text>
-          <Icon name="chevronDown" size={14} color={theme.textMuted} />
+          {/* Two countries, so a tap swaps them: no list opens, and the icon doesn't promise one. */}
+          <Icon name="swap" size={14} color={theme.textMuted} />
         </Pressable>
         <TextInput
           ref={ref}

@@ -1,6 +1,6 @@
 import { BottomSheet } from '@expo/ui/community/bottom-sheet';
 import { useRef } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { Text } from '@/components/text';
@@ -48,8 +48,8 @@ export function SelectSheet<V extends string>({
       index={visible ? 0 : -1}
       enablePanDownToClose
       onClose={onClose}
-      // iOS keeps the system sheet background (glass on iOS 26); Android takes the app's surface.
-      backgroundStyle={Platform.OS === 'android' ? { backgroundColor: theme.surface } : undefined}>
+      // The app's own surface on both: iOS's glass let the screen behind show through the options.
+      backgroundStyle={{ backgroundColor: theme.surface }}>
       <View style={styles.content}>
         <Text variant="heading" style={styles.title}>
           {title}

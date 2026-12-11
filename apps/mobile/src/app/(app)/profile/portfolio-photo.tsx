@@ -13,10 +13,11 @@ import { ErrorBanner, ErrorView, LoadingView } from '@/components/state-views';
 import { TextField } from '@/components/text-field';
 import { Radius } from '@/constants/theme';
 import { useDiscardPrompt } from '@/hooks/use-discard-prompt';
-import { useMyProfile } from '@/hooks/use-my-profile';
+import { publishMyProfile, updateMyProfile, useMyProfile } from '@/hooks/use-my-profile';
 import { useTheme } from '@/hooks/use-theme';
 import { api, errorMessage, type PortfolioItem } from '@/lib/api';
 import { mediaUrl } from '@/lib/config';
+import { countHint } from '@/lib/profile-details';
 
 export default profileSection(PortfolioPhotoScreen);
 
@@ -24,15 +25,17 @@ export default profileSection(PortfolioPhotoScreen);
 function PortfolioPhotoScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, error, loading, reload } = useMyProfile();
+  const [deleted, setDeleted] = useState<PortfolioItem | null>(null);
   if (loading && !data) return <LoadingView />;
   if (error && !data) return <ErrorView message={error} onRetry={reload} />;
   if (!data) return null;
-  const item = data.portfolio.find((p) => p.id === id);
+  // The photo just deleted here stays on the sheet while it closes.
+  const item = data.portfolio.find((p) => p.id === id) ?? deleted;
   if (!item) return <ErrorView message="That photo isn’t in your portfolio any more." />;
-  return <PhotoForm item={item} />;
+  return <PhotoForm item={item} onDeleted={() => setDeleted(item)} />;
 }
 
-function PhotoForm({ item }: { item: PortfolioItem }) {
+function PhotoForm({ item, onDeleted }: { item: PortfolioItem; onDeleted: () => void }) {
   const theme = useTheme();
   const router = useRouter();
   const [caption, setCaption] = useState(item.caption ?? '');
@@ -46,7 +49,12 @@ function PhotoForm({ item }: { item: PortfolioItem }) {
     setProblem(null);
     setBusy(true);
     try {
-      await api.updatePortfolioPhoto(item.id, caption.trim() || null);
+      const saved = await api.updatePortfolioPhoto(item.id, caption.trim() || null);
+      // On the grid underneath straight away.
+      updateMyProfile((full) => ({
+        ...full,
+        portfolio: full.portfolio.map((p) => (p.id === saved.id ? saved : p)),
+      }));
       leave();
       router.back();
     } catch (err) {
@@ -66,9 +74,11 @@ function PhotoForm({ item }: { item: PortfolioItem }) {
           setProblem(null);
           setBusy(true);
           try {
-            await api.removePortfolioPhoto(item.id);
+            const after = await api.removePortfolioPhoto(item.id);
             leave();
+            onDeleted();
             router.back();
+            publishMyProfile(after);
           } catch (err) {
             setProblem(errorMessage(err));
             setBusy(false);
@@ -100,6 +110,7 @@ function PhotoForm({ item }: { item: PortfolioItem }) {
           onChangeText={setCaption}
           maxLength={140}
           placeholder="e.g. Lived-in blonde"
+          hint={countHint(caption, 140)}
           editable={!busy}
         />
       </Card>

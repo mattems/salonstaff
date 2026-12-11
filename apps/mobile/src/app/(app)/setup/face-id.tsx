@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
 import { SetupScreen } from '@/components/setup-screen';
+import { ErrorBanner } from '@/components/state-views';
 import { useTheme } from '@/hooks/use-theme';
 import { useBiometricLock } from '@/lib/biometric-lock';
 import { useSetup } from '@/lib/setup';
@@ -17,16 +18,18 @@ export default function SetupFaceIdScreen() {
   const { next } = useSetup();
   const { kind, setEnabled } = useBiometricLock();
   const [asking, setAsking] = useState(false);
+  const [failed, setFailed] = useState(false);
   const label = kind ?? 'Face ID';
 
   async function turnOn() {
+    if (asking) return;
     setAsking(true);
-    try {
-      await setEnabled(true);
-    } finally {
-      setAsking(false);
-      next('face-id');
-    }
+    setFailed(false);
+    // Only move on when it really is on: a cancelled or failed check stays here.
+    const on = await setEnabled(true).catch(() => false);
+    setAsking(false);
+    if (on) next('face-id');
+    else setFailed(true);
   }
 
   return (
@@ -43,6 +46,9 @@ export default function SetupFaceIdScreen() {
       <View style={[styles.badge, { backgroundColor: theme.brandSoft }]}>
         <Icon name="lock" size={18} color={theme.brand} />
       </View>
+      <ErrorBanner
+        message={failed ? `${label} wasn’t confirmed, so it’s still off. Try again, or choose Not now.` : null}
+      />
     </SetupScreen>
   );
 }

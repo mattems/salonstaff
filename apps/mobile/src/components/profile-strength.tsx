@@ -1,4 +1,4 @@
-import { profileIsStale, type StrengthLevel, strengthLevel } from '@salonstaff/shared';
+import { profileIsStale, STRENGTH_LEVELS, type StrengthLevel, strengthLevel } from '@salonstaff/shared';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -21,9 +21,12 @@ import { type ProfileTodo, STRONG_PROFILE, strengthOfMyProfile } from '@/lib/pro
 /** Red through amber to green, the whole width of the bar: a fuller bar reaches further along it. */
 const STRENGTH_GRADIENT = 'linear-gradient(90deg, #dc2626 0%, #f59e0b 50%, #16a34a 100%)';
 
-/** The colour a strength word is shown in, from the bar's red to its green. */
+/**
+ * The colour a strength word (and the ring round their photo) is shown in. A profile that's only
+ * just begun is in the brand colour, not red: nothing has gone wrong.
+ */
 export const TONE: Record<StrengthLevel['tone'], ThemeColor> = {
-  low: 'danger',
+  low: 'brand',
   fair: 'warning',
   good: 'success',
   great: 'success',
@@ -60,6 +63,16 @@ function grow(width: `${number}%`) {
     animationDelay: '150ms',
     animationFillMode: 'backwards',
   } as const;
+}
+
+/** What a strength word means, and what gets them to the top one: a line under the word. */
+export function strengthNote(score: number, left: number): string {
+  const top = STRENGTH_LEVELS[0].word;
+  if (score >= STRENGTH_LEVELS[0].from) return `${top}: your profile has everything salons look for.`;
+  const things = left === 1 ? '1 thing' : `${left} things`;
+  return left > 0
+    ? `${things} left to add. A profile with everything is ${top}.`
+    : `A profile with everything is ${top}.`;
 }
 
 /**
@@ -106,8 +119,8 @@ function EndorsementTitle({ action }: { action: string }) {
 }
 
 /**
- * After 90 days without a change (D-24): is it still right? "Yes, it's current" records that they
- * checked; "Update it" opens the basics.
+ * After 90 days without a change (D-24): is it still right? "Yes, still looking" (or "Yes, it's
+ * current", to match the question asked) records that they checked; "Update it" opens the basics.
  */
 export function StaleProfileCard({
   full,
@@ -145,7 +158,12 @@ export function StaleProfileCard({
       </Text>
       <ErrorBanner message={error} />
       <View style={styles.buttons}>
-        <Button title="Yes, it’s current" size="sm" loading={saving} onPress={confirm} />
+        <Button
+          title={full.profile.openToWork ? 'Yes, still looking' : 'Yes, it’s current'}
+          size="sm"
+          loading={saving}
+          onPress={confirm}
+        />
         <Button
           title="Update it"
           size="sm"
@@ -173,8 +191,10 @@ export function ProfileNudge({ where }: { where: 'jobs' | 'apply' }) {
   const next = todo[0];
   return (
     <Pressable
+      // On the Apply form it only tells them: leaving would lose what they've written.
+      disabled={where === 'apply'}
       onPress={() => router.push('/profile')}
-      accessibilityRole="button"
+      accessibilityRole={where === 'apply' ? 'text' : 'button'}
       style={({ pressed }) => [
         styles.nudge,
         { backgroundColor: theme.brandSoft, opacity: pressed ? 0.8 : 1 },
@@ -187,7 +207,7 @@ export function ProfileNudge({ where }: { where: 'jobs' | 'apply' }) {
           {where === 'apply' && next ? `${next.action} to stand out.` : 'Finish it to stand out.'}
         </Text>
       </View>
-      <Icon name="chevronRight" size={14} color={theme.brand} />
+      {where === 'apply' ? null : <Icon name="chevronRight" size={14} color={theme.brand} />}
     </Pressable>
   );
 }

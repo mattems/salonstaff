@@ -1,7 +1,7 @@
 import { profileSection } from '@/components/needs-profile';
 import { PhotoEditor } from '@/components/photo-editor';
 import { Screen } from '@/components/screen';
-import { ErrorView, LoadingView } from '@/components/state-views';
+import { ErrorView, LoadingView, StaleBanner } from '@/components/state-views';
 import { useMyProfile } from '@/hooks/use-my-profile';
 import { useAuth } from '@/lib/auth';
 
@@ -23,6 +23,7 @@ function PhotoScreen() {
 
   return (
     <Screen>
+      <StaleBanner message={error} onRetry={reload} />
       <PhotoEditor
         photoUrl={p.photoUrl}
         firstName={p.firstName}

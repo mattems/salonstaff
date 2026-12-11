@@ -139,9 +139,9 @@ export function SiteFooter() {
           <Link to="/how-we-verify" className="hover:underline">
             How we verify
           </Link>
-          <a href={`mailto:${BRAND.supportEmail}`} className="hover:underline">
-            Contact
-          </a>
+          <Link to="/help" className="hover:underline">
+            Help
+          </Link>
         </nav>
         <DataCredits />
       </div>

@@ -75,6 +75,8 @@ export default function SignInScreen() {
   const showGoogle = isGoogleConfigured();
 
   async function textCode() {
+    // The keyboard's Go key and a second tap get here too.
+    if (sending) return;
     setError(null);
     const parsed = requestCodeSchema.safeParse({
       phone: mobileE164(digits, country),
@@ -84,8 +86,8 @@ export default function SignInScreen() {
     if (!phone) {
       setPhoneError(
         country === 'au'
-          ? 'Enter a mobile number, like 412 345 678'
-          : 'Enter a NZ mobile number, like 21 123 4567',
+          ? 'Enter an Australian mobile number, like 0412 345 678'
+          : 'Enter a New Zealand mobile number, like 021 123 4567',
       );
       return;
     }
@@ -102,6 +104,7 @@ export default function SignInScreen() {
   }
 
   async function emailCode() {
+    if (sending) return;
     setError(null);
     // The keyboard often leaves a space at the end; the shared rule checks before it trims.
     const parsed = requestCodeSchema.safeParse({ email: email.trim(), role: 'seeker' });
@@ -188,6 +191,9 @@ export default function SignInScreen() {
             country={country}
             onChangeCountry={setCountry}
             autoFocus
+            returnKeyType="go"
+            onSubmitEditing={textCode}
+            hint="With or without the 0 at the start."
             error={phoneError}
           />
           <ErrorBanner message={error} />
@@ -195,32 +201,12 @@ export default function SignInScreen() {
             title="Text me a code"
             onPress={textCode}
             loading={sending === 'phone'}
+            disabled={sending === 'email'}
           />
 
           {signingUp ? (
             <View style={styles.footer}>
-              <Text variant="small" color="textSecondary" style={styles.center}>
-                Already have an account?{' '}
-                <Text variant="smallStrong" color="brand" onPress={() => switchTo('signin')}>
-                  Sign in
-                </Text>
-              </Text>
-              <Text variant="caption" color="textMuted" style={styles.center}>
-                By continuing you agree to our{' '}
-                <Text
-                  variant="caption"
-                  color="brand"
-                  onPress={() => openSitePage('/terms')}>
-                  Terms of use
-                </Text>{' '}
-                and{' '}
-                <Text
-                  variant="caption"
-                  color="brand"
-                  onPress={() => openSitePage('/privacy')}>
-                  Privacy policy
-                </Text>
-              </Text>
+              <LinkLine lead="Already have an account?" link="Sign in" onPress={() => switchTo('signin')} />
             </View>
           ) : salon ? (
             <View style={styles.footer}>
@@ -268,50 +254,54 @@ export default function SignInScreen() {
                   variant="outline"
                   onPress={emailCode}
                   loading={sending === 'email'}
+                  disabled={sending === 'phone'}
                 />
               </View>
-              <Text variant="small" color="textSecondary" style={styles.center}>
-                Looking for work?{' '}
-                <Text variant="smallStrong" color="brand" onPress={() => toSalon(false)}>
-                  Sign in with your mobile
-                </Text>
-              </Text>
+              <LinkLine
+                lead="Looking for work?"
+                link="Sign in with your mobile"
+                onPress={() => toSalon(false)}
+              />
               <Text variant="caption" color="textMuted" style={styles.center}>
                 New salons are set up at salonstaff.com.au.
               </Text>
             </View>
           ) : (
             <View style={styles.footer}>
-              <Text variant="small" color="textSecondary" style={styles.center}>
-                New to Salon Staff?{' '}
-                <Text variant="smallStrong" color="brand" onPress={() => switchTo('signup')}>
-                  Create an account
-                </Text>
-              </Text>
-              <Text variant="small" color="textSecondary" style={styles.center}>
-                <Text
-                  variant="smallStrong"
-                  color="brand"
-                  onPress={() => {
-                    Keyboard.dismiss();
-                    router.push('/lost-number');
-                  }}>
-                  Lost your number?
-                </Text>
-              </Text>
-              <Pressable
+              <LinkLine
+                lead="New to Salon Staff?"
+                link="Create an account"
+                onPress={() => switchTo('signup')}
+              />
+              <LinkLine
+                link="Lost your number?"
+                onPress={() => {
+                  Keyboard.dismiss();
+                  router.push('/lost-number');
+                }}
+              />
+              <LinkLine
+                link="Salon sign in"
                 onPress={() => {
                   Keyboard.dismiss();
                   toSalon(true);
                 }}
-                accessibilityRole="button"
-                style={styles.otherToggle}>
-                <Text variant="smallStrong" color="brand">
-                  Salon sign in
-                </Text>
-              </Pressable>
+              />
             </View>
           )}
+
+          {/* In every mode: a number (or email, Apple, Google) we don't know gets a new account. */}
+          <View style={styles.terms}>
+            <Text variant="caption" color="textMuted">
+              By continuing you agree to our{' '}
+            </Text>
+            <TermsLink title="Terms of use" page="/terms" />
+            <Text variant="caption" color="textMuted">
+              {' '}
+              and{' '}
+            </Text>
+            <TermsLink title="Privacy policy" page="/privacy" />
+          </View>
 
           {__DEV__ ? (
             <View style={[styles.dev, { borderColor: theme.border }]}>
@@ -347,18 +337,55 @@ export default function SignInScreen() {
   );
 }
 
+/**
+ * A line with a link in it ("New to Salon Staff? Create an account"). The whole line is the link,
+ * so VoiceOver and TalkBack reach it and it's a full-height target.
+ */
+function LinkLine({ lead, link, onPress }: { lead?: string; link: string; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={8}
+      accessibilityRole="link"
+      style={({ pressed }) => [styles.linkLine, pressed && styles.pressed]}>
+      <Text variant="small" color="textSecondary" style={styles.center}>
+        {lead ? `${lead} ` : null}
+        <Text variant="smallStrong" color="brand">
+          {link}
+        </Text>
+      </Text>
+    </Pressable>
+  );
+}
+
+/** Its own element rather than text inside the sentence, so screen readers can open it. */
+function TermsLink({ title, page }: { title: string; page: '/terms' | '/privacy' }) {
+  return (
+    <Pressable
+      onPress={() => openSitePage(page)}
+      hitSlop={{ top: 14, bottom: 14, left: 4, right: 4 }}
+      accessibilityRole="link"
+      style={({ pressed }) => pressed && styles.pressed}>
+      <Text variant="caption" color="brand">
+        {title}
+      </Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { flexGrow: 1, padding: Spacing.five, paddingTop: Spacing.six, gap: Spacing.four },
   intro: { gap: Spacing.two + 2, marginBottom: Spacing.four },
   footer: { gap: Spacing.four, marginTop: Spacing.three },
   center: { textAlign: 'center' },
-  otherToggle: {
+  linkLine: { alignSelf: 'center', justifyContent: 'center', minHeight: 32 },
+  pressed: { opacity: 0.6 },
+  terms: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Spacing.one,
-    paddingVertical: Spacing.one,
   },
   other: { gap: Spacing.three },
   appleButton: { height: 50, width: '100%' },

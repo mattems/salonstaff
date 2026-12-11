@@ -15,6 +15,7 @@ import type {
   FullProfile,
   Invite,
   Job,
+  JobMarks,
   JobWithSalon,
   MyApplication,
   PageOf,
@@ -270,8 +271,11 @@ const payJson = (job: Job) => ({
   pay: formatPay(job.payMin, job.payMax, job.payPeriod),
 });
 
-/** A job as job seekers and the public see it: hidden pay is left out (D-33). */
-export const jobSummaryJson = (env: Env, { job, salon }: JobWithSalon) => ({
+/**
+ * A job as job seekers and the public see it: hidden pay is left out (D-33). `marks` says which
+ * jobs the signed-in person applied for and saved (`jobMarksFor`); without them, neither.
+ */
+export const jobSummaryJson = (env: Env, { job, salon }: JobWithSalon, marks?: JobMarks) => ({
   id: encodeId("job", job.id),
   slug: job.slug,
   path: jobPath(job),
@@ -288,10 +292,12 @@ export const jobSummaryJson = (env: Env, { job, salon }: JobWithSalon) => ({
   publishedAt: iso(job.publishedAt),
   expiresAt: iso(job.expiresAt),
   salon: salonSummaryJson(env, salon),
+  applied: marks?.applied.has(job.id) ?? false,
+  saved: marks?.saved.has(job.id) ?? false,
 });
 
-export const jobDetailJson = (env: Env, row: JobWithSalon) => ({
-  ...jobSummaryJson(env, row),
+export const jobDetailJson = (env: Env, row: JobWithSalon, marks?: JobMarks) => ({
+  ...jobSummaryJson(env, row, marks),
   description: row.job.description,
   requirements: row.job.requirements,
   requireQualification: row.job.requireQualification,
@@ -568,11 +574,12 @@ export const salonApplicantJson = (env: Env, row: SalonApplicant) => ({
   lastMessageAt: row.lastMessageAt?.toISOString() ?? null,
 });
 
-export const myApplicationJson = (env: Env, row: MyApplication) => ({
+export const myApplicationJson = (env: Env, row: MyApplication, marks?: JobMarks) => ({
   id: encodeId("application", row.application.id),
   status: row.application.status,
+  statusChangedAt: row.application.statusChangedAt?.toISOString() ?? null,
   coverNote: row.application.coverNote,
   createdAt: row.application.createdAt.toISOString(),
-  job: jobSummaryJson(env, row),
+  job: jobSummaryJson(env, row, marks),
   unreadMessages: row.unread,
 });

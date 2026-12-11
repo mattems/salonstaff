@@ -18,7 +18,7 @@ import { useTheme } from '@/hooks/use-theme';
 type ToolbarIcon = ComponentProps<typeof Stack.Toolbar.Button>['icon'];
 
 /** The icons header buttons use: add one here to use it in `useToolbarIcon`. */
-const TOOLBAR_ICONS = ['saved', 'savedFill', 'share', 'sparkles', 'more', 'add'] as const satisfies readonly IconName[];
+const TOOLBAR_ICONS = ['saved', 'savedFill', 'share', 'sparkles', 'more', 'add', 'web', 'eye', 'eyeSlash', 'block', 'report'] as const satisfies readonly IconName[];
 type ToolbarIconName = (typeof TOOLBAR_ICONS)[number];
 
 /**

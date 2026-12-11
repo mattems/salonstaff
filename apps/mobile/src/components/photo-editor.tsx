@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
@@ -45,6 +45,13 @@ export function PhotoEditor({
     }
   }
 
+  function confirmRemove() {
+    Alert.alert('Remove your photo?', 'Your initials show in its place.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Remove', style: 'destructive', onPress: () => void remove() },
+    ]);
+  }
+
   async function remove() {
     setProblem(null);
     setBusy('remove');
@@ -84,7 +91,7 @@ export function PhotoEditor({
             variant="ghost"
             loading={busy === 'remove'}
             disabled={busy !== null}
-            onPress={remove}
+            onPress={confirmRemove}
           />
         ) : null}
       </View>

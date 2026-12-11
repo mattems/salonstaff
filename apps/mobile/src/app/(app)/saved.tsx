@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 
 import { JobCard } from '@/components/job-card';
-import { EmptyView, ErrorView, LoadingView } from '@/components/state-views';
+import { EmptyView, ErrorView, LoadingView, StaleBanner } from '@/components/state-views';
 import { Spacing } from '@/constants/theme';
 import { useRequest } from '@/hooks/use-request';
 import { useTheme } from '@/hooks/use-theme';
@@ -14,6 +14,7 @@ export default function SavedScreen() {
   const { data, error, loading, refreshing, reload, refresh } = useRequest(api.mySaved, {
     refetchOnFocus: true,
   });
+  // One unsaved here stays in the list (to save again) until the list is next loaded.
 
   if (loading && !data) return <LoadingView />;
   if (error && !data) return <ErrorView message={error} onRetry={reload} />;
@@ -22,7 +23,7 @@ export default function SavedScreen() {
     <FlatList
       data={data?.items ?? []}
       keyExtractor={(job) => job.id}
-      renderItem={({ item }) => <JobCard job={item} />}
+      renderItem={({ item }) => <JobCard job={item} saveButton />}
       contentContainerStyle={styles.list}
       contentInsetAdjustmentBehavior="automatic"
       ItemSeparatorComponent={Separator}
@@ -33,6 +34,13 @@ export default function SavedScreen() {
           tintColor={theme.brand}
           colors={[theme.brand]}
         />
+      }
+      ListHeaderComponent={
+        data && error ? (
+          <View style={styles.stale}>
+            <StaleBanner message={error} onRetry={reload} />
+          </View>
+        ) : undefined
       }
       ListEmptyComponent={
         <EmptyView
@@ -53,4 +61,5 @@ function Separator() {
 
 const styles = StyleSheet.create({
   list: { paddingHorizontal: Spacing.five, paddingTop: Spacing.four, paddingBottom: Spacing.seven, flexGrow: 1 },
+  stale: { marginBottom: Spacing.three },
 });

@@ -1,5 +1,5 @@
 import * as ImagePicker from 'expo-image-picker';
-import { ActionSheetIOS, Alert, Platform } from 'react-native';
+import { ActionSheetIOS, Alert, Linking, Platform } from 'react-native';
 
 import type { UploadFile } from '@/lib/api';
 import { toUploadBlob } from '@/lib/upload-file';
@@ -43,6 +43,21 @@ function askSource(): Promise<Source | null> {
   });
 }
 
+/** Asks to use the camera. Refused: says so, with a way to Settings, and answers false. */
+async function cameraAllowed(): Promise<boolean> {
+  const { granted } = await ImagePicker.requestCameraPermissionsAsync();
+  if (granted) return true;
+  Alert.alert(
+    'Camera access is off',
+    'Allow Salon Staff to use the camera in Settings, or choose a photo from your library.',
+    [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Open Settings', onPress: () => void Linking.openSettings() },
+    ],
+  );
+  return false;
+}
+
 /**
  * Photos from the library (several at once, up to `limit`, in the order they tapped them) or one
  * from the camera (they choose), ready to upload. Empty if they cancelled. Any over 8MB are left
@@ -53,10 +68,7 @@ export async function pickImages(limit: number): Promise<{ files: UploadFile[]; 
   if (!source) return { files: [], tooBig: 0 };
   let result: ImagePicker.ImagePickerResult;
   if (source === 'camera') {
-    const { granted } = await ImagePicker.requestCameraPermissionsAsync();
-    if (!granted) {
-      throw new Error('Salon Staff can’t use the camera. Allow it in Settings, or choose a photo.');
-    }
+    if (!(await cameraAllowed())) return { files: [], tooBig: 0 };
     result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.85 });
   } else {
     result = await ImagePicker.launchImageLibraryAsync({
@@ -91,10 +103,7 @@ export async function pickImage(options: { square?: boolean } = {}): Promise<Upl
   };
   let result: ImagePicker.ImagePickerResult;
   if (source === 'camera') {
-    const { granted } = await ImagePicker.requestCameraPermissionsAsync();
-    if (!granted) {
-      throw new Error('Salon Staff can’t use the camera. Allow it in Settings, or choose a photo.');
-    }
+    if (!(await cameraAllowed())) return null;
     result = await ImagePicker.launchCameraAsync(pickerOptions);
   } else {
     result = await ImagePicker.launchImageLibraryAsync(pickerOptions);

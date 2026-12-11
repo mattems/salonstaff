@@ -16,6 +16,8 @@ Short rules per area. `CLAUDE.md` has the ones that apply everywhere.
   on through its own salon's route, so the role is always checked there.
 - Every change: `recordAudit` in the same transaction. Honour `c.get("dryRun")`. `Idempotency-Key` works on any `POST`.
 - Notifications never fail a request: log and carry on. People without an email get an SMS.
+- A job list a job seeker may see gets its `applied` and `saved` from `jobMarksFor(c, rows)` (two reads
+  for the list), passed to `jobSummaryJson`; without it both are false.
 - After changing a route: `bun run api:types`.
 
 ## Data (`packages/db`)

@@ -64,6 +64,7 @@ export * from "./claims";
 export * from "./code-limits";
 export * from "./conversations";
 export * from "./housekeeping";
+export * from "./job-alerts";
 export { contains } from "./like";
 export * from "./notifications";
 export * from "./profiles";

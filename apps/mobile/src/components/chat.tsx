@@ -24,7 +24,7 @@ import { useLiveConversation } from '@/hooks/use-live-conversation';
 import { useKeyboardOffset } from '@/hooks/use-keyboard-offset';
 import { useTheme } from '@/hooks/use-theme';
 import { errorMessage, type Message } from '@/lib/api';
-import { splitName, timeAgo } from '@/lib/format';
+import { messageTime, splitName } from '@/lib/format';
 import { loadMessageTone, playMessageTone } from '@/lib/message-tone';
 
 /**
@@ -101,12 +101,14 @@ export function Chat({
   }, [livePath]);
 
   async function submit() {
-    const body = draft.trim();
-    if (!body) return;
+    const sent = draft;
+    const body = sent.trim();
+    if (!body || sending) return;
     setSending(true);
     try {
       const message = await send(body);
-      setDraft('');
+      // Clear only what was sent: anything typed since stays in the box.
+      setDraft((now) => (now.startsWith(sent) ? now.slice(sent.length).trimStart() : now));
       live.current?.sent();
       setMessages((prev) => withMessage(prev, message));
       toNewest();
@@ -290,7 +292,7 @@ function Item({
           {me === 'seeker'
             ? `${message.senderName ?? 'The salon'} looked at your number`
             : `${message.senderName ?? 'Your team'} looked at their number`}{' '}
-          · {timeAgo(message.createdAt)}
+          · {messageTime(message.createdAt)}
         </Text>
       ) : (
         <Bubble me={me} message={message} showSender={startsGroup(message, previous)} />
@@ -336,7 +338,7 @@ function Bubble({
             {mine && me === 'seeker'
               ? 'You'
               : (message.senderName ?? (me === 'seeker' ? 'The salon' : 'Them'))}{' '}
-            · {timeAgo(message.createdAt)}
+            · {messageTime(message.createdAt)}
           </Text>
         </View>
       ) : null}

@@ -84,7 +84,11 @@ export function ProfileView({
     { icon: 'location', text: `${p.suburb} ${p.state}` },
     {
       icon: 'time',
-      text: `${p.yearsExperience} ${p.yearsExperience === 1 ? 'year' : 'years'} experience`,
+      // "Under a year", as where it's set says, not "0 years".
+      text:
+        p.yearsExperience === 0
+          ? 'Under a year of experience'
+          : `${p.yearsExperience} ${p.yearsExperience === 1 ? 'year' : 'years'} experience`,
     },
     { icon: 'rightToWork', text: labelFor(RIGHT_TO_WORK, p.rightToWork) },
     ...(p.instagram ? [{ icon: 'web' as const, text: `Instagram ${handleOf(p.instagram)}` }] : []),

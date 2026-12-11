@@ -50,7 +50,7 @@ import {
   RedirectSchema,
   ViewerSchema,
 } from "../lib/schemas";
-import { hasVerifiedMobile, idFrom, requireUser } from "../lib/session";
+import { hasVerifiedMobile, idFrom, jobMarksFor, requireUser } from "../lib/session";
 import { jobDetailJson, jobSummaryJson, pageJson } from "../lib/views";
 
 /** The public job feed and job ads, applying and saving. */
@@ -81,7 +81,7 @@ jobsRoutes.openapi(
     path: "/v1/jobs",
     summary: "Search live jobs",
     description:
-      "Live jobs, featured first, then the nearest (when searching near a point), then the newest, 20 a page. Each has its public `path`. `q` matches the title, suburb, postcode, salon name and description. `suburb` is a suburb's slug (`surry-hills`). Near me: `lat` and `lng` (or `near` with a postcode) and `km`; jobs are placed at their suburb's centre.",
+      "Live jobs, featured first, then the nearest (when searching near a point), then the newest, 20 a page. Each has its public `path`, and when you're signed in, whether you've `applied` for it or `saved` it. `q` matches the title, suburb, postcode, salon name and description; a capital city's name on its own (`sydney`) also finds the jobs around that city. `suburb` is a suburb's slug (`surry-hills`). Near me: `lat` and `lng` (or `near` with a postcode) and `km`; jobs are placed at their suburb's centre.",
     tags: TAGS,
     request: {
       query: z.object({
@@ -123,8 +123,9 @@ jobsRoutes.openapi(
       site.jobs({ ...search, page: query.page, pageSize: JOBS_PAGE_SIZE }),
       site.facets(search),
     ]);
+    const marks = await jobMarksFor(c, page.items);
     const item = (row: (typeof page.items)[number]) => ({
-      ...jobSummaryJson(c.env, row),
+      ...jobSummaryJson(c.env, row, marks),
       distanceKm: roundedKm(row.distanceKm),
     });
     return c.json({ ...pageJson(page, item), facets }, 200);
@@ -247,7 +248,11 @@ async function eligibility(env: Env, db: Db, session: CurrentSession, row: JobWi
 async function viewerFor(c: Context<AppEnv>, db: Db, row: JobWithSalon, live: boolean) {
   const session = await c.get("session")();
   if (!session) return null;
-  const { state, result } = await eligibility(c.env, db, session, row);
+  const { state: found, result } = await eligibility(c.env, db, session, row);
+  const state = {
+    ...found,
+    applicationId: found.applicationId ? encodeId("application", found.applicationId) : null,
+  };
   if (!live) {
     return { ...state, canApply: false, blocker: "closed" as const, reason: "This job has closed" };
   }
@@ -310,18 +315,19 @@ jobsRoutes.openapi(
         found.job.showOtherJobs ? site.otherJobsAt(found.job) : [],
         viewerFor(c, db, found, found.live),
       ]);
+      const marks = await jobMarksFor(c, [found, ...similar, ...otherJobs]);
       return c.json(
         {
           kind: "job" as const,
-          job: jobDetailJson(c.env, found),
+          job: jobDetailJson(c.env, found, marks),
           closed: !found.live,
           noindex: !found.live,
           breadcrumbs: [
             ...landingCrumbs(undefined, found.job.state, found.job.suburbSlug, found.job.suburb),
             { name: found.job.title, path: pathname },
           ],
-          similar: similar.map((row) => jobSummaryJson(c.env, row)),
-          otherJobs: otherJobs.map((row) => jobSummaryJson(c.env, row)),
+          similar: similar.map((row) => jobSummaryJson(c.env, row, marks)),
+          otherJobs: otherJobs.map((row) => jobSummaryJson(c.env, row, marks)),
           viewer,
         },
         200,
@@ -333,6 +339,7 @@ jobsRoutes.openapi(
     // A suburb we've never had a job or salon in isn't a page.
     if (suburbSlug && !suburbName) throw nothing;
     const jobs = await site.jobs({ role, state, suburbSlug, page, pageSize: JOBS_PAGE_SIZE });
+    const marks = await jobMarksFor(c, jobs.items);
     return c.json(
       {
         kind: "landing" as const,
@@ -344,7 +351,7 @@ jobsRoutes.openapi(
         heading: landingHeading(role, state, suburbName),
         breadcrumbs: landingCrumbs(role, state, suburbSlug, suburbName),
         noindex: jobs.total === 0,
-        jobs: pageJson(jobs, (row) => jobSummaryJson(c.env, row)),
+        jobs: pageJson(jobs, (row) => jobSummaryJson(c.env, row, marks)),
       },
       200,
     );
@@ -420,7 +427,7 @@ jobsRoutes.openapi(
           id: encodeId("application", "00000000-0000-0000-0000-000000000000"),
           status: "submitted" as const,
           createdAt: new Date().toISOString(),
-          job: jobSummaryJson(c.env, row),
+          job: { ...jobSummaryJson(c.env, row, await jobMarksFor(c, [row])), applied: true },
         },
         201,
       );
@@ -445,7 +452,7 @@ jobsRoutes.openapi(
         id: encodeId("application", application.id),
         status: application.status,
         createdAt: application.createdAt.toISOString(),
-        job: jobSummaryJson(c.env, row),
+        job: jobSummaryJson(c.env, row, await jobMarksFor(c, [row])),
       },
       201,
     );
