@@ -5067,6 +5067,15 @@ export interface paths {
             "application/problem+json": components["schemas"]["Problem"];
           };
         };
+        /** @description Your salon is suspended, or its ABN isn't verified yet */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
         /** @description Not found */
         404: {
           headers: {
@@ -5120,6 +5129,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Your salon is suspended, or its ABN isn't verified yet */
+        403: {
           headers: {
             [name: string]: unknown;
           };
@@ -5194,6 +5212,15 @@ export interface paths {
             "application/problem+json": components["schemas"]["Problem"];
           };
         };
+        /** @description Your salon is suspended, or its ABN isn't verified yet */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
         /** @description Not found */
         404: {
           headers: {
@@ -5216,7 +5243,7 @@ export interface paths {
     };
     /**
      * A candidate's full profile
-     * @description Someone who applied to one of your jobs, or whose profile is open to salons and not hidden from yours (D-13): their full profile, verification, endorsements, how you can contact them (`contact`) and their applications to your salon. Referees' contact details come only with an application, and only where the referee agreed.
+     * @description Someone who applied to one of your jobs, or, once your salon's ABN is verified, whose profile is open to salons and not hidden from yours (D-13, S-03): their full profile, verification, endorsements, how you can contact them (`contact`) and their applications to your salon. Referees' contact details come only with an application, and only where the referee agreed.
      */
     get: {
       parameters: {
@@ -5241,6 +5268,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Your salon is suspended, or its ABN isn't verified yet */
+        403: {
           headers: {
             [name: string]: unknown;
           };
@@ -5310,7 +5346,7 @@ export interface paths {
             "application/problem+json": components["schemas"]["Problem"];
           };
         };
-        /** @description Your salon can't contact job seekers now */
+        /** @description Your salon can't contact job seekers now, or its ABN isn't verified for people who haven't applied */
         403: {
           headers: {
             [name: string]: unknown;
@@ -5421,6 +5457,15 @@ export interface paths {
             "application/problem+json": components["schemas"]["Problem"];
           };
         };
+        /** @description Your salon is suspended, or its ABN isn't verified yet */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
         /** @description Not found */
         404: {
           headers: {
@@ -5473,6 +5518,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Your salon is suspended, or its ABN isn't verified yet */
+        403: {
           headers: {
             [name: string]: unknown;
           };
@@ -5533,6 +5587,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Your salon is suspended, or its ABN isn't verified yet */
+        403: {
           headers: {
             [name: string]: unknown;
           };
@@ -5646,7 +5709,7 @@ export interface paths {
     put?: never;
     /**
      * Message someone
-     * @description Writes in your conversation with them, starting it if there isn't one: someone who applied to your salon, or whose profile you can see and who takes messages (their `contact.message`). Say which application it's about with `applicationId`. They're told by push and email (as their notification settings allow) and reply on Salon Staff; neither of you sees the other's email. Until they've applied or replied, your salon can start conversations with 25 new people a day, and write to each once a day.
+     * @description Writes in your conversation with them, starting it if there isn't one: someone who applied to your salon, or (once your salon's ABN is verified) whose profile you can see and who takes messages (their `contact.message`). Say which application it's about with `applicationId`. They're told by push and email (as their notification settings allow) and reply on Salon Staff; neither of you sees the other's email. Until they've applied or replied, your salon can start conversations with 25 new people a day, and write to each once a day.
      */
     post: {
       parameters: {
@@ -5694,7 +5757,7 @@ export interface paths {
             "application/problem+json": components["schemas"]["Problem"];
           };
         };
-        /** @description Your salon can't send messages now */
+        /** @description Your salon can't send messages now, or its ABN isn't verified for people who haven't applied */
         403: {
           headers: {
             [name: string]: unknown;
@@ -5749,7 +5812,7 @@ export interface paths {
     put?: never;
     /**
      * Catch up on a conversation with AI
-     * @description Claude reads your conversation with this person and says where things stand: what's agreed, what's still open and the next step. It's kept in the conversation for your salon's team (`catchUps`), after the messages it covers; the job seeker never sees it. It doesn't mark their messages read. Needs at least 2 messages. 20 a day per person. Only the conversation goes to Anthropic: the salon's name, first names, the jobs it's about and the messages, never anyone's last name or verification details.
+     * @description Claude reads your conversation with this person and says where things stand: what's agreed, what's still open and the next step. It's kept in the conversation for your salon's team (`catchUps`), after the messages it covers; the job seeker never sees it. It doesn't mark their messages read. Needs at least 2 messages. 20 a day per person, and 60 a day for the salon's whole team. Very long conversations are cut to their newest messages. Only the conversation goes to Anthropic: the salon's name, first names, the jobs it's about and the messages, never anyone's last name or verification details.
      */
     post: {
       parameters: {
@@ -5774,6 +5837,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Your salon is suspended, or its ABN isn't verified yet */
+        403: {
           headers: {
             [name: string]: unknown;
           };
@@ -5877,6 +5949,15 @@ export interface paths {
             "application/problem+json": components["schemas"]["Problem"];
           };
         };
+        /** @description Your salon is suspended, or its ABN isn't verified yet */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
         /** @description Not found */
         404: {
           headers: {
@@ -5934,6 +6015,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Your salon is suspended, or its ABN isn't verified yet */
+        403: {
           headers: {
             [name: string]: unknown;
           };
@@ -7670,7 +7760,7 @@ export interface paths {
     put?: never;
     /**
      * Ask staff to check a claim instead
-     * @description For when the listing's email can't be reached. The emailed link stops working.
+     * @description For when the listing's email can't be reached. The emailed link stops working. Staff have only the ABN to go on, so a claim started without one is refused: start again with it.
      */
     post: {
       parameters: {
@@ -7690,6 +7780,15 @@ export interface paths {
           };
           content: {
             "application/json": components["schemas"]["Claim"];
+          };
+        };
+        /** @description The claim has no ABN for staff to check */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
         /** @description Not signed in */
@@ -7940,7 +8039,7 @@ export interface paths {
     put?: never;
     /**
      * Write the endorsement
-     * @description Once only. They choose whether to show it on their profile; they can't change what you wrote. Your email address and phone are never shown on their profile; salons they apply to see them only if `contactOk`.
+     * @description Once only. They choose whether to show it on their profile; they can't change what you wrote. Your email address and phone are never shown on their profile; salons they apply to see them only if `contactOk`. Your salon is named beside it only if you tick `showSalon` (and your email is on a Salon Staff salon team).
      */
     post: {
       parameters: {
@@ -7962,6 +8061,8 @@ export interface paths {
             body: string;
             /** @default false */
             contactOk?: boolean;
+            /** @default false */
+            showSalon?: boolean;
             phone?: string;
           };
         };
@@ -9484,6 +9585,8 @@ export interface components {
        */
       status: "draft" | "published" | "expired" | "closed";
       paidVia: string | null;
+      /** @description Set when Salon Staff took the job down (security audit T-02): it has no public page and can't be published again. */
+      removedReason: string | null;
       applicants: number;
       newApplicants: number;
       /** @description Who on the team is emailed about new applications. Null: everyone, including people who join later. */

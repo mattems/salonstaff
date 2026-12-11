@@ -2193,6 +2193,10 @@
               "paidVia": {
                 "type": ["string", "null"]
               },
+              "removedReason": {
+                "type": ["string", "null"],
+                "description": "Set when Salon Staff took the job down (security audit T-02): it has no public page and can't be published again."
+              },
               "applicants": {
                 "type": "integer"
               },
@@ -2223,6 +2227,7 @@
               "hideMinYearsExperience",
               "status",
               "paidVia",
+              "removedReason",
               "applicants",
               "newApplicants",
               "notifyUserIds",
@@ -5507,7 +5512,7 @@
                 },
                 "status": {
                   "type": "string",
-                  "enum": ["draft", "live", "expired", "closed"]
+                  "enum": ["draft", "live", "expired", "closed", "removed"]
                 },
                 "featured": {
                   "type": "boolean"
@@ -5836,10 +5841,14 @@
           },
           "status": {
             "type": "string",
-            "enum": ["draft", "live", "expired", "closed"]
+            "enum": ["draft", "live", "expired", "closed", "removed"]
           },
           "featured": {
             "type": "boolean"
+          },
+          "removed_reason": {
+            "type": ["string", "null"],
+            "description": "Why staff took it down, while it's `removed`."
           },
           "paid_via": {
             "type": ["string", "null"],
@@ -5888,6 +5897,7 @@
           "title",
           "status",
           "featured",
+          "removed_reason",
           "paid_via",
           "suburb",
           "state",
@@ -6805,14 +6815,19 @@
                       "claim.approve",
                       "salon.unclaim",
                       "salon.change_email",
-                      "salon.change_phone"
+                      "salon.change_phone",
+                      "salon.free_period",
+                      "salon.credits",
+                      "salon.verify_abn",
+                      "job.relist",
+                      "settings.change"
                     ]
                   },
                   "target": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 200,
-                    "description": "The ID or code of what is being changed, or `new` when adding something."
+                    "maxLength": 600,
+                    "description": "The ID or code of what is being changed, or `new` when adding something. For changes whose value matters (a salon's claim email or phone, a free period, credits, an ABN status, site settings), the ID with the value, built by `confirmationTargets` in @salonstaff/shared."
                   }
                 },
                 "required": ["action", "target"]
@@ -7453,7 +7468,8 @@
                     },
                     "description": "`id` and `response`: from `POST /admin/v1/confirmations` for this action and target, answered by your passkey. Not needed for a dry run. `skip: true` is accepted only in local development."
                   }
-                }
+                },
+                "required": ["reason"]
               }
             }
           }
@@ -8112,7 +8128,8 @@
                     },
                     "description": "`id` and `response`: from `POST /admin/v1/confirmations` for this action and target, answered by your passkey. Not needed for a dry run. `skip: true` is accepted only in local development."
                   }
-                }
+                },
+                "required": ["reason"]
               }
             }
           }
@@ -8158,7 +8175,7 @@
       },
       "patch": {
         "summary": "Change a salon's details",
-        "description": "Send only what changes; for address, phone, email, website, Instagram, TikTok and about, blank or `null` clears it. A new name, suburb or state gives the salon a new public address, and the old one redirects (as when its owner changes it). The email and phone are where claim codes go (D-22), so changing either is confirmed with a passkey (action `salon.change_email`, or `salon.change_phone` when only the phone changes; target the salon's ID).",
+        "description": "Send only what changes; for address, phone, email, website, Instagram, TikTok and about, blank or `null` clears it. A new name, suburb or state gives the salon a new public address, and the old one redirects (as when its owner changes it). The email and phone are where claim codes go (D-22), so changing either is confirmed with a passkey (action `salon.change_email`, or `salon.change_phone` when only the phone changes; target `confirmationTargets.salonContact`: the salon's ID with the new email and phone, so the answer can't be sent with other values).",
         "tags": ["Admin"],
         "parameters": [
           {
@@ -8304,7 +8321,7 @@
     "/admin/v1/salons/{id}/abn": {
       "post": {
         "summary": "Mark a salon's ABN checked",
-        "description": "After looking it up on the ABR: `verified` or `failed`.",
+        "description": "After looking it up on the ABR: `verified` or `failed`. A verified ABN shows the salon as verified to job seekers, so it's confirmed with a passkey (action `salon.verify_abn`, target `confirmationTargets.abnStatus`: the salon's ID and the status).",
         "tags": ["Admin"],
         "parameters": [
           {
@@ -8326,6 +8343,22 @@
                   "status": {
                     "type": "string",
                     "enum": ["verified", "failed"]
+                  },
+                  "confirmation": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "response": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      },
+                      "skip": {
+                        "type": "boolean"
+                      }
+                    },
+                    "description": "`id` and `response`: from `POST /admin/v1/confirmations` for this action and target, answered by your passkey. Not needed for a dry run. `skip: true` is accepted only in local development."
                   }
                 },
                 "required": ["status"]
@@ -8380,7 +8413,7 @@
     "/admin/v1/salons/{id}/free-period": {
       "post": {
         "summary": "Extend or end a salon's free period",
-        "description": "`days` adds that many days, from today if it has already ended. `end: true` ends it now.",
+        "description": "`days` adds that many days, from today if it has already ended. `end: true` ends it now. Confirmed with a passkey (action `salon.free_period`, target `confirmationTargets.freePeriod`: the salon's ID and the change).",
         "tags": ["Admin"],
         "parameters": [
           {
@@ -8405,6 +8438,22 @@
                         "type": "integer",
                         "minimum": 1,
                         "maximum": 365
+                      },
+                      "confirmation": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "response": {
+                            "type": "object",
+                            "additionalProperties": {}
+                          },
+                          "skip": {
+                            "type": "boolean"
+                          }
+                        },
+                        "description": "`id` and `response`: from `POST /admin/v1/confirmations` for this action and target, answered by your passkey. Not needed for a dry run. `skip: true` is accepted only in local development."
                       }
                     },
                     "required": ["days"]
@@ -8415,6 +8464,22 @@
                       "end": {
                         "type": "boolean",
                         "enum": [true]
+                      },
+                      "confirmation": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "response": {
+                            "type": "object",
+                            "additionalProperties": {}
+                          },
+                          "skip": {
+                            "type": "boolean"
+                          }
+                        },
+                        "description": "`id` and `response`: from `POST /admin/v1/confirmations` for this action and target, answered by your passkey. Not needed for a dry run. `skip: true` is accepted only in local development."
                       }
                     },
                     "required": ["end"]
@@ -8467,7 +8532,7 @@
     "/admin/v1/salons/{id}/credits": {
       "post": {
         "summary": "Give or take away listing credits",
-        "description": "A positive `delta` gives free listings (goodwill, a partner deal); a negative one takes them away. Never below zero.",
+        "description": "A positive `delta` gives free listings (goodwill, a partner deal); a negative one takes them away. Never below zero. Confirmed with a passkey (action `salon.credits`, target `confirmationTargets.credits`: the salon's ID and the delta).",
         "tags": ["Admin"],
         "parameters": [
           {
@@ -8495,6 +8560,22 @@
                     "type": "string",
                     "minLength": 3,
                     "maxLength": 500
+                  },
+                  "confirmation": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "response": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      },
+                      "skip": {
+                        "type": "boolean"
+                      }
+                    },
+                    "description": "`id` and `response`: from `POST /admin/v1/confirmations` for this action and target, answered by your passkey. Not needed for a dry run. `skip: true` is accepted only in local development."
                   }
                 },
                 "required": ["delta", "reason"]
@@ -8737,7 +8818,7 @@
     "/admin/v1/jobs": {
       "get": {
         "summary": "Search jobs",
-        "description": "Newest first. `q` matches the title, the salon's name or the suburb. `status`: `live`, `expired` (past its date), `draft`, `closed` or `featured`.",
+        "description": "Newest first. `q` matches the title, the salon's name or the suburb. `status`: `live`, `expired` (past its date), `draft`, `closed` (by its salon), `removed` (taken down by staff) or `featured`.",
         "tags": ["Admin"],
         "parameters": [
           {
@@ -8776,7 +8857,7 @@
           {
             "schema": {
               "type": "string",
-              "enum": ["live", "expired", "draft", "closed", "featured"]
+              "enum": ["live", "expired", "draft", "closed", "removed", "featured"]
             },
             "required": false,
             "name": "status",
@@ -8887,7 +8968,7 @@
     "/admin/v1/jobs/{id}/take-down": {
       "post": {
         "summary": "Take a job down",
-        "description": "Closes a job that breaks the rules: spam, a scam, discrimination. The reason is recorded.",
+        "description": "Removes a job that breaks the rules: spam, a scam, discrimination. It closes, its public page and its place in saved lists go, and its salon can't publish it again; only relisting it brings it back. The reason is recorded and shown to the salon.",
         "tags": ["Admin"],
         "parameters": [
           {
@@ -8919,7 +9000,7 @@
         },
         "responses": {
           "200": {
-            "description": "The job, closed",
+            "description": "The job, removed",
             "content": {
               "application/json": {
                 "schema": {
@@ -8949,7 +9030,7 @@
             }
           },
           "409": {
-            "description": "It is already closed",
+            "description": "It is already taken down",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8964,7 +9045,7 @@
     "/admin/v1/jobs/{id}/relist": {
       "post": {
         "summary": "Relist a job for free",
-        "description": "Puts it live for a fresh 30 days without charging the salon (paid via `staff`).",
+        "description": "Puts it live for a fresh 30 days without charging the salon (paid via `staff`), and undoes a take-down. Confirmed with a passkey (action `job.relist`, target the job's ID).",
         "tags": ["Admin"],
         "parameters": [
           {
@@ -8976,6 +9057,34 @@
             "in": "path"
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "confirmation": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "response": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      },
+                      "skip": {
+                        "type": "boolean"
+                      }
+                    },
+                    "description": "`id` and `response`: from `POST /admin/v1/confirmations` for this action and target, answered by your passkey. Not needed for a dry run. `skip: true` is accepted only in local development."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "The job, live",
@@ -9761,7 +9870,7 @@
       },
       "patch": {
         "summary": "Change site settings",
-        "description": "Changes the settings given and leaves the rest. Audited as `settings.changed`, with before and after. Takes effect straight away on the website, and in the app the next time it loads the account.",
+        "description": "Changes the settings given and leaves the rest. Audited as `settings.changed`, with before and after. Takes effect straight away on the website, and in the app the next time it loads the account. Confirmed with a passkey (action `settings.change`, target `confirmationTargets.settings`: the switches given and their new values).",
         "tags": ["Admin"],
         "requestBody": {
           "required": true,
@@ -9777,6 +9886,22 @@
                   "free_listings": {
                     "type": "boolean",
                     "description": "Every salon publishes jobs free (D-32). Off: a job needs a listing credit ($49), or a free period staff gave the salon."
+                  },
+                  "confirmation": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "response": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      },
+                      "skip": {
+                        "type": "boolean"
+                      }
+                    },
+                    "description": "`id` and `response`: from `POST /admin/v1/confirmations` for this action and target, answered by your passkey. Not needed for a dry run. `skip: true` is accepted only in local development."
                   }
                 }
               }

@@ -8,6 +8,7 @@ import {
   type SalonPerson,
   salonOwner,
   uid,
+  verifiedSalonOwner,
 } from "./fixtures";
 import { APP_ORIGIN, createTestApp } from "./helpers";
 
@@ -86,7 +87,7 @@ describe("a live conversation", () => {
     const stranger = await readySeeker(app, "Stranger");
     expect((await connect(app, stranger, seekerLive(conversationId))).status).toBe(404);
     // A salon they've hidden their profile from can't see them, so can't open one.
-    const otherSalon = await salonOwner(app);
+    const otherSalon = await verifiedSalonOwner(app);
     await seeker.api("PUT", `/v1/me/hidden-salons/${otherSalon.salon.id}`);
     expect(
       (await connect(app, otherSalon.owner, salonLive(otherSalon.owner, candidateId))).status,

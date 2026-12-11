@@ -9,6 +9,7 @@ import {
   salonOwner,
   seekerWithProfile,
   uid,
+  verifiedSalonOwner,
 } from "./fixtures";
 import { APP_ORIGIN, createTestApp, query } from "./helpers";
 
@@ -149,7 +150,7 @@ describe("pushes", () => {
     const seeker = await seekerWithProfile(app, "Pushed");
     const seekerUserId = await userIdOf(seeker);
     const me = await seeker.api<{ id: string }>("GET", "/v1/me");
-    const { owner, salon } = await salonOwner(app);
+    const { owner, salon } = await verifiedSalonOwner(app);
 
     expect(pushesTo(app, seekerUserId)).toEqual([]);
     await seeker.api("PUT", "/v1/me/push-device", { platform: "ios", token: token() });
@@ -173,8 +174,8 @@ describe("pushes", () => {
     const seeker = await seekerWithProfile(app, "Counted");
     const seekerUserId = await userIdOf(seeker);
     const me = await seeker.api<{ id: string }>("GET", "/v1/me");
-    const { owner, salon } = await salonOwner(app);
-    const other = await salonOwner(app);
+    const { owner, salon } = await verifiedSalonOwner(app);
+    const other = await verifiedSalonOwner(app);
     await seeker.api("PUT", "/v1/me/push-device", { platform: "ios", token: token() });
 
     // A message from each of two salons, both unread: the second push counts both.
@@ -320,7 +321,7 @@ describe("notification preferences", () => {
       ...allOn,
       messages: { push: false, email: true },
     });
-    const { owner } = await salonOwner(app);
+    const { owner } = await verifiedSalonOwner(app);
     const message = `A trial on Saturday? ${uid()}`;
     const sent = await owner.api("POST", owner.at(`/candidates/${me.body.id}/messages`), {
       body: message,

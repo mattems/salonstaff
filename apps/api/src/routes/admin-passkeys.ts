@@ -94,8 +94,9 @@ admin.openapi(
       body: body(
         z.object({
           action: z.enum(STAFF_CONFIRMED_ACTIONS),
-          target: z.string().min(1).max(200).openapi({
-            description: "The ID or code of what is being changed, or `new` when adding something.",
+          target: z.string().min(1).max(600).openapi({
+            description:
+              "The ID or code of what is being changed, or `new` when adding something. For changes whose value matters (a salon's claim email or phone, a free period, credits, an ABN status, site settings), the ID with the value, built by `confirmationTargets` in @salonstaff/shared.",
           }),
         }),
       ),

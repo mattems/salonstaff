@@ -17,6 +17,7 @@ import {
   type SeekerProfileInput,
   type SiteSettings,
   shareCode,
+  uuidv7,
   WITHDRAWABLE_STATUSES,
 } from "@salonstaff/shared";
 import {
@@ -411,28 +412,60 @@ export function seeker(db: Db, userId: string) {
       });
     },
 
-    /** When AI last wrote them a headline and about (D-26), or null if it never has. */
-    async lastAboutDraftAt(): Promise<Date | null> {
-      const [row] = await db
+    /**
+     * When AI last wrote them a headline and about (D-26), or null if it never has. A draft whose
+     * writer failed (`profile.about_draft_failed`) doesn't count.
+     */
+    async lastAboutDraftAt(executor: Executor = db): Promise<Date | null> {
+      const [row] = await executor
         .select({ at: auditLog.occurredAt })
         .from(auditLog)
-        .where(and(eq(auditLog.actorId, userId), eq(auditLog.action, "profile.about_drafted")))
+        .where(
+          and(
+            eq(auditLog.actorId, userId),
+            eq(auditLog.action, "profile.about_drafted"),
+            sql`not exists (select 1 from ${auditLog} f where f.actor_id = ${userId}
+              and f.action = 'profile.about_draft_failed' and f.after->>'draft' = ${auditLog.after}->>'draft')`,
+          ),
+        )
         .orderBy(desc(auditLog.occurredAt))
         .limit(1);
       return row?.at ?? null;
     },
 
     /**
-     * Records that AI wrote them a headline and about (D-26), in the style they chose: it starts
-     * the wait for the next one. Nothing on the profile changes until they save it; what was
-     * written isn't kept.
+     * Takes their turn at an AI draft (D-26), in the style they chose, before the writer is asked:
+     * two requests at once can't both get one. Null when `allowed` says the last one was too
+     * recent. Returns the draft's ID, for `aboutDraftFailed` if the writer then fails. Nothing on
+     * the profile changes until they save it; what was written isn't kept.
      */
-    async recordAboutDraft(actor: Actor, model: string, style: AboutStyle): Promise<void> {
+    async reserveAboutDraft(
+      actor: Actor,
+      model: string,
+      style: AboutStyle,
+      allowed: (last: Date | null) => boolean,
+    ): Promise<string | null> {
+      return db.transaction(async (tx) => {
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`about-draft:${userId}`}))`);
+        if (!allowed(await this.lastAboutDraftAt(tx))) return null;
+        const draft = uuidv7();
+        await recordAudit(tx, actor, {
+          action: "profile.about_drafted",
+          targetType: "user",
+          targetId: userId,
+          after: { model, style, draft },
+        });
+        return draft;
+      });
+    },
+
+    /** The writer didn't answer: the draft taken by `reserveAboutDraft` doesn't count. */
+    async aboutDraftFailed(actor: Actor, draft: string): Promise<void> {
       await recordAudit(db, actor, {
-        action: "profile.about_drafted",
+        action: "profile.about_draft_failed",
         targetType: "user",
         targetId: userId,
-        after: { model, style },
+        after: { draft },
       });
     },
 

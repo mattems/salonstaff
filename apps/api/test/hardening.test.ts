@@ -107,13 +107,20 @@ describe("a checkout that isn't paid yet", () => {
     const app = createTestApp({ env: STRIPE });
     const { owner, salon } = await salonOwner(app);
     const ref = `cs_test_${uid()}`;
-    await withDb((db) =>
+    const payment = await withDb((db) =>
       salonScope(db, decodeId("salon", salon.id) as string).startPayment(
         { kind: "single_listing", amountCents: 4900, provider: "stripe", checkoutRef: ref },
         { type: "system" },
       ),
     );
-    const session = { id: ref, object: "checkout.session" };
+    // As Stripe sends it: fulfilment checks the amount, currency and payment against ours.
+    const session = {
+      id: ref,
+      object: "checkout.session",
+      amount_total: 4900,
+      currency: "aud",
+      metadata: { paymentId: payment.id },
+    };
     const credits = async () =>
       (await owner.api<{ listingCredits: number }>("GET", owner.at("/billing"))).body
         .listingCredits;

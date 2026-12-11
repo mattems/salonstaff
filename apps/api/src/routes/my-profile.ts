@@ -572,14 +572,15 @@ myProfileRoutes.openapi(
         hint: `Still to add: ${missing.map((m) => m.label.toLowerCase()).join(", ")}. Or write your headline and about yourself.`,
       });
     }
-    const waitUntil = nextDraftAt(await me.lastAboutDraftAt());
-    if (waitUntil) {
+    const tooSoon = (waitUntil: Date) => {
       const hours = Math.ceil((waitUntil.getTime() - Date.now()) / (60 * 60_000));
-      throw new ApiError("rate_limited", {
+      return new ApiError("rate_limited", {
         detail: `AI can write your headline and about once every ${EVERY_HOURS} hours`,
         hint: `You can use it again in ${hours === 1 ? "an hour" : `${hours} hours`}. Until then, edit your headline and about yourself.`,
       });
-    }
+    };
+    const waitUntil = nextDraftAt(await me.lastAboutDraftAt());
+    if (waitUntil) throw tooSoon(waitUntil);
     const writer = c.get("aboutWriter")();
     if (!writer) {
       throw new ApiError("not_configured", {
@@ -591,8 +592,22 @@ myProfileRoutes.openapi(
     if (c.get("dryRun")) {
       return c.json({ headline: "", about: "", style, availableAt: null, remainingToday: 1 }, 200);
     }
-    const draft = await writer.write(full, style);
-    await me.recordAboutDraft(userActor(c, session.user.id), writer.model, style);
+    // The turn is taken before the writer is asked, so two requests at once get one draft.
+    const actor = userActor(c, session.user.id);
+    const reserved = await me.reserveAboutDraft(
+      actor,
+      writer.model,
+      style,
+      (last) => !nextDraftAt(last),
+    );
+    if (!reserved) throw tooSoon(nextDraftAt(await me.lastAboutDraftAt()) ?? new Date());
+    let draft: Awaited<ReturnType<typeof writer.write>>;
+    try {
+      draft = await writer.write(full, style);
+    } catch (error) {
+      await me.aboutDraftFailed(actor, reserved);
+      throw error;
+    }
     const next = new Date(Date.now() + EVERY_HOURS * 60 * 60_000);
     c.header("Cache-Control", "private, no-store");
     return c.json({ ...draft, style, availableAt: next.toISOString(), remainingToday: 0 }, 200);

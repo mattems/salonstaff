@@ -178,6 +178,15 @@ const lastOwner = () =>
     hint: "Make someone else an owner first (PATCH /v1/employer/salons/{salonId}/team/{userId}).",
   });
 
+const noInvite = () =>
+  new ApiError("not_found", {
+    detail: "This salon has no invite with that ID",
+    hint: "List pending invites with GET /v1/employer/salons/{salonId}/team.",
+  });
+
+/** The ID a dry run's invite shows: it isn't saved. */
+const NIL_INVITE = "00000000-0000-0000-0000-000000000000";
+
 const notOnTeam = () =>
   new ApiError("not_found", {
     detail: "Nobody with that ID is on this salon's team",
@@ -242,11 +251,14 @@ export function salonTeam(db: Db, salonId: string) {
 
     /**
      * Invites someone by email. Replaces an earlier invite to the same address. Returns the
-     * one-time `token` for the link the caller emails; only its hash is stored.
+     * one-time `token` for the link the caller emails; only its hash is stored. A dry run makes
+     * every check (already on the team, the day's invites) and returns the invite unsaved, with
+     * no token.
      */
     async invite(
       input: { email: string; role: SalonRole; invitedBy: string },
       actor: Actor,
+      dryRun = false,
     ): Promise<{ invite: Invite; token: string }> {
       const email = input.email.trim().toLowerCase();
       return db.transaction(async (tx) => {
@@ -263,10 +275,11 @@ export function salonTeam(db: Db, salonId: string) {
         }
         // Each invite emails someone: a salon gets only so many a day. Counted apart from the
         // invites themselves, which go when they're accepted or cancelled.
-        const allowed = await codeLimits(tx).allow(`invite:${salonId}`, {
-          perHour: CONTACT_LIMITS.invitesPerDay,
-          perDay: CONTACT_LIMITS.invitesPerDay,
-        });
+        const allowed = await codeLimits(tx).allow(
+          `invite:${salonId}`,
+          { perHour: CONTACT_LIMITS.invitesPerDay, perDay: CONTACT_LIMITS.invitesPerDay },
+          !dryRun,
+        );
         if (!allowed) {
           throw new ApiError("rate_limited", {
             detail: `A salon can invite up to ${CONTACT_LIMITS.invitesPerDay} people a day`,
@@ -282,6 +295,12 @@ export function salonTeam(db: Db, salonId: string) {
           expiresAt: new Date(Date.now() + INVITE_DAYS * DAY_MS),
           invitedBy: input.invitedBy,
         };
+        if (dryRun) {
+          return {
+            invite: { ...values, id: NIL_INVITE, tokenHash: "", createdAt: new Date() },
+            token: "",
+          };
+        }
         const [row] = await tx
           .insert(salonInvites)
           .values(values)
@@ -301,18 +320,22 @@ export function salonTeam(db: Db, salonId: string) {
       });
     },
 
-    async cancelInvite(inviteId: string, actor: Actor): Promise<void> {
+    /** Cancels an invite. A dry run only checks the salon has it. */
+    async cancelInvite(inviteId: string, actor: Actor, dryRun = false): Promise<void> {
+      if (dryRun) {
+        const [found] = await db
+          .select({ id: salonInvites.id })
+          .from(salonInvites)
+          .where(and(eq(salonInvites.id, inviteId), eq(salonInvites.salonId, salonId)));
+        if (!found) throw noInvite();
+        return;
+      }
       await db.transaction(async (tx) => {
         const [row] = await tx
           .delete(salonInvites)
           .where(and(eq(salonInvites.id, inviteId), eq(salonInvites.salonId, salonId)))
           .returning();
-        if (!row) {
-          throw new ApiError("not_found", {
-            detail: "This salon has no invite with that ID",
-            hint: "List pending invites with GET /v1/employer/salons/{salonId}/team.",
-          });
-        }
+        if (!row) throw noInvite();
         await recordAudit(tx, actor, {
           action: "salon.invite_cancelled",
           targetType: "salon",
@@ -322,8 +345,11 @@ export function salonTeam(db: Db, salonId: string) {
       });
     },
 
-    /** Makes a member an owner or a manager. The last owner can't become a manager. */
-    async setRole(userId: string, role: SalonRole, actor: Actor): Promise<void> {
+    /**
+     * Makes a member an owner or a manager. The last owner can't become a manager. A dry run makes
+     * the same checks and changes nothing.
+     */
+    async setRole(userId: string, role: SalonRole, actor: Actor, dryRun = false): Promise<void> {
       await db.transaction(async (tx) => {
         await lockSalon(tx);
         const before = await memberRole(tx, userId);
@@ -331,17 +357,22 @@ export function salonTeam(db: Db, salonId: string) {
         if (before === "owner" && role === "manager" && (await ownerCount(tx)) <= 1) {
           throw lastOwner();
         }
+        if (dryRun) return;
         await addMember(tx, salonId, userId, role, actor);
       });
     },
 
-    /** Takes someone off the team (or they leave). The last owner can't go. */
-    async remove(userId: string, actor: Actor): Promise<void> {
+    /**
+     * Takes someone off the team (or they leave). The last owner can't go. A dry run makes the
+     * same checks and changes nothing.
+     */
+    async remove(userId: string, actor: Actor, dryRun = false): Promise<void> {
       await db.transaction(async (tx) => {
         await lockSalon(tx);
         const before = await memberRole(tx, userId);
         if (!before) throw notOnTeam();
         if (before === "owner" && (await ownerCount(tx)) <= 1) throw lastOwner();
+        if (dryRun) return;
         await tx
           .delete(salonMembers)
           .where(and(eq(salonMembers.salonId, salonId), eq(salonMembers.userId, userId)));
@@ -401,13 +432,20 @@ export function invites(db: Db) {
 
     /**
      * Accepts an invite as the signed-in person: they join the team (an existing manager invited as
-     * an owner becomes one), and their profile is hidden from it (D-41). The link is used up.
+     * an owner becomes one), and their profile is hidden from it (D-41). The link is used up. Any
+     * account may accept (the link is what was sent); when its email isn't the one invited, the
+     * audit says both and `otherEmail` gives the owners to tell (E-5).
      */
     async accept(
       token: string,
       userId: string,
       actor: Actor,
-    ): Promise<{ salon: Salon; role: SalonRole }> {
+    ): Promise<{
+      salon: Salon;
+      role: SalonRole;
+      /** Set when the account's email isn't the one invited: both, and the other owners. */
+      otherEmail: { invited: string; acceptedBy: string; owners: Contact[] } | null;
+    }> {
       return db.transaction(async (tx) => {
         const row = await findByToken(tx, token, true);
         if (!row) throw expiredInvite();
@@ -417,15 +455,34 @@ export function invites(db: Db) {
           .where(and(eq(salonMembers.salonId, row.salon.id), eq(salonMembers.userId, userId)));
         // Never a step down: an owner who opens a manager's invite stays an owner.
         const role: SalonRole = current?.role === "owner" ? "owner" : row.invite.role;
+        const [account] = await tx
+          .select({ email: users.email })
+          .from(users)
+          .where(eq(users.id, userId));
+        const acceptedBy = account?.email ?? "";
+        const sameEmail = acceptedBy.trim().toLowerCase() === row.invite.email;
         await addMember(tx, row.salon.id, userId, role, actor);
         await tx.delete(salonInvites).where(eq(salonInvites.id, row.invite.id));
         await recordAudit(tx, actor, {
           action: "salon.invite_accepted",
           targetType: "salon",
           targetId: row.salon.id,
-          after: { userId, role, email: row.invite.email },
+          after: { userId, role, email: row.invite.email, acceptedBy, sameEmail },
+          ...(sameEmail
+            ? {}
+            : { reason: `Accepted by ${acceptedBy}, invited ${row.invite.email}` }),
         });
-        return { salon: row.salon, role };
+        return {
+          salon: row.salon,
+          role,
+          otherEmail: sameEmail
+            ? null
+            : {
+                invited: row.invite.email,
+                acceptedBy,
+                owners: await ownerContacts(tx, row.salon.id, userId),
+              },
+        };
       });
     },
   };

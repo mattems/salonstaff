@@ -1,17 +1,31 @@
 import { AUTH_PATH, createAuth, signInWithoutCode } from "@salonstaff/auth";
 import { codeLimits, type Db, signIns } from "@salonstaff/db";
-import { BRAND, LIMITS } from "@salonstaff/shared";
+import { ApiError, BRAND, LIMITS, sha256Hex } from "@salonstaff/shared";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
 import type { AppEnv } from "../env";
 import { userActor } from "../lib/actor";
 import { authConfig, isLocal } from "../lib/auth-config";
 import { requireRealMobile } from "../lib/line-type";
-import { appUrl, sendEmail } from "../lib/notify";
+import { appUrl, sendEmail, sendSms } from "../lib/notify";
 import { requireHuman } from "../lib/turnstile";
 import { localNumberRefused, mayReach } from "../lib/verify";
 
 export const auth = new Hono<AppEnv>();
+
+/**
+ * Signing in has no dry run: the library would do it for real (use up a code, start a session)
+ * while the answer said it hadn't.
+ */
+auth.use(`${AUTH_PATH}/*`, async (c, next) => {
+  if (c.get("dryRun")) {
+    throw new ApiError("validation_failed", {
+      detail: "Signing in can't be a dry run",
+      hint: "Send the request without `dry_run=true`.",
+    });
+  }
+  await next();
+});
 
 const LIMITED = new Set([
   "/email-otp/send-verification-otp",
@@ -47,41 +61,79 @@ const CALLBACK = /^\/callback\/(google|apple)$/;
 
 /** Sending and checking codes share one per-IP limit, wherever they're asked for. */
 export async function withinCodeLimit(c: Context<AppEnv>): Promise<boolean> {
-  if (c.env.ENVIRONMENT === "local" && c.env.RATE_LIMITS === "off") return true;
+  if (isLocal(c.env) && c.env.RATE_LIMITS === "off") return true;
   const key = `auth:${c.req.header("CF-Connecting-IP") ?? "unknown"}`;
   return (await c.env.AUTH_RATE_LIMITER.limit({ key })).success;
 }
 
 /**
- * Whether one more code may go to this email or mobile: only so many an hour and a day from one
- * caller, a higher number from everyone together, fewer to a mobile (D-41), and only so many from
- * one IP address to anywhere (`codeLimits`). Counts it when allowed.
+ * Whether one more code may go to this email or mobile, counting it when allowed. In order: only
+ * so many from one IP address to anywhere, then only so many from everyone together, then only so
+ * many from one IP address to this destination (`codeLimits`).
+ *
+ * Everyone together, two ways:
+ *  - A mobile on no account yet (`onAccount` false, and every number on POST /v1/me/mobile): a few
+ *    codes, counted each. Every text costs money, and bots ask for texts to numbers they're paid
+ *    for (SMS pumping).
+ *  - An email, or a mobile someone signs in with: counted once per IP address an hour. Job seekers
+ *    can only sign in by their mobile (D-41), so a stranger asking for codes to it from one
+ *    address mustn't use up its owner's allowance and lock them out.
  */
 export async function withinDestinationLimit(
   c: Context<AppEnv>,
   destination: string,
+  options: { onAccount?: boolean } = {},
 ): Promise<boolean> {
-  if (c.env.ENVIRONMENT === "local" && c.env.RATE_LIMITS === "off") return true;
+  if (isLocal(c.env) && c.env.RATE_LIMITS === "off") return true;
   const limits = codeLimits(await c.get("db")());
   const known = c.req.header("CF-Connecting-IP");
   const ip = known ?? "unknown";
   const mobile = destination.startsWith("+");
-  // Widest first: a limit that stops it isn't counted against the narrower ones. Every request
-  // has an address deployed; without one (tests), there's nobody to cap.
-  return (
-    (!known ||
-      (await limits.allow(`code-sends|ip:${known}`, {
-        perHour: LIMITS.otpSendsPerIpPerHour,
-        perDay: LIMITS.otpSendsPerIpPerDay,
-      }))) &&
-    (await limits.allow(
-      destination,
-      mobile
-        ? { perHour: LIMITS.otpMobilePerHour, perDay: LIMITS.otpMobilePerDay }
-        : { perHour: LIMITS.otpDestinationPerHour, perDay: LIMITS.otpDestinationPerDay },
-    )) &&
-    (await limits.allow(`${destination}|ip:${ip}`))
+  const fromHere = `${destination}|ip:${ip}`;
+  // Every request has an address deployed; without one (tests), there's nobody to cap.
+  if (
+    known &&
+    !(await limits.allow(`code-sends|ip:${known}`, {
+      perHour: LIMITS.otpSendsPerIpPerHour,
+      perDay: LIMITS.otpSendsPerIpPerDay,
+    }))
+  ) {
+    return limitHit(destination, "ip");
+  }
+  if (mobile && !options.onAccount) {
+    const shared = { perHour: LIMITS.otpMobilePerHour, perDay: LIMITS.otpMobilePerDay };
+    if (!(await limits.allow(destination, shared))) return limitHit(destination, "new_mobile");
+  } else {
+    const shared = mobile
+      ? { perHour: LIMITS.otpKnownMobilePerHour, perDay: LIMITS.otpKnownMobilePerDay }
+      : { perHour: LIMITS.otpDestinationPerHour, perDay: LIMITS.otpDestinationPerDay };
+    // An address already counted this hour isn't counted again (nor refused: it's had its turn).
+    const counted = (await limits.used(fromHere, HOUR_MS)) > 0;
+    if (!counted && !(await limits.allow(`everyone|${destination}`, shared))) {
+      return limitHit(destination, mobile ? "mobile" : "email");
+    }
+  }
+  if (!(await limits.allow(fromHere))) return limitHit(destination, "destination_ip");
+  return true;
+}
+
+const HOUR_MS = 60 * 60 * 1000;
+
+/**
+ * A destination that's run out of codes: logged (with a hash, never the address or number), so
+ * someone being kept from signing in shows up. Always false.
+ */
+async function limitHit(destination: string, scope: string): Promise<false> {
+  const hash = await sha256Hex(destination.trim().toLowerCase());
+  console.log(
+    JSON.stringify({
+      level: "warn",
+      event: "code_limit_hit",
+      scope,
+      destination: hash.slice(0, 16),
+    }),
   );
+  return false;
 }
 
 const tooMany = (c: Context<AppEnv>) =>
@@ -162,6 +214,12 @@ auth.post(`${AUTH_PATH}/recover`, async (c) => {
           url: appUrl(c, "/account/security"),
           footer: `You received this because this address is on a ${BRAND.name} account.`,
         });
+        // And the number itself: whoever has the phone is the one person not in on it.
+        sendSms(
+          c,
+          lost,
+          `This mobile was taken off a ${BRAND.name} account by someone who signed in with the account's email. If that wasn't you, contact ${BRAND.supportEmail} straight away.`,
+        );
       },
     },
   });
@@ -203,7 +261,7 @@ auth.on(["GET", "POST"], `${AUTH_PATH}/*`, async (c) => {
     // On the website, a code goes out only to a person (D-41), checked before it's counted
     // against the address, so a bot can't use up someone's allowance.
     if (rest === "/email-otp/send-verification-otp" || rest === "/phone-number/send-otp") {
-      await requireHuman(c);
+      await requireHuman(c, "code");
     }
     const destination =
       rest === "/email-otp/send-verification-otp"
@@ -211,14 +269,17 @@ auth.on(["GET", "POST"], `${AUTH_PATH}/*`, async (c) => {
         : rest === "/phone-number/send-otp"
           ? body.phoneNumber
           : undefined;
-    if (typeof destination === "string" && !(await withinDestinationLimit(c, destination)))
-      return tooMany(c);
-    // Signing up: a number on no account yet must be a real mobile (D-41).
-    if (
+    const onAccount =
       rest === "/phone-number/send-otp" &&
       typeof destination === "string" &&
-      !(await mobileKnown(await c.get("db")(), destination))
-    ) {
+      (await mobileKnown(await c.get("db")(), destination));
+    if (
+      typeof destination === "string" &&
+      !(await withinDestinationLimit(c, destination, { onAccount }))
+    )
+      return tooMany(c);
+    // Signing up: a number on no account yet must be a real mobile (D-41).
+    if (rest === "/phone-number/send-otp" && typeof destination === "string" && !onAccount) {
       await requireRealMobile(c, destination);
     }
     // Locally with Twilio Verify, only your own numbers get a real text (D-23).
@@ -231,16 +292,17 @@ auth.on(["GET", "POST"], `${AUTH_PATH}/*`, async (c) => {
       throw localNumberRefused(destination);
     }
   }
-  // The app signs in with an ID token from Apple or Google. Each is taken once: a token someone
-  // got hold of (from a log, a proxy) can't be played again while it's still valid.
-  if (c.req.method === "POST" && rest === "/sign-in/social") {
+  // The app signs in, or connects Google or Apple, with an ID token from them. Each is taken once:
+  // a token someone got hold of (from a log, a proxy) can't be played again while it's still
+  // valid, to sign in as its owner or to connect their Google or Apple to another account.
+  if (c.req.method === "POST" && (rest === "/sign-in/social" || rest === "/link-social")) {
     const body = (await c.req.raw
       .clone()
       .json()
       .catch(() => ({}))) as { idToken?: { token?: unknown } };
     const token = body.idToken?.token;
     // The website's Google or Apple sign-in (no ID token): a person, before an account is made.
-    if (!token) await requireHuman(c);
+    if (!token && rest === "/sign-in/social") await requireHuman(c, "account");
     if (typeof token === "string" && token) {
       const fresh = await codeLimits(await c.get("db")()).allow(`id-token:${token}`, {
         perHour: 1,

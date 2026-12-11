@@ -5,6 +5,7 @@ import { timing } from "hono/timing";
 import type { JWTVerifyGetKey } from "jose";
 import { allowedOrigins } from "./lib/actor";
 import { createRouter } from "./lib/router";
+import { staffGate } from "./lib/staff-context";
 import { type AuthOptions, authContext } from "./middleware/auth";
 import { database } from "./middleware/database";
 import { dryRun } from "./middleware/dry-run";
@@ -143,6 +144,8 @@ export function createApp(options: AppOptions = {}) {
       await next();
     });
   }
+  // Only staff get as far as an admin route's body (security audit T-09).
+  app.use("/admin/v1/*", staffGate);
 
   app.onError(onError);
   app.notFound(notFound);

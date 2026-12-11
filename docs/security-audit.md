@@ -1,5 +1,181 @@
 # Security audit: findings to fix
 
+## Audit 2026-12-11 (main at 6882cb0)
+
+**Status: everything below is fixed in code (2026-12-11, not yet committed or deployed),** with a
+test for each fix; lint, typecheck and the full suite pass. Migration `0028_job-removed` goes with
+it. Decisions taken on the design items are in D-47. Left as they are, on purpose:
+- A signed-out caller can still tell whether a mobile has an account from the code limits (a
+  number on no account gets the small shared cap and the VoIP check). Closing it would mean
+  refusing VoIP numbers on existing accounts.
+- An unverified salon gets 403 rather than 404 for a job seeker it can't contact, so the answer
+  says the ID exists (IDs are random).
+- The cross-salon jobs list and the app-icon unread count still include a suspended salon's own
+  jobs; they hold no job-seeker data.
+- The esbuild advisory stays: drizzle-kit pins an old copy through a loader that never runs
+  esbuild's dev server, and Bun can't override one nested version. `ws` is overridden to 8.23.1.
+- Five wrong guesses at a listing's email or number block claiming it by code for a day (staff
+  review with an ABN still works): the price of stopping the guessing.
+
+Try before relying on it: the passkey prompts on the new confirmed actions in the portal (checked
+at the API and typechecked, not clicked through), the website's endorsement checkbox, and a real
+Motion Photo from a phone.
+
+_Code review of the whole API, `packages/db`, `packages/auth`, `packages/shared` and the website
+forwarder, plus live probes against the app in the test harness (`apps/api/test/pentest.test.ts`,
+29 attacks refused, 2 confirmed open and marked `it.fails`). Nothing was changed except that test
+file and this document. Every "Fixed" item from the 2026-11-27 audit was re-checked: none regressed._
+
+**No critical or high findings.** Six mediums (T-01 to T-04, T-16, T-17). The gates hold: every `/admin/v1` route starts with
+`requireStaff` and the right permission; Access tokens are verified and fail closed; every
+`/v1/me` and `/v1/employer/salons/{salonId}` row is bound to its owner (checked method by method
+in `packages/db`); cookie changes need an allowed Origin; local-only stand-ins are 404 whenever
+`ENVIRONMENT` isn't `local`; no SQL takes unparameterised input; no secrets in tracked files;
+public views leave out contact details, hidden pay and verification IDs; share pages leave out the
+surname, postcode, work rights, pay and contacts. `bun audit`: two advisories, both dev tooling.
+
+### Fix (medium)
+
+- **T-01 A withdrawn application stays readable by the salon.** `applicantRow`
+  (`packages/db/src/conversations.ts`, used by `GET /v1/employer/salons/{salonId}/applications/{id}`)
+  doesn't exclude `withdrawn`, unlike every other salon-side read. A team member who has the
+  `app_…` id keeps getting the cover note, profile summary and verification after the person
+  withdrew (D-27). Confirmed live. Fix: `ne(applications.status, "withdrawn")` in `applicantRow`.
+- **T-02 A job staff took down stays public at its address.** `takeDown` only sets
+  `status: "closed"`, and `publicJob()` keeps closed ads, so `GET /v1/jobs/by-path` still returns
+  the full description (`closed: true`) and it stays in every seeker's saved list. A scam ad can't
+  actually be removed. Confirmed live. Fix: a distinct removed state (`removedAt`) excluded by
+  `publicJob()`; by-path 404s; check the owner can't relist it.
+- **T-03 Cold-message caps skip someone who withdrew.** The two "still cold" subqueries in
+  `salonConversations.send` count any application, withdrawn included, so messages to a withdrawn
+  applicant never count toward the 1-a-day-per-person or 25-new-people caps. Fix: `a.status <>
+  'withdrawn'` in both.
+- **T-04 The "every admin route refuses non-staff" test is a hand-kept list 12 routes behind**
+  (`apps/api/test/admin.test.ts` `ROUTES`): settings, reports, sign-in-as, reset-verifications,
+  PATCH salon, the passkey routes. All were read and do call `requireStaff` first, but the next new
+  route gets no gate test. Fix: derive the list from `openApiDocument(app, "admin").paths` and
+  fail when a route has no entry.
+
+### Fix (low)
+
+- **T-05 A suspended salon still reads profiles and conversations** and leaves "viewed your
+  profile" marks and can run paid AI catch-ups: only `viewNumber` and `send` check
+  `status === "active"`. Fix: refuse job-seeker reads in `requireSalon` (or `personOf`/`candidate`)
+  when the salon isn't active.
+- **T-06 Conversation lists show the full name of someone who has since hidden from the salon**
+  (`conversationsOf`: only the photo is withheld). Fix: `publicName()` when `!seen`.
+- **T-07 JPEG stripping keeps everything after the first scan**, so Samsung/Pixel "Motion Photo"
+  trailers (a short video with audio) and MPF secondary images go to the public CDN; a malformed
+  JPEG is stored unstripped yet marked `clean`. Fix: cut after EOI, drop `MPF\0` APP2 segments,
+  refuse rather than store on parse failure; re-run the clean-up on files already marked clean.
+- **T-08 Passkey confirmation for `salon.change_email`/`change_phone` binds the salon, not the new
+  value**, so a swapped body after the key is touched goes to the attacker's address (S-19 class;
+  `staff.add` already binds `${email}:${role}`). Fix: target `${salonId}:${email}:${phone}`.
+- **T-09 Request bodies are validated before the staff gate**: anonymous callers get field-level
+  400s from `/admin/v1` and can make the Worker parse a 9MB form. Fix: a middleware on
+  `/admin/v1/*` that verifies Access (or refuses without the header) before validation.
+- **T-10 Two `isLocal` definitions.** The admin one also requires `!ACCESS_AUD`; the one used by
+  `/v1/dev/*`, the rate-limit switch and the mock checkout is `ENVIRONMENT === "local"` alone, so
+  one mis-set `ENVIRONMENT` secret in production would open them. Fix: one `isLocal`, requiring
+  `!ACCESS_AUD` everywhere.
+- **T-11 Registering a push token deletes another account's row for the same token** without
+  binding `userId` (`myPushDevice.register`): a silent push outage for one device. Fix: only move
+  a token whose session is gone, and audit the move.
+- **T-12 A review claim without an ABN** via start-as-email then `POST /v1/claims/{id}/review`
+  (`requestReview` doesn't re-check `abn`). Fix: refuse when `claim.abn` is null.
+- **T-13 Deleting a person or salon needs no reason** while ban and take-down do. Fix: `Reason`
+  required on both DELETEs.
+- **T-14 `staff_confirmations` rows are never cleaned up.** Fix: housekeeping deletes expired rows.
+- **T-15 Dev dependency advisories:** ws (high) and esbuild (moderate) via miniflare/vite tooling;
+  nothing in a Worker. `bun audit fix` when convenient.
+
+### Decide (design, not bugs)
+
+- **Any active salon, verified ABN or not, can view a visible job seeker's full profile
+  (surname, postcode, work rights, verification IDs), message them and look at their mobile**
+  (within the caps, recorded). This is D-13 as designed and S-03's still-open question. Confirmed
+  live with a fresh account and a made-up ABN. If that's not wanted, gate `candidate`,
+  `viewNumber` and cold `send` on `abnStatus === "verified"` or staff approval.
+- **AI catch-up cost** is bounded only by 200 messages × 2000 chars × 20 a day per team member
+  (`SUMMARY_MESSAGES`, `max_tokens: 8000`), no per-salon or site-wide cap. The file's header
+  comment still says nothing is saved; D-30 changed that.
+- **Staff money actions need no passkey**: free periods (365 days a call), credits (±100 a call),
+  relist for free, hand-set ABN "verified", the site-wide `free_listings` switch. All audited.
+- **Endorsements disclose a referee's salon team** (`onSalonStaff`) without asking the referee.
+- **The claim email/number check is an oracle** (distinct 400 for a wrong guess, masked hints), 5
+  guesses a day per account; a right guess only makes the system contact the business.
+- **Invite links are bearer links**: any signed-in account can accept one, whatever its email.
+- **Vericheck receipts keep the document's name, type, country and expiry** (D-25 accepted this;
+  D-03's text and two code comments say otherwise).
+- **Stripe fulfilment doesn't cross-check `amount_total`/`metadata`** against the payment row.
+- **Sitemap is an unauthenticated full-table read** at 300 a minute; cache it.
+- **A dry run of a claim still calls the ABR**, uncounted; the about-draft 24h limiter has a race.
+- **Old-address redirects** resolve for unlisted or suspended salons, disclosing the new slug.
+
+### Accounts and sign-in
+
+- **T-16 (medium) Anyone who knows a job seeker's mobile can lock them out of signing in.** The
+  per-mobile cap (3 an hour, 5 a day) is shared by everyone and counted before anything proves who
+  is asking, and job seekers can only sign in by mobile (D-41). Five unauthenticated
+  `POST /v1/auth/phone-number/send-otp` a day from one IP keeps the seeker at 429 all day; every
+  salon they applied to has the number. Fix: keep the small shared cap only for numbers on no
+  account; for a known number rely on the per-IP caps and a larger shared one, and alert on
+  repeated 429s for one number. The email caps need the same thought (less severe: 4+ IPs).
+- **T-17 (medium, known) Turnstile is skipped for any request without an `Origin` header**
+  (`turnstile.ts`: treated as the app). A script with curl is never challenged, so today the rate
+  limits are the only control on code sends. Until app attestation lands, tune the limits (T-16)
+  and log Origin-less sends.
+- **T-18 (low) A captured Google/Apple ID token can be replayed on `/link-social`.** The
+  once-only check (S-27) covers `/sign-in/social` only. Someone signed in to their own account
+  posts the victim's token and binds the victim's Google/Apple identity to their account; the
+  victim's next Google/Apple sign-in lands in it. Fix: the same `id-token:` check on `/link-social`.
+- **T-19 (low) `POST /v1/me/mobile` tells a signed-in caller whether a number has an account**
+  (a taken number returns 200 before the per-number limit and the Twilio lookups run). Fix: count
+  the limit first, as `/v1/me/email` does.
+- **T-20 (low) "Lost your number?" removes the mobile without telling it**: only the email whose
+  code authorised it is told. Fix: also text the old number.
+- **T-21 (info)** `?dry_run=true` under `/v1/auth` is ignored (it really signs in) while the
+  answer says `Dry-Run: true`: refuse it there. Bearer accepts an unsigned raw session token (a
+  leaked `sessions.token` works directly): consider `bearer({ requireSignature: true })` after
+  checking the app's fallback. `/get-session` would return `suspendedReason` if a suspend path ever
+  left sessions. Twilio errors are logged verbatim and can carry the number. T-10 also covers
+  `dev-login`, which one mis-set `ENVIRONMENT` secret would open.
+
+No regressions: the sign-in allowlist, code-type filter, per-destination caps, one-time ID tokens
+on sign-in, provider email verification for linking, and sessions ended on email/mobile change all
+hold. A mobile can't be moved between accounts (pre-check, Better Auth's own check, and a unique
+column).
+
+### Checked and sound (this pass)
+
+- Local stand-ins (`dev-login`, `/v1/dev/*`, `/media`, `local-staff`, `X-Local-Staff`, sign-in-as)
+  all 404 or 403 with `ENVIRONMENT` unset; the admin gate 500s (fails closed) with Access unset.
+- CSRF: cookie + unsafe method without an allowed Origin → 403 (none, foreign, `null`); a junk
+  bearer header doesn't skip it; CORS gives nothing to foreign origins; live sockets with a cookie
+  from a foreign page → 403.
+- Isolation: another person's experience, education, application, conversation, message and
+  report → 404; another salon's job, applicants, application, team, billing → 404; a hidden
+  profile → 404 to a salon not applied to; a blocked salon can't message or see the number; the
+  phone dry run shows no digits; a manager can't delete, invite owners, promote themselves, open
+  billing or change the ABN.
+- Mass assignment: `PATCH /v1/me` and `PATCH .../salons/{id}` ignore `email`, `phoneNumber`,
+  `abnStatus`, `listingCredits`, `freeUntil`, `status`, Stripe ids.
+- Odd input (traversal, quotes, `%00`, huge page sizes, bad ids) → 4xx, never 500; errors carry no
+  stack; HSTS, nosniff and `X-Frame-Options: DENY` on every answer; the public OpenAPI document
+  lists no admin route.
+- Share codes ~2^49 from a CSPRNG; endorsement/invite/claim tokens 24–32 random bytes stored as
+  SHA-256, single use, expiring; claim codes hashed per claim, 5 tries.
+- Uploads judged by bytes, PDFs private only, random keys, 24-item portfolio cap, reorder requires
+  the exact set of the caller's ids; Vericheck webhook signed, replay-safe, bound to the user.
+- Webhook (Stripe) signature over the raw body, 404 when unset, fulfilment locked and idempotent.
+- The website forwards only `/api/v1/*` and strips staff, forwarding and `x-real-ip` headers;
+  CSP is nonce-based with `object-src 'none'`; `safeNext` is same-origin only.
+
+---
+
+
+## Audit 2026-11-27
+
 _Audited 2026-11-27 on branch `one-conversation` (commit bb1db34). Read-only: nothing was changed or run against a live system._
 
 How to use this: each finding has an ID, where it is, what goes wrong, and the fix. Work top down.

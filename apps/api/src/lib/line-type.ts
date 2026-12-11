@@ -4,9 +4,11 @@
  * costs a little per lookup, so numbers we already know aren't looked up. Without Twilio's keys
  * there's no lookup; locally, only your own numbers (`TWILIO_LOCAL_ALLOW`) are looked up.
  */
+
 import { ApiError, lineTypeAllowed } from "@salonstaff/shared";
 import type { Context } from "hono";
 import type { AppEnv, Env } from "../env";
+import { isLocal } from "./local";
 import { numbersIn } from "./verify";
 
 export interface LineTypeLookup {
@@ -20,7 +22,7 @@ export function lineTypeFromEnv(env: Env): LineTypeLookup | null {
   if (!sid || !token) return null;
   return {
     async typeOf(phoneNumber) {
-      if (env.ENVIRONMENT === "local" && !numbersIn(env.TWILIO_LOCAL_ALLOW).has(phoneNumber)) {
+      if (isLocal(env) && !numbersIn(env.TWILIO_LOCAL_ALLOW).has(phoneNumber)) {
         return null;
       }
       const res = await fetch(

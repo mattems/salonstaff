@@ -4,13 +4,14 @@ import { createEmailSender, type EmailSender, signInCodeEmail } from "@salonstaf
 import { ApiError, BRAND, LIMITS } from "@salonstaff/shared";
 import type { Context } from "hono";
 import type { AppEnv, Env } from "../env";
+import { isLocal } from "./local";
 
 /** A setting the Worker needs is missing. Logged, and answered as a plain 500. */
 export class ConfigurationError extends Error {
   override name = "ConfigurationError";
 }
 
-export const isLocal = (env: Env) => env.ENVIRONMENT === "local";
+export { isLocal };
 
 export function emailSenderFromEnv(env: Env): EmailSender {
   if (env.RESEND_API_KEY) {

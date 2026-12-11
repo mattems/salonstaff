@@ -24,12 +24,13 @@ import { type FormEvent, useState } from "react";
 import { ActionDialog } from "@/components/action-dialog";
 import { EmptyList, FormError, PageHeader, Section, useCursors } from "@/components/page";
 import { api, errorMessage, unwrap } from "@/lib/api";
+import { confirmWithPasskey } from "@/lib/confirm";
 import { formatDate, humanize } from "@/lib/format";
 import { can, type JobFilters, jobsQuery, meQuery } from "@/lib/queries";
 
 const APP_URL = import.meta.env.VITE_APP_URL;
 const ALL = "all";
-const FILTERS = ["live", "expired", "draft", "closed", "featured"] as const;
+const FILTERS = ["live", "expired", "draft", "closed", "removed", "featured"] as const;
 
 export function validateJobsSearch(search: Record<string, unknown>): JobFilters {
   const status = FILTERS.find((value) => value === search.status);
@@ -42,7 +43,7 @@ export function validateJobsSearch(search: Record<string, unknown>): JobFilters 
 interface JobLike {
   id: string;
   title: string;
-  status: "draft" | "live" | "expired" | "closed";
+  status: "draft" | "live" | "expired" | "closed" | "removed";
   featured: boolean;
 }
 
@@ -76,17 +77,17 @@ export function JobActions({ job }: { job: JobLike }) {
         }
         done={job.featured ? "No longer featured" : "Job featured"}
       />
-      {job.status === "live" || job.status === "expired" || job.status === "draft" ? (
+      {job.status !== "removed" ? (
         <ActionDialog
           label="Take down"
           destructive
           title="Take this job down"
-          description={`${job.title}. It closes at once.`}
+          description={`${job.title}. It closes at once, its public page goes, and its salon can't publish it again. Relisting it is the only way back.`}
           reason={{
             label: "Reason",
             placeholder: "e.g. scam, spam, discriminatory",
             required: true,
-            hint: "Recorded in the audit log.",
+            hint: "Recorded in the audit log, and shown to the salon.",
           }}
           run={async (reason) =>
             unwrap(await api.POST("/admin/v1/jobs/{id}/take-down", { ...path, body: { reason } }))
@@ -98,8 +99,13 @@ export function JobActions({ job }: { job: JobLike }) {
         <ActionDialog
           label="Relist free"
           title="Relist this job for free"
-          description={`${job.title}. It goes live for 30 days, without charging the salon.`}
-          run={async () => unwrap(await api.POST("/admin/v1/jobs/{id}/relist", path))}
+          description={`${job.title}. It goes live for 30 days, without charging the salon${job.status === "removed" ? ", and undoes the take-down" : ""}. Asks for your passkey.`}
+          run={async () => {
+            const confirmation = await confirmWithPasskey("job.relist", job.id);
+            return unwrap(
+              await api.POST("/admin/v1/jobs/{id}/relist", { ...path, body: { confirmation } }),
+            );
+          }}
           done="Job relisted"
         />
       ) : null}

@@ -299,6 +299,11 @@ export interface SalonAccessInput {
   contactBy: ContactBy;
   /** The account has a verified mobile to show. */
   hasMobile: boolean;
+  /**
+   * The salon's ABN is verified (`abnStatus`). Until it is, the salon reaches only the people who
+   * applied to it: anyone can make a salon, so nobody else's profile opens to an unproven one.
+   */
+  salonVerified: boolean;
 }
 
 export interface SalonAccess {
@@ -307,22 +312,29 @@ export interface SalonAccess {
   message: boolean;
   /** Can reveal their mobile. */
   phone: boolean;
+  /**
+   * They haven't applied here and the salon's ABN isn't verified: verifying it is the way in.
+   * Said whatever their profile's settings, so it tells an unverified salon nothing about them.
+   */
+  needsVerifiedAbn: boolean;
 }
 
 /**
  * What a salon's team may do with a job seeker's profile. Applying always lets the salon in, and
- * write to them; otherwise a hidden profile, or one hidden from this salon, stays shut, and messages
- * need "Messages" in how they take contact. A salon they blocked (D-28) sees only what they applied
- * with: no messages, no number.
+ * write to them; otherwise the salon's ABN must be verified, a hidden profile, or one hidden from
+ * this salon, stays shut, and messages need "Messages" in how they take contact. A salon they
+ * blocked (D-28) sees only what they applied with: no messages, no number.
  */
 export function salonAccessTo(input: SalonAccessInput): SalonAccess {
+  const needsVerifiedAbn = !input.applied && !input.salonVerified;
   const hidden = input.hiddenFromSalon || input.blockedSalon;
-  const view = input.applied || (input.visibility !== "hidden" && !hidden);
+  const view = input.applied || (!needsVerifiedAbn && input.visibility !== "hidden" && !hidden);
   const contact = view && !input.blockedSalon;
   return {
     view,
     message: contact && (input.applied || input.contactBy !== "phone"),
     phone: contact && input.contactBy !== "email" && input.hasMobile,
+    needsVerifiedAbn,
   };
 }
 

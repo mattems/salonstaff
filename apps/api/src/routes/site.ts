@@ -11,6 +11,15 @@ import {
 import { createRouter } from "../lib/router";
 import { FeaturesSchema, json } from "../lib/schemas";
 
+/** How long a built sitemap is kept in Cloudflare's cache. */
+export const SITEMAP_CACHE_SECONDS = 600;
+
+/** The Worker's cache (`caches.default`), when the runtime has one. */
+async function sitemapCache(): Promise<Cache | null> {
+  const storage = (globalThis as { caches?: CacheStorage & { default?: Cache } }).caches;
+  return storage?.default ?? null;
+}
+
 /** What the website needs to describe itself to search engines. */
 export const siteRoutes = createRouter();
 
@@ -55,6 +64,15 @@ siteRoutes.openapi(
     responses: { 200: json(SitemapSchema, "Sitemap entries") },
   }),
   async (c) => {
+    // Built from every live job and listed salon: answered from Cloudflare's cache for 10
+    // minutes, so callers can't make it read the whole directory at request speed. Keyed by
+    // the path alone, so a query string doesn't get a fresh build. Not locally, where the tests
+    // expect what they just made.
+    const cache = c.env.ENVIRONMENT === "local" ? null : await sitemapCache();
+    const key = new Request(new URL("/v1/site/sitemap", c.req.url));
+    const hit = await cache?.match(key);
+    c.header("Cache-Control", `public, max-age=300, s-maxage=${SITEMAP_CACHE_SECONDS}`);
+    if (hit) return c.json((await hit.json()) as z.infer<typeof SitemapSchema>, 200);
     const data = await publicSite(await c.get("db")()).sitemap();
     const entries = new Entries();
     for (const job of data.jobs) entries.add("job", jobPath(job), job.lastmod);
@@ -75,8 +93,9 @@ siteRoutes.openapi(
         entries.add("salons_landing", salonsLandingPath(place), lastmod);
       }
     }
-    c.header("Cache-Control", "public, max-age=300");
-    return c.json({ entries: entries.list() }, 200);
+    const response = c.json({ entries: entries.list() }, 200);
+    if (cache) c.executionCtx.waitUntil(cache.put(key, response.clone()).catch(() => {}));
+    return response;
   },
 );
 

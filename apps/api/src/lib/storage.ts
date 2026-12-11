@@ -1,6 +1,7 @@
 import { ApiError, randomBase62 } from "@salonstaff/shared";
 import type { Env } from "../env";
-import { stripMetadata } from "./image-metadata";
+import { stripMetadata, UnreadableImage } from "./image-metadata";
+import { isLocal } from "./local";
 
 /** What a file really is, judged by its first bytes, never by its name or the browser's word. */
 function sniff(bytes: Uint8Array): { type: string; ext: string } | null {
@@ -56,6 +57,15 @@ export async function inspectUpload(
 }
 
 /**
+ * What a dry run of a public picture checks: `inspectUpload`, and that its metadata can be taken
+ * out (a picture that can't be read is refused when stored, so the dry run says so too).
+ */
+export async function inspectPicture(file: File): Promise<void> {
+  const { bytes, type } = await inspectUpload(file, ["image"]);
+  publicBytes(bytes, type);
+}
+
+/**
  * Stores an upload under an unguessable, never-reused name. `public` goes to MEDIA (served
  * at MEDIA_URL); `private` goes to PRIVATE (read only by staff, deleted once decided).
  */
@@ -68,7 +78,7 @@ export async function storeUpload(
   const key = `${randomBase62(18)}.${ext}`;
   const bucket = options.bucket === "public" ? env.MEDIA : env.PRIVATE;
   // What anyone can fetch carries no location, device or time. Evidence for staff stays whole.
-  const stored = options.bucket === "public" ? stripMetadata(bytes, type) : bytes;
+  const stored = options.bucket === "public" ? publicBytes(bytes, type) : bytes;
   await bucket.put(key, stored, {
     ...(options.bucket === "public" ? { customMetadata: CLEAN } : {}),
     httpMetadata: {
@@ -80,8 +90,30 @@ export async function storeUpload(
   return { key };
 }
 
-/** Marks a public file as stored without its metadata. */
-const CLEAN = { clean: "1" };
+/**
+ * A public picture without its metadata. One whose structure can't be followed is refused: its
+ * metadata couldn't be taken out, so it isn't published.
+ */
+function publicBytes(bytes: Uint8Array, type: string): Uint8Array {
+  try {
+    return stripMetadata(bytes, type);
+  } catch (error) {
+    if (!(error instanceof UnreadableImage)) throw error;
+    throw new ApiError("file_not_supported", {
+      detail: "That picture couldn't be read",
+      hint: "It may be damaged or cut short. Save it again (or take a screenshot of it) and upload that.",
+    });
+  }
+}
+
+/**
+ * Marks a public file as stored without its metadata, by the current rules. "1" was before a
+ * JPEG's trailer (a Motion Photo's video) was cut, so those are done again.
+ */
+export const CLEAN_VERSION = "2";
+const CLEAN = { clean: CLEAN_VERSION };
+/** A stored picture the clean-up can't read: left alone, and not tried again. */
+const UNREADABLE = { clean: `unreadable-${CLEAN_VERSION}` };
 
 /**
  * Photos stored before metadata was taken out on upload still carry theirs. The daily clean-up
@@ -100,18 +132,30 @@ export async function cleanStoredPhotos(env: Env, limit = 200): Promise<number> 
     });
     for (const item of listed.objects) {
       if (cleaned >= limit) break;
-      if (item.customMetadata?.clean || !UPLOAD_KEY_RE.test(item.key)) continue;
+      const done = item.customMetadata?.clean;
+      if (done === CLEAN.clean || done === UNREADABLE.clean || !UPLOAD_KEY_RE.test(item.key))
+        continue;
       const object = await env.MEDIA.get(item.key);
       if (!object) continue;
       const type = object.httpMetadata?.contentType ?? "";
-      const bytes = stripMetadata(new Uint8Array(await object.arrayBuffer()), type);
+      const original = new Uint8Array(await object.arrayBuffer());
+      let bytes: Uint8Array = original;
+      let marker = CLEAN;
+      try {
+        bytes = stripMetadata(original, type);
+      } catch (error) {
+        if (!(error instanceof UnreadableImage)) throw error;
+        // Kept as it is but logged: staff can look at it and take it down.
+        console.error(JSON.stringify({ level: "error", event: "photo_unreadable", key: item.key }));
+        marker = UNREADABLE;
+      }
       // Only if it's still the file that was read: one deleted or replaced meanwhile stays so.
       const written = await env.MEDIA.put(item.key, bytes, {
-        customMetadata: CLEAN,
+        customMetadata: marker,
         httpMetadata: object.httpMetadata ?? {},
         onlyIf: { etagMatches: object.etag },
       });
-      if (written) cleaned++;
+      if (written && marker === CLEAN) cleaned++;
     }
     if (!listed.truncated) break;
     cursor = listed.cursor;
@@ -121,7 +165,7 @@ export async function cleanStoredPhotos(env: Env, limit = 200): Promise<number> 
 
 /** 30 uploads a minute per person (UPLOAD_RATE_LIMITER). */
 export async function requireUploadAllowance(env: Env, userId: string): Promise<void> {
-  if (env.ENVIRONMENT === "local" && env.RATE_LIMITS === "off") return;
+  if (isLocal(env) && env.RATE_LIMITS === "off") return;
   const { success } = await env.UPLOAD_RATE_LIMITER.limit({ key: `upload:${userId}` });
   if (!success) {
     throw new ApiError("rate_limited", {

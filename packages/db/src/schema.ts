@@ -747,6 +747,12 @@ export const jobs = pgTable(
     publishedAt: ts("published_at"),
     expiresAt: ts("expires_at"),
     /**
+     * Staff took the job down (spam, a scam, discrimination): it's closed, has no public page and
+     * its salon can't publish it again. Only staff relisting it clears this.
+     */
+    removedAt: ts("removed_at"),
+    removedReason: text("removed_reason"),
+    /**
      * The suburb's centre (else the postcode's), for "near me" search. Set by the database from
      * `localities`/`postcodes` whenever the place changes (trigger `set_coordinates`); never written by code.
      */

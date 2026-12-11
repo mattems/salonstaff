@@ -65,7 +65,8 @@ export function publicProfiles(db: Db) {
 
     /**
      * The referee's endorsement. The link works once: its token is cleared. Waits for the job
-     * seeker to show it. Marked as from a salon when the referee's address is on a salon's team.
+     * seeker to show it. Marked as from a salon when the referee's address is on a salon's team
+     * and they chose to show it (`showSalon`).
      */
     async write(
       tokenHash: string,
@@ -85,14 +86,18 @@ export function publicProfiles(db: Db) {
             hint: "Ask the person to send you a new one.",
           });
         }
-        const [salon] = await tx
-          .select({ id: salons.id })
-          .from(users)
-          .innerJoin(salonMembers, eq(salonMembers.userId, users.id))
-          .innerJoin(salons, eq(salons.id, salonMembers.salonId))
-          .where(and(eq(users.email, found.endorsement.refereeEmail), eq(salons.status, "active")))
-          .orderBy(asc(salonMembers.createdAt))
-          .limit(1);
+        const [salon] = !input.showSalon
+          ? []
+          : await tx
+              .select({ id: salons.id })
+              .from(users)
+              .innerJoin(salonMembers, eq(salonMembers.userId, users.id))
+              .innerJoin(salons, eq(salons.id, salonMembers.salonId))
+              .where(
+                and(eq(users.email, found.endorsement.refereeEmail), eq(salons.status, "active")),
+              )
+              .orderBy(asc(salonMembers.createdAt))
+              .limit(1);
         const [updated] = await tx
           .update(seekerEndorsements)
           .set({

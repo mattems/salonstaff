@@ -399,9 +399,11 @@ describe("salonAccessTo", () => {
     blockedSalon: false,
     contactBy: "both" as const,
     hasMobile: true,
+    salonVerified: true,
   };
-  const all = { view: true, message: true, phone: true };
-  const none = { view: false, message: false, phone: false };
+  const all = { view: true, message: true, phone: true, needsVerifiedAbn: false };
+  const none = { view: false, message: false, phone: false, needsVerifiedAbn: false };
+  const unverified = { ...none, needsVerifiedAbn: true };
   it.each([
     ["salons only", base, all],
     ["public", { ...base, visibility: "public" as const }, all],
@@ -417,6 +419,27 @@ describe("salonAccessTo", () => {
     [
       "blocked this salon, after applying",
       { ...base, blockedSalon: true, applied: true },
+      { ...none, view: true },
+    ],
+    ["salon's ABN not verified", { ...base, salonVerified: false }, unverified],
+    [
+      "salon's ABN not verified, public profile",
+      { ...base, salonVerified: false, visibility: "public" as const },
+      unverified,
+    ],
+    [
+      "salon's ABN not verified, hidden profile",
+      { ...base, salonVerified: false, visibility: "hidden" as const },
+      unverified,
+    ],
+    [
+      "salon's ABN not verified, but applied here",
+      { ...base, salonVerified: false, applied: true },
+      all,
+    ],
+    [
+      "salon's ABN not verified, applied then blocked it",
+      { ...base, salonVerified: false, applied: true, blockedSalon: true },
       { ...none, view: true },
     ],
   ])("%s", (_label, input, expected) => {

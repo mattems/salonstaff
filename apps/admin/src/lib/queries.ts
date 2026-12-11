@@ -121,7 +121,7 @@ export const salonQuery = (id: string) =>
 
 export interface JobFilters {
   q?: string | undefined;
-  status?: "live" | "expired" | "draft" | "closed" | "featured" | undefined;
+  status?: "live" | "expired" | "draft" | "closed" | "removed" | "featured" | undefined;
 }
 
 export const jobsQuery = (filters: JobFilters, cursor: string | undefined) =>

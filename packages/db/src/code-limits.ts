@@ -24,6 +24,8 @@ export function codeLimits(db: Executor) {
         perHour: LIMITS.otpRequestsPerHour,
         perDay: LIMITS.otpRequestsPerDay,
       },
+      /** False: only whether there's room, counting nothing. */
+      record = true,
     ): Promise<boolean> {
       const destinationHash = await sha256Hex(destination.trim().toLowerCase());
       // Counted and recorded one at a time per destination, so requests sent together can't all
@@ -44,9 +46,24 @@ export function codeLimits(db: Executor) {
         const hour = await since(HOUR_MS);
         const day = await since(24 * HOUR_MS);
         if (hour >= limits.perHour || day >= limits.perDay) return false;
-        await tx.insert(codeRequests).values({ destinationHash });
+        if (record) await tx.insert(codeRequests).values({ destinationHash });
         return true;
       });
+    },
+
+    /** How many have been counted for `destination` in the last `withinMs`. */
+    async used(destination: string, withinMs: number): Promise<number> {
+      const destinationHash = await sha256Hex(destination.trim().toLowerCase());
+      const [row] = await db
+        .select({ n: count() })
+        .from(codeRequests)
+        .where(
+          and(
+            eq(codeRequests.destinationHash, destinationHash),
+            gt(codeRequests.createdAt, new Date(Date.now() - withinMs)),
+          ),
+        );
+      return row?.n ?? 0;
     },
 
     /** The cron: counts older than two days no longer matter. */

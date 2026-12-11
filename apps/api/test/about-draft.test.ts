@@ -194,6 +194,19 @@ describe("headline and about written with AI (D-26)", () => {
     expect(fake.requests).toHaveLength(1);
   });
 
+  it("gives two requests sent at once one draft between them (C-9)", async () => {
+    const fake = fakeAnthropic({ draft: DRAFT });
+    const app = createTestApp({ env: KEY, anthropicFetch: fake.send });
+    const me = await completeSeeker(app);
+    const both = await Promise.all([
+      me.api("POST", "/v1/me/profile/about-draft", { style: "concise" }),
+      me.api("POST", "/v1/me/profile/about-draft", { style: "concise" }),
+      me.api("POST", "/v1/me/profile/about-draft", { style: "concise" }),
+    ]);
+    expect(both.map((r) => r.status).sort()).toEqual([200, 429, 429]);
+    expect(fake.requests).toHaveLength(1);
+  });
+
   it("says so when Anthropic doesn't answer, without counting it", async () => {
     const fake = fakeAnthropic({ status: 500 });
     const app = createTestApp({ env: KEY, anthropicFetch: fake.send });
@@ -203,6 +216,10 @@ describe("headline and about written with AI (D-26)", () => {
     expect(failed.body.code).toBe("upstream_unavailable");
     const status = await me.api<Status>("GET", "/v1/me/profile/about-draft");
     expect(status.body.availableAt).toBeNull();
+    // And it can be tried again straight away (the writer is asked again, retries and all).
+    const asked = fake.requests.length;
+    expect((await me.api("POST", "/v1/me/profile/about-draft")).status).toBe(502);
+    expect(fake.requests).toHaveLength(asked * 2);
   });
 
   it("uses a template locally without a key, and isn't set up deployed without one", async () => {

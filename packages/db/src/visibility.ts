@@ -39,17 +39,30 @@ export const visibleSalon = (): SQL =>
  */
 export const listedSalon = (): SQL => and(visibleSalon(), eq(salons.listed, true)) as SQL;
 
-/** Published, not expired, at a visible salon. Needs `jobs` joined to `salons`. */
+/** Published, not expired, not taken down, at a visible salon. Needs `jobs` joined to `salons`. */
 export const liveJob = (): SQL =>
-  and(eq(jobs.status, "published"), gt(jobs.expiresAt, sql`now()`), visibleSalon()) as SQL;
+  and(
+    eq(jobs.status, "published"),
+    gt(jobs.expiresAt, sql`now()`),
+    isNull(jobs.removedAt),
+    visibleSalon(),
+  ) as SQL;
 
-/** Was ever published (so has a public page), at a visible salon. Closed and expired ads count. */
+/**
+ * Was ever published (so has a public page), at a visible salon. Closed and expired ads count;
+ * one staff took down doesn't (it has no page at all).
+ */
 export const publicJob = (): SQL =>
-  and(sql`${jobs.publishedAt} is not null`, sql`${jobs.status} <> 'draft'`, visibleSalon()) as SQL;
+  and(
+    sql`${jobs.publishedAt} is not null`,
+    sql`${jobs.status} <> 'draft'`,
+    isNull(jobs.removedAt),
+    visibleSalon(),
+  ) as SQL;
 
 /** Live jobs at the salon in the current row of `salons`. */
 export const liveJobCount = () =>
-  sql<number>`(select count(*)::int from jobs j where j.salon_id = "salons"."id" and j.status = 'published' and j.expires_at > now())`;
+  sql<number>`(select count(*)::int from jobs j where j.salon_id = "salons"."id" and j.status = 'published' and j.expires_at > now() and j.removed_at is null)`;
 
 export type Job = typeof jobs.$inferSelect;
 export type Salon = typeof salons.$inferSelect;
@@ -60,7 +73,10 @@ export interface JobWithSalon {
 
 /** Whether a job is live, from its own row and its salon's (no owner check). */
 export const isLive = (job: Job, now = new Date()) =>
-  job.status === "published" && job.expiresAt !== null && job.expiresAt > now;
+  job.status === "published" &&
+  job.removedAt === null &&
+  job.expiresAt !== null &&
+  job.expiresAt > now;
 
 export interface PageOf<T> {
   items: T[];

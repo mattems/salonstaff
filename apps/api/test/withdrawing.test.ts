@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { APPLY, postJob, readySeeker, salonOwner } from "./fixtures";
+import { APPLY, postJob, readySeeker, salonOwner, verifyAbn } from "./fixtures";
 import { createTestApp } from "./helpers";
 
 type App = ReturnType<typeof createTestApp>;
@@ -124,12 +124,52 @@ describe("withdrawing an application (D-27)", () => {
 
   it("takes back the access applying gave to a hidden profile", async () => {
     const app = createTestApp();
-    const { owner, seeker, applicationId, seekerId } = await applied(app, {
+    const { owner, salon, seeker, applicationId, seekerId } = await applied(app, {
       visibility: "hidden",
     });
     expect((await owner.api("GET", owner.at(`/candidates/${seekerId}`))).status).toBe(200);
     await seeker.api("POST", `/v1/me/applications/${applicationId}/withdraw`);
+    // A salon whose ABN isn't verified reaches only the people who applied (S-03).
+    const unverified = await owner.api<{ detail: string }>(
+      "GET",
+      owner.at(`/candidates/${seekerId}`),
+    );
+    expect(unverified.status).toBe(403);
+    expect(unverified.body.detail).toBe("Verify your ABN to contact people who haven't applied");
+    // Verified, their hidden profile is still shut to it.
+    await verifyAbn(salon.id);
     expect((await owner.api("GET", owner.at(`/candidates/${seekerId}`))).status).toBe(404);
+  });
+
+  it("takes the application itself away from the salon (T-01)", async () => {
+    const app = createTestApp();
+    const { owner, seeker, applicationId } = await applied(app);
+    expect((await owner.api("GET", owner.at(`/applications/${applicationId}`))).status).toBe(200);
+    await seeker.api("POST", `/v1/me/applications/${applicationId}/withdraw`);
+    const gone = await owner.api("GET", owner.at(`/applications/${applicationId}`));
+    expect(gone.status).toBe(404);
+    expect(JSON.stringify(gone.body)).not.toContain(seeker.email);
+  });
+
+  it("makes them someone the salon writes to cold again (T-03)", async () => {
+    const app = createTestApp();
+    const { owner, salon, seeker, applicationId, seekerId } = await applied(app);
+    await verifyAbn(salon.id);
+    const write = (body: string) =>
+      owner.api("POST", owner.at(`/candidates/${seekerId}/messages`), { body });
+    await seeker.api("POST", `/v1/me/applications/${applicationId}/withdraw`);
+    // Withdrawn, they haven't applied here: once a day, as for anyone who hasn't.
+    expect((await write("Sorry to see you go. Still keen to chat?")).status).toBe(201);
+    expect((await write("Just checking you got that?")).status).toBe(429);
+    // A dry run meets the same limit (B-7).
+    const tried = await owner.api(
+      "POST",
+      owner.at(`/candidates/${seekerId}/messages?dry_run=true`),
+      {
+        body: "Just checking you got that?",
+      },
+    );
+    expect(tried.status).toBe(429);
   });
 
   it("can't be done once it's decided, or by anyone else", async () => {

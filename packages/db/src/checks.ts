@@ -5,7 +5,8 @@
  * The data rule (D-03): once a check is decided only its verification ID (`SSV-…`), outcome, date
  * and a minimal result are kept. Certificates and visa details are deleted on decision, or after
  * 30 days if nobody decides. A passed Vericheck check also keeps its signed receipt and the
- * remembered person's ID (D-25), never the name, birth date or document it read.
+ * remembered person's ID (D-25). The receipt is the proof of the pass, so it holds what was asked
+ * for: the name on the document and the age result. Never a birth date, document number or image.
  */
 import {
   ApiError,

@@ -35,6 +35,7 @@ import {
   sql,
 } from "drizzle-orm";
 import { type Actor, type Executor, recordAudit } from "./audit";
+import { codeLimits } from "./code-limits";
 import type { Db } from "./index";
 import type { AbnCheck, Contact } from "./salon";
 import {
@@ -331,7 +332,35 @@ export function claims(db: Db) {
               errors: [{ path: known.path, message: known.enter }],
             });
           }
+          // Too many wrong guesses at this listing (from anyone) or from this address (on any
+          // listing): no more claims by code today, right or wrong, so the answer tells nothing.
+          const guessesHere = await tx
+            .select({ n: count() })
+            .from(salonClaims)
+            .where(
+              and(
+                eq(salonClaims.salonId, salon.id),
+                inArray(salonClaims.decisionNote, [WRONG_EMAIL, WRONG_NUMBER]),
+                gt(salonClaims.createdAt, new Date(Date.now() - 24 * 60 * 60_000)),
+              ),
+            )
+            .then(([row]) => row?.n ?? 0);
+          const ipKey = actor.ip ? `claim-guess|ip:${actor.ip}` : null;
+          const perIp = {
+            perHour: CONTACT_LIMITS.wrongClaimGuessesPerIp,
+            perDay: CONTACT_LIMITS.wrongClaimGuessesPerIp,
+          };
+          if (
+            guessesHere >= CONTACT_LIMITS.wrongClaimGuessesPerListing ||
+            (ipKey && !(await codeLimits(tx).allow(ipKey, perIp, false)))
+          ) {
+            throw new ApiError("rate_limited", {
+              detail: "Too many wrong guesses at this business's details today",
+              hint: "Try again tomorrow, or ask Salon Staff to check your claim instead (`method: review`, with the business's ABN).",
+            });
+          }
           if (!known.right) {
+            if (ipKey) await codeLimits(tx).allow(ipKey, perIp);
             const [guess] = await tx
               .insert(salonClaims)
               .values({
@@ -634,6 +663,14 @@ export function claims(db: Db) {
           throw new ApiError("conflict", {
             detail: "This claim has already been decided",
             hint: "Start a new claim from the salon's page if you need to.",
+          });
+        }
+        // Without the code, staff have only the ABN to go on, as when starting with a check.
+        if (!claim.abn) {
+          throw new ApiError("validation_failed", {
+            detail: "A staff check needs the business's ABN",
+            hint: "Start the claim again with the business's ABN and ask for a staff check (`method: review`).",
+            errors: [{ path: "abn", message: "Needed for a staff check" }],
           });
         }
         const [row] = await tx

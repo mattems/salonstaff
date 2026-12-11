@@ -9,6 +9,7 @@ import {
   type SalonTeam,
   salonConversations,
   salonsFor,
+  visibleOrThrow,
 } from "@salonstaff/db";
 import {
   APPLICATION_STATUSES,
@@ -53,8 +54,8 @@ import {
   SalonJobSchema,
   SalonParams,
 } from "../lib/schemas";
-import { idFrom, requireSalon, requireUser } from "../lib/session";
-import { deleteUploads, inspectUpload, requireUploadAllowance, storeUpload } from "../lib/storage";
+import { idFrom, requireActiveSalon, requireSalon, requireUser } from "../lib/session";
+import { deleteUploads, inspectPicture, requireUploadAllowance, storeUpload } from "../lib/storage";
 import {
   applicantJson,
   candidateJson,
@@ -69,6 +70,9 @@ import {
  * candidates. Managers handle jobs and applicants; owners also change the salon's details.
  */
 export const employerRoutes = createRouter();
+
+/** Why a salon's team is refused someone's details: its salon is suspended, or (for someone who hasn't applied) its ABN isn't verified yet (S-03). */
+const salonRefused = problemResponse("Your salon is suspended, or its ABN isn't verified yet");
 
 const MySalonWithInboxSchema = MySalonSchema.extend({
   unreadMessages: z.number().int().openapi({
@@ -364,7 +368,7 @@ for (const kind of ["logo", "hero"] as const) {
       // Before the dry run too: it reads the whole file like the real thing.
       await requireUploadAllowance(c.env, session.user.id);
       if (c.get("dryRun")) {
-        await inspectUpload(file, ["image"]);
+        await inspectPicture(file);
         return c.json(mySalonJson(c.env, await freeListingsOf(c), salon, role), 200);
       }
       const { key } = await storeUpload(c.env, file, { bucket: "public", allow: ["image"] });
@@ -541,6 +545,8 @@ employerRoutes.openapi(
         paidVia: null,
         publishedAt: null,
         expiresAt: null,
+        removedAt: null,
+        removedReason: null,
         notifyUserIds,
         latitude: null,
         longitude: null,
@@ -695,6 +701,13 @@ employerRoutes.openapi(
     const jobId = jobIdFrom(c.req.valid("param").id);
     if (c.get("dryRun")) {
       const job = await scope.job(jobId);
+      // As the real publish: a job staff took down stays down (security audit T-02).
+      if (job.removedAt) {
+        throw new ApiError("forbidden", {
+          detail: `Salon Staff took this job down${job.removedReason ? `: ${job.removedReason}` : ""}`,
+          hint: "Contact support@salonstaff.com.au if you think this is a mistake.",
+        });
+      }
       const problem = listingNeeded(salon, await freeListingsOf(c));
       if (problem && job.status !== "published") throw problem;
       return c.json(salonJobJson(c.env, salon, job), 200);
@@ -747,11 +760,12 @@ employerRoutes.openapi(
         "The applicants",
       ),
       401: errors[401],
+      403: salonRefused,
       404: errors[404],
     },
   }),
   async (c) => {
-    const { salon, scope, actor } = await requireSalon(c, c.req.valid("param").salonId);
+    const { salon, scope, actor } = await requireActiveSalon(c, c.req.valid("param").salonId);
     const jobId = jobIdFrom(c.req.valid("param").id);
     const { job: row, applicants } = await scope.applicants(jobId, {
       markViewed: true,
@@ -795,11 +809,12 @@ employerRoutes.openapi(
       ),
       400: errors[400],
       401: errors[401],
+      403: salonRefused,
       404: errors[404],
     },
   }),
   async (c) => {
-    const { salon, scope, actor } = await requireSalon(c, c.req.valid("param").salonId);
+    const { salon, scope, actor } = await requireActiveSalon(c, c.req.valid("param").salonId);
     const param = c.req.valid("param").id;
     const id = idFrom(
       "application",
@@ -842,17 +857,18 @@ employerRoutes.openapi(
     path: "/v1/employer/salons/{salonId}/candidates/{userId}",
     summary: "A candidate's full profile",
     description:
-      "Someone who applied to one of your jobs, or whose profile is open to salons and not hidden from yours (D-13): their full profile, verification, endorsements, how you can contact them (`contact`) and their applications to your salon. Referees' contact details come only with an application, and only where the referee agreed.",
+      "Someone who applied to one of your jobs, or, once your salon's ABN is verified, whose profile is open to salons and not hidden from yours (D-13, S-03): their full profile, verification, endorsements, how you can contact them (`contact`) and their applications to your salon. Referees' contact details come only with an application, and only where the referee agreed.",
     tags: TAGS,
     request: { params: CandidateParams },
     responses: {
       200: json(CandidateSchema, "The candidate"),
       401: errors[401],
+      403: salonRefused,
       404: problemResponse("No profile you can see has that ID"),
     },
   }),
   async (c) => {
-    const { scope } = await requireSalon(c, c.req.valid("param").salonId);
+    const { scope } = await requireActiveSalon(c, c.req.valid("param").salonId);
     const userId = idFrom("user", c.req.valid("param").userId, "candidate", candidateHint);
     const candidate = await scope.candidate(userId);
     if (!candidate) throw noCandidate();
@@ -877,19 +893,23 @@ employerRoutes.openapi(
         "Their mobile",
       ),
       401: errors[401],
-      403: problemResponse("Your salon can't contact job seekers now"),
+      403: problemResponse(
+        "Your salon can't contact job seekers now, or its ABN isn't verified for people who haven't applied",
+      ),
       404: problemResponse("No profile you can see has that ID"),
       409: problemResponse("They don't share their number"),
       429: problemResponse("Today's limit reached"),
     },
   }),
   async (c) => {
-    const { scope, salon, session, actor } = await requireSalon(c, c.req.valid("param").salonId);
+    const { scope, salon, session, actor } = await requireActiveSalon(
+      c,
+      c.req.valid("param").salonId,
+    );
     const userId = idFrom("user", c.req.valid("param").userId, "candidate", candidateHint);
     if (c.get("dryRun")) {
       // Says whether a look would be allowed. Never the number: a look is recorded and counted.
-      const found = await scope.access(userId);
-      if (!found?.access.view) throw noCandidate();
+      const found = visibleOrThrow(await scope.access(userId));
       if (!found.access.phone) {
         throw new ApiError("conflict", {
           detail: "This person doesn't share their number",

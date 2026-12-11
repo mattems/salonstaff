@@ -1,4 +1,5 @@
 /** Turns database rows into the API's JSON: prefixed IDs, ISO dates, public paths, picture URLs. */
+
 import { isStandInEmail } from "@salonstaff/auth";
 import type {
   Applicant,
@@ -47,6 +48,7 @@ import {
 } from "@salonstaff/shared";
 import type { Context } from "hono";
 import type { AppEnv, Env } from "../env";
+import { isLocal } from "./local";
 import { roundedKm } from "./near";
 import { mediaUrl } from "./storage";
 
@@ -315,6 +317,8 @@ export const salonJobJson = (env: Env, salon: Salon, job: SalonJob) => ({
   showOtherJobs: job.showOtherJobs,
   status: effectiveStatus(job),
   paidVia: job.paidVia,
+  // (Security audit T-02) Taken down by staff: no public page, can't be published again.
+  removedReason: job.removedAt ? (job.removedReason ?? "") : null,
   applicants: job.applicants,
   newApplicants: job.newApplicants,
   notifyUserIds: job.notifyUserIds?.map((id) => encodeId("user", id)) ?? null,
@@ -327,7 +331,7 @@ export const salonJobJson = (env: Env, salon: Salon, job: SalonJob) => ({
  * `FREE_LISTINGS` overrides it (for tests).
  */
 export async function freeListingsOf(c: Context<AppEnv>): Promise<boolean> {
-  const override = c.env.ENVIRONMENT === "local" ? c.env.FREE_LISTINGS : undefined;
+  const override = isLocal(c.env) ? c.env.FREE_LISTINGS : undefined;
   if (override === "on" || override === "off") return override === "on";
   return (await siteSettings(await c.get("db")()).get()).freeListings;
 }

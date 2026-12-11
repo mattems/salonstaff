@@ -277,11 +277,15 @@ async function authCall(path: string, body: unknown, token?: string | null): Pro
   return response;
 }
 
-/** The session token from a sign-in: Better Auth's bearer plugin puts it in `set-auth-token`. */
+/**
+ * The session token from a sign-in: Better Auth's bearer plugin puts it, signed, in
+ * `set-auth-token`. The API takes only a signed token, so the raw one in the body is no use.
+ * The local dev login has no header and sends the signed token in its body.
+ */
 async function sessionToken(response: Response): Promise<string> {
   const fromHeader = response.headers.get('set-auth-token');
   const body = (await readJson(response)) as { token?: string } | undefined;
-  const token = fromHeader || body?.token;
+  const token = fromHeader || (body?.token?.includes('.') ? body.token : undefined);
   if (!token) throw new ApiProblem(500, { detail: 'Signed in, but no session came back.' });
   return token;
 }

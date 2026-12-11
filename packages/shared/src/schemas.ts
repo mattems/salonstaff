@@ -287,6 +287,11 @@ export const endorsementSchema = z.object({
   body: trimmed(1000).min(40, "Write at least a couple of sentences (40 characters)"),
   /** Salons the job seeker applies to may contact them. */
   contactOk: z.boolean().default(false),
+  /**
+   * When they're on a salon's team on Salon Staff: show that salon (linked) with the
+   * endorsement. Off unless they choose it, so writing one doesn't say where they work.
+   */
+  showSalon: z.boolean().default(false),
   phone: z
     .string()
     .trim()

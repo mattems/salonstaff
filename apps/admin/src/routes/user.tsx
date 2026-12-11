@@ -243,16 +243,17 @@ function Actions({ detail }: { detail: UserDetail }) {
             title="Delete this account permanently"
             description="Removes their account, profile, pictures, applications and checks. Where they were the last owner, a salon they made is deleted with its jobs and a directory listing they claimed goes back to unclaimed. This can't be undone. Asks for your passkey."
             reason={{
-              label: "Reason (optional)",
+              label: "Reason",
               placeholder: "e.g. asked us to delete it",
-              required: false,
+              required: true,
+              hint: "Recorded in the audit log.",
             }}
             run={async (reason) => {
               const confirmation = await confirmWithPasskey("user.delete", user.id);
               return unwrap(
                 await api.DELETE("/admin/v1/users/{id}", {
                   ...userPath,
-                  body: { ...(reason ? { reason } : {}), confirmation },
+                  body: { reason, confirmation },
                 }),
               );
             }}

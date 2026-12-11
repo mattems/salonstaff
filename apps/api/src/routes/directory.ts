@@ -484,7 +484,6 @@ directoryRoutes.openapi(
     const { contactName, phone } = claimant(session.user, input);
     const salon = await visibleSalonFrom(c, c.req.valid("param").id);
     const data = claims(await c.get("db")());
-    const abr = input.abn ? await lookupAbn(c.env, input.abn) : null;
     if (c.get("dryRun")) {
       return c.json(
         {
@@ -517,6 +516,8 @@ directoryRoutes.openapi(
           ? callableNumber(salon.phone)
           : null;
     const byService = Boolean(verify && listingNumber && mayReach(c.env, listingNumber));
+    // Not on a dry run: each look is a call to the register, uncounted until a claim starts.
+    const abr = input.abn ? await lookupAbn(c.env, input.abn) : null;
     const actor = userActor(c, session.user.id);
     const started = await data.start(
       {
@@ -679,11 +680,13 @@ directoryRoutes.openapi(
     method: "post",
     path: "/v1/claims/{id}/review",
     summary: "Ask staff to check a claim instead",
-    description: "For when the listing's email can't be reached. The emailed link stops working.",
+    description:
+      "For when the listing's email can't be reached. The emailed link stops working. Staff have only the ABN to go on, so a claim started without one is refused: start again with it.",
     tags: TAGS,
     request: { params: z.object({ id: pathParam("id", "clm_01k6q2x8h4f7tbn3m9vz5cdr0e") }) },
     responses: {
       200: json(ClaimSchema, "The claim"),
+      400: problemResponse("The claim has no ABN for staff to check"),
       401: errors[401],
       404: errors[404],
       409: problemResponse("Already decided"),
@@ -704,6 +707,13 @@ directoryRoutes.openapi(
       throw new ApiError("not_found", {
         detail: "You have no claim with that ID",
         hint: "See your claim with GET /v1/salons/{id}/claims/mine.",
+      });
+    }
+    if (c.get("dryRun") && !existing.abn) {
+      throw new ApiError("validation_failed", {
+        detail: "A staff check needs the business's ABN",
+        hint: "Start the claim again with the business's ABN and ask for a staff check (`method: review`).",
+        errors: [{ path: "abn", message: "Needed for a staff check" }],
       });
     }
     const claim = c.get("dryRun")

@@ -129,7 +129,7 @@ profileRoutes.openapi(
     path: "/v1/endorsements/{token}",
     summary: "Write the endorsement",
     description:
-      "Once only. They choose whether to show it on their profile; they can't change what you wrote. Your email address and phone are never shown on their profile; salons they apply to see them only if `contactOk`.",
+      "Once only. They choose whether to show it on their profile; they can't change what you wrote. Your email address and phone are never shown on their profile; salons they apply to see them only if `contactOk`. Your salon is named beside it only if you tick `showSalon` (and your email is on a Salon Staff salon team).",
     tags: TAGS,
     request: { params: TokenParam, ...jsonBody(endorsementSchema) },
     responses: {

@@ -1,11 +1,21 @@
 /** A catch-up of a conversation, written with AI for the salon's team (D-30). */
 import { env } from "cloudflare:test";
-import { CONTACT_LIMITS } from "@salonstaff/shared";
+import type { ConversationMessage } from "@salonstaff/db";
+import { CONTACT_LIMITS, decodeId } from "@salonstaff/shared";
+import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import type { Env } from "../src/env";
-import { summariserFromEnv } from "../src/lib/conversation-summariser";
-import { APPLY, asSalon, postJob, readySeeker, salonOwner, uid } from "./fixtures";
-import { createTestApp } from "./helpers";
+import { newestWithin, SUMMARY_CHARS, summariserFromEnv } from "../src/lib/conversation-summariser";
+import {
+  APPLY,
+  asSalon,
+  postJob,
+  readySeeker,
+  salonOwner,
+  uid,
+  verifiedSalonOwner,
+} from "./fixtures";
+import { createTestApp, query } from "./helpers";
 
 type App = ReturnType<typeof createTestApp>;
 
@@ -171,6 +181,37 @@ describe("catching up on a conversation with AI", () => {
     expect(fake.requests).toHaveLength(CONTACT_LIMITS.conversationSummariesPerDay);
   });
 
+  it("caps a salon's whole team for the day, on top of each person's (B-5)", async () => {
+    const fake = fakeAnthropic();
+    const app = createTestApp({ env: KEY, anthropicFetch: fake.send });
+    const { seeker, write, reply, summarise } = await setup(app);
+    await write("Hi there");
+    await reply("Hello!");
+    const mine = await seeker.api<{ items: { id: string }[] }>("GET", "/v1/me/conversations");
+    const conversationId = decodeId("conversation", mine.body.items[0]?.id as string);
+    // The rest of the team has used the salon's day: as if others on it had asked.
+    await query(sql`insert into audit_log (id, actor_type, action, target_type, target_id)
+      select gen_random_uuid(), 'system', 'conversation.summarised', 'conversation', ${conversationId}
+      from generate_series(1, ${CONTACT_LIMITS.conversationSummariesPerSalonPerDay})`);
+    const refused = await summarise();
+    expect(refused.status).toBe(429);
+    expect((refused.body as unknown as { detail: string }).detail).toContain("salon's team");
+    expect(fake.requests).toHaveLength(0);
+  });
+
+  it("sends only the newest messages that fit, however long the conversation (B-5)", () => {
+    const message = (n: number, length: number) =>
+      ({ id: `m${n}`, body: "x".repeat(length) }) as unknown as ConversationMessage;
+    const long = Array.from({ length: 200 }, (_, n) => message(n, 2000));
+    const kept = newestWithin(long, SUMMARY_CHARS);
+    expect(kept.map((m) => m.id)).toEqual(long.slice(-15).map((m) => m.id));
+    expect(kept.reduce((n, m) => n + m.body.length, 0)).toBeLessThanOrEqual(SUMMARY_CHARS);
+    // One message longer than the lot: its end is kept.
+    const huge = newestWithin([message(1, 10), message(2, SUMMARY_CHARS * 2)], SUMMARY_CHARS);
+    expect(huge.map((m) => [m.id, m.body.length])).toEqual([["m2", SUMMARY_CHARS]]);
+    expect(newestWithin([message(1, 10), message(2, 20)], SUMMARY_CHARS)).toHaveLength(2);
+  });
+
   it("says so when Anthropic doesn't answer, without counting it", async () => {
     const app = createTestApp({ env: KEY, anthropicFetch: fakeAnthropic({ status: 500 }).send });
     const { write, reply, summarise } = await setup(app);
@@ -208,7 +249,7 @@ describe("catching up on a conversation with AI", () => {
     const { seeker, candidateId, write, reply } = await setup(app);
     await write("Hi there");
     await reply("Hello!");
-    const other = await salonOwner(app);
+    const other = await verifiedSalonOwner(app);
     const path = (salonId: string) =>
       `/v1/employer/salons/${salonId}/candidates/${candidateId}/summary`;
     // Another salon may see their profile, but has no conversation with them: nothing to read.
@@ -277,7 +318,7 @@ describe("catch-ups kept for the salon's team", () => {
     await write("Hi there");
     await reply("Hello!");
     const saved = (await summarise()).body;
-    const other = await salonOwner(app);
+    const other = await verifiedSalonOwner(app);
     const at = other.owner.at(`/candidates/${candidateId}/catch-ups/${saved.id}`);
     expect((await other.owner.api("PATCH", at, { hidden: true })).status).toBe(404);
     expect((await other.owner.api("DELETE", at)).status).toBe(404);

@@ -1,9 +1,9 @@
 import { claims, salonsFor } from "@salonstaff/db";
-import { decodeId, encodeId, uuidv7 } from "@salonstaff/shared";
+import { CONTACT_LIMITS, decodeId, encodeId, uuidv7 } from "@salonstaff/shared";
 import { sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { asSalon, postJob, randomAbn, salonOwner, testSuburb, uid } from "./fixtures";
-import { createTestApp, query, withDb } from "./helpers";
+import { APP_ORIGIN, createTestApp, query, withDb } from "./helpers";
 
 async function listing(options: { email?: string; abn?: string | null } = {}) {
   return withDb((db) =>
@@ -315,5 +315,119 @@ describe("claiming a directory listing", () => {
       { claimed_at: null, source: "directory" },
     ]);
     expect(await query(sql`select 1 from salon_members where salon_id = ${salon.id}`)).toEqual([]);
+  });
+});
+
+describe("claims hardened in the 2026-12-11 audit", () => {
+  const app = createTestApp();
+  const start = (
+    who: { cookie: string },
+    salonId: string,
+    body: Record<string, unknown>,
+    ip = `198.51.100.${Math.floor(Math.random() * 250) + 1}-${uid()}`,
+  ) =>
+    app.call(`/v1/salons/${salonId}/claims`, {
+      method: "POST",
+      headers: {
+        Cookie: who.cookie,
+        Origin: APP_ORIGIN,
+        "Content-Type": "application/json",
+        "CF-Connecting-IP": ip,
+      },
+      body: JSON.stringify(body),
+    });
+  const byEmail = (email: string) => ({
+    contactName: "Clare Claimant",
+    phone: "0412000111",
+    method: "email",
+    email,
+  });
+
+  it("C-8: a dry run doesn't ask the business register", async () => {
+    const withRegister = createTestApp({ env: { ABR_GUID: "test-guid" } });
+    const salon = await listing({ abn: null });
+    const claimant = await withRegister.person("Dry");
+    const register = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => new Response("callback({})"));
+    try {
+      const path = `/v1/salons/${encodeId("salon", salon.id)}/claims`;
+      const body = claimBody(randomAbn(), "review");
+      expect((await claimant.api("POST", `${path}?dry_run=true`, body)).status).toBe(201);
+      const asked = () =>
+        register.mock.calls.filter(([url]) => String(url).includes("abr.business.gov.au"));
+      expect(asked()).toHaveLength(0);
+      expect((await claimant.api("POST", path, body)).status).toBe(201);
+      expect(asked()).toHaveLength(1);
+    } finally {
+      register.mockRestore();
+    }
+  });
+
+  it("T-12: a claim started without an ABN can't be switched to a staff check", async () => {
+    const email = `noabn-${uid()}@listed.test`;
+    const salon = await listing({ email });
+    const claimant = await app.person("NoAbn");
+    const started = await claimant.api<Claim>(
+      "POST",
+      `/v1/salons/${encodeId("salon", salon.id)}/claims`,
+      byEmail(email),
+    );
+    expect(started.body.status).toBe("pending_email");
+    for (const path of [
+      `/v1/claims/${started.body.id}/review?dry_run=true`,
+      `/v1/claims/${started.body.id}/review`,
+    ]) {
+      const refused = await claimant.api<{ errors: { path: string }[] }>("POST", path);
+      expect(refused.status, path).toBe(400);
+      expect(refused.body.errors).toEqual([expect.objectContaining({ path: "abn" })]);
+    }
+    expect(
+      (await claimant.api<Claim>("GET", `/v1/salons/${encodeId("salon", salon.id)}/claims/mine`))
+        .body.status,
+    ).toBe("pending_email");
+  });
+
+  it("C-5: wrong guesses at one listing, from many accounts, stop claims by code there", async () => {
+    const email = `guess-${uid()}@listed.test`;
+    const salon = await listing({ email });
+    const salonId = encodeId("salon", salon.id);
+    for (let i = 0; i < CONTACT_LIMITS.wrongClaimGuessesPerListing; i++) {
+      const guesser = await app.person(`Guesser${i}`);
+      expect((await start(guesser, salonId, byEmail(`info${i}@guess.test`))).status).toBe(400);
+    }
+    // Now even the right email answers the same refusal, so it tells nothing.
+    const right = await start(await app.person("Owner"), salonId, byEmail(email));
+    expect(right.status).toBe(429);
+    expect(app.sent.some((m) => m.to === email)).toBe(false);
+  });
+
+  it("C-5: wrong guesses from one address stop its claims by code on any listing", async () => {
+    const ip = `203.0.113.${Math.floor(Math.random() * 250) + 1}-${uid()}`;
+    let guesses = 0;
+    while (guesses < CONTACT_LIMITS.wrongClaimGuessesPerIp) {
+      const guesser = await app.person("IpGuesser");
+      for (
+        let i = 0;
+        i < CONTACT_LIMITS.claimsPerDay && guesses < CONTACT_LIMITS.wrongClaimGuessesPerIp;
+        i++
+      ) {
+        const salon = await listing({ email: `x-${uid()}@listed.test` });
+        const wrong = await start(
+          guesser,
+          encodeId("salon", salon.id),
+          byEmail(`no-${uid()}@guess.test`),
+          ip,
+        );
+        expect(wrong.status).toBe(400);
+        guesses++;
+      }
+    }
+    const email = `fresh-${uid()}@listed.test`;
+    const salon = await listing({ email });
+    const from = await app.person("SameIp");
+    expect((await start(from, encodeId("salon", salon.id), byEmail(email), ip)).status).toBe(429);
+    // Another address is fine.
+    expect((await start(from, encodeId("salon", salon.id), byEmail(email))).status).toBe(201);
   });
 });

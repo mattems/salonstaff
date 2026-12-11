@@ -73,8 +73,49 @@ export const STAFF_CONFIRMED_ACTIONS = [
   "salon.unclaim",
   "salon.change_email",
   "salon.change_phone",
+  // Money and trust: a free period, listing credits, an ABN marked checked by hand, a job relisted
+  // for free, and the site-wide switches (free listings among them). Their targets carry the value.
+  "salon.free_period",
+  "salon.credits",
+  "salon.verify_abn",
+  "job.relist",
+  "settings.change",
 ] as const;
 export type StaffConfirmedAction = (typeof STAFF_CONFIRMED_ACTIONS)[number];
+
+/**
+ * The target a passkey confirms, for the actions whose change is more than "this thing": the
+ * value is part of it, so an answer given for one change can't be sent with another (a body
+ * swapped after the key was touched). The admin portal and the API build them the same way.
+ */
+export const confirmationTargets = {
+  /**
+   * A salon's new claim email and phone (D-22). Each is the value being set (trimmed, the email
+   * lowercased, blank meaning none) or left out when it doesn't change.
+   */
+  salonContact(
+    salonId: string,
+    change: { email?: string | null | undefined; phone?: string | null | undefined },
+  ): string {
+    const part = (value: string | null | undefined, lower = false) => {
+      if (value === undefined) return "same";
+      const cleaned = (value ?? "").trim();
+      return cleaned ? `"${lower ? cleaned.toLowerCase() : cleaned}"` : "none";
+    };
+    return `${salonId} email=${part(change.email, true)} phone=${part(change.phone)}`;
+  },
+  freePeriod: (salonId: string, change: { days: number } | { end: true }) =>
+    `${salonId} ${"end" in change ? "end" : `days=${change.days}`}`,
+  credits: (salonId: string, delta: number) => `${salonId} delta=${delta}`,
+  abnStatus: (salonId: string, status: "verified" | "failed") => `${salonId} ${status}`,
+  /** Site settings: the switches given, in a fixed order. */
+  settings(change: { id_check?: boolean | undefined; free_listings?: boolean | undefined }) {
+    const parts = (["id_check", "free_listings"] as const)
+      .filter((key) => change[key] !== undefined)
+      .map((key) => `${key}=${change[key]}`);
+    return parts.length ? parts.join(" ") : "nothing";
+  },
+} as const;
 
 /** How long a passkey challenge stays usable. */
 export const STAFF_CONFIRMATION_SECONDS = 120;

@@ -4,7 +4,9 @@
  * website sends it as `X-Turnstile-Token`.
  *
  * Only requests from a browser (they carry an `Origin`) are checked: the app sends none, and
- * proves itself with App Attest and Play Integrity once they're built. Off without
+ * proves itself with App Attest and Play Integrity once they're built. Until then a script can
+ * leave `Origin` out too, so each request that skips the check is logged with its IP address
+ * (`code_send_without_origin`, `sign_up_without_origin`): the rate limits are what stops it. Off without
  * `TURNSTILE_SECRET_KEY`; locally, Cloudflare's test keys (`.dev.vars.example`) always pass.
  */
 import { ApiError } from "@salonstaff/shared";
@@ -51,11 +53,23 @@ const notAPerson = () =>
 
 /**
  * Refuses a browser's request without a good Turnstile token. If Turnstile itself can't be
- * reached, it goes ahead: the rate limits and the mobile's own checks still stand.
+ * reached, it goes ahead: the rate limits and the mobile's own checks still stand. `what` names
+ * the request in the log line written when there's no `Origin` to check.
  */
-export async function requireHuman(c: Context<AppEnv>): Promise<void> {
+export async function requireHuman(c: Context<AppEnv>, what: "code" | "account"): Promise<void> {
   const check = c.get("humanCheck")();
-  if (!check || !c.req.header("Origin")) return;
+  if (!c.req.header("Origin")) {
+    console.log(
+      JSON.stringify({
+        level: "info",
+        event: what === "code" ? "code_send_without_origin" : "sign_up_without_origin",
+        ip: c.req.header("CF-Connecting-IP") ?? null,
+        path: c.req.path,
+      }),
+    );
+    return;
+  }
+  if (!check) return;
   const token = c.req.header(TURNSTILE_HEADER);
   if (!token) throw notAPerson();
   let ok: boolean;

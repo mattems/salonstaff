@@ -1,5 +1,5 @@
 /** Ready-made people, salons and jobs for the API tests. Every name, email and ABN is unique. */
-import { isValidAbn } from "@salonstaff/shared";
+import { decodeId, isValidAbn } from "@salonstaff/shared";
 import { sql } from "drizzle-orm";
 import { expect } from "vitest";
 import { APP_ORIGIN, codeFor, type createTestApp, query } from "./helpers";
@@ -158,12 +158,29 @@ export const salonInput = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+/**
+ * Marks a salon's ABN verified, as the business register would with a matching name (S-03): only
+ * then does it reach people who haven't applied to it. Tests have no register to ask.
+ */
+export async function verifyAbn(salonId: string) {
+  await query(
+    sql`update salons set abn_status = 'verified' where id = ${decodeId("salon", salonId)}`,
+  );
+}
+
 /** An employer with their own salon. */
 export async function salonOwner(app: App, overrides: Record<string, unknown> = {}) {
   const person = await app.person("Owner", { role: "employer" });
   const created = await person.api<MySalon>("POST", "/v1/employer/salons", salonInput(overrides));
   expect(created.status).toBe(201);
   return { owner: asSalon(person, created.body.id), salon: created.body };
+}
+
+/** An employer with their own salon, its ABN verified: it can reach people who haven't applied. */
+export async function verifiedSalonOwner(app: App, overrides: Record<string, unknown> = {}) {
+  const made = await salonOwner(app, overrides);
+  await verifyAbn(made.salon.id);
+  return made;
 }
 
 export interface SalonJob {

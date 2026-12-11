@@ -84,6 +84,7 @@ function Endorse() {
           const body = parse(endorsementSchema, {
             ...formText(form),
             contactOk: form.get("contactOk") === "on",
+            showSalon: form.get("showSalon") === "on",
           });
           unwrap(await api.POST("/v1/endorsements/{token}", { params: { path: { token } }, body }));
           setDone(true);
@@ -137,6 +138,10 @@ function Endorse() {
           type="tel"
           hint="Only for salons they apply to, and only if you tick the box above. Your email goes to them the same way."
           error={e.phone}
+        />
+        <CheckboxField
+          label="If I'm on a salon's team on Salon Staff, link that salon to this"
+          name="showSalon"
         />
         <FormMessage message={action.message} />
         <div>

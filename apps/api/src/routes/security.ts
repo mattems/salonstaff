@@ -115,7 +115,7 @@ securityRoutes.openapi(
     if (email === session.user.email) throw emailChangeError("same");
     if (c.get("dryRun")) return c.json({ sentTo: email }, 200);
     await requireCodeAllowance(c);
-    await requireHuman(c);
+    await requireHuman(c, "code");
     if (!(await withinDestinationLimit(c, email))) throw tooFast();
     const db = await c.get("db")();
     // Another account's address: no code, but its owner is told how to keep one account (D-41).
@@ -256,13 +256,15 @@ securityRoutes.openapi(
     if (phoneNumber === session.user.phoneNumber) throw mobileChangeError("same");
     if (c.get("dryRun")) return c.json({ sentTo: phoneNumber }, 200);
     await requireCodeAllowance(c);
-    await requireHuman(c);
+    await requireHuman(c, "code");
+    // Counted the same whoever has the number, so the limit can't tell who has an account. Every
+    // number here is counted as a new one: adding it is what puts it on an account.
+    if (!(await withinDestinationLimit(c, phoneNumber, { onAccount: false }))) throw tooFast();
     const db = await c.get("db")();
     // Someone else's number: say a code went, so nobody can find out who has an account.
     if (await signIns(db, session.user.id).mobileTakenByOther(phoneNumber)) {
       return c.json({ sentTo: phoneNumber }, 200);
     }
-    if (!(await withinDestinationLimit(c, phoneNumber))) throw tooFast();
     // A number on no account yet: only a real mobile (D-41).
     await requireRealMobile(c, phoneNumber);
     // Locally with Twilio Verify, only your own numbers get a real text (D-23).
