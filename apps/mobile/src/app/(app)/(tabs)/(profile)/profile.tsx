@@ -1,4 +1,4 @@
-import { strengthLevel } from '@salonstaff/shared';
+import { CONTACT_BY, labelFor, PROFILE_VISIBILITY, strengthLevel } from '@salonstaff/shared';
 import { Stack, useFocusEffect, useRouter, type Href } from 'expo-router';
 import { Children, Fragment, type ReactNode, useCallback, useState } from 'react';
 import {
@@ -27,8 +27,9 @@ import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Icon, type IconName } from '@/components/icon';
 import { ProfilePhoto } from '@/components/profile-photo';
-import { StaleProfileCard, TONE, UpNextTile } from '@/components/profile-strength';
+import { StaleProfileCard, strengthNote, TONE, UpNextTile } from '@/components/profile-strength';
 import { PushPrompt } from '@/components/push-prompt';
+import { ErrorBanner, ErrorView, StaleBanner } from '@/components/state-views';
 import { Text } from '@/components/text';
 import { badgeOf } from '@/components/verification-badge';
 import { DisplayFont, Radius, Spacing } from '@/constants/theme';
@@ -36,7 +37,7 @@ import { useMyProfile } from '@/hooks/use-my-profile';
 import { useRequest } from '@/hooks/use-request';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
-import { api } from '@/lib/api';
+import { api, type MyProfile } from '@/lib/api';
 import { useAuth, useUser } from '@/lib/auth';
 import { formatAuMobile } from '@/lib/format';
 import { sidesOf, useMode } from '@/lib/mode';
@@ -125,6 +126,12 @@ export default function ProfileScreen() {
     ]);
   }
 
+  // What each row holds, from what's already loaded: nothing to open to find out.
+  const status = fullProfile ? statusOf(fullProfile, verified.label) : {};
+  // The profile or the numbers didn't load, or didn't refresh: say so instead of leaving gaps.
+  const profileFailed = !!profile && !full.data && !!full.error;
+  const stale = (full.data ? full.error : null) ?? (activity.data ? activity.error : null);
+
   const name = profile ? `${profile.firstName} ${profile.lastName}` : 'Your profile';
   const go = (item: MenuItem) => router.push(item.needsProfile && !profile ? '/edit-profile' : item.href);
 
@@ -180,7 +187,7 @@ export default function ProfileScreen() {
               label={profile.openToWork ? 'Open to work' : 'Not looking'}
             />
             <Chip label={`${profile.suburb}, ${profile.state}`} />
-            {verified.complete ? <Chip icon="shield" label="Verified" /> : null}
+            {verified.complete ? <Chip icon="shield" label={verified.label} /> : null}
           </View>
         ) : null}
       </Animated.View>
@@ -214,7 +221,8 @@ export default function ProfileScreen() {
             {
               backgroundColor: theme.surface,
               minHeight: windowHeight - identityHeight,
-              paddingBottom: tabBarSpace + Spacing.five + OVERSCROLL,
+              // Clear of the tab bar, with room to spare: the last row is read above it, not through it.
+              paddingBottom: tabBarSpace + Spacing.seven + OVERSCROLL,
               marginBottom: -OVERSCROLL,
               opacity: identityHeight ? 1 : 0,
               boxShadow: dark ? undefined : '0 -6px 24px rgba(28, 25, 23, 0.06)',
@@ -234,25 +242,39 @@ export default function ProfileScreen() {
             </MenuGroup>
           ) : null}
 
+          <StaleBanner message={stale} onRetry={onRefresh} />
+          {profileFailed && full.error ? <ErrorView message={full.error} onRetry={onRefresh} /> : null}
+
           {profile ? <PushPrompt /> : null}
           {fullProfile ? (
             <StaleProfileCard full={fullProfile} onConfirmed={(fresh) => full.setData(() => fresh)} />
           ) : null}
 
           {profile ? (
-            <View style={[styles.stats, { borderColor: theme.border }]}>
-              <Stat
-                value={activity.data?.applications}
-                label="Applications"
-                onPress={() => router.push('/applications')}
-              />
-              <Stat
-                value={activity.data?.seenBySalons}
-                label="Seen by salons"
-                divided
-                onPress={() => router.push('/applications')}
-              />
-              <Stat value={activity.data?.profileViews} label="Profile views" />
+            <View style={styles.statsBlock}>
+              <View style={[styles.stats, { borderColor: theme.border }]}>
+                <Stat
+                  value={activity.data?.applications}
+                  label="Applications sent"
+                  onPress={() => router.push('/applications')}
+                />
+                <Stat
+                  value={activity.data?.seenBySalons}
+                  label="Applications opened"
+                  divided
+                  onPress={() => router.push('/applications')}
+                />
+                <Stat value={activity.data?.profileViews} label="Profile views" />
+              </View>
+              {!activity.data && activity.error ? (
+                <ErrorBanner message="We couldn’t load these numbers. Pull down to try again." />
+              ) : (
+                // The middle one counts applications, the last one visits: they needn't agree.
+                <Text variant="caption" color="textMuted">
+                  Opened: your applications a salon has looked at. Profile views: times a salon
+                  opened your profile in the last 30 days.
+                </Text>
+              )}
             </View>
           ) : null}
 
@@ -264,6 +286,9 @@ export default function ProfileScreen() {
                 </Text>
                 <Text style={[styles.word, { color: theme[TONE[level.tone]] }]}>{level.word}</Text>
               </View>
+              <Text variant="small" color="textSecondary">
+                {strengthNote(strength.score, strength.todo.length)}
+              </Text>
               {strength.todo.length ? (
                 <View style={styles.tiles}>
                   {strength.todo.slice(0, 2).map((todo, i) => (
@@ -316,11 +341,20 @@ export default function ProfileScreen() {
                   <MenuRow
                     key={item.title}
                     title={item.title}
+                    value={status[item.title]}
                     todo={todoParts.has(item.href)}
                     onPress={() => go(item)}
                   />
                 ))}
               </MenuGroup>
+              {group.items.some((item) => todoParts.has(item.href)) ? (
+                <View style={styles.legend}>
+                  <View style={[styles.dot, { backgroundColor: theme.brand }]} />
+                  <Text variant="caption" color="textMuted">
+                    Something to add for a stronger profile
+                  </Text>
+                </View>
+              ) : null}
             </View>
           ))}
 
@@ -411,7 +445,7 @@ function Stat({
         pressed && styles.pressed,
       ]}>
       <Text style={[styles.statValue, { color: theme.text }]}>{value ?? ' '}</Text>
-      <Text variant="small" color="textSecondary" numberOfLines={1}>
+      <Text variant="small" color="textSecondary" numberOfLines={2} style={styles.statLabel}>
         {label}
       </Text>
     </Pressable>
@@ -466,12 +500,15 @@ function MenuGroup({ children }: { children: ReactNode }) {
 
 function MenuRow({
   title,
+  value,
   icon,
   todo,
   chevron = true,
   onPress,
 }: {
   title: string;
+  /** What's there now, in a word or two ("12 photos", "Public"). */
+  value?: string;
   icon?: IconName;
   /** Something here would make their profile stronger. */
   todo?: boolean;
@@ -483,10 +520,15 @@ function MenuRow({
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityHint={todo ? 'Something to add' : undefined}
+      accessibilityLabel={[title, value, todo ? 'something to add' : null].filter(Boolean).join(', ')}
       style={({ pressed }) => [styles.row, pressed && { backgroundColor: theme.surfaceMuted }]}>
       {icon ? <Icon name={icon} size={20} color={theme.brand} /> : null}
       <Text style={styles.flex}>{title}</Text>
+      {value ? (
+        <Text variant="small" color="textSecondary" numberOfLines={1} style={styles.value}>
+          {value}
+        </Text>
+      ) : null}
       {todo ? <View style={[styles.dot, { backgroundColor: theme.brand }]} /> : null}
       {chevron ? <Icon name="chevronRight" size={14} color={theme.textMuted} /> : null}
     </Pressable>
@@ -525,6 +567,28 @@ const MENU: { label: string; items: MenuItem[] }[] = [
     ],
   },
 ];
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** What each menu row holds now, by the row's title: a word or two, from the profile already loaded. */
+function statusOf(full: MyProfile, verification: string): Record<string, string | undefined> {
+  const p = full.profile;
+  const days = p.availableDays.length;
+  return {
+    Basics: `${p.suburb}, ${p.state}`,
+    'Profile photo': p.photoUrl ? 'Added' : 'None yet',
+    Skills: p.specialties.length ? `${p.specialties.length} added` : 'None yet',
+    'Availability and pay': days ? count(days, 'day', 'days') : 'Not set',
+    Portfolio: full.portfolio.length ? count(full.portfolio.length, 'photo', 'photos') : 'None yet',
+    'Experience and qualifications': full.experience.length
+      ? count(full.experience.length, 'role', 'roles')
+      : 'None yet',
+    Endorsements: full.endorsements.length ? `${full.endorsements.length} shown` : 'None shown',
+    Verification: verification,
+    'Visibility and sharing': labelFor(PROFILE_VISIBILITY, full.settings.visibility),
+    'How salons contact you': labelFor(CONTACT_BY, full.settings.contactBy),
+  };
+}
 
 /** From when the sheet nears the header to when it reaches it: the name slides in, the header fades. */
 function titleRange(identityHeight: number) {
@@ -600,7 +664,9 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     paddingVertical: Spacing.four,
   },
-  stat: { flex: 1, alignItems: 'center' },
+  statsBlock: { gap: Spacing.two },
+  stat: { flex: 1, alignItems: 'center', paddingHorizontal: Spacing.one },
+  statLabel: { textAlign: 'center' },
   statValue: { fontFamily: DisplayFont.regular, fontSize: 32, lineHeight: 38 },
   strength: { gap: Spacing.three + 2 },
   strengthLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
@@ -636,6 +702,16 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
     minHeight: 52,
     paddingHorizontal: Spacing.four,
+    paddingVertical: Spacing.two,
+  },
+  // Short enough to leave the title its room.
+  value: { maxWidth: '45%', textAlign: 'right' },
+  legend: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    paddingHorizontal: Spacing.one,
+    paddingTop: Spacing.two,
   },
   divider: { height: StyleSheet.hairlineWidth },
   photoButton: {

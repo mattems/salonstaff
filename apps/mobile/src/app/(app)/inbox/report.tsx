@@ -47,7 +47,7 @@ export default function ReportScreen() {
       Alert.alert(
         'Thanks for telling us',
         result.blocked
-          ? `We’ll look into it. ${name} can’t message you or see your number now.`
+          ? `We’ll look into it. ${name} is blocked: they can’t see your profile, message you or see your number, and you can’t message them.`
           : 'We’ll look into it.',
       );
     } catch (err) {
@@ -85,7 +85,8 @@ export default function ReportScreen() {
             <View style={styles.flex}>
               <Text>{`Block ${name}`}</Text>
               <Text variant="small" color="textSecondary">
-                They won’t be able to message you or see your number, even if you applied.
+                They won’t be able to see your profile, message you or see your number, even if you
+                applied. You won’t be able to message them either.
               </Text>
             </View>
             <Switch

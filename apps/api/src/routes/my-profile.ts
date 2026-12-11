@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { seeker } from "@salonstaff/db";
+import { type Endorsement, seeker } from "@salonstaff/db";
 import {
   ABOUT_STYLE_VALUES,
   ApiError,
@@ -16,6 +16,8 @@ import {
   salonPath,
   sha256Hex,
 } from "@salonstaff/shared";
+import type { Context } from "hono";
+import type { AppEnv } from "../env";
 import { userActor } from "../lib/actor";
 import { appUrl, sendEmail } from "../lib/notify";
 import { problemResponse } from "../lib/openapi";
@@ -312,6 +314,30 @@ myProfileRoutes.openapi(
   },
 );
 
+/** The email to a referee with their link: the same one for the first request and a resend. */
+function emailReferee(
+  c: Context<AppEnv>,
+  profile: { firstName: string; lastName: string },
+  endorsement: Endorsement,
+  token: string,
+) {
+  const name = `${profile.firstName} ${profile.lastName}`;
+  sendEmail(c, endorsement.refereeEmail, {
+    subject: `${name} asked you for an endorsement`,
+    title: `Would you endorse ${name}?`,
+    body: [
+      `Hi ${endorsement.refereeName}, ${name} is looking for work in hair and beauty on ${BRAND.name} and asked you to write a few words about working with them. It takes a couple of minutes, and you don't need an account.`,
+      endorsement.note ? `They said: "${endorsement.note}"` : null,
+      `The link works once, for ${CONTACT_LIMITS.endorsementLinkDays} days.`,
+    ]
+      .filter(Boolean)
+      .join("\n\n"),
+    action: "Write an endorsement",
+    url: appUrl(c, endorsePath(token)),
+    footer: `You received this because ${publicName(profile.firstName, profile.lastName)} entered your address on ${BRAND.name}. If you don't know them, ignore this email.`,
+  });
+}
+
 myProfileRoutes.openapi(
   createRoute({
     method: "post",
@@ -367,21 +393,7 @@ myProfileRoutes.openapi(
       await sha256Hex(token),
       userActor(c, session.user.id),
     );
-    const name = `${profile.firstName} ${profile.lastName}`;
-    sendEmail(c, endorsement.refereeEmail, {
-      subject: `${name} asked you for an endorsement`,
-      title: `Would you endorse ${name}?`,
-      body: [
-        `Hi ${input.refereeName}, ${name} is looking for work in hair and beauty on ${BRAND.name} and asked you to write a few words about working with them. It takes a couple of minutes, and you don't need an account.`,
-        input.note ? `They said: "${input.note}"` : null,
-        `The link works once, for ${CONTACT_LIMITS.endorsementLinkDays} days.`,
-      ]
-        .filter(Boolean)
-        .join("\n\n"),
-      action: "Write an endorsement",
-      url: appUrl(c, endorsePath(token)),
-      footer: `You received this because ${publicName(profile.firstName, profile.lastName)} entered your address on ${BRAND.name}. If you don't know them, ignore this email.`,
-    });
+    emailReferee(c, profile, endorsement, token);
     return c.json(myEndorsementJson(endorsement), 201);
   },
 );
@@ -389,6 +401,41 @@ myProfileRoutes.openapi(
 const EndorsementParam = z.object({ id: pathParam("id", "end_01k6q2x8h4f7tbn3m9vz5cdr0e") });
 const endorsementHint =
   "List your endorsements with GET /v1/me/endorsements and use an `id` from there.";
+
+myProfileRoutes.openapi(
+  createRoute({
+    method: "post",
+    path: "/v1/me/endorsements/{id}/resend",
+    summary: "Send an endorsement request again",
+    description: `Emails the person a new link (the earlier one stops working), for a request nobody has written yet. Not within 24 hours of asking, and ${CONTACT_LIMITS.endorsementResendsPerDay} time a day after that.`,
+    tags: TAGS,
+    request: { params: EndorsementParam },
+    responses: {
+      200: json(MyEndorsementSchema, "The request, with its new link's expiry"),
+      401: errors[401],
+      403: errors[403],
+      404: errors[404],
+      409: problemResponse("It's already written"),
+      429: problemResponse("Sent in the last 24 hours"),
+    },
+  }),
+  async (c) => {
+    const session = await requireSeeker(c);
+    const id = idFrom("endorsement", c.req.valid("param").id, "endorsement", endorsementHint);
+    const token = randomToken();
+    const { endorsement, profile } = await seeker(
+      await c.get("db")(),
+      session.user.id,
+    ).resendEndorsement(
+      id,
+      await sha256Hex(token),
+      userActor(c, session.user.id),
+      !c.get("dryRun"),
+    );
+    if (!c.get("dryRun")) emailReferee(c, profile, endorsement, token);
+    return c.json(myEndorsementJson(endorsement), 200);
+  },
+);
 
 myProfileRoutes.openapi(
   createRoute({

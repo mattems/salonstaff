@@ -1,5 +1,13 @@
 import type { CurrentSession } from "@salonstaff/auth";
-import { type Salon, salonScope, salonsFor, salonTeam } from "@salonstaff/db";
+import {
+  type JobMarks,
+  NO_JOB_MARKS,
+  type Salon,
+  salonScope,
+  salonsFor,
+  salonTeam,
+  seeker,
+} from "@salonstaff/db";
 import { ApiError, decodeId, type IdKind } from "@salonstaff/shared";
 import type { Context } from "hono";
 import type { AppEnv, Env } from "../env";
@@ -15,6 +23,20 @@ export async function requireUser(c: Context<AppEnv>): Promise<CurrentSession> {
     });
   }
   return session;
+}
+
+/**
+ * Which of a list's jobs the signed-in person has applied for and saved (`applied` and `saved`
+ * on each job), in two reads for the whole list. Nobody signed in: none, and no reads.
+ */
+export async function jobMarksFor(
+  c: Context<AppEnv>,
+  rows: { job: { id: string } }[],
+): Promise<JobMarks> {
+  if (rows.length === 0) return NO_JOB_MARKS;
+  const session = await c.get("session")();
+  if (!session) return NO_JOB_MARKS;
+  return seeker(await c.get("db")(), session.user.id).jobMarks(rows.map((row) => row.job.id));
 }
 
 /**

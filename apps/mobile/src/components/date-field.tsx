@@ -12,6 +12,9 @@ import { formatDate } from '@/lib/format';
  * right, like a row in Settings: on iOS the compact picker (tap the date for a calendar); on
  * Android the date itself, which opens Material's date picker dialog. That dialog is open for as
  * long as it's mounted, so it's only rendered while open.
+ *
+ * `value` may be null (nothing chosen yet): the row then says `emptyLabel` instead of a date they
+ * never picked, and tapping it starts from today. With `onClear`, a chosen date can be taken away.
  */
 export function DateField({
   label,
@@ -21,21 +24,28 @@ export function DateField({
   maximumDate,
   hint,
   error,
+  emptyLabel = 'Not set',
+  onClear,
 }: {
   label: string;
-  value: Date;
+  value: Date | null;
   onChange: (date: Date) => void;
   minimumDate?: Date;
   maximumDate?: Date;
   hint?: string;
   error?: string | null;
+  /** What the row says while `value` is null. */
+  emptyLabel?: string;
+  /** Shows "Clear" beside a chosen date. */
+  onClear?: () => void;
 }) {
   const theme = useTheme();
   const dark = useIsDark();
   const [open, setOpen] = useState(false);
+  const shown = value ? formatDate(value.toISOString()) : emptyLabel;
   const picker = (
     <DateTimePicker
-      value={value}
+      value={value ?? new Date()}
       mode="date"
       display={Platform.OS === 'ios' ? 'compact' : 'default'}
       presentation={Platform.OS === 'ios' ? 'inline' : 'dialog'}
@@ -58,19 +68,33 @@ export function DateField({
           { backgroundColor: theme.surface, borderColor: error ? theme.danger : theme.border },
         ]}>
         <Text style={styles.flex}>{label}</Text>
-        {Platform.OS === 'ios' ? (
+        {value && onClear ? (
+          <Pressable
+            onPress={onClear}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel={`Clear ${label}`}>
+            <Text variant="smallStrong" color="brand">
+              Clear
+            </Text>
+          </Pressable>
+        ) : null}
+        {Platform.OS === 'ios' && value ? (
           picker
         ) : (
           <>
             <Pressable
-              onPress={() => setOpen(true)}
+              // iOS, with nothing set: today to start from, in the compact picker that then shows.
+              onPress={() => (Platform.OS === 'ios' ? onChange(new Date()) : setOpen(true))}
               accessibilityRole="button"
-              accessibilityLabel={`${label}: ${formatDate(value.toISOString())}. Change`}
+              accessibilityLabel={`${label}: ${shown}. ${value ? 'Change' : 'Choose a date'}`}
               style={({ pressed }) => [
                 styles.value,
                 { backgroundColor: theme.surfaceMuted, opacity: pressed ? 0.6 : 1 },
               ]}>
-              <Text variant="bodyStrong">{formatDate(value.toISOString())}</Text>
+              <Text variant="bodyStrong" color={value ? 'text' : 'textMuted'}>
+                {shown}
+              </Text>
             </Pressable>
             {open ? picker : null}
           </>

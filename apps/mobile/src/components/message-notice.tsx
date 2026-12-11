@@ -85,6 +85,14 @@ export function MessageNotice({
     here.current = pathname;
   }, [pathname]);
 
+  // Reduce Motion: the notice fades in and out where it is, without sliding or springing.
+  const [still, setStill] = useState(false);
+  useEffect(() => {
+    void AccessibilityInfo.isReduceMotionEnabled().then(setStill);
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setStill);
+    return () => sub.remove();
+  }, []);
+
   // Ready before the first notice, so the tone isn't late.
   useEffect(() => {
     loadMessageTone();
@@ -142,10 +150,11 @@ export function MessageNotice({
   // In, then away again after a few seconds (a newer message starts the wait again).
   useEffect(() => {
     if (!notice) return;
-    Animated.spring(shown, { toValue: 1, useNativeDriver: true, bounciness: 4 }).start();
+    if (still) Animated.timing(shown, { toValue: 1, duration: 180, useNativeDriver: true }).start();
+    else Animated.spring(shown, { toValue: 1, useNativeDriver: true, bounciness: 4 }).start();
     const hide = setTimeout(dismiss, SHOWN_FOR_MS);
     return () => clearTimeout(hide);
-  }, [notice, shown, dismiss]);
+  }, [notice, shown, dismiss, still]);
 
   // Opened the conversation another way (the Inbox, say): the notice has done its job.
   useEffect(() => {
@@ -162,7 +171,9 @@ export function MessageNotice({
           top: insets.top + Spacing.two,
           opacity: shown,
           transform: [
-            { translateY: shown.interpolate({ inputRange: [0, 1], outputRange: [-24, 0] }) },
+            {
+              translateY: shown.interpolate({ inputRange: [0, 1], outputRange: [still ? 0 : -24, 0] }),
+            },
           ],
         },
       ]}>

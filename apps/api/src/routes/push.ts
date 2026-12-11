@@ -111,6 +111,9 @@ const NotificationPreferencesSchema = z
     messages: Channels,
     applications: Channels,
     account: Channels,
+    new_jobs: Channels.openapi({
+      description: "New jobs near you (D-48): push only, so `email` is kept but nothing reads it.",
+    }),
     applicants: Channels,
     replies: Channels,
   })
@@ -119,6 +122,7 @@ const NotificationPreferencesSchema = z
       messages: { push: true, email: true },
       applications: { push: true, email: false },
       account: { push: false, email: true },
+      new_jobs: { push: true, email: true },
       applicants: { push: true, email: true },
       replies: { push: true, email: false },
     },
@@ -148,7 +152,7 @@ pushRoutes.openapi(
     path: "/v1/me/notifications",
     summary: "Choose what you're told about",
     description:
-      "Every topic, with `push` and `email`. Email also covers a text when your account has no email. The salon team's topics (`applicants`, `replies`, D-20) may be left out, and then stay as they were.",
+      "Every topic, with `push` and `email`. Email also covers a text when your account has no email. The salon team's topics (`applicants`, `replies`, D-20) and `new_jobs` (D-48, push only) may be left out, and then stay as they were.",
     tags: TAGS,
     request: jsonBody(notificationPreferencesSchema),
     responses: {

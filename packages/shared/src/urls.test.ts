@@ -104,6 +104,7 @@ describe("openWhileHolding", () => {
     "/privacy/",
     "/terms",
     "/how-we-verify",
+    "/help",
     "/api",
     "/api/v1/auth/session",
     "/p/abcdefghjk",

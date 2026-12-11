@@ -5,6 +5,7 @@ import {
   abnNameMatches,
   aboutDraftReadiness,
   boundingBox,
+  cityNamed,
   claimMethods,
   claimRejectionMessage,
   contactLimitReached,
@@ -19,12 +20,14 @@ import {
   lineTypeAllowed,
   maskEmail,
   maskPhone,
+  matchesNewJob,
   messageBlockerOf,
   NAME_MATCH_MIN,
   nameChangeExpiresIdentity,
   nameMatches,
   nameMatchScore,
   needsAction,
+  newJobRadiusKm,
   nextApplicationStatus,
   plainLine,
   profileIsStale,
@@ -34,6 +37,7 @@ import {
   roughCoordinate,
   salonAbnStatus,
   salonAccessTo,
+  salonOnAccountDeletion,
   sameEmail,
   samePhone,
   shareLinkWorks,
@@ -820,5 +824,71 @@ describe("nextApplicationStatus", () => {
     ["declined", null],
   ] as const)("%s → %s", (status, expected) => {
     expect(nextApplicationStatus(status)).toBe(expected);
+  });
+});
+
+describe("cityNamed", () => {
+  it.each([
+    ["sydney", 50],
+    ["  Sydney ", 50],
+    ["MELBOURNE", 50],
+    ["canberra", 25],
+    ["sydney hairdresser", null],
+    ["parramatta", null],
+    ["", null],
+    [undefined, null],
+  ] as const)("%s → %s km", (q, km) => {
+    expect(cityNamed(q)?.km ?? null).toBe(km);
+  });
+
+  it("gives the city's centre", () => {
+    expect(cityNamed("sydney")).toMatchObject({ latitude: -33.8688, longitude: 151.2093 });
+  });
+});
+
+describe("matchesNewJob", () => {
+  const person = { openToWork: true, roles: ["colourist", "stylist"], travelKm: 20, distanceKm: 8 };
+  it.each([
+    ["their role, within their distance", {}, true],
+    ["at the edge of their distance", { distanceKm: 20 }, true],
+    ["past their distance", { distanceKm: 20.1 }, false],
+    ["not open to work", { openToWork: false }, false],
+    ["not one of their roles", { roles: ["barber"] }, false],
+    ["no roles", { roles: [] }, false],
+    ["nowhere on the map", { distanceKm: null }, false],
+    ["no travel distance: 25km", { travelKm: null, distanceKm: 25 }, true],
+    ["no travel distance, further than 25km", { travelKm: null, distanceKm: 26 }, false],
+    ["won't travel: still their own suburb", { travelKm: 0, distanceKm: 4 }, true],
+    ["won't travel, the next suburb over", { travelKm: 0, distanceKm: 6 }, false],
+  ] as const)("%s", (_, changes, expected) => {
+    expect(
+      matchesNewJob({ role: "colourist" }, { ...person, ...changes } as Parameters<
+        typeof matchesNewJob
+      >[1]),
+    ).toBe(expected);
+  });
+
+  it.each([
+    [null, 25],
+    [0, 5],
+    [3, 5],
+    [5, 5],
+    [40, 40],
+    [500, 500],
+  ])("travel %s → %skm", (travelKm, km) => {
+    expect(newJobRadiusKm(travelKm)).toBe(km);
+  });
+});
+
+describe("salonOnAccountDeletion", () => {
+  it.each([
+    ["the only owner of a salon they made", "owner", "owner", 0, "deleted"],
+    ["the only owner of a listing they claimed", "owner", "directory", 0, "unclaimed"],
+    ["an owner of a salon with another owner", "owner", "owner", 1, "kept"],
+    ["an owner of a claimed listing with other owners", "owner", "directory", 2, "kept"],
+    ["a manager", "manager", "owner", 1, "kept"],
+    ["a manager of a claimed listing", "manager", "directory", 1, "kept"],
+  ] as const)("%s → %s", (_, role, source, otherOwners, expected) => {
+    expect(salonOnAccountDeletion({ role, source, otherOwners })).toBe(expected);
   });
 });

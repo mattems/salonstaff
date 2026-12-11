@@ -4,7 +4,7 @@ import { loadAsync } from 'expo-font';
 import { DarkTheme, DefaultTheme, SplashScreen, Stack, ThemeProvider, type Theme } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { Button } from '@/components/button';
@@ -102,6 +102,24 @@ function RootNavigator() {
 function UnreachableScreen() {
   const { unreachableMessage, retry, signOut } = useAuth();
   const theme = useTheme();
+  const [retrying, setRetrying] = useState(false);
+
+  async function tryAgain() {
+    setRetrying(true);
+    try {
+      await retry();
+    } finally {
+      setRetrying(false);
+    }
+  }
+
+  function confirmSignOut() {
+    Alert.alert('Sign out?', 'You’ll need a new code to sign back in.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Sign out', style: 'destructive', onPress: () => void signOut() },
+    ]);
+  }
+
   return (
     <View style={[styles.unreachable, { backgroundColor: theme.background }]}>
       <Icon name="error" size={36} color={theme.brand} />
@@ -111,8 +129,8 @@ function UnreachableScreen() {
       <Text color="textSecondary" style={styles.center}>
         {unreachableMessage}
       </Text>
-      <Button title="Try again" onPress={retry} style={styles.button} />
-      <Button title="Sign out" variant="ghost" onPress={() => signOut()} />
+      <Button title="Try again" onPress={tryAgain} loading={retrying} style={styles.button} />
+      <Button title="Sign out" variant="ghost" disabled={retrying} onPress={confirmSignOut} />
     </View>
   );
 }

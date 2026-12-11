@@ -1,6 +1,6 @@
 import { APPLICATION_STATUSES, labelFor } from '@salonstaff/shared';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { Fragment, useCallback, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Card } from '@/components/card';
@@ -8,7 +8,7 @@ import { Chip } from '@/components/chip';
 import { Icon } from '@/components/icon';
 import { Pill } from '@/components/pill';
 import { Screen } from '@/components/screen';
-import { EmptyView, ErrorView, LoadingView } from '@/components/state-views';
+import { EmptyView, ErrorView, LoadingView, StaleBanner } from '@/components/state-views';
 import { RowDivider } from '@/components/swipe-row';
 import { Text } from '@/components/text';
 import { VerifiedTick } from '@/components/verified-tick';
@@ -18,6 +18,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { api, type MyApplication } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { timeAgoInline } from '@/lib/format';
+import { isUpdated, noteListedApplications, useSeenApplications } from '@/lib/seen-applications';
 import { STATUS_TONES } from '@/lib/status';
 
 /** Ways to narrow the list. Each shows only when some application fits it. */
@@ -34,6 +35,11 @@ const FILTERS: { key: string; label: string; fits: (a: MyApplication) => boolean
   { key: 'declined', label: 'Not progressing', fits: (a) => a.status === 'declined' },
   { key: 'withdrawn', label: 'Withdrawn', fits: (a) => a.status === 'withdrawn' },
 ];
+
+/** Over: these sit at the bottom of the list. */
+const finished = (a: MyApplication) => a.status === 'declined' || a.status === 'withdrawn';
+/** When something last happened to it: the salon moved it on, or else it was sent. */
+const lastActivity = (a: MyApplication) => a.statusChangedAt ?? a.createdAt;
 
 /** Your applications: the job, where each is up to, and any new messages. */
 export default function ApplicationsScreen() {
@@ -56,9 +62,23 @@ export default function ApplicationsScreen() {
     }, [updates, refreshMe]),
   );
 
+  // The badge only counts what a salon has moved on. Which ones: those moved on since they were
+  // last seen on this phone, marked "Updated" until each is opened.
+  const userId = user?.id ?? '';
+  const seen = useSeenApplications(userId);
+  useEffect(() => {
+    if (data && userId) noteListedApplications(userId, data.items);
+  }, [data, userId]);
+
   if (loading && !data) return <LoadingView />;
   if (error && !data) return <ErrorView message={error} onRetry={reload} />;
-  const all = data?.items ?? [];
+  // Whatever happened most recently first; the ones that are over (not progressing, withdrawn)
+  // last.
+  const all = [...(data?.items ?? [])].sort(
+    (a, b) =>
+      Number(finished(a)) - Number(finished(b)) ||
+      new Date(lastActivity(b)).getTime() - new Date(lastActivity(a)).getTime(),
+  );
   const filters = FILTERS.map((f) => ({ ...f, count: all.filter(f.fits).length })).filter(
     (f) => f.key === 'all' || f.key === filter || f.count > 0,
   );
@@ -79,6 +99,7 @@ export default function ApplicationsScreen() {
 
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>
+      <StaleBanner message={error} onRetry={reload} />
       {filters.length > 2 ? (
         <ScrollView
           horizontal
@@ -100,7 +121,7 @@ export default function ApplicationsScreen() {
           {items.map((item, i) => (
             <Fragment key={item.id}>
               {i > 0 ? <RowDivider /> : null}
-              <ApplicationRow item={item} />
+              <ApplicationRow item={item} updated={isUpdated(seen, item)} />
             </Fragment>
           ))}
         </Card>
@@ -113,7 +134,7 @@ export default function ApplicationsScreen() {
   );
 }
 
-function ApplicationRow({ item }: { item: MyApplication }) {
+function ApplicationRow({ item, updated }: { item: MyApplication; updated: boolean }) {
   const theme = useTheme();
   const router = useRouter();
   const { job } = item;
@@ -125,7 +146,7 @@ function ApplicationRow({ item }: { item: MyApplication }) {
     <Pressable
       onPress={() => router.push({ pathname: '/applications/[id]', params: { id: item.id } })}
       accessibilityRole="button"
-      accessibilityLabel={`${job.title} at ${job.salon.name}, ${status}${unreadLabel}`}
+      accessibilityLabel={`${job.title} at ${job.salon.name}, ${status}${updated ? ', updated' : ''}${unreadLabel}`}
       style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}>
       <View style={styles.text}>
         <Text variant="bodyStrong" numberOfLines={2}>
@@ -138,12 +159,20 @@ function ApplicationRow({ item }: { item: MyApplication }) {
           {job.salon.verified ? <VerifiedTick /> : null}
         </View>
         <Text variant="caption" color="textMuted">
-          {`Applied ${timeAgoInline(item.createdAt)}`}
+          {/* The salon's last move, once there is one (a withdrawal is their own). */}
+          {item.statusChangedAt && item.status !== 'withdrawn'
+            ? `Updated ${timeAgoInline(item.statusChangedAt)}`
+            : `Applied ${timeAgoInline(item.createdAt)}`}
           {job.closed ? ' · Job closed' : ''}
         </Text>
       </View>
       <View style={styles.side}>
         <Pill label={status} tone={STATUS_TONES[item.status] ?? 'neutral'} />
+        {updated ? (
+          <Text variant="caption" color="brand" style={styles.unread}>
+            Updated
+          </Text>
+        ) : null}
         {unread > 0 ? (
           <Text variant="caption" color="brand" style={styles.unread}>
             {unread} new

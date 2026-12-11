@@ -1,16 +1,29 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
 
 import { useRequest } from '@/hooks/use-request';
 import { api, type MyProfile } from '@/lib/api';
 
-/** The last profile any screen loaded, for the tab bar (its photo, and whether there's more to do). */
+/**
+ * The newest profile the app knows of: the last one loaded, or the one a save or delete answered
+ * with. Every screen showing the profile follows it, so a change made on one screen is on the
+ * screen underneath at once, not when its own refetch lands.
+ */
 let latest: MyProfile | null = null;
+/** Counts the changes made here, so a fetch that started before one doesn't undo it. */
+let version = 0;
 const listeners = new Set<() => void>();
 
-async function fetchMyProfile(): Promise<MyProfile> {
-  const profile = await api.profile();
+function publish(profile: MyProfile) {
   latest = profile;
+  version += 1;
   for (const listener of listeners) listener();
+}
+
+async function fetchMyProfile(): Promise<MyProfile> {
+  const before = version;
+  const profile = await api.profile();
+  // Something was saved while this was on its way: what it brought is from before that.
+  if (version === before || !latest) publish(profile);
   return profile;
 }
 
@@ -19,9 +32,37 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
-/** Your full profile (GET /v1/me/profile), fresh each time the screen comes into view. */
+/**
+ * The whole profile a save or delete answered with (the API sends it back): every screen showing
+ * the profile has it straight away.
+ */
+export function publishMyProfile(profile: MyProfile) {
+  publish(profile);
+}
+
+/** Changes the profile every screen shows (a photo just added, say). Nothing to change before it has loaded. */
+export function updateMyProfile(change: (profile: MyProfile) => MyProfile) {
+  if (latest) publish(change(latest));
+}
+
+/**
+ * Your full profile (GET /v1/me/profile), fresh each time the screen comes into view. `data` is the
+ * newest profile any screen has (once this one has loaded its own), and `setData` changes it for all
+ * of them.
+ */
 export function useMyProfile() {
-  return useRequest(fetchMyProfile, { refetchOnFocus: true });
+  const request = useRequest(fetchMyProfile, { refetchOnFocus: true });
+  const shared = useSyncExternalStore(subscribe, () => latest);
+  // Not before this screen's own load: what's there could be from another account's session.
+  const data = request.data === undefined ? undefined : (shared ?? request.data);
+  const setData = useCallback(
+    (updater: (prev: MyProfile | undefined) => MyProfile | undefined) => {
+      const next = updater(latest ?? undefined);
+      if (next) publish(next);
+    },
+    [],
+  );
+  return { ...request, data, setData };
 }
 
 /**

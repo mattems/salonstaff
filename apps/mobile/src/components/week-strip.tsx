@@ -57,7 +57,8 @@ export function WeekStrip({
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', justifyContent: 'space-between' },
-  cell: { flex: 1, alignItems: 'center' },
+  // 44pt tall to tap, round a 40pt circle.
+  cell: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 44 },
   day: {
     width: 40,
     height: 40,

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
@@ -21,12 +22,14 @@ export function EmptyView({
   body,
   actionLabel,
   onAction,
+  actionLoading,
 }: {
   icon: IconName;
   title: string;
   body?: string;
   actionLabel?: string;
   onAction?: () => void;
+  actionLoading?: boolean;
 }) {
   const theme = useTheme();
   return (
@@ -43,21 +46,84 @@ export function EmptyView({
         </Text>
       ) : null}
       {actionLabel && onAction ? (
-        <Button title={actionLabel} onPress={onAction} variant="secondary" style={styles.action} />
+        <Button
+          title={actionLabel}
+          onPress={onAction}
+          loading={actionLoading}
+          variant="secondary"
+          style={styles.action}
+        />
       ) : null}
     </View>
   );
 }
 
-export function ErrorView({ message, onRetry }: { message: string; onRetry?: () => void }) {
+/** The server's own words for "it broke": said once, by the title, not twice. */
+const GENERIC = /^something went wrong/i;
+
+/** A screen that couldn't load. "Try again" shows it is working until the request ends. */
+export function ErrorView({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry?: () => void | Promise<unknown>;
+}) {
+  const [retrying, setRetrying] = useState(false);
+  async function retry() {
+    if (!onRetry || retrying) return;
+    setRetrying(true);
+    try {
+      await onRetry();
+    } finally {
+      setRetrying(false);
+    }
+  }
   return (
     <EmptyView
       icon="error"
-      title="Something went wrong"
-      body={message}
+      title="Couldn’t load this"
+      body={GENERIC.test(message) ? 'Something went wrong on our side. Try again in a moment.' : message}
       actionLabel={onRetry ? 'Try again' : undefined}
-      onAction={onRetry}
+      onAction={onRetry ? () => void retry() : undefined}
+      actionLoading={retrying}
     />
+  );
+}
+
+/**
+ * What's on screen is from an earlier load: the refresh failed. Goes at the top of a list or
+ * screen whenever `useRequest` has both `data` and `error`.
+ */
+export function StaleBanner({
+  message,
+  onRetry,
+}: {
+  message: string | null | undefined;
+  onRetry?: () => void | Promise<unknown>;
+}) {
+  const theme = useTheme();
+  const [retrying, setRetrying] = useState(false);
+  if (!message) return null;
+  async function retry() {
+    if (!onRetry || retrying) return;
+    setRetrying(true);
+    try {
+      await onRetry();
+    } finally {
+      setRetrying(false);
+    }
+  }
+  return (
+    <View style={[styles.banner, styles.stale, { backgroundColor: theme.dangerSoft }]} accessibilityRole="alert">
+      <Icon name="error" size={18} color={theme.danger} />
+      <Text variant="small" color="danger" style={styles.flex}>
+        Couldn’t refresh, so this may be out of date.
+      </Text>
+      {onRetry ? (
+        <Button title="Try again" variant="ghost" size="sm" loading={retrying} onPress={() => void retry()} />
+      ) : null}
+    </View>
   );
 }
 
@@ -101,5 +167,6 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
     borderRadius: Radius.md,
   },
+  stale: { alignItems: 'center' },
   flex: { flex: 1 },
 });

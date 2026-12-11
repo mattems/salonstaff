@@ -40,7 +40,7 @@ import {
   SalonConversationSummarySchema,
   SalonParams,
 } from "../lib/schemas";
-import { idFrom, requireActiveSalon, requireSeeker } from "../lib/session";
+import { idFrom, jobMarksFor, requireActiveSalon, requireSeeker } from "../lib/session";
 import {
   candidateConversationJson,
   catchUpJson,
@@ -815,7 +815,7 @@ conversationRoutes.openapi(
     );
     return c.json(
       {
-        ...myApplicationJson(c.env, found),
+        ...myApplicationJson(c.env, found, await jobMarksFor(c, [found])),
         conversationId: found.conversationId
           ? encodeId("conversation", found.conversationId)
           : null,

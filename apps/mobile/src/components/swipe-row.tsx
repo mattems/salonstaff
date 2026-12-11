@@ -1,9 +1,10 @@
 import { useRef } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { ActionSheetIOS, Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
 import ReanimatedSwipeable, {
   type SwipeableMethods,
 } from 'react-native-gesture-handler/ReanimatedSwipeable';
 
+import { Icon } from '@/components/icon';
 import { Text } from '@/components/text';
 import { Spacing, type ThemeColor } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -27,6 +28,7 @@ export function SwipeRow({
   label,
   onPress,
   hint,
+  menu,
 }: {
   actions: SwipeAction[];
   children: React.ReactNode;
@@ -36,6 +38,11 @@ export function SwipeRow({
   onPress?: () => void;
   /** What tapping does, for VoiceOver ("Edits the role"). */
   hint?: string;
+  /**
+   * A "more" button at the end of the row that offers the same actions in a menu, for anyone who
+   * doesn't find the swipe.
+   */
+  menu?: boolean;
 }) {
   const theme = useTheme();
   const row = useRef<SwipeableMethods>(null);
@@ -43,6 +50,37 @@ export function SwipeRow({
     danger: 'danger',
     neutral: 'textMuted',
   };
+
+  /** The actions as the phone's own menu: an action sheet on iOS, a dialog on Android. */
+  function openMenu() {
+    if (Platform.OS === 'ios') {
+      const danger = actions.findIndex((a) => a.tone === 'danger');
+      ActionSheetIOS.showActionSheetWithOptions(
+        {
+          title: label,
+          options: [...actions.map((a) => a.label), 'Cancel'],
+          cancelButtonIndex: actions.length,
+          destructiveButtonIndex: danger >= 0 ? danger : undefined,
+        },
+        (i) => actions[i]?.onPress(),
+      );
+      return;
+    }
+    // Android's dialog takes three buttons: two actions and Cancel.
+    Alert.alert(
+      label,
+      undefined,
+      [
+        { text: 'Cancel', style: 'cancel' as const },
+        ...actions.slice(0, 2).map((a) => ({
+          text: a.label,
+          style: a.tone === 'danger' ? ('destructive' as const) : ('default' as const),
+          onPress: a.onPress,
+        })),
+      ],
+      { cancelable: true },
+    );
+  }
 
   return (
     <ReanimatedSwipeable
@@ -76,6 +114,7 @@ export function SwipeRow({
         disabled={!onPress}
         style={({ pressed }) => [
           styles.row,
+          menu && styles.withMenu,
           { backgroundColor: pressed ? theme.surfaceMuted : theme.surface },
         ]}
         accessible
@@ -86,7 +125,22 @@ export function SwipeRow({
         onAccessibilityAction={(event) =>
           actions.find((a) => a.label === event.nativeEvent.actionName)?.onPress()
         }>
-        {children}
+        {menu ? (
+          <>
+            <View style={styles.flex}>{children}</View>
+            {/* Screen readers have the same actions on the row itself. */}
+            <Pressable
+              onPress={openMenu}
+              hitSlop={6}
+              accessible={false}
+              importantForAccessibility="no"
+              style={({ pressed }) => [styles.more, { opacity: pressed ? 0.5 : 1 }]}>
+              <Icon name="more" size={20} color={theme.textSecondary} />
+            </Pressable>
+          </>
+        ) : (
+          children
+        )}
       </Pressable>
     </ReanimatedSwipeable>
   );
@@ -100,6 +154,10 @@ export function RowDivider() {
 
 const styles = StyleSheet.create({
   row: { paddingHorizontal: Spacing.four, paddingVertical: Spacing.three },
+  // The content, then the "more" button, which sits a little into the row's own padding.
+  withMenu: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingRight: Spacing.two },
+  flex: { flex: 1 },
+  more: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   actions: { flexDirection: 'row' },
   action: { width: ACTION_WIDTH, alignItems: 'center', justifyContent: 'center' },
   divider: { height: StyleSheet.hairlineWidth },

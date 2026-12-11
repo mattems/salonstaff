@@ -5,12 +5,15 @@
 import {
   type AuState,
   AWAITING_DECISION_STATUSES,
+  CAPITAL_CITIES,
   CHECK_REJECT_REASONS,
   type CheckRejectReason,
   CLAIM_REJECT_REASONS,
   type ClaimRejectReason,
   CONTACT_LIMITS,
   type ContactBy,
+  type JobRole,
+  NEW_JOB_ALERTS,
   type ProfileVisibility,
   type ReviewedCheckKind,
   type SalonApplicationStatus,
@@ -787,6 +790,17 @@ export function distanceKm(a: LatLng, b: LatLng): number {
   return 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
+/**
+ * The capital city a search names (`q=sydney`), with its centre and radius, so the search can
+ * take in the jobs around it: their suburbs don't say "Sydney". Only the city's name on its own;
+ * null for anything else.
+ */
+export function cityNamed(q: string | null | undefined): (LatLng & { km: number }) | null {
+  const name = (q ?? "").trim().toLowerCase();
+  const city = CAPITAL_CITIES.find((c) => c.name.toLowerCase() === name);
+  return city ? { latitude: city.latitude, longitude: city.longitude, km: city.km } : null;
+}
+
 /** A box holding every point within `km` of `centre`: a cheap, indexable first cut before `distanceKm`. */
 export function boundingBox(centre: LatLng, km: number) {
   const dLat = (km / EARTH_RADIUS_KM) * (180 / Math.PI);
@@ -868,6 +882,54 @@ export function plainLine(text: string): string {
     .replace(LINK, "")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+// ---------- New-job pushes (D-48) ----------
+
+/** How far a new job may be from someone and still be "near you": their travel distance, or the default. */
+export const newJobRadiusKm = (travelKm: number | null) =>
+  travelKm === null ? NEW_JOB_ALERTS.defaultKm : Math.max(travelKm, NEW_JOB_ALERTS.minKm);
+
+/**
+ * Whether a job that just went live is one to tell this job seeker about: they're open to work,
+ * its role is one of theirs, and it's within their travel distance (between the job's suburb and
+ * their postcode). Never when either place is unknown.
+ */
+export function matchesNewJob(
+  job: { role: JobRole },
+  person: {
+    openToWork: boolean;
+    roles: readonly JobRole[];
+    travelKm: number | null;
+    /** From their postcode's centre to the job's suburb's; null when either is unknown. */
+    distanceKm: number | null;
+  },
+): boolean {
+  return (
+    person.openToWork &&
+    person.roles.includes(job.role) &&
+    person.distanceKm !== null &&
+    person.distanceKm <= newJobRadiusKm(person.travelKm)
+  );
+}
+
+// ---------- Deleting an account ----------
+
+export type SalonOnAccountDeletion = "deleted" | "unclaimed" | "kept";
+
+/**
+ * What becomes of a salon when someone on its team deletes their account (D-11): nothing while
+ * it has another owner (or they were only a manager); otherwise a salon its owner made is
+ * deleted with its jobs, and a claimed directory listing goes back to being unclaimed.
+ */
+export function salonOnAccountDeletion(membership: {
+  role: "owner" | "manager";
+  /** `owner`: made by its owner. `directory`: a listing someone claimed. */
+  source: "owner" | "directory";
+  otherOwners: number;
+}): SalonOnAccountDeletion {
+  if (membership.role !== "owner" || membership.otherOwners > 0) return "kept";
+  return membership.source === "owner" ? "deleted" : "unclaimed";
 }
 
 // ---------- Rejections ----------

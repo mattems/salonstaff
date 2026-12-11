@@ -37,7 +37,7 @@ import type { AppEnv } from "../env";
 import { lookupAbn } from "../lib/abr";
 import { userActor } from "../lib/actor";
 import { broadcast } from "../lib/live";
-import { appUrl, notify } from "../lib/notify";
+import { announceJob, appUrl, notify } from "../lib/notify";
 import { problemResponse } from "../lib/openapi";
 import { createRouter } from "../lib/router";
 import {
@@ -556,7 +556,11 @@ employerRoutes.openapi(
       return c.json(salonJobJson(c.env, salon, withCounts(preview)), 201);
     }
     let job = await scope.createJob(input, actor, notifyUserIds);
-    if (publish) job = (await scope.publish(job.id, await freeListingsOf(c), actor)).job;
+    if (publish) {
+      const published = await scope.publish(job.id, await freeListingsOf(c), actor);
+      job = published.job;
+      if (published.first) announceJob(c, job.id);
+    }
     return c.json(salonJobJson(c.env, salon, withCounts(job)), 201);
   },
 );
@@ -712,7 +716,9 @@ employerRoutes.openapi(
       if (problem && job.status !== "published") throw problem;
       return c.json(salonJobJson(c.env, salon, job), 200);
     }
-    await scope.publish(jobId, await freeListingsOf(c), actor);
+    const { first } = await scope.publish(jobId, await freeListingsOf(c), actor);
+    // Job seekers nearby hear about it once, the first time it goes live (D-48).
+    if (first) announceJob(c, jobId);
     return c.json(salonJobJson(c.env, await scope.get(), await scope.job(jobId)), 200);
   },
 );

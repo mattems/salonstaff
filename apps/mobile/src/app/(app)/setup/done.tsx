@@ -19,7 +19,9 @@ const PHOTO = 116;
  * The end of setting up (D-24): they're in, with their photo in a ring the colour of their profile
  * strength, the strength word and the two most valuable things to add, as on the Profile tab (D-43).
  * The push is to finish it ("Finish my profile" opens Profile); jobs can wait. A tile opens Profile
- * too, then that part of it.
+ * too, then that part of it. Someone who just said "Not now" to a photo isn't asked for one again
+ * straight away: it goes to the end of the list. It also says they're shown as open to work (setup
+ * turns that on without a step of its own) and where to change it.
  */
 export default function SetupDoneScreen() {
   const theme = useTheme();
@@ -31,6 +33,10 @@ export default function SetupDoneScreen() {
   const strength = data ? strengthOfMyProfile(data, !!user?.features.idCheck) : null;
   const level = strength ? strengthLevel(strength.score) : null;
   const tone = level ? theme[TONE[level.tone]] : theme.border;
+  // No photo here means they skipped the photo step a moment ago.
+  const todo = strength
+    ? [...strength.todo].sort((a, b) => Number(a.part === 'photo') - Number(b.part === 'photo'))
+    : [];
 
   function finish(href?: Href) {
     router.dismissTo('/profile');
@@ -55,7 +61,7 @@ export default function SetupDoneScreen() {
             {data ? `You’re in, ${data.profile.firstName}` : 'You’re in'}
           </Text>
           <Text color="textSecondary" style={styles.center}>
-            Finish your profile so you’re ready when salons near you start hiring.
+            Finish your profile so salons can see what you do when you apply.
           </Text>
         </View>
 
@@ -67,19 +73,25 @@ export default function SetupDoneScreen() {
               </Text>
               <Text style={[styles.word, { color: tone }]}>{level.word}</Text>
             </View>
-            {strength.todo.length > 0 ? (
+            {todo.length > 0 ? (
               <View style={styles.tiles}>
-                {strength.todo.slice(0, 2).map((todo, i) => (
+                {todo.slice(0, 2).map((item, i) => (
                   <UpNextTile
-                    key={todo.part}
-                    todo={todo}
+                    key={item.part}
+                    todo={item}
                     tone={i === 0 ? 'tileRose' : 'tileSage'}
-                    onPress={() => finish(todo.href)}
+                    onPress={() => finish(item.href)}
                   />
                 ))}
               </View>
             ) : null}
           </View>
+        ) : null}
+
+        {data?.profile.openToWork ? (
+          <Text variant="small" color="textSecondary" style={styles.center}>
+            Salons see you as open to work. You can change that in Basics, on your Profile tab.
+          </Text>
         ) : null}
       </ScrollView>
 

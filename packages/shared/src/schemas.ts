@@ -262,6 +262,8 @@ export const notificationPreferencesSchema = z.object({
   messages: channels,
   applications: channels,
   account: channels,
+  /** New jobs near you (D-48): push only. Left out by an app from before it. */
+  new_jobs: channels.optional(),
   applicants: channels.optional(),
   replies: channels.optional(),
 });

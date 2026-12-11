@@ -1,6 +1,8 @@
-import { useRouter } from 'expo-router';
-import { type ReactNode, useEffect, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import {
+  Alert,
+  BackHandler,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -15,12 +17,15 @@ import { Icon } from '@/components/icon';
 import { Text } from '@/components/text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useAuth } from '@/lib/auth';
+import { formatMobile } from '@/lib/format';
 import { type SetupStep, useSetup } from '@/lib/setup';
 
 /**
  * One step of setting up (D-24): back, a bar per step filled in ink up to this one and "3 of 8", the
  * question in the display serif, what they answer it with, and the buttons kept at the bottom (above
- * the keyboard).
+ * the keyboard). The first step and the email step also say who is signed in, with a way out: the
+ * wrong number would otherwise be stuck here (setup can't be swiped away).
  */
 export function SetupScreen({
   step,
@@ -28,18 +33,49 @@ export function SetupScreen({
   subtitle,
   children,
   footer,
+  onBack,
 }: {
   step: SetupStep;
   title: string;
   subtitle?: string;
   children?: ReactNode;
   footer: ReactNode;
+  /** Back within this step (the email's code, back to its address) instead of to the step before. */
+  onBack?: () => void;
 }) {
   const theme = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { steps } = useSetup();
+  const { user, signOut } = useAuth();
   const index = steps.indexOf(step);
+  const signedInAs = user?.phoneNumber ? formatMobile(user.phoneNumber) : (user?.email ?? null);
+  const showExit = step === 'name' || step === 'email';
+
+  // Android's back button does what the Back on screen does.
+  useFocusEffect(
+    useCallback(() => {
+      if (!onBack) return;
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        onBack();
+        return true;
+      });
+      return () => sub.remove();
+    }, [onBack]),
+  );
+
+  function confirmSignOut() {
+    Alert.alert(
+      'Sign out?',
+      signedInAs
+        ? `You’re signed in as ${signedInAs}. Sign out to use a different number.`
+        : 'Sign out to use a different number.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Sign out', style: 'destructive', onPress: () => void signOut() },
+      ],
+    );
+  }
   const [keyboardUp, setKeyboardUp] = useState(false);
 
   // With the keyboard up, the home indicator's gap is under it: no need for it twice. (Android
@@ -64,9 +100,9 @@ export function SetupScreen({
       style={[styles.flex, { backgroundColor: theme.background }]}
       behavior="padding">
       <View style={[styles.top, { paddingTop: insets.top + Spacing.two }]}>
-        {index > 0 ? (
+        {index > 0 || onBack ? (
           <Pressable
-            onPress={() => router.back()}
+            onPress={onBack ?? (() => router.back())}
             hitSlop={10}
             accessibilityRole="button"
             accessibilityLabel="Back"
@@ -107,6 +143,23 @@ export function SetupScreen({
           {subtitle ? <Text color="textSecondary">{subtitle}</Text> : null}
         </View>
         {children}
+        {showExit ? (
+          <Pressable
+            onPress={confirmSignOut}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={
+              signedInAs ? `Signed in as ${signedInAs}. Not you? Sign out` : 'Not you? Sign out'
+            }
+            style={({ pressed }) => [styles.exit, { opacity: pressed ? 0.6 : 1 }]}>
+            <Text variant="small" color="textSecondary">
+              {signedInAs ? `Signed in as ${signedInAs}. ` : null}
+              <Text variant="smallStrong" color="brand">
+                Not you? Sign out
+              </Text>
+            </Text>
+          </Pressable>
+        ) : null}
       </ScrollView>
 
       <View
@@ -142,5 +195,6 @@ const styles = StyleSheet.create({
   bar: { flex: 1, height: 3, borderRadius: Radius.pill },
   content: { padding: Spacing.five, paddingTop: Spacing.six, gap: Spacing.four },
   intro: { gap: Spacing.two + 2, marginBottom: Spacing.three },
+  exit: { alignSelf: 'flex-start', justifyContent: 'center', minHeight: 32 },
   footer: { paddingHorizontal: Spacing.five, paddingTop: Spacing.three, gap: Spacing.two },
 });

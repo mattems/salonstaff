@@ -1,3 +1,4 @@
+import { parseJobsPath } from '@salonstaff/shared';
 import * as Application from 'expo-application';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Device from 'expo-device';
@@ -169,6 +170,20 @@ export async function turnPushOff(): Promise<void> {
   }
 }
 
+/**
+ * The app's screen for a job's public page (`/jobs/<state>/<suburb>/<slug>`), opened as a job card
+ * opens it: the ad is loaded by its path. Null for any other path (the /jobs landing pages too).
+ */
+export function jobScreenOf(
+  pathname: string,
+): { pathname: '/jobs/[id]'; params: { id: string; path: string } } | null {
+  const [root, ...segments] = pathname.split('/').filter(Boolean);
+  if (root !== 'jobs') return null;
+  const route = parseJobsPath(segments);
+  if (route?.kind !== 'job') return null;
+  return { pathname: '/jobs/[id]', params: { id: route.slug, path: `/jobs/${segments.join('/')}` } };
+}
+
 /** The website pages notices link to, and the app's screen for each. */
 const SCREENS: Record<string, Href> = {
   '/applications': '/applications',
@@ -240,6 +255,9 @@ function destinationOfNotice(notification: Notifications.Notification): Destinat
         screen: { pathname: '/hire/job/[salonId]/[id]', params: { salonId: job[1], id: job[2] } },
       };
     }
+    // A job's own page: a new job near them (D-48).
+    const jobAd = jobScreenOf(pathname);
+    if (jobAd) return { screen: jobAd };
     const screen = SCREENS[pathname.replace(/\/+$/, '') || '/'];
     if (screen) return { screen };
     // "//host/…" would resolve to another site: only ever a page on ours.

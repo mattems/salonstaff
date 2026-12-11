@@ -1,25 +1,17 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+import { useRef, useState, type ComponentRef } from 'react';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, type TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
+import { CodeInput, useResendCooldown } from '@/components/code-input';
 import { ErrorBanner } from '@/components/state-views';
 import { Text } from '@/components/text';
-import { Radius, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { errorMessage, type CodeTarget } from '@/lib/api';
+import { ApiProblem, errorMessage, type CodeTarget } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { formatAuMobile } from '@/lib/format';
-
-const RESEND_SECONDS = 30;
+import { formatMobile } from '@/lib/format';
 
 export default function VerifyCodeScreen() {
   const theme = useTheme();
@@ -32,22 +24,18 @@ export default function VerifyCodeScreen() {
   const target: CodeTarget = phone
     ? { phone }
     : { email: email ?? '', recover: recover === '1' };
-  const destination = phone ? formatAuMobile(phone) : (email ?? '');
+  const destination = phone ? formatMobile(phone) : (email ?? '');
   const { verifyCode, sendCode } = useAuth();
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [cooldown, setCooldown] = useState(RESEND_SECONDS);
+  const [resending, setResending] = useState(false);
+  const { cooldown, restart } = useResendCooldown();
   const [notice, setNotice] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (cooldown <= 0) return;
-    const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
-    return () => clearTimeout(t);
-  }, [cooldown]);
-
   async function submit(value = code) {
+    if (submitting) return;
     if (!/^\d{6}$/.test(value)) {
       setError('Enter the 6-digit code');
       return;
@@ -59,26 +47,33 @@ export default function VerifyCodeScreen() {
       await verifyCode(target, value);
     } catch (err) {
       setError(errorMessage(err));
-      setCode('');
-      inputRef.current?.focus();
+      // A code that wasn't taken: clear it for another go. Offline, it never arrived, so it's kept
+      // to try again. (Accepted, with only the account failing to load: auth.tsx's Try again screen.)
+      if (!(err instanceof ApiProblem) || err.status !== 0) {
+        setCode('');
+        inputRef.current?.focus();
+      }
       setSubmitting(false);
     }
   }
 
   async function resend() {
+    if (resending) return;
     setError(null);
     setNotice(null);
+    setResending(true);
     try {
       await sendCode(target);
-      setCooldown(RESEND_SECONDS);
+      restart();
       setNotice('New code sent.');
     } catch (err) {
       setError(errorMessage(err));
+    } finally {
+      setResending(false);
     }
   }
 
-  function onChange(text: string) {
-    const digits = text.replace(/\D/g, '').slice(0, 6);
+  function onChange(digits: string) {
     setCode(digits);
     if (error) setError(null);
     if (digits.length === 6 && !submitting) void submit(digits);
@@ -99,27 +94,12 @@ export default function VerifyCodeScreen() {
             </Text>
           </View>
 
-          <TextInput
+          <CodeInput
             ref={inputRef}
             value={code}
-            onChangeText={onChange}
+            onChangeCode={onChange}
             autoFocus
-            keyboardType="number-pad"
-            textContentType="oneTimeCode"
-            autoComplete={Platform.select({ ios: 'one-time-code', default: 'sms-otp' })}
-            maxLength={6}
-            placeholder="••••••"
-            placeholderTextColor={theme.textMuted}
-            selectionColor={theme.brand}
-            accessibilityLabel="6-digit code"
-            style={[
-              styles.codeInput,
-              {
-                color: theme.text,
-                backgroundColor: theme.surface,
-                borderColor: error ? theme.danger : theme.border,
-              },
-            ]}
+            invalid={!!error}
           />
 
           <ErrorBanner message={error} />
@@ -134,13 +114,15 @@ export default function VerifyCodeScreen() {
             title={cooldown > 0 ? `Resend code in ${cooldown}s` : 'Resend code'}
             variant="ghost"
             size="sm"
-            disabled={cooldown > 0}
+            disabled={cooldown > 0 || submitting}
+            loading={resending}
             onPress={resend}
           />
           <Button
             title={phone ? 'Change number' : 'Change email'}
             variant="ghost"
             size="sm"
+            disabled={submitting}
             onPress={() => router.back()}
           />
         </ScrollView>
@@ -153,16 +135,4 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { flexGrow: 1, padding: Spacing.five, paddingTop: Spacing.six, gap: Spacing.four },
   header: { gap: Spacing.two + 2, marginBottom: Spacing.four },
-  codeInput: {
-    height: 64,
-    borderWidth: 1,
-    borderRadius: Radius.lg,
-    fontSize: 30,
-    fontWeight: '600',
-    letterSpacing: 12,
-    // The spacing comes after each digit, so the same on the left keeps the code centred.
-    paddingLeft: 12,
-    textAlign: 'center',
-    fontVariant: ['tabular-nums'],
-  },
 });

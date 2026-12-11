@@ -69,6 +69,8 @@ export const ICONS = {
   web: { ios: 'safari', android: 'open_in_browser' },
   globe: { ios: 'globe', android: 'public' },
   eyeSlash: { ios: 'eye.slash', android: 'visibility_off' },
+  block: { ios: 'nosign', android: 'block' },
+  report: { ios: 'exclamationmark.bubble', android: 'report' },
 } as const satisfies Record<string, Exclude<SymbolName, string>>;
 
 export type IconName = keyof typeof ICONS;

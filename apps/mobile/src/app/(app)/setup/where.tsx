@@ -23,7 +23,14 @@ export default function SetupWhereScreen() {
   const theme = useTheme();
   const { draft, update, next } = useSetup();
   /** What the last postcode looked up found: its suburbs, or why there aren't any. */
-  const [found, setFound] = useState<{ postcode: string; places?: Place[]; problem?: string }>();
+  const [found, setFound] = useState<{
+    postcode: string;
+    places?: Place[];
+    problem?: string;
+    /** Not "no such postcode": the lookup itself failed, so it's worth another go. */
+    retry?: boolean;
+  }>();
+  const [attempt, setAttempt] = useState(0);
   const complete = /^\d{4}$/.test(draft.postcode);
   const current = complete && found?.postcode === draft.postcode ? found : undefined;
   const looking = complete && !current;
@@ -48,18 +55,22 @@ export default function SetupWhereScreen() {
       })
       .catch((err: unknown) => {
         if (!alive) return;
+        const unknown = err instanceof ApiProblem && err.status === 404;
         setFound({
           postcode,
-          problem:
-            err instanceof ApiProblem && err.status === 404
-              ? 'We can’t find that postcode.'
-              : errorMessage(err),
+          problem: unknown ? 'We can’t find that postcode.' : errorMessage(err),
+          retry: !unknown,
         });
       });
     return () => {
       alive = false;
     };
-  }, [complete, draft.postcode, update]);
+  }, [complete, draft.postcode, update, attempt]);
+
+  function lookUpAgain() {
+    setFound(undefined);
+    setAttempt((n) => n + 1);
+  }
 
   function setPostcode(text: string) {
     const postcode = text.replace(/\D/g, '').slice(0, 4);
@@ -91,6 +102,10 @@ export default function SetupWhereScreen() {
       />
 
       {looking ? <ActivityIndicator color={theme.brand} style={styles.start} /> : null}
+
+      {!looking && current?.retry ? (
+        <Button title="Try again" variant="outline" size="sm" onPress={lookUpAgain} style={styles.start} />
+      ) : null}
 
       {!looking && places?.length === 1 && draft.suburb ? (
         <View style={styles.place}>

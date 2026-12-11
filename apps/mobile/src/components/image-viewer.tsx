@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   FlatList,
   Modal,
+  Platform,
   type GestureResponderEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -13,7 +14,15 @@ import {
   StyleSheet,
   useWindowDimensions,
 } from 'react-native';
-import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
+import {
+  GestureDetector,
+  GestureHandlerRootView,
+  useExclusiveGestures,
+  usePanGesture,
+  usePinchGesture,
+  useSimultaneousGestures,
+  useTapGesture,
+} from 'react-native-gesture-handler';
 import Animated, {
   interpolate,
   useAnimatedStyle,
@@ -128,16 +137,22 @@ export function ImageViewer({
                 onMomentumScrollEnd={(e) =>
                   setCurrent(Math.round(e.nativeEvent.contentOffset.x / width))
                 }
-                renderItem={({ item }) => (
-                  <ZoomablePhoto
-                    uri={mediaUrl(item.imageUrl)}
-                    width={width}
-                    height={height}
-                    onZoomChange={setZoomed}
-                    onTap={() => setChrome((on) => !on)}
-                    accessibilityLabel={item.caption ?? 'Portfolio photo'}
-                  />
-                )}
+                renderItem={({ item, index: i }) => {
+                  // iOS zooms with its own scroll view; Android's has no zoom, so gestures do it.
+                  const Photo = Platform.OS === 'ios' ? ZoomablePhoto : PinchablePhoto;
+                  return (
+                    <Photo
+                      uri={mediaUrl(item.imageUrl)}
+                      width={width}
+                      height={height}
+                      onZoomChange={setZoomed}
+                      onTap={() => setChrome((on) => !on)}
+                      accessibilityLabel={
+                        item.caption ?? `Portfolio photo ${i + 1} of ${items.length}`
+                      }
+                    />
+                  );
+                }}
               />
             ) : null}
           </Animated.View>
@@ -255,6 +270,115 @@ function ZoomablePhoto({
         <Image source={{ uri }} style={styles.image} contentFit="contain" />
       </Pressable>
     </ScrollView>
+  );
+}
+
+/**
+ * The same photo where the scroll view can't zoom (Android): a pinch zooms it, a drag moves around
+ * it once zoomed, a double tap zooms in (about its middle) or back out, and a single tap toggles
+ * the counter and caption.
+ */
+function PinchablePhoto({
+  uri,
+  width,
+  height,
+  onZoomChange,
+  onTap,
+  accessibilityLabel,
+}: {
+  uri: string;
+  width: number;
+  height: number;
+  onZoomChange: (zoomed: boolean) => void;
+  onTap: () => void;
+  accessibilityLabel: string;
+}) {
+  const [zoomed, setZoomed] = useState(false);
+  const scale = useSharedValue(1);
+  const x = useSharedValue(0);
+  const y = useSharedValue(0);
+  // Where each gesture began from.
+  const fromScale = useSharedValue(1);
+  const fromX = useSharedValue(0);
+  const fromY = useSharedValue(0);
+
+  const report = (now: boolean) => {
+    setZoomed(now);
+    onZoomChange(now);
+  };
+  /** As far as the zoomed photo reaches past the screen on each side, and no further. */
+  const within = (value: number, length: number, zoom: number) => {
+    'worklet';
+    const reach = (length * (zoom - 1)) / 2;
+    return Math.min(reach, Math.max(-reach, value));
+  };
+  const zoomTo = (zoom: number) => {
+    'worklet';
+    scale.value = withTiming(zoom, { duration: 200 });
+    if (zoom === 1) {
+      x.value = withTiming(0, { duration: 200 });
+      y.value = withTiming(0, { duration: 200 });
+    }
+    scheduleOnRN(report, zoom > 1);
+  };
+
+  const pinch = usePinchGesture({
+    onActivate: () => {
+      fromScale.value = scale.value;
+    },
+    onUpdate: (e) => {
+      const zoom = Math.min(MAX_ZOOM, Math.max(1, fromScale.value * e.scale));
+      scale.value = zoom;
+      x.value = within(x.value, width, zoom);
+      y.value = within(y.value, height, zoom);
+    },
+    onDeactivate: () => {
+      // Near enough to unzoomed is unzoomed: paging and closing come back.
+      if (scale.value < 1.05) zoomTo(1);
+      else scheduleOnRN(report, true);
+    },
+  });
+  const pan = usePanGesture({
+    enabled: zoomed,
+    onActivate: () => {
+      fromX.value = x.value;
+      fromY.value = y.value;
+    },
+    onUpdate: (e) => {
+      x.value = within(fromX.value + e.translationX, width, scale.value);
+      y.value = within(fromY.value + e.translationY, height, scale.value);
+    },
+  });
+  const doubleTap = useTapGesture({
+    numberOfTaps: 2,
+    maxDelay: DOUBLE_TAP_MS,
+    onActivate: () => {
+      zoomTo(scale.value > 1 ? 1 : DOUBLE_TAP_ZOOM);
+    },
+  });
+  const singleTap = useTapGesture({
+    onActivate: () => {
+      scheduleOnRN(onTap);
+    },
+  });
+  // A single tap waits to see it isn't the first of two.
+  const taps = useExclusiveGestures(doubleTap, singleTap);
+  const gesture = useSimultaneousGestures(pinch, pan, taps);
+
+  const style = useAnimatedStyle(() => ({
+    transform: [{ translateX: x.value }, { translateY: y.value }, { scale: scale.value }],
+  }));
+
+  return (
+    <GestureDetector gesture={gesture}>
+      <Animated.View
+        style={[{ width, height }, style]}
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel={accessibilityLabel}>
+        <Image source={{ uri }} style={styles.image} contentFit="contain" />
+      </Animated.View>
+    </GestureDetector>
   );
 }
 

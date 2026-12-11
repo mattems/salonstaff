@@ -1,7 +1,7 @@
-import { experienceSchema } from '@salonstaff/shared';
+import { experienceSchema, type ExperienceInput } from '@salonstaff/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 
 import { Card } from '@/components/card';
 import { dateFromMonth, FIELD_ROW, monthFromDate } from '@/components/date-field';
@@ -14,10 +14,11 @@ import { Switch } from '@/components/switch';
 import { Text } from '@/components/text';
 import { TextField } from '@/components/text-field';
 import { useDiscardPrompt } from '@/hooks/use-discard-prompt';
-import { useMyProfile } from '@/hooks/use-my-profile';
+import { publishMyProfile, useMyProfile } from '@/hooks/use-my-profile';
 import { useTheme } from '@/hooks/use-theme';
 import { ApiProblem, api, errorMessage, type MyProfile } from '@/lib/api';
 import { issuesOf, type FieldErrors } from '@/lib/form-errors';
+import { countHint } from '@/lib/profile-details';
 
 type Role = MyProfile['experience'][number];
 
@@ -26,7 +27,13 @@ export default profileSection(RoleScreen);
 /** A sheet for adding a role to Experience, or, given `id`, changing one. */
 function RoleScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  return id ? <EditRole id={id} /> : <RoleForm />;
+  return id ? <EditRole id={id} /> : <NewRole />;
+}
+
+function NewRole() {
+  // The roles they have, to say so before a second "I still work here"; the form doesn't wait for it.
+  const { data } = useMyProfile();
+  return <RoleForm others={data?.experience ?? []} />;
 }
 
 function EditRole({ id }: { id: string }) {
@@ -36,10 +43,10 @@ function EditRole({ id }: { id: string }) {
   if (!data) return null;
   const role = data.experience.find((e) => e.id === id);
   if (!role) return <ErrorView message="That role isn’t on your profile any more." />;
-  return <RoleForm role={role} />;
+  return <RoleForm role={role} others={data.experience.filter((e) => e.id !== id)} />;
 }
 
-function RoleForm({ role }: { role?: Role }) {
+function RoleForm({ role, others }: { role?: Role; others: Role[] }) {
   const theme = useTheme();
   const router = useRouter();
   const [initial] = useState(() => ({
@@ -49,40 +56,66 @@ function RoleForm({ role }: { role?: Role }) {
     description: role?.description ?? '',
   }));
   const [form, setForm] = useState(initial);
-  // A month and year each; no day.
-  const [start, setStart] = useState(() => dateFromMonth(role?.startMonth) ?? new Date());
-  const [end, setEnd] = useState(() => dateFromMonth(role?.endMonth) ?? new Date());
-  const [stillThere, setStillThere] = useState(role ? !role.endMonth : true);
+  // A month and year each; no day. A new role starts with neither chosen and "I still work here"
+  // off, so a role saved without a thought can't read "this month – Present".
+  const [start, setStart] = useState<Date | null>(() => dateFromMonth(role?.startMonth));
+  const [end, setEnd] = useState<Date | null>(() => dateFromMonth(role?.endMonth));
+  const [stillThere, setStillThere] = useState(role ? !role.endMonth : false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [problem, setProblem] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const body = () => ({
     ...form,
-    startMonth: monthFromDate(start),
-    endMonth: stillThere ? '' : monthFromDate(end),
+    startMonth: start ? monthFromDate(start) : '',
+    endMonth: stillThere || !end ? '' : monthFromDate(end),
   });
   const changed = role
     ? (Object.keys(form) as (keyof typeof form)[]).some((k) => form[k] !== initial[k]) ||
       body().startMonth !== role.startMonth ||
       (body().endMonth || null) !== role.endMonth
-    : Object.values(form).some((v) => v.trim());
+    : Object.values(form).some((v) => v.trim()) || !!start || !!end || stillThere;
   const leave = useDiscardPrompt(changed);
 
   const set = (key: keyof typeof form) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
 
-  async function save() {
+  function save() {
     setProblem(null);
+    // The months first, in words: the schema would only say "Use YYYY-MM".
+    const months: FieldErrors = {
+      ...(start ? {} : { startMonth: 'Choose the month and year you started' }),
+      ...(stillThere || end ? {} : { endMonth: 'Choose when you finished, or turn on “I still work here”' }),
+    };
     const parsed = experienceSchema.safeParse(body());
-    if (!parsed.success) {
-      setErrors(issuesOf(parsed.error.issues));
+    if (Object.keys(months).length || !parsed.success) {
+      const next = { ...(parsed.success ? {} : issuesOf(parsed.error.issues)), ...months };
+      setErrors(next);
+      setProblem(next.startMonth ?? next.endMonth ?? 'Check the highlighted fields.');
       return;
     }
     setErrors({});
+    // Two current roles can be right (two part-time jobs), but it's more often a role left unfinished.
+    const current = stillThere ? others.find((o) => !o.endMonth) : undefined;
+    if (current && (!role || role.endMonth)) {
+      Alert.alert(
+        'Two current roles?',
+        `Your profile already says you still work at ${current.salonName}. If you’ve left, edit that role to say when you finished.`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: role ? 'Save anyway' : 'Add anyway', onPress: () => void persist(parsed.data) },
+        ],
+      );
+      return;
+    }
+    void persist(parsed.data);
+  }
+
+  async function persist(input: ExperienceInput) {
     setSaving(true);
     try {
-      if (role) await api.updateExperience(role.id, parsed.data);
-      else await api.addExperience(parsed.data);
+      publishMyProfile(
+        role ? await api.updateExperience(role.id, input) : await api.addExperience(input),
+      );
       leave();
       router.back();
     } catch (err) {
@@ -106,12 +139,28 @@ function RoleForm({ role }: { role?: Role }) {
       />
       <ErrorBanner message={problem} />
       <Card>
-        <TextField label="Job title" value={form.title} onChangeText={set('title')} error={errors.title} />
-        <TextField label="Salon" value={form.salonName} onChangeText={set('salonName')} error={errors.salonName} />
+        <TextField
+          label="Job title"
+          value={form.title}
+          onChangeText={set('title')}
+          placeholder="e.g. Senior stylist"
+          maxLength={120}
+          error={errors.title}
+        />
+        <TextField
+          label="Salon"
+          value={form.salonName}
+          onChangeText={set('salonName')}
+          placeholder="The salon’s name"
+          maxLength={120}
+          error={errors.salonName}
+        />
         <TextField
           label="Where (optional)"
           value={form.location}
           onChangeText={set('location')}
+          placeholder="e.g. Fitzroy, VIC"
+          maxLength={120}
           error={errors.location}
         />
       </Card>
@@ -128,6 +177,7 @@ function RoleForm({ role }: { role?: Role }) {
           <Switch
             value={stillThere}
             onValueChange={setStillThere}
+            accessibilityLabel="I still work here"
           />
         </View>
         {stillThere ? null : (
@@ -135,7 +185,7 @@ function RoleForm({ role }: { role?: Role }) {
             label="Finished"
             value={end}
             onChange={setEnd}
-            minimumDate={start}
+            minimumDate={start ?? undefined}
             maximumDate={new Date()}
             error={errors.endMonth}
           />
@@ -147,7 +197,9 @@ function RoleForm({ role }: { role?: Role }) {
           value={form.description}
           onChangeText={set('description')}
           multiline
+          placeholder="e.g. Colour and cutting for a full column, and training the apprentices."
           maxLength={1000}
+          hint={countHint(form.description, 1000)}
           error={errors.description}
         />
       </Card>

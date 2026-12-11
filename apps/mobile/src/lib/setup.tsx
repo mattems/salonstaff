@@ -3,20 +3,34 @@
  * and saved as their profile once the required ones are answered (at work rights). Their email
  * (D-41) is the exception: it's saved when its code is confirmed. Photo, notifications and Face ID
  * follow, each one skippable; then "You're in", which points them at finishing their profile.
+ * Until the profile is saved the answers are also kept on this phone (`setup-draft.ts`), so closing
+ * the app part-way doesn't lose them.
  */
 import {
   type AuState,
+  JOB_ROLES,
   type JobRole,
+  RIGHT_TO_WORK,
   type RightToWork,
   seekerProfileSchema,
 } from '@salonstaff/shared';
 import { type Href, useRouter } from 'expo-router';
-import { createContext, type PropsWithChildren, use, useCallback, useMemo, useState } from 'react';
+import {
+  createContext,
+  type PropsWithChildren,
+  use,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useBiometricLock } from '@/lib/biometric-lock';
 import { pushAvailable } from '@/lib/push-notifications';
+import { clearSetupDraft, loadSetupDraft, saveSetupDraft } from '@/lib/setup-draft';
 
 export type SetupStep =
   | 'name'
@@ -85,6 +99,32 @@ function givenName(name: string | undefined): string {
   return /[@\d]/.test(n) ? '' : n;
 }
 
+/** What `setup-draft.ts` kept, read back with care: only answers of the right shape. */
+function savedAnswers(saved: Partial<Record<keyof SetupDraft, unknown>>): Partial<SetupDraft> {
+  const out: Partial<SetupDraft> = {};
+  if (typeof saved.firstName === 'string') out.firstName = saved.firstName;
+  if (typeof saved.lastName === 'string') out.lastName = saved.lastName;
+  if (Array.isArray(saved.roles)) {
+    const known = new Set<string>(JOB_ROLES.map((r) => r.value));
+    out.roles = saved.roles.filter((r): r is JobRole => typeof r === 'string' && known.has(r));
+  }
+  if (typeof saved.yearsExperience === 'number') out.yearsExperience = saved.yearsExperience;
+  // A postcode only with the suburb it found; a partly typed one is looked up again anyway.
+  if (
+    typeof saved.postcode === 'string' &&
+    typeof saved.suburb === 'string' &&
+    (saved.state === undefined || typeof saved.state === 'string')
+  ) {
+    out.postcode = saved.postcode;
+    out.suburb = saved.suburb;
+    out.state = saved.state as AuState | undefined;
+  }
+  if (typeof saved.travelKm === 'number') out.travelKm = saved.travelKm;
+  if (RIGHT_TO_WORK.some((r) => r.value === saved.rightToWork))
+    out.rightToWork = saved.rightToWork as RightToWork;
+  return out;
+}
+
 const SetupContext = createContext<SetupContextValue | null>(null);
 
 export function useSetup(): SetupContextValue {
@@ -116,6 +156,29 @@ export function SetupProvider({ children }: PropsWithChildren) {
     };
   });
 
+  // Answers from last time, if the app was closed part-way. The steps wait for them, so nothing
+  // typed in the meantime is overwritten.
+  const userId = user?.id;
+  const [restored, setRestored] = useState(false);
+  const finished = useRef(false);
+  useEffect(() => {
+    if (!userId) return;
+    let alive = true;
+    void loadSetupDraft<SetupDraft>(userId).then((saved) => {
+      if (!alive) return;
+      if (saved) setDraft((d) => ({ ...d, ...savedAnswers(saved) }));
+      setRestored(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [userId]);
+  useEffect(() => {
+    if (!restored || !userId || finished.current) return;
+    // Not the email: once confirmed it's on the account, and its step isn't shown again.
+    void saveSetupDraft(userId, { ...draft, email: undefined });
+  }, [restored, userId, draft]);
+
   const steps = useMemo(
     () =>
       ALL_STEPS.filter(
@@ -132,8 +195,13 @@ export function SetupProvider({ children }: PropsWithChildren) {
     [],
   );
 
+  // A double tap on Continue (or the keyboard's Next with it) moves on once.
+  const lastNext = useRef<{ from: SetupStep; at: number } | null>(null);
   const next = useCallback(
     (from: SetupStep) => {
+      const now = Date.now();
+      if (lastNext.current?.from === from && now - lastNext.current.at < 700) return;
+      lastNext.current = { from, at: now };
       const after = steps[steps.indexOf(from) + 1];
       // Done: how complete their profile is, and the push to finish it.
       router.push(after ? HREFS[after] : '/setup/done');
@@ -155,6 +223,9 @@ export function SetupProvider({ children }: PropsWithChildren) {
     });
     await api.saveProfile(input);
     if (draft.travelKm !== undefined) await api.saveDetails({ travelKm: draft.travelKm });
+    // Saved for real now: nothing left to keep on the phone.
+    finished.current = true;
+    await clearSetupDraft();
     await refresh();
   }, [draft, refresh]);
 
@@ -162,5 +233,5 @@ export function SetupProvider({ children }: PropsWithChildren) {
     () => ({ draft, update, steps, next, saveProfile }),
     [draft, update, steps, next, saveProfile],
   );
-  return <SetupContext value={value}>{children}</SetupContext>;
+  return <SetupContext value={value}>{restored ? children : null}</SetupContext>;
 }

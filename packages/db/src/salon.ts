@@ -182,7 +182,12 @@ export async function salonAccessOf(
 export interface MySalon {
   salon: Salon;
   role: SalonRole;
+  /** Its owners besides this person: what `salonOnAccountDeletion` needs. */
+  otherOwners: number;
 }
+
+/** The owners of the salon in the current row of `salon_members`, not counting that member. */
+const otherOwnersSql = sql<number>`(select count(*)::int from salon_members o where o.salon_id = "salon_members"."salon_id" and o.role = 'owner' and o.user_id <> "salon_members"."user_id")`;
 
 export interface SalonJob extends Job {
   applicants: number;
@@ -245,7 +250,7 @@ export function salonsFor(db: Db) {
     /** The salons a person is on the team of, in the order they joined. */
     async ofUser(userId: string): Promise<MySalon[]> {
       return db
-        .select({ salon: salons, role: salonMembers.role })
+        .select({ salon: salons, role: salonMembers.role, otherOwners: otherOwnersSql })
         .from(salonMembers)
         .innerJoin(salons, eq(salons.id, salonMembers.salonId))
         .where(eq(salonMembers.userId, userId))
@@ -255,7 +260,7 @@ export function salonsFor(db: Db) {
     /** The salon, if the person is on its team. */
     async membership(userId: string, salonId: string): Promise<MySalon | null> {
       const [row] = await db
-        .select({ salon: salons, role: salonMembers.role })
+        .select({ salon: salons, role: salonMembers.role, otherOwners: otherOwnersSql })
         .from(salonMembers)
         .innerJoin(salons, eq(salons.id, salonMembers.salonId))
         .where(and(eq(salonMembers.userId, userId), eq(salonMembers.salonId, salonId)));
@@ -617,13 +622,13 @@ export function salonScope(db: Db, salonId: string) {
      * the caller reads from the site settings), then with a free period
      * staff gave the salon, then a listing credit (D-32). A credit is used up in the same transaction.
      * A job that is already live is left as it is, and nothing is charged. Relisting starts it
-     * unfeatured: featured is bought per listing.
+     * unfeatured: featured is bought per listing. `first` says it had never been live before.
      */
     async publish(
       jobId: string,
       freeListings: boolean,
       actor: Actor,
-    ): Promise<{ job: Job; charged: boolean }> {
+    ): Promise<{ job: Job; charged: boolean; first: boolean }> {
       return db.transaction(async (tx) => {
         const salon = await salonRow(tx, true);
         const job = await jobRow(tx, jobId, true);
@@ -634,7 +639,7 @@ export function salonScope(db: Db, salonId: string) {
             hint: "Contact support@salonstaff.com.au if you think this is a mistake.",
           });
         }
-        if (isLive(job)) return { job, charged: false };
+        if (isLive(job)) return { job, charged: false, first: false };
         const entitlement = entitlementOf(salon, freeListings);
         if (!entitlement.ok) {
           if (entitlement.reason === "suspended") {
@@ -680,7 +685,12 @@ export function salonScope(db: Db, salonId: string) {
           before: { status: job.status },
           after: { status: "published", paidVia: entitlement.via },
         });
-        return { job: row as Job, charged: entitlement.via === "credit" };
+        return {
+          job: row as Job,
+          charged: entitlement.via === "credit",
+          // Never live before: the one time job seekers nearby are told about it (D-48).
+          first: job.publishedAt === null,
+        };
       });
     },
 

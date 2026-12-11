@@ -447,7 +447,7 @@ export const PROFILE_VISIBILITY = [
   {
     value: "hidden",
     label: "Hidden",
-    description: "No one can find you. Only salons you apply to see your profile.",
+    description: "No one can find you. A salon sees your profile only when you apply to it.",
   },
 ] as const;
 export type ProfileVisibility = (typeof PROFILE_VISIBILITY)[number]["value"];
@@ -495,6 +495,13 @@ export const NOTIFICATION_TOPICS = [
     description: "A check is decided, or someone endorses you.",
   },
   {
+    // Push only: there is no email for it, so the app shows no email switch (D-48).
+    value: "new_jobs",
+    side: "seeker",
+    label: "New jobs near you",
+    description: "A salon within your travel distance posts a job in one of your roles.",
+  },
+  {
     value: "applicants",
     side: "salon",
     label: "New applicants",
@@ -514,6 +521,31 @@ export const NOTIFICATION_TOPIC_VALUES = NOTIFICATION_TOPICS.map((t) => t.value)
   NotificationTopic,
   ...NotificationTopic[],
 ];
+
+/** Topics that only ever go by push: there's no email to switch on or off (D-48). */
+export const PUSH_ONLY_TOPICS: readonly NotificationTopic[] = ["new_jobs"];
+
+/**
+ * New-job pushes (D-48): how far a job may be from someone who gave no travel distance, the least
+ * any distance counts as (suburb centres are a couple of kilometres out), and the most people one
+ * job is pushed to.
+ */
+export const NEW_JOB_ALERTS = { defaultKm: 25, minKm: 5, maxPeople: 500 } as const;
+
+/**
+ * The capital cities, for a job search by city name: `q=sydney` also finds jobs within `km` of
+ * the city's centre, whatever their suburb is called. The radius is roughly the built-up area.
+ */
+export const CAPITAL_CITIES = [
+  { name: "Sydney", state: "NSW", latitude: -33.8688, longitude: 151.2093, km: 50 },
+  { name: "Melbourne", state: "VIC", latitude: -37.8136, longitude: 144.9631, km: 50 },
+  { name: "Brisbane", state: "QLD", latitude: -27.4698, longitude: 153.0251, km: 40 },
+  { name: "Perth", state: "WA", latitude: -31.9523, longitude: 115.8613, km: 45 },
+  { name: "Adelaide", state: "SA", latitude: -34.9285, longitude: 138.6007, km: 35 },
+  { name: "Canberra", state: "ACT", latitude: -35.2809, longitude: 149.13, km: 25 },
+  { name: "Hobart", state: "TAS", latitude: -42.8821, longitude: 147.3272, km: 25 },
+  { name: "Darwin", state: "NT", latitude: -12.4634, longitude: 130.8456, km: 25 },
+] as const;
 
 /** How a referee knows the job seeker. */
 export const ENDORSEMENT_RELATIONSHIPS = [
@@ -595,6 +627,8 @@ export const CONTACT_LIMITS = {
   /** Endorsement requests a job seeker can send. */
   endorsementRequestsPerDay: 5,
   endorsementLinkDays: 30,
+  /** Times a day a waiting endorsement request can be sent to its referee again. */
+  endorsementResendsPerDay: 1,
   /** Hours between headlines and abouts written with AI for one job seeker: each one costs (D-26). */
   aboutDraftEveryHours: 24,
   /** Catch-ups of a conversation someone on a salon's team can have written with AI a day: each one costs. */

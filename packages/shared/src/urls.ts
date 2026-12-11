@@ -144,13 +144,16 @@ export const profilePath = (code: string) => `/p/${code}`;
 /** Where a referee writes an endorsement, from the link in their email. */
 export const endorsePath = (token: string) => `/endorse/${token}`;
 
+/** The website's help page: how to contact support. The app links to it. */
+export const HELP_PATH = "/help";
+
 /**
  * While the website shows its holding page (D-37), the paths that still open: what the app
  * stores, the app and referees' emails link to, and what those pages load. Every other path goes
  * to the holding page at `/`.
  */
 const OPEN_WHILE_HOLDING = {
-  exact: ["/privacy", "/terms", "/how-we-verify", "/api"],
+  exact: ["/privacy", "/terms", "/how-we-verify", "/help", "/api"],
   under: ["/p/", "/endorse/", "/api/", "/assets/", "/.well-known/"],
 };
 

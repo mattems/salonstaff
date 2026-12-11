@@ -28,6 +28,7 @@ export function VerificationStep({
   title,
   description,
   status,
+  pill,
   children,
 }: {
   icon: IconName;
@@ -35,6 +36,8 @@ export function VerificationStep({
   /** What's happening or what's needed; none once it's verified. */
   description?: string;
   status: VerificationStatus;
+  /** Instead of the status's own pill, when one word can't say it ("1 of 2 verified"). */
+  pill?: { label: string; tone: Tone };
   children?: React.ReactNode;
 }) {
   const theme = useTheme();
@@ -62,7 +65,11 @@ export function VerificationStep({
           {title}
         </Text>
         {/* Wrapped: the pill pins itself to the top (alignSelf), and the row centres it here. */}
-        {status === 'not_started' ? null : (
+        {pill ? (
+          <View>
+            <Pill label={pill.label} tone={pill.tone} />
+          </View>
+        ) : status === 'not_started' ? null : (
           <View>
             <StatusPill status={status} />
           </View>

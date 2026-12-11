@@ -1326,7 +1326,85 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        /**
+         * Change a qualification or course
+         * @description Send the whole entry, as for adding one: a field left out is cleared. Not once its certificate is verified or waiting for review (409): the check is for the entry as it was sent.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        qualification: string;
+                        institution?: string;
+                        year?: number | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Your profile */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MyProfile"];
+                    };
+                };
+                /** @description The request is not valid */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Not allowed for this account */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Its certificate is verified or waiting for review */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
         post?: never;
         /** Remove a qualification or course */
         delete: {
@@ -2144,6 +2222,92 @@ export interface paths {
                     };
                 };
                 /** @description Too many today */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/endorsements/{id}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send an endorsement request again
+         * @description Emails the person a new link (the earlier one stops working), for a request nobody has written yet. Not within 24 hours of asking, and 1 time a day after that.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The request, with its new link's expiry */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MyEndorsement"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Not allowed for this account */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description It's already written */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Sent in the last 24 hours */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -3158,7 +3322,7 @@ export interface paths {
         };
         /**
          * What you're told about
-         * @description Push and email, on or off, for each topic: `messages` (messages from salons), `applications` (your applications), `account` (verification and endorsements), `applicants` (new applicants), `replies` (replies from job seekers). Everything is on until you switch it off. `applicants` and `replies` are for a salon's team (D-20). Sign-in and security notices, and notices about a salon itself (its team, a claim), always go.
+         * @description Push and email, on or off, for each topic: `messages` (messages from salons), `applications` (your applications), `account` (verification and endorsements), `new_jobs` (new jobs near you), `applicants` (new applicants), `replies` (replies from job seekers). Everything is on until you switch it off. `applicants` and `replies` are for a salon's team (D-20). Sign-in and security notices, and notices about a salon itself (its team, a claim), always go.
          */
         get: {
             parameters: {
@@ -3191,7 +3355,7 @@ export interface paths {
         };
         /**
          * Choose what you're told about
-         * @description Every topic, with `push` and `email`. Email also covers a text when your account has no email. The salon team's topics (`applicants`, `replies`, D-20) may be left out, and then stay as they were.
+         * @description Every topic, with `push` and `email`. Email also covers a text when your account has no email. The salon team's topics (`applicants`, `replies`, D-20) and `new_jobs` (D-48, push only) may be left out, and then stay as they were.
          */
         put: {
             parameters: {
@@ -3212,6 +3376,10 @@ export interface paths {
                             email: boolean;
                         };
                         account: {
+                            push: boolean;
+                            email: boolean;
+                        };
+                        new_jobs?: {
                             push: boolean;
                             email: boolean;
                         };
@@ -3702,7 +3870,7 @@ export interface paths {
         };
         /**
          * Search live jobs
-         * @description Live jobs, featured first, then the nearest (when searching near a point), then the newest, 20 a page. Each has its public `path`. `q` matches the title, suburb, postcode, salon name and description. `suburb` is a suburb's slug (`surry-hills`). Near me: `lat` and `lng` (or `near` with a postcode) and `km`; jobs are placed at their suburb's centre.
+         * @description Live jobs, featured first, then the nearest (when searching near a point), then the newest, 20 a page. Each has its public `path`, and when you're signed in, whether you've `applied` for it or `saved` it. `q` matches the title, suburb, postcode, salon name and description; a capital city's name on its own (`sydney`) also finds the jobs around that city. `suburb` is a suburb's slug (`surry-hills`). Near me: `lat` and `lng` (or `near` with a postcode) and `km`; jobs are placed at their suburb's centre.
          */
         get: {
             parameters: {
@@ -8732,6 +8900,11 @@ export interface components {
              * @enum {string}
              */
             role: "owner" | "manager";
+            /**
+             * @description What happens to this salon if you delete your account (DELETE /v1/me). `deleted`: you made it and are its only owner, so it goes with its jobs. `unclaimed`: a directory listing you claimed and are the only owner of, which goes back to being unclaimed. `kept`: it has another owner, or you're a manager.
+             * @enum {string}
+             */
+            onAccountDeletion: "deleted" | "unclaimed" | "kept";
         };
         Features: {
             /** @description Whether the optional ID check (Vericheck, D-25) is offered. When false, don't show it or ask for it, and leave it out of profile strength (`idCheckOffered`). */
@@ -8856,6 +9029,12 @@ export interface components {
             id: string;
             /** @enum {string} */
             status: "submitted" | "viewed" | "shortlisted" | "interview" | "hired" | "declined" | "withdrawn";
+            /**
+             * Format: date-time
+             * @description When the salon last moved it on (opened it, shortlisted, interview, hired or not progressing). Null while they haven't.
+             * @example 2026-11-25T03:00:00.000Z
+             */
+            statusChangedAt: string | null;
             coverNote: string | null;
             /**
              * Format: date-time
@@ -8911,6 +9090,10 @@ export interface components {
              */
             expiresAt: string | null;
             salon: components["schemas"]["SalonSummary"];
+            /** @description You've applied for it and not withdrawn. Always false when signed out, and on a salon's own view of its jobs. */
+            applied: boolean;
+            /** @description It's in your saved jobs. Always false when signed out. */
+            saved: boolean;
         };
         SalonSummary: {
             /** @example sln_01k6q2x8h4f7tbn3m9vz5cdr0e */
@@ -9126,6 +9309,10 @@ export interface components {
          *         "push": false,
          *         "email": true
          *       },
+         *       "new_jobs": {
+         *         "push": true,
+         *         "email": true
+         *       },
          *       "applicants": {
          *         "push": true,
          *         "email": true
@@ -9150,6 +9337,13 @@ export interface components {
                 email: boolean;
             };
             account: {
+                /** @description A push to your phones with the app */
+                push: boolean;
+                /** @description An email, or a text if your account has no email */
+                email: boolean;
+            };
+            /** @description New jobs near you (D-48): push only, so `email` is kept but nothing reads it. */
+            new_jobs: {
                 /** @description A push to your phones with the app */
                 push: boolean;
                 /** @description An email, or a text if your account has no email */
@@ -9190,6 +9384,11 @@ export interface components {
             educationId: string | null;
             createdAt: string;
             decidedAt: string | null;
+            /**
+             * @description For a `failed` check: why, as you were told when it was decided. Null for any other status, and for an ID check (its provider gives no reason).
+             * @example The name on the certificate doesn't match your profile.
+             */
+            message: string | null;
         };
         IdentityCheckStarted: {
             /** @description Send the person here: Vericheck's own capture page (or locally, without a Vericheck key, the mock page). The website uses it. */
@@ -9299,6 +9498,11 @@ export interface components {
         };
         JobViewer: {
             applied: boolean;
+            /**
+             * @description Your application for this job, when you've applied and not withdrawn: open it with GET /v1/me/applications/{id}.
+             * @example app_01k6q2x8h4f7tbn3m9vz5cdr0e
+             */
+            applicationId: string | null;
             saved: boolean;
             canApply: boolean;
             /**

@@ -14,11 +14,14 @@ import { Text } from '@/components/text';
 import { TextField } from '@/components/text-field';
 import { ProfileNudge } from '@/components/profile-strength';
 import { VerificationBadge } from '@/components/verification-badge';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
+import { useDiscardPrompt } from '@/hooks/use-discard-prompt';
 import { useKeyboardOffset } from '@/hooks/use-keyboard-offset';
 import { useTheme } from '@/hooks/use-theme';
 import { ApiProblem, api, errorMessage } from '@/lib/api';
 import { useUser } from '@/lib/auth';
+import { noteJob } from '@/lib/job-marks';
+import { markApplicationSeen } from '@/lib/seen-applications';
 
 const MAX_NOTE = 1500;
 
@@ -38,23 +41,39 @@ export default function ApplyScreen() {
   const [coverNote, setCoverNote] = useState('');
   const [confirmsWorkRights, setConfirmsWorkRights] = useState(false);
   const [fieldError, setFieldError] = useState<string | null>(null);
+  /** The switch left off: said under it, so the Send button stays where it is. */
+  const [rightsError, setRightsError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
+  // Leaving with a note written (Cancel, back, or a link out of the form) asks first.
+  useDiscardPrompt(coverNote.trim() !== '' && !done);
+  // The declaration is asked of everyone on every application (D-08). Someone whose right to
+  // work is already checked is asked to confirm it still holds, so it doesn't read as doubting
+  // the check; someone whose profile says they need sponsorship is told what salons will see.
+  const rightsChecked = user.verification.rightToWork === 'verified';
+  const needsSponsorship = user.profile?.rightToWork === 'needs_sponsorship';
+  const declaration = rightsChecked
+    ? 'I still live in Australia and have the right to work here'
+    : 'I live in Australia and have the right to work here';
 
   async function submit() {
     setError(null);
     setFieldError(null);
+    setRightsError(null);
     const parsed = applySchema.safeParse({ coverNote, confirmsWorkRights });
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
-      if (issue?.path[0] === 'confirmsWorkRights') setError(issue.message);
+      if (issue?.path[0] === 'confirmsWorkRights') setRightsError('Turn this on to send your application.');
       else setFieldError(issue?.message ?? 'Check your cover note');
       return;
     }
     setSubmitting(true);
     try {
-      await api.apply(id, parsed.data);
+      const created = await api.apply(id, parsed.data);
+      // The job's page and cards say so at once, and the application counts as seen as it is.
+      noteJob(user.id, id, { applied: created.id });
+      markApplicationSeen(user.id, { id: created.id, statusChangedAt: null });
       setDone(true);
     } catch (err) {
       const field = err instanceof ApiProblem ? err.field('coverNote') : undefined;
@@ -68,7 +87,10 @@ export default function ApplyScreen() {
   if (done) {
     return (
       <View style={[styles.done, { backgroundColor: theme.background }]}>
-        <Stack.Screen options={{ title: 'Application sent' }} />
+        {/* The headline says it: no title too, and no Cancel left in Android's header. */}
+        <Stack.Screen
+          options={{ title: '', ...(Platform.OS === 'android' ? { headerLeft: () => null } : null) }}
+        />
         <View style={[styles.doneIcon, { backgroundColor: theme.successSoft }]}>
           <Icon name="done" size={36} color={theme.success} />
         </View>
@@ -133,23 +155,46 @@ export default function ApplyScreen() {
           hint={`${coverNote.length}/${MAX_NOTE}`}
         />
 
+        {needsSponsorship ? (
+          <View style={[styles.notice, { backgroundColor: theme.warningSoft }]}>
+            <Icon name="info" size={18} color={theme.warning} />
+            <Text variant="small" style={styles.flex}>
+              Your profile says you need sponsorship to work in Australia, and salons see that on
+              your application. If that’s changed, update it first in Basics, on your Profile tab.
+            </Text>
+          </View>
+        ) : null}
+
         <Card style={styles.toggleCard}>
           <View style={styles.toggle}>
-            <Text style={styles.flex}>I live in Australia and have the right to work here</Text>
+            <View style={styles.declaration}>
+              <Text>{declaration}</Text>
+              {rightsChecked ? (
+                <Text variant="caption" color="textMuted">
+                  Your right to work is checked. Salons ask everyone to confirm it with each
+                  application.
+                </Text>
+              ) : null}
+            </View>
             <Switch
               value={confirmsWorkRights}
               onValueChange={(value) => {
                 setConfirmsWorkRights(value);
-                if (value) setError(null);
+                if (value) setRightsError(null);
               }}
-              accessibilityLabel="I live in Australia and have the right to work here"
+              accessibilityLabel={declaration}
             />
           </View>
+          {rightsError ? (
+            <Text variant="small" color="danger" accessibilityRole="alert" style={styles.toggleError}>
+              {rightsError}
+            </Text>
+          ) : null}
         </Card>
 
-        <ErrorBanner message={error} />
-
         <Button title="Send application" onPress={submit} loading={submitting} />
+        {/* Below the button, so it stays where it was tapped. */}
+        <ErrorBanner message={error} />
       </View>
     </CoverScrollView>
     </KeyboardAvoidingView>
@@ -161,7 +206,16 @@ const styles = StyleSheet.create({
   scroll: { paddingBottom: Spacing.five },
   content: { paddingHorizontal: Spacing.five, paddingVertical: Spacing.four, gap: Spacing.four },
   header: { gap: Spacing.half },
-  toggleCard: { padding: 0 },
+  toggleCard: { padding: 0, gap: 0 },
+  declaration: { flex: 1, gap: Spacing.half },
+  toggleError: { paddingHorizontal: Spacing.four, paddingBottom: Spacing.three },
+  notice: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.two,
+    padding: Spacing.three,
+    borderRadius: Radius.md,
+  },
   toggle: {
     flexDirection: 'row',
     alignItems: 'center',

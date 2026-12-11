@@ -5,6 +5,7 @@ import { Button } from '@/components/button';
 import { RadioList } from '@/components/radio-list';
 import { SetupScreen } from '@/components/setup-screen';
 import { ErrorBanner } from '@/components/state-views';
+import { Text } from '@/components/text';
 import { errorMessage } from '@/lib/api';
 import { useSetup } from '@/lib/setup';
 
@@ -18,6 +19,7 @@ export default function SetupRightsScreen() {
   const [error, setError] = useState<string | null>(null);
 
   async function save() {
+    if (saving) return;
     setError(null);
     setSaving(true);
     try {
@@ -46,6 +48,12 @@ export default function SetupRightsScreen() {
         value={draft.rightToWork}
         onChange={(rightToWork) => update({ rightToWork })}
       />
+      {draft.rightToWork === 'needs_sponsorship' ? (
+        <Text variant="small" color="textSecondary">
+          You can still build your profile, and salons will see that you need sponsorship. When
+          you apply for a job, we’ll ask you to confirm you have the right to work in Australia.
+        </Text>
+      ) : null}
     </SetupScreen>
   );
 }

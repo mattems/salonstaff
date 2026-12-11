@@ -7,7 +7,7 @@ import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { profileSection } from '@/components/needs-profile';
 import { Screen } from '@/components/screen';
-import { ErrorBanner, ErrorView, LoadingView } from '@/components/state-views';
+import { ErrorBanner, ErrorView, LoadingView, StaleBanner } from '@/components/state-views';
 import { RowDivider } from '@/components/swipe-row';
 import { Switch } from '@/components/switch';
 import { Text } from '@/components/text';
@@ -59,6 +59,7 @@ function ContactScreen() {
 
   return (
     <Screen>
+      <StaleBanner message={error} onRetry={reload} />
       <Card style={styles.list}>
         <Toggle
           label="In-app messages"
@@ -69,9 +70,9 @@ function ContactScreen() {
         />
         <RowDivider />
         <Toggle
-          label="Phone"
+          label="Mobile"
           description={
-            hasMobile ? 'Salons will see your mobile number' : 'Add a mobile to your account first'
+            hasMobile ? 'Salons will see your mobile' : 'Add a mobile to your account first'
           }
           value={on.phone}
           disabled={saving || !on.messages || (!on.phone && !hasMobile)}

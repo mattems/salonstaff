@@ -5,6 +5,7 @@
 import {
   type AuState,
   boundingBox,
+  cityNamed,
   distinctiveWords,
   type EmploymentType,
   type JobRole,
@@ -122,6 +123,8 @@ function jobConditions(search: Omit<JobSearch, "page" | "pageSize">): SQL {
   if (search.type) conditions.push(eq(jobs.employmentType, search.type));
   if (search.q) {
     const pattern = contains(search.q);
+    // A capital city's name finds the jobs around it too: their suburbs don't say "Sydney".
+    const city = cityNamed(search.q);
     conditions.push(
       or(
         ilike(jobs.title, pattern),
@@ -129,6 +132,7 @@ function jobConditions(search: Omit<JobSearch, "page" | "pageSize">): SQL {
         ilike(jobs.postcode, pattern),
         ilike(salons.name, pattern),
         ilike(jobs.description, pattern),
+        city ? within(jobs, city) : undefined,
       ),
     );
   }

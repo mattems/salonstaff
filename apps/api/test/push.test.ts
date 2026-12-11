@@ -226,6 +226,7 @@ describe("notification preferences", () => {
     messages: { push: true, email: true },
     applications: { push: true, email: true },
     account: { push: true, email: true },
+    new_jobs: { push: true, email: true },
     applicants: { push: true, email: true },
     replies: { push: true, email: true },
   };

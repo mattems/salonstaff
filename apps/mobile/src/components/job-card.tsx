@@ -1,17 +1,29 @@
 import { EMPLOYMENT_TYPES, labelFor } from '@salonstaff/shared';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
+import { Pill } from '@/components/pill';
 import { Text } from '@/components/text';
 import { VerifiedTick } from '@/components/verified-tick';
 import { Radius, Spacing } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
-import type { JobSummary } from '@/lib/api';
+import { api, errorMessage, type JobSummary } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { mediaUrl } from '@/lib/config';
 import { initials, timeAgo } from '@/lib/format';
+import { noteJob, useJobMark } from '@/lib/job-marks';
+
+/**
+ * What a job pays, or for a chair to rent, what it costs: said as a cost, so the rent isn't read
+ * as pay. Null when there's no figure.
+ */
+export function payLabel(job: Pick<JobSummary, 'pay' | 'employmentType'>): string | null {
+  if (!job.pay) return null;
+  return job.employmentType === 'chair_rental' ? `Rent ${job.pay}` : job.pay;
+}
 
 /**
  * The salon's logo. Without one: nothing at all, or, given `name`, its initials in the same shape
@@ -51,21 +63,70 @@ export function SalonLogo({
  * A job in a list, in the style guide's look (D-45): a white card with a soft shadow, the salon
  * small at the top, the job's title, then where and what it pays. `showSalon` off
  * leaves out the salon's logo and name, for a list that is all one salon's jobs (its page, "More
- * jobs at…").
+ * jobs at…"). It says when they've applied for the job or saved it; `saveButton` (the Saved list)
+ * shows the bookmark as a button instead, to unsave it there (and save it again).
  */
-export function JobCard({ job, showSalon = true }: { job: JobSummary; showSalon?: boolean }) {
+export function JobCard({
+  job,
+  showSalon = true,
+  saveButton = false,
+}: {
+  job: JobSummary;
+  showSalon?: boolean;
+  saveButton?: boolean;
+}) {
   const theme = useTheme();
   const dark = useColorScheme() === 'dark';
   const router = useRouter();
+  const { user } = useAuth();
+  const { applied, saved } = useJobMark(job);
   // Salons pay to feature a job (D-32): it sits on the sage tile with a teal "Featured" label.
   const featured = job.featured && !job.closed;
-  const meta = [`${job.suburb}, ${job.state}`, job.pay].filter(Boolean).join(' · ');
+  const place = `${job.suburb}, ${job.state}`;
+  const pay = payLabel(job);
+  const type = labelFor(EMPLOYMENT_TYPES, job.employmentType);
+  const meta = [place, pay].filter(Boolean).join(' · ');
   const tagBackground = featured ? theme.surface : theme.surfaceMuted;
+  // Everything on the card, for a screen reader: it reads the card as one button.
+  const label = [
+    `${featured ? 'Featured: ' : ''}${job.title} at ${job.salon.name}`,
+    place,
+    pay,
+    type,
+    job.closed ? 'closed' : null,
+    applied ? 'you’ve applied' : null,
+    saved ? 'saved' : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
+
+  async function toggleSave() {
+    if (!user) return;
+    const next = !saved;
+    noteJob(user.id, job.id, { saved: next });
+    try {
+      if (next) await api.saveJob(job.id);
+      else await api.unsaveJob(job.id);
+    } catch (err) {
+      noteJob(user.id, job.id, { saved: !next });
+      Alert.alert('Couldn’t update saved jobs', errorMessage(err));
+    }
+  }
+  const saveLabel = saved ? 'Remove from saved' : 'Save';
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${featured ? 'Featured: ' : ''}${job.title} at ${job.salon.name}`}
+      accessibilityLabel={label}
+      // The bookmark is inside the card's one button, so a screen reader gets it as an action.
+      accessibilityActions={saveButton ? [{ name: 'save', label: saveLabel }] : undefined}
+      onAccessibilityAction={
+        saveButton
+          ? (event) => {
+              if (event.nativeEvent.actionName === 'save') void toggleSave();
+            }
+          : undefined
+      }
       onPress={() => router.push({ pathname: '/jobs/[id]', params: { id: job.id, path: job.path } })}
       style={({ pressed }) => [
         styles.card,
@@ -76,7 +137,7 @@ export function JobCard({ job, showSalon = true }: { job: JobSummary; showSalon?
         // A soft shadow by day; at night a hairline, as shadows don't show on the dark background.
         dark ? { borderWidth: StyleSheet.hairlineWidth, borderColor: theme.border } : styles.shadow,
       ]}>
-      {showSalon || featured ? (
+      {showSalon || featured || saveButton ? (
         <View style={styles.top}>
           {showSalon ? (
             <>
@@ -99,6 +160,16 @@ export function JobCard({ job, showSalon = true }: { job: JobSummary; showSalon?
               </Text>
             </View>
           ) : null}
+          {saveButton ? (
+            <Pressable
+              onPress={() => void toggleSave()}
+              hitSlop={12}
+              accessibilityRole="button"
+              accessibilityLabel={saveLabel}
+              style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}>
+              <Icon name={saved ? 'savedFill' : 'saved'} size={22} color={theme.text} />
+            </Pressable>
+          ) : null}
         </View>
       ) : null}
 
@@ -114,7 +185,9 @@ export function JobCard({ job, showSalon = true }: { job: JobSummary; showSalon?
       <View style={styles.footer}>
         <View style={styles.tags}>
           {job.closed ? <Tag label="Closed" background={tagBackground} /> : null}
-          <Tag label={labelFor(EMPLOYMENT_TYPES, job.employmentType)} background={tagBackground} />
+          <Tag label={type} background={tagBackground} />
+          {applied ? <Pill label="Applied" tone="success" icon="check" /> : null}
+          {saved && !saveButton ? <Pill label="Saved" tone="neutral" icon="savedFill" /> : null}
         </View>
         {!job.closed && job.publishedAt ? (
           <Text variant="caption" color="textMuted">
@@ -161,7 +234,7 @@ const styles = StyleSheet.create({
   // The title in the app's sans, a little bigger than body: the serif read too grand for job ads.
   title: { fontSize: 18, lineHeight: 24, fontWeight: '600', letterSpacing: -0.2 },
   footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
-  tags: { flexDirection: 'row', gap: Spacing.two, flexShrink: 1, flexWrap: 'wrap' },
+  tags: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexShrink: 1, flexWrap: 'wrap' },
   tag: { paddingHorizontal: Spacing.two + 2, paddingVertical: 3, borderRadius: Radius.pill },
   tagText: { fontWeight: '600' },
 });

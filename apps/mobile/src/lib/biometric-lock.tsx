@@ -16,7 +16,8 @@ import {
   useRef,
   useState,
 } from 'react';
-import { Alert, AppState, Platform, StyleSheet, View } from 'react-native';
+import { Alert, AppState, Keyboard, Platform, StyleSheet, View } from 'react-native';
+import { FullWindowOverlay } from 'react-native-screens';
 
 import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
@@ -54,12 +55,17 @@ export async function biometricKind(): Promise<BiometricKind> {
 
 /** Asks for their face or finger (or the phone's passcode). True when it's them. */
 export async function confirmIdentity(promptMessage: string): Promise<boolean> {
-  const result = await LocalAuthentication.authenticateAsync({
-    promptMessage,
-    cancelLabel: 'Cancel',
-    fallbackLabel: 'Use passcode',
-  });
-  return result.success;
+  try {
+    const result = await LocalAuthentication.authenticateAsync({
+      promptMessage,
+      cancelLabel: 'Cancel',
+      fallbackLabel: 'Use passcode',
+    });
+    return result.success;
+  } catch {
+    // The phone couldn't ask (no passcode set, say): not confirmed.
+    return false;
+  }
 }
 
 type LockContextValue = {
@@ -131,10 +137,22 @@ export function BiometricLockProvider({ children }: PropsWithChildren) {
       void tokenStore.set(OFFERED_KEY, 'yes').catch(() => {});
       Alert.alert(
         `Use ${kind} to open Salon Staff?`,
-        `You'll stay signed in, and the app asks for ${kind} each time you open it. You can turn it off in Settings.`,
+        `You’ll stay signed in, and the app asks for ${kind} each time you open it. You can turn it off in Settings.`,
         [
           { text: 'Not now', style: 'cancel' },
-          { text: `Use ${kind}`, onPress: () => void setEnabled(true) },
+          {
+            text: `Use ${kind}`,
+            // Cancelled or not recognised: it stays off, and says so rather than seeming on.
+            onPress: () =>
+              void setEnabled(true).then((on) => {
+                if (!on) {
+                  Alert.alert(
+                    `${kind} wasn’t turned on`,
+                    `We couldn’t confirm it’s you, so the app won’t ask for ${kind}. You can turn it on in Settings.`,
+                  );
+                }
+              }),
+          },
         ],
       );
     });
@@ -209,7 +227,12 @@ function LockScreen({ kind, onUnlock }: { kind: BiometricKind; onUnlock: () => v
     return () => sub.remove();
   }, [unlock]);
 
-  return (
+  // A keyboard left up by the screen underneath would sit over the lock.
+  useEffect(() => {
+    Keyboard.dismiss();
+  }, []);
+
+  const screen = (
     <View style={[StyleSheet.absoluteFill, styles.lock, { backgroundColor: theme.background }]}>
       <View style={[styles.badge, { backgroundColor: theme.brandSoft }]}>
         <Icon name="lock" size={32} color={theme.brand} />
@@ -242,6 +265,10 @@ function LockScreen({ kind, onUnlock }: { kind: BiometricKind; onUnlock: () => v
       />
     </View>
   );
+  // On iOS an open modal (Apply, setup, a photo) is its own view controller above the app's root
+  // view, so a plain view here would sit underneath it: the overlay goes over the whole window.
+  // Android draws modals inside the root view, where the absolute fill already covers them.
+  return Platform.OS === 'ios' ? <FullWindowOverlay>{screen}</FullWindowOverlay> : screen;
 }
 
 const styles = StyleSheet.create({

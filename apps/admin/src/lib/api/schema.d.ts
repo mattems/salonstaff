@@ -3499,6 +3499,11 @@ export interface components {
        * @enum {string}
        */
       role: "owner" | "manager";
+      /**
+       * @description What happens to this salon if you delete your account (DELETE /v1/me). `deleted`: you made it and are its only owner, so it goes with its jobs. `unclaimed`: a directory listing you claimed and are the only owner of, which goes back to being unclaimed. `kept`: it has another owner, or you're a manager.
+       * @enum {string}
+       */
+      onAccountDeletion: "deleted" | "unclaimed" | "kept";
     };
     Features: {
       /** @description Whether the optional ID check (Vericheck, D-25) is offered. When false, don't show it or ask for it, and leave it out of profile strength (`idCheckOffered`). */
@@ -3630,6 +3635,12 @@ export interface components {
         | "hired"
         | "declined"
         | "withdrawn";
+      /**
+       * Format: date-time
+       * @description When the salon last moved it on (opened it, shortlisted, interview, hired or not progressing). Null while they haven't.
+       * @example 2026-11-25T03:00:00.000Z
+       */
+      statusChangedAt: string | null;
       coverNote: string | null;
       /**
        * Format: date-time
@@ -3707,6 +3718,10 @@ export interface components {
        */
       expiresAt: string | null;
       salon: components["schemas"]["SalonSummary"];
+      /** @description You've applied for it and not withdrawn. Always false when signed out, and on a salon's own view of its jobs. */
+      applied: boolean;
+      /** @description It's in your saved jobs. Always false when signed out. */
+      saved: boolean;
     };
     SalonSummary: {
       /** @example sln_01k6q2x8h4f7tbn3m9vz5cdr0e */
@@ -3924,6 +3939,10 @@ export interface components {
      *         "push": false,
      *         "email": true
      *       },
+     *       "new_jobs": {
+     *         "push": true,
+     *         "email": true
+     *       },
      *       "applicants": {
      *         "push": true,
      *         "email": true
@@ -3948,6 +3967,13 @@ export interface components {
         email: boolean;
       };
       account: {
+        /** @description A push to your phones with the app */
+        push: boolean;
+        /** @description An email, or a text if your account has no email */
+        email: boolean;
+      };
+      /** @description New jobs near you (D-48): push only, so `email` is kept but nothing reads it. */
+      new_jobs: {
         /** @description A push to your phones with the app */
         push: boolean;
         /** @description An email, or a text if your account has no email */
@@ -3988,6 +4014,11 @@ export interface components {
       educationId: string | null;
       createdAt: string;
       decidedAt: string | null;
+      /**
+       * @description For a `failed` check: why, as you were told when it was decided. Null for any other status, and for an ID check (its provider gives no reason).
+       * @example The name on the certificate doesn't match your profile.
+       */
+      message: string | null;
     };
     IdentityCheckStarted: {
       /** @description Send the person here: Vericheck's own capture page (or locally, without a Vericheck key, the mock page). The website uses it. */
@@ -4133,6 +4164,11 @@ export interface components {
     };
     JobViewer: {
       applied: boolean;
+      /**
+       * @description Your application for this job, when you've applied and not withdrawn: open it with GET /v1/me/applications/{id}.
+       * @example app_01k6q2x8h4f7tbn3m9vz5cdr0e
+       */
+      applicationId: string | null;
       saved: boolean;
       canApply: boolean;
       /**

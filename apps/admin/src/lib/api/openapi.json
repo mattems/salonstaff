@@ -394,9 +394,14 @@
             "type": "string",
             "enum": ["owner", "manager"],
             "description": "Your role on the salon's team."
+          },
+          "onAccountDeletion": {
+            "type": "string",
+            "enum": ["deleted", "unclaimed", "kept"],
+            "description": "What happens to this salon if you delete your account (DELETE /v1/me). `deleted`: you made it and are its only owner, so it goes with its jobs. `unclaimed`: a directory listing you claimed and are the only owner of, which goes back to being unclaimed. `kept`: it has another owner, or you're a manager."
           }
         },
-        "required": ["id", "name", "path", "status", "role"]
+        "required": ["id", "name", "path", "status", "role", "onAccountDeletion"]
       },
       "Features": {
         "type": "object",
@@ -758,6 +763,12 @@
               "withdrawn"
             ]
           },
+          "statusChangedAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "example": "2026-11-25T03:00:00.000Z",
+            "description": "When the salon last moved it on (opened it, shortlisted, interview, hired or not progressing). Null while they haven't."
+          },
           "coverNote": {
             "type": ["string", "null"]
           },
@@ -774,7 +785,15 @@
             "description": "The salon's messages on it you haven't read (D-17)."
           }
         },
-        "required": ["id", "status", "coverNote", "createdAt", "job", "unreadMessages"]
+        "required": [
+          "id",
+          "status",
+          "statusChangedAt",
+          "coverNote",
+          "createdAt",
+          "job",
+          "unreadMessages"
+        ]
       },
       "JobSummary": {
         "type": "object",
@@ -874,6 +893,14 @@
           },
           "salon": {
             "$ref": "#/components/schemas/SalonSummary"
+          },
+          "applied": {
+            "type": "boolean",
+            "description": "You've applied for it and not withdrawn. Always false when signed out, and on a salon's own view of its jobs."
+          },
+          "saved": {
+            "type": "boolean",
+            "description": "It's in your saved jobs. Always false when signed out."
           }
         },
         "required": [
@@ -895,7 +922,9 @@
           "closed",
           "publishedAt",
           "expiresAt",
-          "salon"
+          "salon",
+          "applied",
+          "saved"
         ]
       },
       "SalonSummary": {
@@ -1410,6 +1439,21 @@
             },
             "required": ["push", "email"]
           },
+          "new_jobs": {
+            "type": "object",
+            "properties": {
+              "push": {
+                "type": "boolean",
+                "description": "A push to your phones with the app"
+              },
+              "email": {
+                "type": "boolean",
+                "description": "An email, or a text if your account has no email"
+              }
+            },
+            "required": ["push", "email"],
+            "description": "New jobs near you (D-48): push only, so `email` is kept but nothing reads it."
+          },
           "applicants": {
             "type": "object",
             "properties": {
@@ -1439,7 +1483,7 @@
             "required": ["push", "email"]
           }
         },
-        "required": ["messages", "applications", "account", "applicants", "replies"],
+        "required": ["messages", "applications", "account", "new_jobs", "applicants", "replies"],
         "example": {
           "messages": {
             "push": true,
@@ -1451,6 +1495,10 @@
           },
           "account": {
             "push": false,
+            "email": true
+          },
+          "new_jobs": {
+            "push": true,
             "email": true
           },
           "applicants": {
@@ -1511,6 +1559,11 @@
           },
           "decidedAt": {
             "type": ["string", "null"]
+          },
+          "message": {
+            "type": ["string", "null"],
+            "example": "The name on the certificate doesn't match your profile.",
+            "description": "For a `failed` check: why, as you were told when it was decided. Null for any other status, and for an ID check (its provider gives no reason)."
           }
         },
         "required": [
@@ -1521,7 +1574,8 @@
           "title",
           "educationId",
           "createdAt",
-          "decidedAt"
+          "decidedAt",
+          "message"
         ]
       },
       "IdentityCheckStarted": {
@@ -1885,6 +1939,11 @@
           "applied": {
             "type": "boolean"
           },
+          "applicationId": {
+            "type": ["string", "null"],
+            "example": "app_01k6q2x8h4f7tbn3m9vz5cdr0e",
+            "description": "Your application for this job, when you've applied and not withdrawn: open it with GET /v1/me/applications/{id}."
+          },
           "saved": {
             "type": "boolean"
           },
@@ -1909,7 +1968,7 @@
             "type": ["string", "null"]
           }
         },
-        "required": ["applied", "saved", "canApply", "blocker", "reason"]
+        "required": ["applied", "applicationId", "saved", "canApply", "blocker", "reason"]
       },
       "PathRedirect": {
         "type": "object",

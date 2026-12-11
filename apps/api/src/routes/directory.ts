@@ -45,7 +45,7 @@ import {
   RedirectSchema,
   SalonListSchema,
 } from "../lib/schemas";
-import { idFrom, requireUser } from "../lib/session";
+import { idFrom, jobMarksFor, requireUser } from "../lib/session";
 import { mayReach, VERIFY_CODE_MINUTES } from "../lib/verify";
 import {
   claimJson,
@@ -209,6 +209,7 @@ directoryRoutes.openapi(
       }
       const { salon, jobs } = found;
       const signedIn = (await c.get("session")()) !== null;
+      const marks = await jobMarksFor(c, jobs);
       return c.json(
         {
           kind: "salon" as const,
@@ -222,7 +223,7 @@ directoryRoutes.openapi(
               ? { phone: salon.phone, email: salon.email, address: salon.address }
               : null,
           },
-          jobs: jobs.map((row) => jobSummaryJson(c.env, row)),
+          jobs: jobs.map((row) => jobSummaryJson(c.env, row, marks)),
           claimable: !isClaimed(salon),
           breadcrumbs: [
             ...crumbs(salon.state, salon.suburbSlug, salon.suburb),

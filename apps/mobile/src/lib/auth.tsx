@@ -10,6 +10,7 @@ import {
   type Me,
   type OAuthProvider,
 } from '@/lib/api';
+import { clearSetupDraft } from '@/lib/setup-draft';
 import { tokenStore } from '@/lib/token-store';
 
 const TOKEN_KEY = 'salonstaff.session-token';
@@ -135,6 +136,31 @@ export function AuthProvider({ children }: PropsWithChildren) {
     return user;
   }, []);
 
+  /**
+   * As `startSession`, straight after a code (or Apple, Google) was accepted. If only loading the
+   * account fails, the session is kept and the "Can't load your account" screen offers Try again:
+   * the code is used up, so asking for it again would never work.
+   */
+  const startAcceptedSession = useCallback(
+    async (token: string) => {
+      try {
+        return await startSession(token);
+      } catch (err) {
+        if (err instanceof ApiProblem && err.status === 401) throw err;
+        try {
+          await tokenStore.set(TOKEN_KEY, token);
+        } catch {
+          // Kept in memory for this launch at least.
+        }
+        setApiToken(token);
+        const message = err instanceof ApiProblem ? err.message : 'Could not load your account.';
+        setState({ status: 'unreachable', token, message });
+        throw err;
+      }
+    },
+    [startSession],
+  );
+
   // Development builds only: the admin portal's Log in as, while the app is already open.
   useEffect(() => {
     if (!__DEV__) return;
@@ -146,14 +172,15 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, [startSession]);
 
   const verifyCode = useCallback(
-    async (target: CodeTarget, code: string) => startSession(await api.verifyCode(target, code)),
-    [startSession],
+    async (target: CodeTarget, code: string) =>
+      startAcceptedSession(await api.verifyCode(target, code)),
+    [startAcceptedSession],
   );
 
   const signInWithOAuth = useCallback(
     async (provider: OAuthProvider, idToken: string, name?: string) =>
-      startSession(await api.signInWithIdToken(provider, idToken, name)),
-    [startSession],
+      startAcceptedSession(await api.signInWithIdToken(provider, idToken, name)),
+    [startAcceptedSession],
   );
 
   const devLogin = useCallback(
@@ -190,12 +217,14 @@ export function AuthProvider({ children }: PropsWithChildren) {
     // (The token is read as the call starts, before it's cleared below.)
     if (revoke) api.signOut().catch(() => {});
     await clearStoredToken();
+    // Answers from a half-done setup stay with the account that gave them.
+    await clearSetupDraft();
     setState({ status: 'signedOut' });
   }, []);
 
   const retry = useCallback(async () => {
     if (state.status !== 'unreachable') return;
-    setState({ status: 'loading' });
+    // The screen stays up (its button shows the progress) until the account loads or fails again.
     await loadAccount(state.token);
   }, [state, loadAccount]);
 

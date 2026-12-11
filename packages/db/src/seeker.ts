@@ -28,6 +28,7 @@ import {
   eq,
   gt,
   gte,
+  inArray,
   isNotNull,
   max,
   ne,
@@ -43,6 +44,7 @@ import {
   verifiedContactFor,
   verifiedContactOf,
 } from "./checks";
+import { codeLimits } from "./code-limits";
 import { blockSalon, seekerConversations, seekerUnreadSql } from "./conversations";
 import type { Db } from "./index";
 import { type MySalon, salonsFor } from "./salon";
@@ -218,6 +220,15 @@ export interface MyApplication extends JobWithSalon {
   /** The salon's messages they haven't read (D-17). */
   unread: number;
 }
+
+/** The jobs in a list that someone has applied for (and not withdrawn) and saved, by job ID. */
+export interface JobMarks {
+  applied: ReadonlySet<string>;
+  saved: ReadonlySet<string>;
+}
+
+/** Nobody signed in, or nothing to mark. */
+export const NO_JOB_MARKS: JobMarks = { applied: new Set(), saved: new Set() };
 
 /** `ids` must be every one of `theirs`, once each, or it's refused (`conflict`). */
 function requireWholePortfolio(theirs: string[], ids: string[]): void {
@@ -658,6 +669,72 @@ export function seeker(db: Db, userId: string) {
       });
     },
 
+    /**
+     * Sends a waiting request again: the caller emails a new link whose token hashes to
+     * `tokenHash` (the old link stops working, and the new one has the full time to run). Only
+     * while nobody has written it, and `CONTACT_LIMITS.endorsementResendsPerDay` a day for each
+     * request, counted like codes are (`codeLimits`). With `write` false it only checks.
+     */
+    async resendEndorsement(
+      id: string,
+      tokenHash: string,
+      actor: Actor,
+      write = true,
+    ): Promise<{ endorsement: Endorsement; profile: SeekerProfile }> {
+      return db.transaction(async (tx) => {
+        const profile = await requireProfile(tx);
+        const [row] = await tx
+          .select()
+          .from(seekerEndorsements)
+          .where(and(eq(seekerEndorsements.id, id), eq(seekerEndorsements.userId, userId)))
+          .for("update");
+        if (!row) {
+          throw new ApiError("not_found", {
+            detail: "You have no endorsement with that ID",
+            hint: "List your endorsements with GET /v1/me/endorsements and use an `id` from there.",
+          });
+        }
+        if (row.status !== "requested") {
+          throw new ApiError("conflict", {
+            detail: `${row.refereeName} has already written this endorsement`,
+            hint: "Only a request that's still waiting can be sent again.",
+          });
+        }
+        // The first email counts too: not within a day of asking, then once a day.
+        const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+        const allowed =
+          row.createdAt <= dayAgo &&
+          (await codeLimits(tx).allow(
+            `endorsement-resend:${id}`,
+            { perHour: 1, perDay: CONTACT_LIMITS.endorsementResendsPerDay },
+            write,
+          ));
+        if (!allowed) {
+          throw new ApiError("rate_limited", {
+            detail: "This request was sent in the last 24 hours",
+            hint: "Give them a day to answer, then send it again.",
+          });
+        }
+        if (!write) return { endorsement: row, profile };
+        const [updated] = await tx
+          .update(seekerEndorsements)
+          .set({
+            tokenHash,
+            tokenExpiresAt: new Date(
+              Date.now() + CONTACT_LIMITS.endorsementLinkDays * 24 * 60 * 60 * 1000,
+            ),
+          })
+          .where(eq(seekerEndorsements.id, id))
+          .returning();
+        await recordAudit(tx, actor, {
+          action: "endorsement.resent",
+          targetType: "endorsement",
+          targetId: id,
+        });
+        return { endorsement: updated as Endorsement, profile };
+      });
+    },
+
     /** Shows or hides a written endorsement. Null if it isn't theirs or isn't written yet. */
     async showEndorsement(id: string, shown: boolean, actor: Actor): Promise<Endorsement | null> {
       return db.transaction(async (tx) => {
@@ -1023,6 +1100,62 @@ export function seeker(db: Db, userId: string) {
       });
     },
 
+    /**
+     * Replaces a qualification's details; null when it isn't one of yours. Refused once its
+     * certificate is verified or waiting for staff: the check is for the entry as it was sent,
+     * so changing it would leave a verified tick on something nobody checked.
+     */
+    async updateEducation(
+      id: string,
+      input: EducationInput,
+      actor: Actor,
+      /** False: only whether it could be changed (a dry run), changing nothing. */
+      write = true,
+    ): Promise<Education | null> {
+      return db.transaction(async (tx) => {
+        const [before] = await tx
+          .select()
+          .from(seekerEducation)
+          .where(and(eq(seekerEducation.id, id), eq(seekerEducation.userId, userId)))
+          .for("update");
+        if (!before) return null;
+        const checksOnIt = await tx
+          .select({ status: seekerChecks.status })
+          .from(seekerChecks)
+          .where(and(eq(seekerChecks.educationId, id), eq(seekerChecks.kind, "qualification")));
+        if (checksOnIt.some((c) => c.status === "verified")) {
+          throw new ApiError("conflict", {
+            detail: "This qualification is verified, so it can't be changed",
+            hint: "To list something different, add it as a new qualification (POST /v1/me/education). Removing this one removes its verification.",
+          });
+        }
+        if (checksOnIt.some((c) => c.status === "pending" || c.status === "requires_input")) {
+          throw new ApiError("conflict", {
+            detail:
+              "This qualification's certificate is waiting for review, so it can't be changed",
+            hint: "Wait for the decision (usually within two business days), then change it.",
+          });
+        }
+        if (!write) return before;
+        const [row] = await tx
+          .update(seekerEducation)
+          .set({
+            qualification: input.qualification,
+            institution: input.institution ?? null,
+            year: input.year ?? null,
+          })
+          .where(eq(seekerEducation.id, id))
+          .returning();
+        await touch(tx);
+        await recordAudit(tx, actor, {
+          action: "profile.education_updated",
+          targetType: "education",
+          targetId: id,
+        });
+        return row as Education;
+      });
+    },
+
     async removeEducation(id: string, actor: Actor): Promise<boolean> {
       return db.transaction(async (tx) => {
         const [row] = await tx
@@ -1097,7 +1230,37 @@ export function seeker(db: Db, userId: string) {
         .orderBy(desc(savedJobs.createdAt));
     },
 
-    async viewerState(jobId: string): Promise<{ applied: boolean; saved: boolean }> {
+    /**
+     * Which of these jobs they've applied for (and not withdrawn) and which they've saved, in
+     * two reads however many jobs there are: for marking a list.
+     */
+    async jobMarks(jobIds: string[]): Promise<JobMarks> {
+      if (jobIds.length === 0) return NO_JOB_MARKS;
+      const [applied, saved] = await Promise.all([
+        db
+          .select({ jobId: applications.jobId })
+          .from(applications)
+          .where(
+            and(
+              eq(applications.seekerId, userId),
+              inArray(applications.jobId, jobIds),
+              ne(applications.status, "withdrawn"),
+            ),
+          ),
+        db
+          .select({ jobId: savedJobs.jobId })
+          .from(savedJobs)
+          .where(and(eq(savedJobs.userId, userId), inArray(savedJobs.jobId, jobIds))),
+      ]);
+      return {
+        applied: new Set(applied.map((row) => row.jobId)),
+        saved: new Set(saved.map((row) => row.jobId)),
+      };
+    },
+
+    async viewerState(
+      jobId: string,
+    ): Promise<{ applied: boolean; saved: boolean; applicationId: string | null }> {
       const [applied, saved] = await Promise.all([
         db
           .select({ id: applications.id })
@@ -1115,7 +1278,12 @@ export function seeker(db: Db, userId: string) {
           .from(savedJobs)
           .where(and(eq(savedJobs.jobId, jobId), eq(savedJobs.userId, userId))),
       ]);
-      return { applied: applied.length > 0, saved: saved.length > 0 };
+      return {
+        applied: applied.length > 0,
+        saved: saved.length > 0,
+        // The one that isn't withdrawn: there's at most one application per job.
+        applicationId: applied[0]?.id ?? null,
+      };
     },
 
     async save(jobId: string, saved: boolean, actor: Actor): Promise<void> {

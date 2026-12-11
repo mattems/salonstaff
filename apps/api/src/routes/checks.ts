@@ -48,12 +48,28 @@ const CheckSchema = z
     }),
     createdAt: z.string(),
     decidedAt: z.string().nullable(),
+    message: z.string().nullable().openapi({
+      example: "The name on the certificate doesn't match your profile.",
+      description:
+        "For a `failed` check: why, as you were told when it was decided. Null for any other status, and for an ID check (its provider gives no reason).",
+    }),
   })
   .openapi("Check");
 
 const ChecksSchema = z
   .object({ verification: VerificationSchema, checks: z.array(CheckSchema) })
   .openapi("Checks");
+
+/**
+ * Why a check failed, in the words its owner was sent. Staff's reason is stored as the message
+ * they were told (`rejectionMessage`), never a note for staff only; a check nobody reviewed in
+ * time says so. An ID check has none: its provider gives no reason.
+ */
+function failedMessage(row: Check): string | null {
+  if (row.status !== "failed" || row.kind === "identity") return null;
+  if (row.reviewedBy) return row.reviewNote;
+  return "We didn't get to this in time, so it has expired. Please send it again.";
+}
 
 const checkJson = (row: Check) => ({
   id: encodeId("check", row.id),
@@ -64,6 +80,7 @@ const checkJson = (row: Check) => ({
   educationId: row.educationId ? encodeId("education", row.educationId) : null,
   createdAt: row.createdAt.toISOString(),
   decidedAt: row.decidedAt?.toISOString() ?? null,
+  message: failedMessage(row),
 });
 
 async function checksJson(c: Context<AppEnv>, userId: string) {
