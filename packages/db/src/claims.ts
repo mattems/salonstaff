@@ -1,12 +1,14 @@
 /**
- * Claiming a directory listing (D-04). ABNs are public, so a claim needs a matching ABN *and*
- * proof of control: a link sent to the listing's business email (48 hours, single use), or
- * staff approval. An approved claim makes the claimant an owner (D-11): any account can claim any
- * number of listings, including ones that already have owners (who are told).
+ * Claiming a directory listing (D-04, D-22). A claim needs proof of control: a code (or link) sent
+ * to the listing's own email, mobile or landline, or staff approval. An approved claim makes the
+ * claimant an owner (D-11): any account can claim any number of listings. A first claim proven by
+ * code, or approved by staff, also checks the salon (D-62). A claim on a salon that already has
+ * owners waits for one of them to say yes, then for staff after `CLAIM_OWNER_DAYS`.
  */
 import {
   ApiError,
   CLAIM_CODE_ATTEMPTS,
+  CLAIM_OWNER_DAYS,
   CONTACT_LIMITS,
   callableNumber,
   isValidAbn,
@@ -47,27 +49,36 @@ import {
   users,
 } from "./schema";
 import { addMember, ownerContacts } from "./team";
-import { listedSalon, type Salon } from "./visibility";
+import { claimableSalon, type Salon } from "./visibility";
 
 export type Claim = typeof salonClaims.$inferSelect;
 
 export const CLAIM_LINK_HOURS = 48;
 /** A claim link is sent again to the same listing for the same person at most this often. */
 export const CLAIM_RESEND_MINUTES = 5;
-const OPEN: ClaimStatus[] = ["pending_email", "pending_review"];
+const OPEN: ClaimStatus[] = ["pending_email", "pending_owners", "pending_review"];
 /** The note on a claim its claimant replaced by starting again. */
 const STARTED_AGAIN = "Started again";
 /** The notes on a claim refused because the email or number typed wasn't the listing's (D-36). */
 const WRONG_EMAIL = "Wrong email";
 const WRONG_NUMBER = "Wrong number";
+/** The note on a claim one of the salon's owners turned down (D-62). */
+const OWNERS_SAID_NO = "One of the salon's owners said no.";
+const DAY_MS = 24 * 60 * 60_000;
 /** The six-digit code sent with a claim's proof is stored only as this hash. */
 const codeHashOf = (claimId: string, code: string) => sha256Hex(`claim:${claimId}:${code}`);
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-/** Who decided: a staff member's ID, `email-link`, or `system`. */
+/**
+ * Who decided: a staff member's ID, `email-link`, `email-code`, `sms-code`, `call-code`,
+ * `owner:{their ID}` (an owner of a salon that already had owners, D-62) or `system`.
+ */
 const actorFor = (decidedBy: string): Actor =>
   UUID_RE.test(decidedBy) ? { type: "staff", id: decidedBy } : { type: "system" };
+
+/** What `decidedBy` an owner's answer to a claim on their salon is kept as (D-62). */
+export const ownerDecision = (ownerId: string) => `owner:${ownerId}`;
 
 export interface ClaimDecision {
   claim: Claim;
@@ -76,6 +87,20 @@ export interface ClaimDecision {
   contact: Contact | null;
   /** When an approved claim joined a salon that already had owners: those owners, to tell them. */
   otherOwners: Contact[];
+}
+
+/**
+ * A claim proven by its code or link: approved, or, on a salon that already had owners, waiting
+ * for one of them to say yes (`owners`, to ask).
+ */
+export type ProvenClaim =
+  | ({ outcome: "approved" } & ClaimDecision)
+  | { outcome: "owners_asked"; claim: Claim; salon: Salon; owners: Contact[] };
+
+/** A claim waiting for a salon's owners (D-62), as the team page lists it. */
+export interface ClaimForOwners {
+  claim: Claim;
+  claimant: { id: string; name: string; email: string | null };
 }
 
 export interface OpenClaim {
@@ -209,6 +234,8 @@ export function claims(db: Db) {
       code: string | null;
       /** Where to send the code: the listing's own email or mobile (E.164). */
       sendTo: { via: ClaimProof; address: string } | null;
+      /** A staff check on a salon with owners asks them first (D-62): who to ask. */
+      owners: Contact[];
     }> {
       const abn = input.abn?.replace(/\s+/g, "") || null;
       if (abn && !isValidAbn(abn)) {
@@ -222,12 +249,12 @@ export function claims(db: Db) {
         const [salon] = await tx
           .select()
           .from(salons)
-          .where(and(eq(salons.id, input.salonId), listedSalon()))
+          .where(and(eq(salons.id, input.salonId), claimableSalon()))
           .for("update");
         if (!salon) {
           throw new ApiError("not_found", {
             detail: "No salon listing with that ID",
-            hint: "Find the listing with GET /v1/salons.",
+            hint: "Find the listing with GET /v1/salons/matches.",
           });
         }
         // A manager may claim to become an owner; an owner has nothing to claim.
@@ -444,6 +471,8 @@ export function claims(db: Db) {
               inArray(salonClaims.status, OPEN),
             ),
           );
+        // A check by staff on a salon that already has owners asks its owners first (D-62).
+        const owners = sendTo ? [] : await ownerContacts(tx, salon.id, input.userId);
         const id = uuidv7();
         const token = sendTo?.via === "email" ? randomToken(24) : null;
         const byService = sendTo && sendTo.via !== "email" ? input.codeByService : undefined;
@@ -458,7 +487,8 @@ export function claims(db: Db) {
             abnEntityName: abn && input.abr?.status === "verified" ? input.abr.entityName : null,
             contactName: input.contactName,
             phone: input.phone,
-            status: sendTo ? "pending_email" : "pending_review",
+            status: sendTo ? "pending_email" : owners.length ? "pending_owners" : "pending_review",
+            ownersAskedAt: !sendTo && owners.length ? new Date() : null,
             verifyVia: sendTo?.via ?? null,
             tokenHash: token ? await sha256Hex(token) : null,
             codeHash: code ? await codeHashOf(id, code) : null,
@@ -477,7 +507,7 @@ export function claims(db: Db) {
           targetId: claim.id,
           after: { salonId: salon.id, status: claim.status, via: claim.verifyVia },
         });
-        return { claim, salon, token, code, sendTo };
+        return { claim, salon, token, code, sendTo, owners };
       });
       if (started === "email") {
         throw new ApiError("validation_failed", {
@@ -507,7 +537,7 @@ export function claims(db: Db) {
       actor: Actor,
       /** Asks Twilio Verify whether `code` is the one it sent to `to` (D-23). */
       checkWithService?: (to: string, code: string) => Promise<boolean>,
-    ): Promise<ClaimDecision> {
+    ): Promise<ProvenClaim> {
       const [claim] = await db
         .select()
         .from(salonClaims)
@@ -578,20 +608,58 @@ export function claims(db: Db) {
           errors: [{ path: "code", message: "Not the code we sent" }],
         });
       }
-      return this.approve(
+      return this.proven(
         claim.id,
         claim.verifyVia === "phone"
           ? "sms-code"
           : claim.verifyVia === "call"
             ? "call-code"
             : "email-code",
-        undefined,
         actor,
       );
     },
 
+    /**
+     * The claimant proved control with the code or link. A listing nobody runs is theirs (and
+     * checked, D-62); a salon that already has owners waits for one of them to say yes.
+     */
+    async proven(claimId: string, decidedBy: string, actor: Actor): Promise<ProvenClaim> {
+      const asked = await db.transaction(async (tx) => {
+        const [claim] = await tx
+          .select()
+          .from(salonClaims)
+          .where(eq(salonClaims.id, claimId))
+          .for("update");
+        if (claim?.status !== "pending_email") return null;
+        const owners = await ownerContacts(tx, claim.salonId, claim.userId);
+        if (owners.length === 0) return null;
+        const [waiting] = await tx
+          .update(salonClaims)
+          .set({
+            status: "pending_owners",
+            ownersAskedAt: new Date(),
+            tokenHash: null,
+            tokenExpiresAt: null,
+            codeHash: null,
+          })
+          .where(eq(salonClaims.id, claim.id))
+          .returning();
+        await recordAudit(tx, actor, {
+          action: "claim.owners_asked",
+          targetType: "claim",
+          targetId: claim.id,
+          before: { status: claim.status },
+          after: { status: "pending_owners", via: decidedBy },
+        });
+        const [salon] = await tx.select().from(salons).where(eq(salons.id, claim.salonId));
+        return { claim: waiting as Claim, salon: salon as Salon, owners };
+      });
+      if (asked) return { outcome: "owners_asked", ...asked };
+      return { outcome: "approved", ...(await this.approve(claimId, decidedBy, undefined, actor)) };
+    },
+
     /** The claimant opened the emailed link. Must be signed in as the person who started it. */
-    async confirm(token: string, userId: string, actor: Actor): Promise<ClaimDecision> {
+    async confirm(token: string, userId: string, actor: Actor): Promise<ProvenClaim> {
       const [claim] = await db
         .select()
         .from(salonClaims)
@@ -605,7 +673,7 @@ export function claims(db: Db) {
       if (!claim) {
         throw new ApiError("link_expired", {
           detail: "This link is invalid or has expired",
-          hint: "Start the claim again from the salon's page.",
+          hint: "Start the claim again from Add your salon.",
         });
       }
       if (claim.userId !== userId) {
@@ -614,7 +682,7 @@ export function claims(db: Db) {
           hint: "Sign in with the account that started the claim, then open the link again.",
         });
       }
-      return this.approve(claim.id, "email-link", undefined, actor);
+      return this.proven(claim.id, "email-link", actor);
     },
 
     /** The code couldn't be sent (Twilio refused): the claim is closed, so they can start again. */
@@ -644,8 +712,15 @@ export function claims(db: Db) {
       });
     },
 
-    /** The claimant can't reach the listing's email: staff review it instead. */
-    async requestReview(claimId: string, userId: string, actor: Actor): Promise<Claim> {
+    /**
+     * The claimant can't reach the listing's email: staff review it instead, or, on a salon that
+     * already has owners, its owners first (`owners`, to ask, D-62).
+     */
+    async requestReview(
+      claimId: string,
+      userId: string,
+      actor: Actor,
+    ): Promise<{ claim: Claim; owners: Contact[] }> {
       return db.transaction(async (tx) => {
         const [claim] = await tx
           .select()
@@ -658,11 +733,13 @@ export function claims(db: Db) {
             hint: "See your claim on a listing with GET /v1/salons/{id}/claims/mine.",
           });
         }
-        if (claim.status === "pending_review") return claim;
+        if (claim.status === "pending_review" || claim.status === "pending_owners") {
+          return { claim, owners: [] };
+        }
         if (claim.status !== "pending_email") {
           throw new ApiError("conflict", {
             detail: "This claim has already been decided",
-            hint: "Start a new claim from the salon's page if you need to.",
+            hint: "Start a new claim from Add your salon if you need to.",
           });
         }
         // Without the code, staff have only the ABN to go on, as when starting with a check.
@@ -673,9 +750,17 @@ export function claims(db: Db) {
             errors: [{ path: "abn", message: "Needed for a staff check" }],
           });
         }
+        const owners = await ownerContacts(tx, claim.salonId, claim.userId);
+        const status = owners.length ? ("pending_owners" as const) : ("pending_review" as const);
         const [row] = await tx
           .update(salonClaims)
-          .set({ status: "pending_review", tokenHash: null, tokenExpiresAt: null, codeHash: null })
+          .set({
+            status,
+            ownersAskedAt: owners.length ? new Date() : null,
+            tokenHash: null,
+            tokenExpiresAt: null,
+            codeHash: null,
+          })
           .where(eq(salonClaims.id, claimId))
           .returning();
         await recordAudit(tx, actor, {
@@ -683,9 +768,80 @@ export function claims(db: Db) {
           targetType: "claim",
           targetId: claimId,
           before: { status: claim.status },
-          after: { status: "pending_review" },
+          after: { status },
         });
-        return row as Claim;
+        return { claim: row as Claim, owners };
+      });
+    },
+
+    /** Claims on a salon waiting for its owners to answer (D-62), oldest first. */
+    async waitingForOwners(salonId: string): Promise<ClaimForOwners[]> {
+      const rows = await db
+        .select({ claim: salonClaims, id: users.id, name: users.name, email: users.email })
+        .from(salonClaims)
+        .innerJoin(users, eq(users.id, salonClaims.userId))
+        .where(and(eq(salonClaims.salonId, salonId), eq(salonClaims.status, "pending_owners")))
+        .orderBy(salonClaims.createdAt);
+      return rows.map(({ claim, ...claimant }) => ({ claim, claimant }));
+    },
+
+    /**
+     * An owner of the salon answers a claim on it (D-62): yes makes the claimant an owner too, no
+     * turns it down. Only an owner of that salon, and only while it waits for them.
+     */
+    async ownersDecide(
+      claimId: string,
+      ownerId: string,
+      approve: boolean,
+      actor: Actor,
+    ): Promise<ClaimDecision> {
+      const [claim] = await db.select().from(salonClaims).where(eq(salonClaims.id, claimId));
+      const notYours = new ApiError("not_found", {
+        detail: "No claim on your salon with that ID",
+        hint: "See the claims waiting for you with GET /v1/employer/salons/{salonId}/claims.",
+      });
+      if (!claim || (await roleOn(db, ownerId, claim.salonId)) !== "owner") throw notYours;
+      if (claim.status !== "pending_owners") {
+        throw new ApiError("conflict", {
+          detail: "This claim isn't waiting for you any more",
+          hint: "Reload: another owner, or Salon Staff, may have answered it.",
+        });
+      }
+      return approve
+        ? this.approve(claim.id, ownerDecision(ownerId), undefined, actor)
+        : this.reject(claim.id, ownerDecision(ownerId), OWNERS_SAID_NO, actor);
+    },
+
+    /**
+     * Claims the salon's owners haven't answered in `CLAIM_OWNER_DAYS` go to staff (D-62).
+     * Returns how many. Run by the daily housekeeping.
+     */
+    async ownersDidntAnswer(now = new Date()): Promise<number> {
+      return db.transaction(async (tx) => {
+        const rows = await tx
+          .update(salonClaims)
+          .set({ status: "pending_review" })
+          .where(
+            and(
+              eq(salonClaims.status, "pending_owners"),
+              lt(salonClaims.ownersAskedAt, new Date(now.getTime() - CLAIM_OWNER_DAYS * DAY_MS)),
+            ),
+          )
+          .returning({ id: salonClaims.id });
+        for (const row of rows) {
+          await recordAudit(
+            tx,
+            { type: "system" },
+            {
+              action: "claim.owners_didnt_answer",
+              targetType: "claim",
+              targetId: row.id,
+              before: { status: "pending_owners" },
+              after: { status: "pending_review" },
+            },
+          );
+        }
+        return rows.length;
       });
     },
 
@@ -738,6 +894,9 @@ export function claims(db: Db) {
               .update(salons)
               .set({
                 claimedAt: now,
+                // Proven by its own details, or approved by staff: we know who runs it (D-62).
+                checkedAt: now,
+                checkedBy: decidedBy,
                 // Without an ABN from the claimant, the listing keeps its own (unconfirmed) one;
                 // the owner can add or correct it under the salon's details.
                 ...(claim.abn

@@ -170,10 +170,9 @@ const Queues = z
       .number()
       .int()
       .openapi({ description: "Right-to-work and qualification checks waiting for a decision." }),
-    pending_abn: z
-      .number()
-      .int()
-      .openapi({ description: "Salons whose ABN waits for a staff check." }),
+    pending_check: z.number().int().openapi({
+      description: "Salons to check (D-62): on Salon Staff, not checked yet, with a job posted.",
+    }),
     pending_claims: z
       .number()
       .int()
@@ -225,12 +224,12 @@ export const realEmail = (email: string | null | undefined) =>
 
 const queuesJson = (q: {
   pendingChecks: number;
-  pendingAbn: number;
+  pendingCheck: number;
   pendingClaims: number;
   openReports: number;
 }) => ({
   pending_checks: q.pendingChecks,
-  pending_abn: q.pendingAbn,
+  pending_check: q.pendingCheck,
   pending_claims: q.pendingClaims,
   open_reports: q.openReports,
 });
@@ -276,7 +275,7 @@ admin.openapi(
     method: "get",
     path: "/admin/v1/queues",
     summary: "What's waiting for staff",
-    description: "The counts beside the portal's menu: checks, ABNs and claims to review.",
+    description: "The counts beside the portal's menu: checks, salons and claims to review.",
     tags: ["Admin"],
     responses: { 200: ok(Queues, "The counts"), ...errors },
   }),

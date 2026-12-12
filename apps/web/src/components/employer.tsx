@@ -32,8 +32,22 @@ import { RichTextField } from "./rich-text";
 
 type Salon = Schemas["MySalon"];
 
-export function SalonStatusBanner({ salon }: { salon: Pick<Salon, "status" | "statusReason"> }) {
-  if (salon.status === "active") return null;
+export function SalonStatusBanner({
+  salon,
+}: {
+  salon: Pick<Salon, "status" | "statusReason" | "checked">;
+}) {
+  if (salon.status === "active") {
+    if (salon.checked) return null;
+    // D-62: its jobs go live at once; numbers and reaching out wait for our check.
+    return (
+      <Notice title="We're checking your salon">
+        Your jobs go live as soon as you post them. Until we've checked that you run the salon,
+        usually within a working day of your first job, you can read and answer applications but
+        won't see applicants' numbers or be able to contact people who haven't applied.
+      </Notice>
+    );
+  }
   return (
     <Notice
       tone="destructive"

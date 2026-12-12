@@ -408,11 +408,17 @@ describe("salonAccessTo", () => {
     blockedSalon: false,
     contactBy: "both" as const,
     hasMobile: true,
-    salonVerified: true,
+    salonChecked: true,
   };
-  const all = { view: true, message: true, phone: true, needsVerifiedAbn: false };
-  const none = { view: false, message: false, phone: false, needsVerifiedAbn: false };
-  const unverified = { ...none, needsVerifiedAbn: true };
+  const all = { view: true, message: true, phone: true, phoneAfterCheck: false, needsCheck: false };
+  const none = {
+    view: false,
+    message: false,
+    phone: false,
+    phoneAfterCheck: false,
+    needsCheck: false,
+  };
+  const unchecked = { ...none, needsCheck: true };
   it.each([
     ["salons only", base, all],
     ["public", { ...base, visibility: "public" as const }, all],
@@ -430,25 +436,35 @@ describe("salonAccessTo", () => {
       { ...base, blockedSalon: true, applied: true },
       { ...none, view: true },
     ],
-    ["salon's ABN not verified", { ...base, salonVerified: false }, unverified],
+    ["salon not checked", { ...base, salonChecked: false }, unchecked],
     [
-      "salon's ABN not verified, public profile",
-      { ...base, salonVerified: false, visibility: "public" as const },
-      unverified,
+      "salon not checked, public profile",
+      { ...base, salonChecked: false, visibility: "public" as const },
+      unchecked,
     ],
     [
-      "salon's ABN not verified, hidden profile",
-      { ...base, salonVerified: false, visibility: "hidden" as const },
-      unverified,
+      "salon not checked, hidden profile",
+      { ...base, salonChecked: false, visibility: "hidden" as const },
+      unchecked,
     ],
     [
-      "salon's ABN not verified, but applied here",
-      { ...base, salonVerified: false, applied: true },
-      all,
+      "salon not checked, but applied here: messages, and the number after the check",
+      { ...base, salonChecked: false, applied: true },
+      { ...all, phone: false, phoneAfterCheck: true },
     ],
     [
-      "salon's ABN not verified, applied then blocked it",
-      { ...base, salonVerified: false, applied: true, blockedSalon: true },
+      "salon not checked, applied by email only: nothing to wait for",
+      { ...base, salonChecked: false, applied: true, contactBy: "email" as const },
+      { ...all, phone: false },
+    ],
+    [
+      "salon not checked, applied with no mobile to show",
+      { ...base, salonChecked: false, applied: true, hasMobile: false },
+      { ...all, phone: false },
+    ],
+    [
+      "salon not checked, applied then blocked it",
+      { ...base, salonChecked: false, applied: true, blockedSalon: true },
       { ...none, view: true },
     ],
   ])("%s", (_label, input, expected) => {

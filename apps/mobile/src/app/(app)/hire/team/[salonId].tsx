@@ -15,15 +15,23 @@ import { Spacing } from '@/constants/theme';
 import { useRequest } from '@/hooks/use-request';
 import { useTheme } from '@/hooks/use-theme';
 import { type SheetAction, showActions } from '@/lib/action-sheet';
-import { api, errorMessage, type SalonRole, type TeamInvite, type TeamMember } from '@/lib/api';
+import {
+  api,
+  errorMessage,
+  type OwnerClaim,
+  type SalonRole,
+  type TeamInvite,
+  type TeamMember,
+} from '@/lib/api';
 import { formatDate, splitName } from '@/lib/format';
 import { useSalons } from '@/lib/salons';
 
 const ROLE: Record<SalonRole, string> = { owner: 'Owner', manager: 'Manager' };
 
 /**
- * A salon's team (D-11), as on the website: who's on it and in what role, and invites waiting.
- * Owners change roles, take people off and invite; anyone can leave.
+ * A salon's team (D-11), as on the website: who's on it and in what role, invites waiting, and
+ * people asking to be owners (D-62), whom an owner approves or declines. Owners change roles, take
+ * people off and invite; anyone can leave.
  */
 export default function TeamScreen() {
   const { salonId } = useLocalSearchParams<{ salonId: string }>();
@@ -108,6 +116,20 @@ export default function TeamScreen() {
     return actions;
   }
 
+  function claimActions(claim: OwnerClaim) {
+    showActions(claim.name, [
+      {
+        label: `Approve: make ${claim.name} an owner`,
+        onPress: () => void run(() => api.salon.answerClaim(salonId, claim.id, 'approve')),
+      },
+      {
+        label: 'Decline',
+        destructive: true,
+        onPress: () => void run(() => api.salon.answerClaim(salonId, claim.id, 'decline')),
+      },
+    ]);
+  }
+
   function inviteActions(item: TeamInvite) {
     showActions(item.email, [
       {
@@ -123,6 +145,32 @@ export default function TeamScreen() {
       <Text variant="small" color="textSecondary">
         Managers handle jobs and applicants. Owners also run the salon’s details, billing and team.
       </Text>
+
+      {data.claims?.length ? (
+        <View>
+          <Text variant="overline" color="textMuted" style={styles.label}>
+            Asking to be owners
+          </Text>
+          <Card style={styles.list}>
+            {data.claims.map((claim, i) => (
+              <Fragment key={claim.id}>
+                {i > 0 ? <RowDivider /> : null}
+                <PersonRow
+                  photo={<ProfilePhoto photoUrl={null} {...splitName(claim.name)} size={40} />}
+                  title={claim.name}
+                  subtitle={[claim.email, claim.phone].filter(Boolean).join(' · ')}
+                  disabled={busy}
+                  onPress={() => claimActions(claim)}
+                />
+              </Fragment>
+            ))}
+          </Card>
+          <Text variant="caption" color="textMuted" style={styles.label}>
+            Approve them only if they run the salon with you. If nobody answers in a week, Salon
+            Staff decide.
+          </Text>
+        </View>
+      ) : null}
 
       <View>
         <Text variant="overline" color="textMuted" style={styles.label}>

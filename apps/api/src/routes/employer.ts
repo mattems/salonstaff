@@ -3,6 +3,7 @@ import {
   type AbnCheck,
   employerDesk,
   type Job,
+  numberAfterCheck,
   roomOf,
   type Salon,
   type SalonJob,
@@ -17,6 +18,7 @@ import {
   abnNameMatches,
   applicationStatusSchema,
   decodeId,
+  encodeId,
   entitlementOf,
   isValidAbn,
   type JobInput,
@@ -26,7 +28,6 @@ import {
   type SalonInput,
   type SalonUpdate,
   salonAbnStatus,
-  salonPath,
   salonSchema,
   salonUpdateSchema,
   slugify,
@@ -71,8 +72,8 @@ import {
  */
 export const employerRoutes = createRouter();
 
-/** Why a salon's team is refused someone's details: its salon is suspended, or (for someone who hasn't applied) its ABN isn't verified yet (S-03). */
-const salonRefused = problemResponse("Your salon is suspended, or its ABN isn't verified yet");
+/** Why a salon's team is refused someone's details: its salon is suspended, or (for someone who hasn't applied) we haven't checked it yet (D-62). */
+const salonRefused = problemResponse("Your salon is suspended, or we haven't checked it yet");
 
 const MySalonWithInboxSchema = MySalonSchema.extend({
   unreadMessages: z.number().int().openapi({
@@ -162,6 +163,8 @@ function previewSalon(input: SalonInput): Salon {
     listed: true,
     source: "owner",
     claimedAt: null,
+    checkedAt: null,
+    checkedBy: null,
     latitude: null,
     longitude: null,
     createdAt: now,
@@ -178,7 +181,7 @@ employerRoutes.openapi(
     method: "post",
     path: "/v1/employer/salons",
     summary: "Add a salon",
-    description: `You become its owner; an account can have any number of salons (a group's locations). The ABN is checksum-checked, then looked up on the Australian Business Register. If the business is already in the directory (an unclaimed listing with that ABN), claim it instead: the 409's \`hint\` names its claim page. Needs a salon's account (D-61).`,
+    description: `You become its owner; an account can have any number of salons (a group's locations). The ABN is checksum-checked, then looked up on the Australian Business Register. If the business is already in the directory (an unclaimed listing with that ABN), claim it instead: the 409's \`hint\` names the listing's ID (\`sln_…\`); GET /v1/salons/{id}/claim-options shows it. A new salon isn't checked yet (D-62): its jobs go live, but it can't see applicants' numbers or reach people who haven't applied until Salon Staff check it, usually within a working day of its first job. Needs a salon's account (D-61).`,
     tags: TAGS,
     request: jsonBody(salonSchema),
     responses: {
@@ -197,7 +200,7 @@ employerRoutes.openapi(
     if (listing) {
       throw new ApiError("conflict", {
         detail: `${listing.name} is already in our directory with that ABN`,
-        hint: `Claim the listing instead of creating a new one: ${salonPath(listing)}/claim`,
+        hint: `Claim it instead of adding it again: search for ${listing.name} when you add your salon (listing ${encodeId("salon", listing.id)}, GET /v1/salons/{id}/claim-options).`,
       });
     }
     if (c.get("dryRun"))
@@ -913,7 +916,7 @@ employerRoutes.openapi(
     path: "/v1/employer/salons/{salonId}/candidates/{userId}/phone",
     summary: "See a candidate's mobile",
     description:
-      "Their verified mobile, only if their `contact.phone` is true. Each look is recorded and shown in your conversation with them (D-19), so they know who looked. Your salon can look at 50 numbers a day; looking at the same one again that day doesn't count. With `dry_run` the answer says a look is allowed but `phone` is empty.",
+      "Their verified mobile, only if their `contact.phone` is true. A salon we haven't checked yet sees no numbers (D-62, `contact.phoneAfterCheck`: a 403). Each look is recorded and shown in your conversation with them (D-19), so they know who looked. Your salon can look at 50 numbers a day; looking at the same one again that day doesn't count. With `dry_run` the answer says a look is allowed but `phone` is empty.",
     tags: TAGS,
     request: { params: CandidateParams },
     responses: {
@@ -925,7 +928,7 @@ employerRoutes.openapi(
       ),
       401: errors[401],
       403: problemResponse(
-        "Your salon can't contact job seekers now, or its ABN isn't verified for people who haven't applied",
+        "Your salon can't contact job seekers now, or we haven't checked it yet (D-62): numbers show once we have",
       ),
       404: problemResponse("No profile you can see has that ID"),
       409: problemResponse("They don't share their number"),
@@ -941,6 +944,7 @@ employerRoutes.openapi(
     if (c.get("dryRun")) {
       // Says whether a look would be allowed. Never the number: a look is recorded and counted.
       const found = visibleOrThrow(await scope.access(userId));
+      if (found.access.phoneAfterCheck) throw numberAfterCheck();
       if (!found.access.phone) {
         throw new ApiError("conflict", {
           detail: "This person doesn't share their number",

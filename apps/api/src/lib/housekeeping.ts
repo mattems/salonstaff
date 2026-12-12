@@ -16,6 +16,7 @@ export async function housekeeping(db: Db, env: Env): Promise<void> {
   const profileViews = await work.dropOldProfileViews();
   const shareLinkVisits = await work.dropOldShareLinkVisits();
   const expired = await work.dropExpired();
+  const claimsToStaff = await work.claimsOwnersDidntAnswer();
   const photosCleaned = await cleanStoredPhotos(env);
   console.log(
     JSON.stringify({
@@ -32,6 +33,7 @@ export async function housekeeping(db: Db, env: Env): Promise<void> {
       sessions_expired: expired.sessions,
       invites_expired: expired.invites,
       confirmations_expired: expired.confirmations,
+      claims_to_staff: claimsToStaff,
       photos_cleaned: photosCleaned,
     }),
   );

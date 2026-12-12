@@ -106,6 +106,8 @@ export interface SalonFilters {
   abn_status?: "not_started" | "pending" | "requires_input" | "verified" | "failed" | undefined;
   claimed?: "claimed" | "unclaimed" | undefined;
   status?: "active" | "suspended" | "removed" | undefined;
+  /** Salons to check (D-62). */
+  to_check?: "true" | undefined;
 }
 
 export const salonsQuery = (filters: SalonFilters, cursor: string | undefined) =>

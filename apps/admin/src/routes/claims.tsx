@@ -50,12 +50,15 @@ const abrLink = (abn: string) =>
   `https://abr.business.gov.au/ABN/View?abn=${abn.replace(/\s+/g, "")}`;
 
 const isOpen = (claim: Claim) =>
-  claim.status === "pending_review" || claim.status === "pending_email";
+  claim.status === "pending_review" ||
+  claim.status === "pending_email" ||
+  claim.status === "pending_owners";
 
 const PROOF: Record<Claim["method"], string> = {
   email: "Code or link sent to the listing's email",
   phone: "Code texted to the listing's mobile",
   call: "Code read out in a call to the listing's landline",
+  owners: "One of the salon's owners decided",
   review: "Staff review",
 };
 
@@ -63,6 +66,7 @@ const PROOF_SHORT: Record<Claim["method"], string> = {
   email: "Email code",
   phone: "SMS code",
   call: "Call code",
+  owners: "Owners",
   review: "Staff review",
 };
 

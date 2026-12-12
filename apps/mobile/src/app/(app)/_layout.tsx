@@ -38,8 +38,8 @@ export default function AppLayout() {
   // What a new account does first (D-61), once a launch each: a job seeker without a verified
   // mobile (after "Lost your number?") adds one, then a job seeker sets up their profile (D-24); a
   // salon's account with no salon yet finds and claims it, or adds it (D-22), unless a claim of
-  // theirs is with staff: Hiring says so instead.
-  const waiting = !!user?.pendingClaims.some((claim) => claim.status === 'pending_review');
+  // theirs is with staff or the salon's owners (D-62): Hiring says so instead.
+  const waiting = !!user?.pendingClaims.some((claim) => claim.status !== 'pending_email');
   const firstStep = !user
     ? null
     : seeker && !user.phoneNumber

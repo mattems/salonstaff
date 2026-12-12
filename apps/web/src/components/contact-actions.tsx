@@ -1,7 +1,7 @@
 /**
  * How a salon's team gets in touch with a job seeker (D-13, D-19): a message in their conversation
  * (the Messages page), and their mobile, shown on request. Both show in the conversation, so they
- * know who got in touch.
+ * know who got in touch. A salon we haven't checked yet sees no numbers (D-62).
  */
 import { Button } from "@salonstaff/ui/components/button";
 import { Link } from "@tanstack/react-router";
@@ -36,7 +36,7 @@ export function ContactActions({
   const [revealing, setRevealing] = useState(false);
   const muted = look?.muted ?? "text-muted-foreground";
 
-  if (!contact.message && !contact.phone) {
+  if (!contact.message && !contact.phone && !contact.phoneAfterCheck) {
     return <p className={`${muted} text-sm`}>You can't contact this person.</p>;
   }
 
@@ -88,9 +88,17 @@ export function ContactActions({
             </Action>
           ))}
       </div>
-      <p className={`${muted} text-xs`}>
-        {firstName} sees in their inbox that you looked at their number.
-      </p>
+      {contact.phoneAfterCheck ? (
+        <p className={`${muted} text-xs`}>
+          {firstName}'s number shows once we've checked your salon, usually within a working day.
+        </p>
+      ) : (
+        contact.phone && (
+          <p className={`${muted} text-xs`}>
+            {firstName} sees in their inbox that you looked at their number.
+          </p>
+        )
+      )}
     </div>
   );
 }

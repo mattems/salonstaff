@@ -227,9 +227,9 @@ kept for reference.
 ### Still open
 
 Needs a decision from Matt:
-- **S-03:** may a salon whose ABN isn't verified yet post jobs or contact people who haven't applied? Today it can.
+- ~~S-03~~ Settled by D-47 and D-62: a salon posts at once, but until we've checked it, it reaches only its applicants and sees no numbers.
 - **S-12:** require a code to the *current* email or mobile before changing sign-in details or deleting the account (changes the account screens on the website and app).
-- **S-13:** a claim on a listing that already has owners still makes a co-owner by email link alone; passkey confirmation for approving claims, detaching a team and changing a listing's email needs portal screens.
+- ~~S-13~~ Closed by D-62: a claim on a salon that already has owners needs an owner's yes (staff decide after 7 days with no answer). The passkeys were added earlier (below).
 - **S-15:** an ID check passes when the ID's name doesn't match the profile.
 - **S-19:** binding a passkey confirmation to the role in the request needs the portal to change what it asks to confirm.
 - **S-34:** the audit log keeps a deleted person's name and email.

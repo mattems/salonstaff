@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
   APPLY,
+  checkSalon,
   type Person,
   postJob,
   profileInput,
@@ -281,7 +282,7 @@ describe("the conversation between a salon and a job seeker", () => {
   });
 });
 
-describe("a salon whose ABN isn't verified (S-03)", () => {
+describe("a salon we haven't checked (S-03, D-62)", () => {
   it("reaches the people who applied, and nobody else", async () => {
     const app = createTestApp();
     const { owner, salon } = await salonOwner(app);
@@ -331,7 +332,7 @@ describe("a salon whose ABN isn't verified (S-03)", () => {
     ];
     for (const refused of refusals) {
       expect(refused.status).toBe(403);
-      expect(refused.body.detail).toBe("Verify your ABN to contact people who haven't applied");
+      expect(refused.body.detail).toBe("We're still checking your salon");
       expect(refused.body.hint).toBeTruthy();
       expect(JSON.stringify(refused.body)).not.toContain("Sam");
     }
@@ -343,8 +344,11 @@ describe("a salon whose ABN isn't verified (S-03)", () => {
     );
     expect(page.body.viewer.salons).toEqual([]);
 
-    // Verified, it may.
+    // A verified ABN alone isn't enough (D-62).
     await verifyAbn(salon.id);
+    expect((await owner.api("GET", owner.at(`/candidates/${strangerId}`))).status).toBe(403);
+    // Checked, it may.
+    await checkSalon(salon.id);
     expect((await owner.api("GET", owner.at(`/candidates/${strangerId}`))).status).toBe(200);
     expect(
       (

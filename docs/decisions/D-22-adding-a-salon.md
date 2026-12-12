@@ -1,7 +1,8 @@
 # D-22 Adding a salon: find it first, claim by code, photos
 
 **Status:** Proposed (2026-11-28). Built; calls to landlines added at Matt's request. Matt to confirm
-the open questions below.
+the open questions below. Amended by D-62: this is where every claim starts now (listings have no
+pages until claimed), a new salon starts unchecked, and the 409 for a listed ABN names the listing.
 
 **Decision.** "Add a salon" (`/employer/onboarding`) is a wizard that looks for the salon before
 anyone types its details, since most salons are already in the directory (D-09):

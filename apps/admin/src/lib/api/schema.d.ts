@@ -103,7 +103,7 @@ export interface paths {
     };
     /**
      * What's waiting for staff
-     * @description The counts beside the portal's menu: checks, ABNs and claims to review.
+     * @description The counts beside the portal's menu: checks, salons and claims to review.
      */
     get: {
       parameters: {
@@ -560,6 +560,7 @@ export interface paths {
               | "salon.free_period"
               | "salon.credits"
               | "salon.verify_abn"
+              | "salon.check"
               | "job.relist"
               | "settings.change";
             /** @description The ID or code of what is being changed, or `new` when adding something. For changes whose value matters (a salon's claim email or phone, a free period, credits, an ABN status, site settings), the ID with the value, built by `confirmationTargets` in @salonstaff/shared. */
@@ -1699,7 +1700,7 @@ export interface paths {
     };
     /**
      * Search salons
-     * @description Newest first: salons that signed up and directory listings. `q` matches the name, suburb, ABN or the owner's email.
+     * @description Newest first: salons that signed up and directory listings. `q` matches the name, suburb, ABN or the owner's email. `to_check=true`: salons to check (D-62), on Salon Staff, not checked yet, with a job posted.
      */
     get: {
       parameters: {
@@ -1718,6 +1719,7 @@ export interface paths {
             | "expired";
           claimed?: "claimed" | "unclaimed";
           status?: "active" | "suspended" | "removed";
+          to_check?: "true";
         };
         header?: never;
         path?: never;
@@ -1932,7 +1934,7 @@ export interface paths {
     put?: never;
     /**
      * Suspend, remove or reinstate a salon
-     * @description `suspended`: its jobs are hidden and it can't post. `removed`: also gone from the directory. `active` puts it back. Suspending and removing need a reason (the owner sees it) and your passkey (action `salon.suspend` or `salon.remove`, target its ID).
+     * @description `suspended`: its jobs are hidden and it can't post. `removed`: also gone from the directory. `active` puts it back. Suspending and removing need a reason (the owner sees it) and your passkey (action `salon.suspend` or `salon.remove`, target its ID). Whoever applied to its live jobs is told they were taken down (D-62).
      */
     post: {
       parameters: {
@@ -1996,6 +1998,88 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/admin/v1/salons/{id}/check": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mark a salon checked, or take that away
+     * @description After D-62's checklist: the business is real (ABN, website, Instagram or Google listing), the person runs it (a call to a number you found yourself, a code word in its Instagram bio or on its website, or a recent bill or lease emailed to support), and its jobs look real. `checked: true` lets it see applicants' numbers and reach people who haven't applied, and shows it as a verified business. Confirmed with a passkey (action `salon.check`, target `confirmationTargets.salonCheck`: the salon's ID and the answer). Turning a salon down is suspending it (POST …/status).
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            checked: boolean;
+            /** @description `id` and `response`: from `POST /admin/v1/confirmations` for this action and target, answered by your passkey. Not needed for a dry run. `skip: true` is accepted only in local development. */
+            confirmation?: {
+              id?: string;
+              response?: {
+                [key: string]: unknown;
+              };
+              skip?: boolean;
+            };
+          };
+        };
+      };
+      responses: {
+        /** @description The salon */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["AdminSalon"];
+          };
+        };
+        /** @description Not through Cloudflare Access, not staff, the staff role does not allow this, or it needs confirming with a passkey (`confirmation_required`) */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Nothing with that ID */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Nobody runs it yet */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/admin/v1/salons/{id}/abn": {
     parameters: {
       query?: never;
@@ -2007,7 +2091,7 @@ export interface paths {
     put?: never;
     /**
      * Mark a salon's ABN checked
-     * @description After looking it up on the ABR: `verified` or `failed`. A verified ABN shows the salon as verified to job seekers, so it's confirmed with a passkey (action `salon.verify_abn`, target `confirmationTargets.abnStatus`: the salon's ID and the status).
+     * @description After looking it up on the ABR: `verified` or `failed`. Information for staff and the salon's team: whether the salon shows as verified is whether it's checked (D-62, POST …/check). Confirmed with a passkey (action `salon.verify_abn`, target `confirmationTargets.abnStatus`: the salon's ID and the status).
      */
     post: {
       parameters: {
@@ -2996,7 +3080,7 @@ export interface paths {
     };
     /**
      * Claims on directory listings
-     * @description `open` (the default): waiting for staff, or for the claimant to click the link emailed to the listing. `all`: every claim. Newest first.
+     * @description `open` (the default): waiting for staff, for the salon's owners (D-62), or for the claimant's code. `all`: every claim. Newest first.
      */
     get: {
       parameters: {
@@ -3055,7 +3139,7 @@ export interface paths {
     put?: never;
     /**
      * Approve a claim
-     * @description The claimant becomes an owner of the listing. On an unclaimed listing, other open claims on it are rejected; on a listing that already has owners, they're emailed (D-11). An ABN is public, so confirm the person first: call the salon on its listed number, or check the ABR, its website or Instagram. `note` says how. Confirmed with a passkey (action `claim.approve`, target the claim's ID).
+     * @description The claimant becomes an owner of the listing, and an unclaimed listing counts as checked (D-62). On an unclaimed listing, other open claims on it are rejected; on a listing that already has owners, they're emailed (D-11). An ABN is public, so check the person first (D-62's checklist): call the business on a number you find yourself, a code word in its Instagram bio or on its website, or a recent bill or lease emailed to support. `note` says how. Confirmed with a passkey (action `claim.approve`, target the claim's ID).
      */
     post: {
       parameters: {
@@ -3623,8 +3707,11 @@ export interface components {
     PendingClaim: {
       /** @example clm_01k6q2x8h4f7tbn3m9vz5cdr0e */
       id: string;
-      /** @enum {string} */
-      status: "pending_email" | "pending_review";
+      /**
+       * @description `pending_owners`: the salon's owners are asked to say yes (D-62). `pending_review`: Salon Staff are checking it.
+       * @enum {string}
+       */
+      status: "pending_email" | "pending_owners" | "pending_review";
       salon: {
         id: string;
         name: string;
@@ -3871,7 +3958,7 @@ export interface components {
       logoUrl: string | null;
       /** @description The salon's cover: the wide picture across the top of its page. */
       heroUrl: string | null;
-      /** @description Claimed, with its ABN checked on the ABR. */
+      /** @description Checked by Salon Staff (D-62): whoever runs it proved it with a code to its listing's own details, or we checked. Shown as "Verified business". */
       verified: boolean;
       claimed: boolean;
       /** @description Whether the salon has a page of its own (D-38). When false, `path` isn't found: show its name without a link. Its jobs still show. */
@@ -4384,6 +4471,8 @@ export interface components {
       statusReason: string | null;
       /** @description Whether the salon has a page in the directory (D-38). Owners turn it off with PATCH; its jobs still show, with its name and no link. */
       listed: boolean;
+      /** @description We've checked that you run the salon (D-62): claimed by a code to its listing's own details, or checked by Salon Staff, usually within a working day of its first job. Until then its jobs go live, but you can't see applicants' numbers or contact people who haven't applied. */
+      checked: boolean;
       /** @enum {string} */
       source: "owner" | "directory";
       /**
@@ -4732,6 +4821,8 @@ export interface components {
       message: boolean;
       /** @description You can see their mobile (POST …/candidates/{userId}/phone). */
       phone: boolean;
+      /** @description They share their number, but your salon isn't checked yet (D-62): it shows once we've checked it. Say so where Show number would be. */
+      phoneAfterCheck: boolean;
     };
     CandidatePhone: {
       /** @example +61412345678 */
@@ -5006,6 +5097,8 @@ export interface components {
       members: components["schemas"]["TeamMember"][];
       /** @description Sent and not yet accepted. */
       invites: components["schemas"]["TeamInvite"][];
+      /** @description People asking to be owners (D-62), for an owner to approve or decline with POST …/team/claims/{claimId}/approve or /decline. After 7 days with no answer, Salon Staff decide. Empty for managers. */
+      claims: components["schemas"]["OwnerClaim"][];
     };
     TeamMember: {
       /** @example usr_01k6q2x8h4f7tbn3m9vz5cdr0e */
@@ -5034,6 +5127,20 @@ export interface components {
        * @example 2026-11-25T03:00:00.000Z
        */
       expiresAt: string;
+      /**
+       * Format: date-time
+       * @example 2026-11-25T03:00:00.000Z
+       */
+      createdAt: string;
+    };
+    OwnerClaim: {
+      /** @example clm_01k6q2x8h4f7tbn3m9vz5cdr0e */
+      id: string;
+      /** @description Who asked, by the name the business is told. */
+      name: string;
+      email: string | null;
+      /** @description The phone they gave, as typed (unverified). */
+      phone: string;
       /**
        * Format: date-time
        * @example 2026-11-25T03:00:00.000Z
@@ -5107,7 +5214,7 @@ export interface components {
       kind: "salon";
       salon: components["schemas"]["PublicSalon"];
       jobs: components["schemas"]["JobSummary"][];
-      /** @description Unclaimed: its owner can claim it. */
+      /** @description Unclaimed: its owner can claim it. Always false now that unclaimed listings have no page (D-62); kept for older apps. */
       claimable: boolean;
       breadcrumbs: components["schemas"]["Breadcrumb"][];
       noindex: boolean;
@@ -5139,7 +5246,11 @@ export interface components {
     };
     ClaimOptions: {
       salonId: string;
-      /** @description It has owners already: they're emailed if your claim is approved. */
+      /** @description The listing, to show while claiming it: unclaimed listings have no page of their own (D-62). */
+      salon: components["schemas"]["DirectorySalon"] & {
+        postcode: string;
+      };
+      /** @description It has owners already: once you've proved it, they're asked to say yes (D-62). */
       claimed: boolean;
       /** @description The listing has an ABN: yours must match it. Otherwise it must be active on the ABR. */
       abnOnFile: boolean;
@@ -5159,10 +5270,10 @@ export interface components {
       id: string;
       salonId: string;
       /**
-       * @description `pending_email`: waiting for the code (or link) sent to the listing's own email or mobile (`via`). `pending_review`: staff are checking it.
+       * @description `pending_email`: waiting for the code (or link) sent to the listing's own email or mobile (`via`). `pending_owners`: the salon already has owners, and they're asked to say yes (D-62); after 7 days with no answer, staff decide. `pending_review`: staff are checking it.
        * @enum {string}
        */
-      status: "pending_email" | "pending_review" | "approved" | "rejected";
+      status: "pending_email" | "pending_owners" | "pending_review" | "approved" | "rejected";
       /**
        * @description Where the code went while `pending_email`: the listing's email, its mobile (SMS), or its landline or mobile (a call).
        * @enum {string|null}
@@ -5208,7 +5319,7 @@ export interface components {
     };
     ClaimConfirmed: {
       claim: components["schemas"]["Claim"];
-      salon: components["schemas"]["MySalon"];
+      salon: components["schemas"]["MySalon"] | null;
     };
     ClaimCode: {
       code: string;
@@ -5450,8 +5561,8 @@ export interface components {
     AdminQueues: {
       /** @description Right-to-work and qualification checks waiting for a decision. */
       pending_checks: number;
-      /** @description Salons whose ABN waits for a staff check. */
-      pending_abn: number;
+      /** @description Salons to check (D-62): on Salon Staff, not checked yet, with a job posted. */
+      pending_check: number;
       /** @description Listing claims waiting for staff review. */
       pending_claims: number;
       /** @description Job seekers' reports of salons' messages not yet decided (D-28). */
@@ -5720,6 +5831,10 @@ export interface components {
       /** @enum {string} */
       source: "owner" | "directory";
       claimed_at: string | null;
+      /** @description When we knew whoever runs it really does (D-62): claimed by a code to its own details, or checked by staff. Null: not checked; it can't see applicants' numbers or reach people who haven't applied. */
+      checked_at: string | null;
+      /** @description How: `email-code`, `email-link`, `sms-code`, `call-code`, `claim` (claimed before D-62), or the staff member who checked it (`stf_…`). */
+      checked_by: string | null;
       live_jobs: number;
       created_at: string;
     };
@@ -5908,12 +6023,12 @@ export interface components {
       /** @example clm_01k6q2x8h4f7tbn3m9vz5cdr0e */
       id: string;
       /** @enum {string} */
-      status: "pending_email" | "pending_review" | "approved" | "rejected";
+      status: "pending_email" | "pending_owners" | "pending_review" | "approved" | "rejected";
       /**
-       * @description `email`: proven by the code or link sent to the listing's email. `phone`: by the code texted to the listing's mobile (D-22). `call`: by the code read out in a call to its landline. `review`: staff decide.
+       * @description `email`: proven by the code or link sent to the listing's email. `phone`: by the code texted to the listing's mobile (D-22). `call`: by the code read out in a call to its landline. `owners`: decided by one of the salon's owners (D-62). `review`: staff decide.
        * @enum {string}
        */
-      method: "email" | "phone" | "call" | "review";
+      method: "email" | "phone" | "call" | "owners" | "review";
       salon: {
         id: string;
         name: string;

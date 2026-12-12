@@ -20,9 +20,8 @@ import { type Listing, type SalonQuery, useSalonSetup } from '@/lib/salon-setup'
 
 const STATE_OPTIONS = AU_STATES.map((s) => ({ value: s.value, label: s.value }));
 
-/** The listing a 409's hint points to: "…claim it at /salons/vic/fitzroy/bella-rosa/claim". */
-const claimPathIn = (hint: string | undefined) =>
-  hint?.match(/(\/salons\/[a-z0-9/-]+)\/claim\b/)?.[1];
+/** The listing a 409's hint names: "…(listing sln_01k6…)". */
+const listingIdIn = (hint: string | undefined) => hint?.match(/\bsln_[0-9a-z]+\b/)?.[0];
 
 /**
  * Adding a salon that isn't listed (D-22): what job seekers see on its page and its jobs. Its ABN
@@ -109,10 +108,10 @@ function NewSalonForm({ query }: { query: SalonQuery }) {
       router.replace({ pathname: '/salon-setup/pictures', params: { salonId: salon.id } });
     } catch (err) {
       // Its ABN belongs to a listed salon: claim that instead of adding it twice.
-      const path = err instanceof ApiProblem && err.status === 409 ? claimPathIn(err.hint) : undefined;
-      const page = path ? await api.salonPage(path).catch(() => null) : null;
-      if (page) {
-        setListed(page.salon);
+      const id = err instanceof ApiProblem && err.status === 409 ? listingIdIn(err.hint) : undefined;
+      const options = id ? await api.salon.claimOptions(id).catch(() => null) : null;
+      if (options) {
+        setListed(options.salon);
       } else {
         if (err instanceof ApiProblem && err.errors.length) {
           setErrors(Object.fromEntries(err.errors.map((e) => [e.path.split('.')[0], e.message])));

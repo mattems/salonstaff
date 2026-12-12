@@ -41,12 +41,12 @@ export function OverviewPage() {
               }
             />
             <Stat
-              label="ABNs to check"
-              value={n(o.queues.pending_abn)}
+              label="Salons to check"
+              value={n(o.queues.pending_check)}
               detail={
                 <Link
                   to="/salons"
-                  search={{ abn_status: "pending" }}
+                  search={{ to_check: "true" }}
                   className="underline underline-offset-4"
                 >
                   See the salons

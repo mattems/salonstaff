@@ -4236,7 +4236,7 @@ export interface paths {
         put?: never;
         /**
          * Add a salon
-         * @description You become its owner; an account can have any number of salons (a group's locations). The ABN is checksum-checked, then looked up on the Australian Business Register. If the business is already in the directory (an unclaimed listing with that ABN), claim it instead: the 409's `hint` names its claim page. Needs a salon's account (D-61).
+         * @description You become its owner; an account can have any number of salons (a group's locations). The ABN is checksum-checked, then looked up on the Australian Business Register. If the business is already in the directory (an unclaimed listing with that ABN), claim it instead: the 409's `hint` names the listing's ID (`sln_…`); GET /v1/salons/{id}/claim-options shows it. A new salon isn't checked yet (D-62): its jobs go live, but it can't see applicants' numbers or reach people who haven't applied until Salon Staff check it, usually within a working day of its first job. Needs a salon's account (D-61).
          */
         post: {
             parameters: {
@@ -5186,7 +5186,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description Your salon is suspended, or its ABN isn't verified yet */
+                /** @description Your salon is suspended, or we haven't checked it yet */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -5333,7 +5333,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description Your salon is suspended, or its ABN isn't verified yet */
+                /** @description Your salon is suspended, or we haven't checked it yet */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -5405,7 +5405,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description Your salon is suspended, or its ABN isn't verified yet */
+                /** @description Your salon is suspended, or we haven't checked it yet */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -5444,7 +5444,7 @@ export interface paths {
         put?: never;
         /**
          * See a candidate's mobile
-         * @description Their verified mobile, only if their `contact.phone` is true. Each look is recorded and shown in your conversation with them (D-19), so they know who looked. Your salon can look at 50 numbers a day; looking at the same one again that day doesn't count. With `dry_run` the answer says a look is allowed but `phone` is empty.
+         * @description Their verified mobile, only if their `contact.phone` is true. A salon we haven't checked yet sees no numbers (D-62, `contact.phoneAfterCheck`: a 403). Each look is recorded and shown in your conversation with them (D-19), so they know who looked. Your salon can look at 50 numbers a day; looking at the same one again that day doesn't count. With `dry_run` the answer says a look is allowed but `phone` is empty.
          */
         post: {
             parameters: {
@@ -5476,7 +5476,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description Your salon can't contact job seekers now, or its ABN isn't verified for people who haven't applied */
+                /** @description Your salon can't contact job seekers now, or we haven't checked it yet (D-62): numbers show once we have */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -7055,7 +7055,7 @@ export interface paths {
         };
         /**
          * A salon's team
-         * @description Its owners and managers, and invites not yet accepted. Owners change the salon's details, billing and team; managers handle jobs and applicants.
+         * @description Its owners and managers, invites not yet accepted, and (for owners) people asking to be owners (D-62). Owners change the salon's details, billing and team; managers handle jobs and applicants.
          */
         get: {
             parameters: {
@@ -7099,6 +7099,162 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/employer/salons/{salonId}/team/claims/{claimId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve someone asking to be an owner
+         * @description Owners only (D-62). They become an owner of the salon, and are told, as are its other owners.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    salonId: string;
+                    claimId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The claim, answered */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OwnerClaim"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Only owners answer claims */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description It isn't waiting for an answer any more */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/employer/salons/{salonId}/team/claims/{claimId}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline a claim
+         * @description Owners only (D-62). They're told one of the salon's owners said no.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    salonId: string;
+                    claimId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The claim, answered */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OwnerClaim"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Only owners answer claims */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description It isn't waiting for an answer any more */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -7535,7 +7691,7 @@ export interface paths {
         };
         /**
          * Search the salon directory
-         * @description Salons with live jobs first, then the nearest (when searching near a point), then by name, 30 a page. Includes unclaimed listings. `q` matches the name, suburb and postcode; `suburb` is a suburb's slug; `hiring=true` keeps only salons with a live job. Near me: `lat` and `lng` (or `near` with a postcode) and `km`; salons are placed at their suburb's centre.
+         * @description Salons with live jobs first, then the nearest (when searching near a point), then by name, 30 a page. Only salons on Salon Staff: unclaimed listings have no pages (D-62) and are found only when adding a salon (GET /v1/salons/matches). `q` matches the name, suburb and postcode; `suburb` is a suburb's slug; `hiring=true` keeps only salons with a live job. Near me: `lat` and `lng` (or `near` with a postcode) and `km`; salons are placed at their suburb's centre.
          */
         get: {
             parameters: {
@@ -7659,7 +7815,7 @@ export interface paths {
         };
         /**
          * Listed salons that may be yours
-         * @description For adding a salon (D-22): listed salons with a name like `name`, in `postcode` or within 15km of it, best match first (up to 8). Claimed ones are included (`claimed`), and ones you're on the team of (`yourRole`). Claim a match with POST /v1/salons/{id}/claims; with none, add it with POST /v1/employer/salons.
+         * @description For adding a salon (D-22): listed salons with a name like `name`, in `postcode` or within 15km of it, best match first (up to 8). Unclaimed listings are found only here: they have no pages (D-62, `listed` is false). Claimed ones are included (`claimed`), and ones you're on the team of (`yourRole`). Claim a match with POST /v1/salons/{id}/claims; with none, add it with POST /v1/employer/salons.
          */
         get: {
             parameters: {
@@ -7861,7 +8017,7 @@ export interface paths {
         put?: never;
         /**
          * Confirm a claim from its emailed link
-         * @description Sign in as the person who started the claim first. Completes the claim: you become an owner of the listing.
+         * @description Sign in as the person who started the claim first. Completes the claim: you become an owner of the listing. On a salon that already has owners, they're asked to say yes first (D-62): `salon` is null and the claim is `pending_owners`.
          */
         post: {
             parameters: {
@@ -7938,7 +8094,7 @@ export interface paths {
         put?: never;
         /**
          * Confirm a claim with its code
-         * @description The six-digit code sent to the listing's email or mobile (D-22). Only the account that started the claim can use it, and only 5 wrong codes are taken (then start again, or ask staff to check). Completes the claim: you become an owner of the listing.
+         * @description The six-digit code sent to the listing's email or mobile (D-22). Only the account that started the claim can use it, and only 5 wrong codes are taken (then start again, or ask staff to check). Completes the claim: you become an owner of the listing, and the salon counts as checked (D-62). On a salon that already has owners, they're asked to say yes first: `salon` is null and the claim is `pending_owners`.
          */
         post: {
             parameters: {
@@ -8028,7 +8184,7 @@ export interface paths {
         put?: never;
         /**
          * Ask staff to check a claim instead
-         * @description For when the listing's email can't be reached. The emailed link stops working. Staff have only the ABN to go on, so a claim started without one is refused: start again with it.
+         * @description For when the listing's email can't be reached. The emailed link stops working. A claim started without an ABN is refused: start again with it. On a salon that already has owners, they're asked first (`pending_owners`, D-62).
          */
         post: {
             parameters: {
@@ -9056,8 +9212,11 @@ export interface components {
         PendingClaim: {
             /** @example clm_01k6q2x8h4f7tbn3m9vz5cdr0e */
             id: string;
-            /** @enum {string} */
-            status: "pending_email" | "pending_review";
+            /**
+             * @description `pending_owners`: the salon's owners are asked to say yes (D-62). `pending_review`: Salon Staff are checking it.
+             * @enum {string}
+             */
+            status: "pending_email" | "pending_owners" | "pending_review";
             salon: {
                 id: string;
                 name: string;
@@ -9275,7 +9434,7 @@ export interface components {
             logoUrl: string | null;
             /** @description The salon's cover: the wide picture across the top of its page. */
             heroUrl: string | null;
-            /** @description Claimed, with its ABN checked on the ABR. */
+            /** @description Checked by Salon Staff (D-62): whoever runs it proved it with a code to its listing's own details, or we checked. Shown as "Verified business". */
             verified: boolean;
             claimed: boolean;
             /** @description Whether the salon has a page of its own (D-38). When false, `path` isn't found: show its name without a link. Its jobs still show. */
@@ -9735,6 +9894,8 @@ export interface components {
             statusReason: string | null;
             /** @description Whether the salon has a page in the directory (D-38). Owners turn it off with PATCH; its jobs still show, with its name and no link. */
             listed: boolean;
+            /** @description We've checked that you run the salon (D-62): claimed by a code to its listing's own details, or checked by Salon Staff, usually within a working day of its first job. Until then its jobs go live, but you can't see applicants' numbers or contact people who haven't applied. */
+            checked: boolean;
             /** @enum {string} */
             source: "owner" | "directory";
             /**
@@ -9974,6 +10135,8 @@ export interface components {
             message: boolean;
             /** @description You can see their mobile (POST …/candidates/{userId}/phone). */
             phone: boolean;
+            /** @description They share their number, but your salon isn't checked yet (D-62): it shows once we've checked it. Say so where Show number would be. */
+            phoneAfterCheck: boolean;
         };
         CandidatePhone: {
             /** @example +61412345678 */
@@ -10225,6 +10388,8 @@ export interface components {
             members: components["schemas"]["TeamMember"][];
             /** @description Sent and not yet accepted. */
             invites: components["schemas"]["TeamInvite"][];
+            /** @description People asking to be owners (D-62), for an owner to approve or decline with POST …/team/claims/{claimId}/approve or /decline. After 7 days with no answer, Salon Staff decide. Empty for managers. */
+            claims: components["schemas"]["OwnerClaim"][];
         };
         TeamMember: {
             /** @example usr_01k6q2x8h4f7tbn3m9vz5cdr0e */
@@ -10253,6 +10418,20 @@ export interface components {
              * @example 2026-11-25T03:00:00.000Z
              */
             expiresAt: string;
+            /**
+             * Format: date-time
+             * @example 2026-11-25T03:00:00.000Z
+             */
+            createdAt: string;
+        };
+        OwnerClaim: {
+            /** @example clm_01k6q2x8h4f7tbn3m9vz5cdr0e */
+            id: string;
+            /** @description Who asked, by the name the business is told. */
+            name: string;
+            email: string | null;
+            /** @description The phone they gave, as typed (unverified). */
+            phone: string;
             /**
              * Format: date-time
              * @example 2026-11-25T03:00:00.000Z
@@ -10323,7 +10502,7 @@ export interface components {
             kind: "salon";
             salon: components["schemas"]["PublicSalon"];
             jobs: components["schemas"]["JobSummary"][];
-            /** @description Unclaimed: its owner can claim it. */
+            /** @description Unclaimed: its owner can claim it. Always false now that unclaimed listings have no page (D-62); kept for older apps. */
             claimable: boolean;
             breadcrumbs: components["schemas"]["Breadcrumb"][];
             noindex: boolean;
@@ -10355,7 +10534,11 @@ export interface components {
         };
         ClaimOptions: {
             salonId: string;
-            /** @description It has owners already: they're emailed if your claim is approved. */
+            /** @description The listing, to show while claiming it: unclaimed listings have no page of their own (D-62). */
+            salon: components["schemas"]["DirectorySalon"] & {
+                postcode: string;
+            };
+            /** @description It has owners already: once you've proved it, they're asked to say yes (D-62). */
             claimed: boolean;
             /** @description The listing has an ABN: yours must match it. Otherwise it must be active on the ABR. */
             abnOnFile: boolean;
@@ -10375,10 +10558,10 @@ export interface components {
             id: string;
             salonId: string;
             /**
-             * @description `pending_email`: waiting for the code (or link) sent to the listing's own email or mobile (`via`). `pending_review`: staff are checking it.
+             * @description `pending_email`: waiting for the code (or link) sent to the listing's own email or mobile (`via`). `pending_owners`: the salon already has owners, and they're asked to say yes (D-62); after 7 days with no answer, staff decide. `pending_review`: staff are checking it.
              * @enum {string}
              */
-            status: "pending_email" | "pending_review" | "approved" | "rejected";
+            status: "pending_email" | "pending_owners" | "pending_review" | "approved" | "rejected";
             /**
              * @description Where the code went while `pending_email`: the listing's email, its mobile (SMS), or its landline or mobile (a call).
              * @enum {string|null}
@@ -10424,7 +10607,7 @@ export interface components {
         };
         ClaimConfirmed: {
             claim: components["schemas"]["Claim"];
-            salon: components["schemas"]["MySalon"];
+            salon: components["schemas"]["MySalon"] | null;
         };
         ClaimCode: {
             code: string;

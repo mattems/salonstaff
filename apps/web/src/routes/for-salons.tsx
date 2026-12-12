@@ -37,7 +37,10 @@ function ForSalons() {
 
       <Section title="How it works">
         <ol className="list-decimal space-y-1 pl-5">
-          <li>Sign in and add your salon with its ABN, or claim your listing in the directory.</li>
+          <li>
+            Sign in and add your salon. We may already have it: claim it with a code to its own
+            email or phone.
+          </li>
           <li>Post a job. It goes live straight away on its own page.</li>
           <li>Review applicants, shortlist them and contact them directly.</li>
         </ol>
@@ -102,7 +105,9 @@ function ForSalons() {
           </Link>
         </Button>
         <Button asChild variant="outline">
-          <Link to="/salons">Find your salon in the directory</Link>
+          <Link to="/sign-in" search={{ as: "employer", next: "/employer/onboarding" }}>
+            Add your salon
+          </Link>
         </Button>
       </div>
     </Page>

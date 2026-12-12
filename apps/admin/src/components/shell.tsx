@@ -88,7 +88,8 @@ interface NavItem {
     | "/staff"
     | "/settings";
   /** Opens the screen filtered, e.g. salons whose ABN waits for a check. */
-  abnPending?: boolean;
+  /** The salons list filtered to salons to check (D-62). */
+  toCheck?: boolean;
   /** Hidden from staff without it. */
   needs?: StaffPermission;
   /** A count of waiting items beside it. */
@@ -109,10 +110,10 @@ const NAV: { label: string; items: NavItem[] }[] = [
       },
       {
         to: "/salons",
-        label: "ABN checks",
+        label: "Salons to check",
         icon: BadgeCheck,
-        abnPending: true,
-        count: "pending_abn",
+        toCheck: true,
+        count: "pending_check",
       },
       {
         to: "/claims",
@@ -311,14 +312,14 @@ export function Shell() {
   const last = matches.at(-1);
   const pathname = last?.pathname ?? "/";
   const section = pathname.split("/")[1] ?? "";
-  const abnFilter = (last?.search as { abn_status?: string } | undefined)?.abn_status === "pending";
+  const toCheckFilter = (last?.search as { to_check?: string } | undefined)?.to_check === "true";
   const queues = useQuery({ ...queuesQuery, enabled: Boolean(me.data) });
 
   if (me.isError) return <Gate error={me.error} />;
   if (!me.data) return null;
   const staff = me.data;
   const isActive = (item: NavItem) =>
-    `/${section}` === item.to && (item.to !== "/salons" || Boolean(item.abnPending) === abnFilter);
+    `/${section}` === item.to && (item.to !== "/salons" || Boolean(item.toCheck) === toCheckFilter);
   return (
     <SidebarProvider>
       <Sidebar collapsible="icon">
@@ -351,8 +352,8 @@ export function Shell() {
                     return (
                       <SidebarMenuItem key={item.label}>
                         <SidebarMenuButton asChild tooltip={item.label} isActive={isActive(item)}>
-                          {item.abnPending ? (
-                            <Link to="/salons" search={{ abn_status: "pending" }}>
+                          {item.toCheck ? (
+                            <Link to="/salons" search={{ to_check: "true" }}>
                               <item.icon />
                               <span>{item.label}</span>
                             </Link>

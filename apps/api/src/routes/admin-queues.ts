@@ -285,10 +285,10 @@ admin.openapi(
 const Claim = z
   .object({
     id: z.string().openapi({ example: "clm_01k6q2x8h4f7tbn3m9vz5cdr0e" }),
-    status: z.enum(["pending_email", "pending_review", "approved", "rejected"]),
-    method: z.enum(["email", "phone", "call", "review"]).openapi({
+    status: z.enum(["pending_email", "pending_owners", "pending_review", "approved", "rejected"]),
+    method: z.enum(["email", "phone", "call", "owners", "review"]).openapi({
       description:
-        "`email`: proven by the code or link sent to the listing's email. `phone`: by the code texted to the listing's mobile (D-22). `call`: by the code read out in a call to its landline. `review`: staff decide.",
+        "`email`: proven by the code or link sent to the listing's email. `phone`: by the code texted to the listing's mobile (D-22). `call`: by the code read out in a call to its landline. `owners`: decided by one of the salon's owners (D-62). `review`: staff decide.",
     }),
     salon: z.object({
       id: z.string(),
@@ -328,12 +328,14 @@ const Claim = z
 
 type ClaimRow = Awaited<ReturnType<BackOffice["claims"]["list"]>>[number];
 
-/** How the claimant proved it, or is proving it: staff review unless a code or link did. */
-function proofOf(claim: ClaimRow["claim"]): "email" | "phone" | "call" | "review" {
+/** How the claimant proved it, or is proving it: staff review unless a code, link or owner did. */
+function proofOf(claim: ClaimRow["claim"]): "email" | "phone" | "call" | "owners" | "review" {
+  if (claim.decidedBy?.startsWith("owner:")) return "owners";
   if (claim.decidedBy === "sms-code") return "phone";
   if (claim.decidedBy === "call-code") return "call";
   if (claim.decidedBy === "email-link" || claim.decidedBy === "email-code") return "email";
   if (claim.status === "pending_email") return claim.verifyVia ?? "email";
+  if (claim.status === "pending_owners") return claim.verifyVia ?? "review";
   return "review";
 }
 
@@ -378,7 +380,7 @@ admin.openapi(
     path: CLAIMS,
     summary: "Claims on directory listings",
     description:
-      "`open` (the default): waiting for staff, or for the claimant to click the link emailed to the listing. `all`: every claim. Newest first.",
+      "`open` (the default): waiting for staff, for the salon's owners (D-62), or for the claimant's code. `all`: every claim. Newest first.",
     tags: ["Admin"],
     request: { query: PaginationQuery.extend({ status: z.enum(["open", "all"]).default("open") }) },
     responses: { 200: ok(Page(Claim), "A page of claims"), ...errors },
@@ -405,7 +407,7 @@ admin.openapi(
     path: `${CLAIMS}/{id}/approve`,
     summary: "Approve a claim",
     description:
-      "The claimant becomes an owner of the listing. On an unclaimed listing, other open claims on it are rejected; on a listing that already has owners, they're emailed (D-11). An ABN is public, so confirm the person first: call the salon on its listed number, or check the ABR, its website or Instagram. `note` says how. Confirmed with a passkey (action `claim.approve`, target the claim's ID).",
+      "The claimant becomes an owner of the listing, and an unclaimed listing counts as checked (D-62). On an unclaimed listing, other open claims on it are rejected; on a listing that already has owners, they're emailed (D-11). An ABN is public, so check the person first (D-62's checklist): call the business on a number you find yourself, a code word in its Instagram bio or on its website, or a recent bill or lease emailed to support. `note` says how. Confirmed with a passkey (action `claim.approve`, target the claim's ID).",
     tags: ["Admin"],
     request: {
       params: IdParams,
@@ -496,8 +498,8 @@ admin.openapi(
       subject: `Your claim for ${row.salon.name} wasn't approved`,
       title: `Your claim for ${row.salon.name} wasn't approved`,
       body: note,
-      action: "See the listing",
-      url: appUrl(c, salonPath(row.salon)),
+      action: "Add your salon",
+      url: appUrl(c, "/employer/onboarding"),
     });
     return c.json(claimJson(await findClaim(c, data)), 200);
   },

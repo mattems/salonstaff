@@ -321,10 +321,11 @@ export interface SalonAccessInput {
   /** The account has a verified mobile to show. */
   hasMobile: boolean;
   /**
-   * The salon's ABN is verified (`abnStatus`). Until it is, the salon reaches only the people who
-   * applied to it: anyone can make a salon, so nobody else's profile opens to an unproven one.
+   * We've checked that whoever runs the salon really does (`checkedAt`, D-62). Until then it
+   * reaches only the people who applied to it, and only in its conversations with them: anyone can
+   * make a salon, so no profile opens to an unproven one and no number is shown to it.
    */
-  salonVerified: boolean;
+  salonChecked: boolean;
 }
 
 export interface SalonAccess {
@@ -334,28 +335,36 @@ export interface SalonAccess {
   /** Can reveal their mobile. */
   phone: boolean;
   /**
-   * They haven't applied here and the salon's ABN isn't verified: verifying it is the way in.
-   * Said whatever their profile's settings, so it tells an unverified salon nothing about them.
+   * They share their number, but the salon isn't checked yet (D-62): it shows once we've
+   * checked the salon.
    */
-  needsVerifiedAbn: boolean;
+  phoneAfterCheck: boolean;
+  /**
+   * They haven't applied here and the salon isn't checked yet: our check is the way in. Said
+   * whatever their profile's settings, so it tells an unchecked salon nothing about them.
+   */
+  needsCheck: boolean;
 }
 
 /**
  * What a salon's team may do with a job seeker's profile. Applying always lets the salon in, and
- * write to them; otherwise the salon's ABN must be verified, a hidden profile, or one hidden from
- * this salon, stays shut, and messages need "Messages" in how they take contact. A salon they
- * blocked (D-28) sees only what they applied with: no messages, no number.
+ * write to them; otherwise the salon must be checked (D-62), a hidden profile, or one hidden from
+ * this salon, stays shut, and messages need "Messages" in how they take contact. Their number
+ * shows only to a checked salon. A salon they blocked (D-28) sees only what they applied with: no
+ * messages, no number.
  */
 export function salonAccessTo(input: SalonAccessInput): SalonAccess {
-  const needsVerifiedAbn = !input.applied && !input.salonVerified;
+  const needsCheck = !input.applied && !input.salonChecked;
   const hidden = input.hiddenFromSalon || input.blockedSalon;
-  const view = input.applied || (!needsVerifiedAbn && input.visibility !== "hidden" && !hidden);
+  const view = input.applied || (!needsCheck && input.visibility !== "hidden" && !hidden);
   const contact = view && !input.blockedSalon;
+  const sharesNumber = contact && input.contactBy !== "email" && input.hasMobile;
   return {
     view,
     message: contact && (input.applied || input.contactBy !== "phone"),
-    phone: contact && input.contactBy !== "email" && input.hasMobile,
-    needsVerifiedAbn,
+    phone: sharesNumber && input.salonChecked,
+    phoneAfterCheck: sharesNumber && !input.salonChecked,
+    needsCheck,
   };
 }
 
@@ -750,6 +759,11 @@ export const spokenCode = (code: string) =>
 
 /** Wrong codes a claim takes before it stops taking them (the claimant starts again). */
 export const CLAIM_CODE_ATTEMPTS = 5;
+
+/**
+ * Days a salon's owners have to answer a claim on it (D-62) before staff decide it instead.
+ */
+export const CLAIM_OWNER_DAYS = 7;
 
 // ---------- Finding a salon that's already listed (D-22) ----------
 

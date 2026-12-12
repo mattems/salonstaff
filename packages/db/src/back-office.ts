@@ -33,6 +33,7 @@ import {
   lt,
   lte,
   max,
+  ne,
   or,
   type SQL,
   sql,
@@ -127,6 +128,18 @@ export class DirectoryImportError extends Error {}
 export class DuplicateListingError extends Error {}
 
 const live = () => and(eq(jobs.status, "published"), gt(jobs.expiresAt, sql`now()`));
+
+/**
+ * A salon waiting for staff to check it (D-62): on Salon Staff, active, not checked yet, and it
+ * has posted a job (posting is what puts it in front of job seekers).
+ */
+const waitingForCheck = () =>
+  and(
+    claimed(),
+    eq(salons.status, "active"),
+    isNull(salons.checkedAt),
+    sql`exists (select 1 from jobs j where j.salon_id = ${salons.id} and j.published_at is not null)`,
+  );
 const applicantCount = sql<number>`(select count(*)::int from ${applications} where ${applications.jobId} = ${jobs.id})`;
 const openFlagCount = sql<number>`(select count(*)::int from ${userFlags} where ${userFlags.userId} = ${users.id} and ${userFlags.resolvedAt} is null)`;
 /** How many salons' teams someone is on (D-11): a salon account with none is still setting up. */
@@ -392,7 +405,7 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
 
   /** What is waiting for staff: the counts beside the portal's menu. */
   async function queues() {
-    const [[checks], [abn], [claims], [reports]] = await Promise.all([
+    const [[checks], [toCheck], [claims], [reports]] = await Promise.all([
       db
         .select({ n: count() })
         .from(seekerChecks)
@@ -402,7 +415,7 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
             inArray(seekerChecks.kind, [...REVIEWED_CHECK_KINDS]),
           ),
         ),
-      db.select({ n: count() }).from(salons).where(eq(salons.abnStatus, "pending")),
+      db.select({ n: count() }).from(salons).where(waitingForCheck()),
       db.select({ n: count() }).from(salonClaims).where(eq(salonClaims.status, "pending_review")),
       db
         .select({ n: count() })
@@ -411,7 +424,7 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
     ]);
     return {
       pendingChecks: checks?.n ?? 0,
-      pendingAbn: abn?.n ?? 0,
+      pendingCheck: toCheck?.n ?? 0,
       pendingClaims: claims?.n ?? 0,
       openReports: reports?.n ?? 0,
     };
@@ -1027,11 +1040,14 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
         abnStatus?: VerificationStatus | undefined;
         claimed?: boolean | undefined;
         status?: SalonStatus | undefined;
+        /** Salons to check (D-62): on Salon Staff, active, not checked, with a job posted. */
+        toCheck?: boolean | undefined;
       }) {
         const q = options.q?.trim();
         const where = and(
           options.before ? lt(salons.id, options.before) : undefined,
           options.abnStatus ? eq(salons.abnStatus, options.abnStatus) : undefined,
+          options.toCheck ? waitingForCheck() : undefined,
           options.status ? eq(salons.status, options.status) : undefined,
           options.claimed === undefined ? undefined : options.claimed ? claimed() : unclaimed(),
           q
@@ -1153,6 +1169,58 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
           media: [salon.logoKey, salon.heroKey].filter((key): key is string => Boolean(key)),
           private: [],
         };
+      },
+
+      /**
+       * Marks a salon checked (D-62): staff know whoever runs it really does. It can then see
+       * applicants' numbers and reach people who haven't applied. `false` takes that away.
+       */
+      async setChecked(salon: AdminSalon, checked: boolean, actor: Actor): Promise<AdminSalon> {
+        return db.transaction(async (tx) => {
+          const [row] = await tx
+            .update(salons)
+            .set(
+              checked
+                ? { checkedAt: new Date(), checkedBy: actor.id ?? null }
+                : { checkedAt: null, checkedBy: null },
+            )
+            .where(eq(salons.id, salon.id))
+            .returning();
+          await recordAudit(tx, actor, {
+            action: checked ? "salon.checked" : "salon.unchecked",
+            targetType: "salon",
+            targetId: salon.id,
+            before: { checked: salon.checkedAt !== null },
+            after: { checked },
+          });
+          return row as AdminSalon;
+        });
+      },
+
+      /**
+       * Who applied to the salon's live jobs and hasn't withdrawn, with the job: told when staff
+       * suspend it and its jobs come down (D-62).
+       */
+      async applicantsOfLiveJobs(salonId: string) {
+        return db
+          .selectDistinctOn([applications.seekerId, jobs.id], {
+            userId: users.id,
+            email: users.email,
+            phoneNumber: users.phoneNumber,
+            jobTitle: jobs.title,
+          })
+          .from(applications)
+          .innerJoin(jobs, eq(jobs.id, applications.jobId))
+          .innerJoin(users, eq(users.id, applications.seekerId))
+          .where(
+            and(
+              eq(jobs.salonId, salonId),
+              live(),
+              isNull(jobs.removedAt),
+              ne(applications.status, "withdrawn"),
+              isNull(users.suspendedAt),
+            ),
+          );
       },
 
       async setAbnStatus(
@@ -1568,7 +1636,9 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
         return row ?? null;
       },
 
-      /** `open`: still waiting (for staff, or for the claimant's email link). Newest first. */
+      /**
+       * `open`: still waiting (for staff, the salon's owners, or the claimant's code). Newest first.
+       */
       list(options: {
         limit: number;
         before?: string | undefined;
@@ -1603,7 +1673,7 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
           .where(
             and(
               options.status === "open"
-                ? inArray(salonClaims.status, ["pending_review", "pending_email"])
+                ? inArray(salonClaims.status, ["pending_review", "pending_owners", "pending_email"])
                 : undefined,
               options.before ? lt(salonClaims.id, options.before) : undefined,
               options.id ? eq(salonClaims.id, options.id) : undefined,

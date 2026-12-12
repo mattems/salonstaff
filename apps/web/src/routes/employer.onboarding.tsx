@@ -122,12 +122,19 @@ function Onboarding() {
       <Progress current={stepIndex(step)} />
       {step.kind === "find" &&
         me.pendingClaims
-          .filter((claim) => claim.status === "pending_review")
-          .map((claim) => (
-            <Notice key={claim.id} title={`We're checking your claim to ${claim.salon.name}`}>
-              We'll email you once it's decided. You can add another salon meanwhile.
-            </Notice>
-          ))}
+          .filter((claim) => claim.status !== "pending_email")
+          .map((claim) =>
+            claim.status === "pending_owners" ? (
+              <Notice key={claim.id} title={`We've asked ${claim.salon.name}'s owners`}>
+                One of them needs to say yes; we'll email you when they do. You can add another
+                salon meanwhile.
+              </Notice>
+            ) : (
+              <Notice key={claim.id} title={`We're checking your claim to ${claim.salon.name}`}>
+                We'll email you once it's decided. You can add another salon meanwhile.
+              </Notice>
+            ),
+          )}
       {next && step.kind !== "pictures" && (
         <Notice title="Then back to where you were">
           Once your salon is added, we'll take you back to get in touch.
@@ -401,9 +408,8 @@ function MatchesStep({
   );
 }
 
-/** The API's 409 names the listing to claim when the ABN is already in the directory. */
-const claimPathIn = (hint: string | undefined) =>
-  hint?.match(/(\/salons\/[a-z0-9/-]+)\/claim\b/)?.[1];
+/** The API's 409 names the listing to claim (`sln_…`) when the ABN is already in the directory. */
+const listingIdIn = (hint: string | undefined) => hint?.match(/\bsln_[0-9a-z]+\b/)?.[0];
 
 function DetailsStep({
   query,
@@ -453,12 +459,16 @@ function DetailsStep({
             const body = readSalonForm(form);
             const { data, error, response } = await api.POST("/v1/employer/salons", { body });
             if (response.status === 409) {
-              const path = claimPathIn((error as { hint?: string } | undefined)?.hint);
-              const page = path
-                ? (await api.GET("/v1/salons/by-path", { params: { query: { path } } })).data
+              const id = listingIdIn((error as { hint?: string } | undefined)?.hint);
+              const options = id
+                ? (
+                    await api.GET("/v1/salons/{id}/claim-options", {
+                      params: { path: { id } },
+                    })
+                  ).data
                 : undefined;
-              if (page?.kind === "salon") {
-                setListed(page.salon);
+              if (options) {
+                setListed(options.salon);
                 return;
               }
             }

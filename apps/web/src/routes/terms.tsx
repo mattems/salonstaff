@@ -189,9 +189,9 @@ function Terms() {
             checks an employer must make.
           </p>
           <p>
-            <strong>Verified business</strong> on a salon means its ABN was checked against the
-            Australian Business Register. Salon pages in our directory are built from public
-            business information until the owner claims them.
+            <strong>Verified business</strong> on a salon means we checked that whoever manages it
+            on Salon Staff runs the business: by a code sent to the business's own listed email or
+            phone, or by our own checks. It isn't a promise about the salon.
           </p>
         </Section>
 

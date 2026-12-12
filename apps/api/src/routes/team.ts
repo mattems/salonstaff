@@ -1,8 +1,10 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { INVITE_DAYS, invites } from "@salonstaff/db";
+import { type ClaimForOwners, claims, INVITE_DAYS, invites } from "@salonstaff/db";
 import { ApiError, BRAND, encodeId, isStandInEmail, plainLine } from "@salonstaff/shared";
+import type { Context } from "hono";
+import type { AppEnv } from "../env";
 import { userActor } from "../lib/actor";
-import { appUrl, notify, sendEmail } from "../lib/notify";
+import { appUrl, notify, sendEmail, tellOwnersAboutClaim } from "../lib/notify";
 import { problemResponse } from "../lib/openapi";
 import { createRouter } from "../lib/router";
 import {
@@ -10,6 +12,7 @@ import {
   json,
   jsonBody,
   MySalonSchema,
+  OwnerClaimSchema,
   pathParam,
   SalonParams,
   SalonRoleSchema,
@@ -17,7 +20,13 @@ import {
   TeamSchema,
 } from "../lib/schemas";
 import { idFrom, requireSalon, requireSalonAccount } from "../lib/session";
-import { freeListingsOf, mySalonJson, teamInviteJson, teamMemberJson } from "../lib/views";
+import {
+  freeListingsOf,
+  mySalonJson,
+  realEmail,
+  teamInviteJson,
+  teamMemberJson,
+} from "../lib/views";
 
 /**
  * A salon's team (D-11): owners and managers, and owners' emailed invites. Everyone on the team can
@@ -35,11 +44,38 @@ const InviteParams = SalonParams.extend({
   inviteId: pathParam("inviteId", "inv_01k6q2x8h4f7tbn3m9vz5cdr0e"),
 });
 const TokenParams = z.object({ token: pathParam("token", "q2f…") });
+const ClaimParams = SalonParams.extend({
+  claimId: pathParam("claimId", "clm_01k6q2x8h4f7tbn3m9vz5cdr0e"),
+});
 
 const TEAM_HINT = `List the team with GET ${TEAM}.`;
 const memberIdFrom = (value: string) => idFrom("user", value, "team member", TEAM_HINT);
 
 const roleLabel = (role: "owner" | "manager") => (role === "owner" ? "an owner" : "a manager");
+
+/** A claim waiting for the salon's owners (D-62), as the team page shows it. */
+const ownerClaimJson = ({ claim, claimant }: ClaimForOwners) => ({
+  id: encodeId("claim", claim.id),
+  name: claim.contactName || claimant.name,
+  email: realEmail(claimant.email),
+  phone: claim.phone,
+  createdAt: claim.createdAt.toISOString(),
+});
+
+/** The team as `TeamSchema` has it: claims waiting for owners only for an owner. */
+async function teamJson(c: Context<AppEnv>, found: Awaited<ReturnType<typeof requireSalon>>) {
+  const { team, session, salon, role } = found;
+  const [members, pending, asking] = await Promise.all([
+    team.members(),
+    team.invites(),
+    role === "owner" ? claims(await c.get("db")()).waitingForOwners(salon.id) : [],
+  ]);
+  return {
+    members: members.map((m) => teamMemberJson(c.env, m, session.user.id)),
+    invites: pending.map(teamInviteJson),
+    claims: asking.map(ownerClaimJson),
+  };
+}
 
 teamRoutes.openapi(
   createRoute({
@@ -47,23 +83,85 @@ teamRoutes.openapi(
     path: TEAM,
     summary: "A salon's team",
     description:
-      "Its owners and managers, and invites not yet accepted. Owners change the salon's details, billing and team; managers handle jobs and applicants.",
+      "Its owners and managers, invites not yet accepted, and (for owners) people asking to be owners (D-62). Owners change the salon's details, billing and team; managers handle jobs and applicants.",
     tags: TAGS,
     request: { params: SalonParams },
     responses: { 200: json(TeamSchema, "The team"), 401: errors[401], 404: errors[404] },
   }),
   async (c) => {
-    const { team, session } = await requireSalon(c, c.req.valid("param").salonId);
-    const [members, pending] = await Promise.all([team.members(), team.invites()]);
-    return c.json(
-      {
-        members: members.map((m) => teamMemberJson(c.env, m, session.user.id)),
-        invites: pending.map(teamInviteJson),
-      },
-      200,
-    );
+    const found = await requireSalon(c, c.req.valid("param").salonId);
+    return c.json(await teamJson(c, found), 200);
   },
 );
+
+for (const answer of ["approve", "decline"] as const) {
+  teamRoutes.openapi(
+    createRoute({
+      method: "post",
+      path: `${TEAM}/claims/{claimId}/${answer}`,
+      summary: answer === "approve" ? "Approve someone asking to be an owner" : "Decline a claim",
+      description:
+        answer === "approve"
+          ? "Owners only (D-62). They become an owner of the salon, and are told, as are its other owners."
+          : "Owners only (D-62). They're told one of the salon's owners said no.",
+      tags: TAGS,
+      request: { params: ClaimParams },
+      responses: {
+        200: json(OwnerClaimSchema, "The claim, answered"),
+        401: errors[401],
+        403: problemResponse("Only owners answer claims"),
+        404: errors[404],
+        409: problemResponse("It isn't waiting for an answer any more"),
+      },
+    }),
+    async (c) => {
+      const params = c.req.valid("param");
+      const { salon, session, actor } = await requireSalon(c, params.salonId, "owner");
+      const claimId = idFrom("claim", params.claimId, "claim", TEAM_HINT);
+      const data = claims(await c.get("db")());
+      const found = (await data.waitingForOwners(salon.id)).find((w) => w.claim.id === claimId);
+      if (!found) {
+        throw new ApiError("not_found", {
+          detail: "Nobody is asking to be an owner with that claim ID",
+          hint: TEAM_HINT,
+        });
+      }
+      const answered = ownerClaimJson(found);
+      if (c.get("dryRun")) return c.json(answered, 200);
+      const decision = await data.ownersDecide(
+        claimId,
+        session.user.id,
+        answer === "approve",
+        actor,
+      );
+      const name = plainLine(salon.name);
+      if (answer === "approve") {
+        notify(c, decision.contact, {
+          subject: `You're now an owner of ${name} on ${BRAND.name}`,
+          title: `Your claim for ${name} was approved`,
+          body: "One of its owners said yes. You can now run the salon on Salon Staff.",
+          action: "Open your salon",
+          url: appUrl(c, `/employer/${encodeId("salon", salon.id)}`),
+        });
+        tellOwnersAboutClaim(
+          c,
+          decision.otherOwners.filter((owner) => owner.userId !== session.user.id),
+          salon,
+          decision.claim.contactName,
+        );
+      } else {
+        notify(c, decision.contact, {
+          subject: `Your claim for ${name} wasn't approved`,
+          title: `Your claim for ${name} wasn't approved`,
+          body: "One of the salon's owners said no. If you think that's wrong, contact support@salonstaff.com.au.",
+          action: "Add your salon",
+          url: appUrl(c, "/employer/onboarding"),
+        });
+      }
+      return c.json(answered, 200);
+    },
+  );
+}
 
 teamRoutes.openapi(
   createRoute({
@@ -167,17 +265,10 @@ teamRoutes.openapi(
   }),
   async (c) => {
     const params = c.req.valid("param");
-    const { team, session, actor } = await requireSalon(c, params.salonId, "owner");
+    const found = await requireSalon(c, params.salonId, "owner");
     const userId = memberIdFrom(params.userId);
-    await team.setRole(userId, c.req.valid("json").role, actor, c.get("dryRun"));
-    const [members, pending] = await Promise.all([team.members(), team.invites()]);
-    return c.json(
-      {
-        members: members.map((m) => teamMemberJson(c.env, m, session.user.id)),
-        invites: pending.map(teamInviteJson),
-      },
-      200,
-    );
+    await found.team.setRole(userId, c.req.valid("json").role, found.actor, c.get("dryRun"));
+    return c.json(await teamJson(c, found), 200);
   },
 );
 

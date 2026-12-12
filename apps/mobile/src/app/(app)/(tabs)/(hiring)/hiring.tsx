@@ -62,13 +62,21 @@ export default function HiringScreen() {
   });
 
   if (!user.salons.length) {
-    // A claim with staff (D-22): nothing to run until it's decided.
-    const waiting = user.pendingClaims.find((claim) => claim.status === 'pending_review');
+    // A claim with staff (D-22) or the salon's owners (D-62): nothing to run until it's decided.
+    const waiting = user.pendingClaims.find((claim) => claim.status !== 'pending_email');
     return waiting ? (
       <EmptyView
         icon="store"
-        title={`We’re checking your claim to ${waiting.salon.name}`}
-        body="We’ll email you once it’s decided, then you can post its jobs here."
+        title={
+          waiting.status === 'pending_owners'
+            ? `We’ve asked ${waiting.salon.name}’s owners`
+            : `We’re checking your claim to ${waiting.salon.name}`
+        }
+        body={
+          waiting.status === 'pending_owners'
+            ? 'One of them needs to say yes. We’ll email you when they do, then you can post its jobs here.'
+            : 'We’ll email you once it’s decided, then you can post its jobs here.'
+        }
         actionLabel="Add another salon"
         onAction={() => router.push('/salon-setup')}
       />

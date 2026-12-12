@@ -326,9 +326,9 @@ describe("the directory", () => {
     expect(
       (await admin(support, "PATCH", path, { phone: "0262000001", confirmation: SKIP })).status,
     ).toBe(200);
-    // The old address redirects to the new one.
-    const old = await (await call(`/v1/salons/by-path?path=${added.body.path}`)).json();
-    expect(old).toMatchObject({ kind: "redirect", redirect: changed.body.path });
+    // An unclaimed listing has no page (D-62), at its old address or its new one.
+    expect((await call(`/v1/salons/by-path?path=${added.body.path}`)).status).toBe(404);
+    expect((await call(`/v1/salons/by-path?path=${changed.body.path}`)).status).toBe(404);
 
     const [entry] = await auditFor(decodeId("salon", added.body.id) as string, "salon.updated");
     expect(entry).toMatchObject({ actorType: "staff" });

@@ -82,6 +82,8 @@ export const STAFF_CONFIRMED_ACTIONS = [
   "salon.free_period",
   "salon.credits",
   "salon.verify_abn",
+  // Marking a salon checked (D-62), or taking that away: it decides whether it sees numbers.
+  "salon.check",
   "job.relist",
   "settings.change",
 ] as const;
@@ -112,6 +114,8 @@ export const confirmationTargets = {
     `${salonId} ${"end" in change ? "end" : `days=${change.days}`}`,
   credits: (salonId: string, delta: number) => `${salonId} delta=${delta}`,
   abnStatus: (salonId: string, status: "verified" | "failed") => `${salonId} ${status}`,
+  salonCheck: (salonId: string, checked: boolean) =>
+    `${salonId} ${checked ? "checked" : "not_checked"}`,
   /** Site settings: the switches given, in a fixed order. */
   settings(change: { id_check?: boolean | undefined; free_listings?: boolean | undefined }) {
     const parts = (["id_check", "free_listings"] as const)

@@ -232,6 +232,13 @@
       "when": 1797068625156,
       "tag": "0032_account-kinds",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797072698530,
+      "tag": "0033_salon-checks",
+      "breakpoints": true
     }
   ]
 }

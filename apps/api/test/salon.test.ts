@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
   APPLY,
+  checkSalon,
   jobInput,
   type MySalon,
   phonePerson,
@@ -107,7 +108,18 @@ describe("salon onboarding", () => {
       salonInput({ abn }),
     );
     expect(refused.status).toBe(409);
-    expect(refused.body.hint).toContain(`/salons/vic/${listing.suburbSlug}/${listing.slug}/claim`);
+    // It names the listing (unclaimed listings have no page, D-62); claim-options shows it.
+    const listingId = encodeId("salon", listing.id);
+    expect(refused.body.hint).toContain(listingId);
+    const options = await person.api<{ salon: { id: string; name: string; postcode: string } }>(
+      "GET",
+      `/v1/salons/${listingId}/claim-options`,
+    );
+    expect(options.body.salon).toMatchObject({
+      id: listingId,
+      name: listing.name,
+      postcode: "3065",
+    });
   });
 
   it("renames with a redirect and a -2 for a clash in the same suburb", async () => {
@@ -505,14 +517,30 @@ describe("applicants", () => {
     ).toBe(200);
     const candidateId = applicant?.candidateId as string;
     const full = await a.owner.api<{
-      contact: { message: boolean; phone: boolean };
+      contact: { message: boolean; phone: boolean; phoneAfterCheck: boolean };
       verification: { score: number };
       profile: { firstName: string };
       applications: { jobId: string }[];
     }>("GET", a.owner.at(`/candidates/${candidateId}`));
     expect(full.status).toBe(200);
     // Applying needs a mobile (D-08), and their settings let salons call or text it.
-    expect(full.body.contact).toEqual({ message: true, phone: true });
+    // Not checked yet (D-62): their number shows once we've checked the salon.
+    expect(full.body.contact).toEqual({ message: true, phone: false, phoneAfterCheck: true });
+    for (const look of [
+      `/candidates/${candidateId}/phone`,
+      `/candidates/${candidateId}/phone?dry_run=true`,
+    ]) {
+      const refused = await a.owner.api<{ detail: string; hint: string }>("POST", a.owner.at(look));
+      expect(refused.status).toBe(403);
+      expect(refused.body.detail).toBe("Numbers show once we've checked your salon");
+      expect(refused.body.hint).toBeTruthy();
+    }
+    await checkSalon(a.salon.id);
+    const checked = await a.owner.api<{ contact: unknown }>(
+      "GET",
+      a.owner.at(`/candidates/${candidateId}`),
+    );
+    expect(checked.body.contact).toEqual({ message: true, phone: true, phoneAfterCheck: false });
     expect(full.body.verification.score).toBe(65);
     expect(JSON.stringify(full.body)).not.toContain(seeker.email);
     expect(full.body.applications.map((x) => x.jobId)).toEqual([jobA.id]);

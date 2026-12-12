@@ -7,6 +7,7 @@ import {
   ACCOUNT_KINDS,
   APPLICATION_STATUS_VALUES,
   AU_STATE_VALUES,
+  CLAIM_OWNER_DAYS,
   CONTACT_BY_VALUES,
   EMPLOYMENT_TYPE_VALUES,
   ENDORSEMENT_RELATIONSHIP_VALUES,
@@ -329,7 +330,10 @@ export const FeaturesSchema = z
 const PendingClaimSchema = z
   .object({
     id: z.string().openapi({ example: "clm_01k6q2x8h4f7tbn3m9vz5cdr0e" }),
-    status: z.enum(["pending_email", "pending_review"]),
+    status: z.enum(["pending_email", "pending_owners", "pending_review"]).openapi({
+      description:
+        "`pending_owners`: the salon's owners are asked to say yes (D-62). `pending_review`: Salon Staff are checking it.",
+    }),
     salon: z.object({ id: z.string(), name: z.string() }),
     createdAt: z.string(),
   })
@@ -396,7 +400,10 @@ export const SalonSummarySchema = z
     heroUrl: z.string().nullable().openapi({
       description: "The salon's cover: the wide picture across the top of its page.",
     }),
-    verified: z.boolean().openapi({ description: "Claimed, with its ABN checked on the ABR." }),
+    verified: z.boolean().openapi({
+      description:
+        'Checked by Salon Staff (D-62): whoever runs it proved it with a code to its listing\'s own details, or we checked. Shown as "Verified business".',
+    }),
     claimed: z.boolean(),
     listed: z.boolean().openapi({
       description:
@@ -702,6 +709,10 @@ export const MySalonSchema = z
       description:
         "Whether the salon has a page in the directory (D-38). Owners turn it off with PATCH; its jobs still show, with its name and no link.",
     }),
+    checked: z.boolean().openapi({
+      description:
+        "We've checked that you run the salon (D-62): claimed by a code to its listing's own details, or checked by Salon Staff, usually within a working day of its first job. Until then its jobs go live, but you can't see applicants' numbers or contact people who haven't applied.",
+    }),
     source: z.enum(["owner", "directory"]),
     freeUntil: Timestamp.nullable(),
     listingCredits: z.number().int(),
@@ -742,10 +753,23 @@ export const TeamInviteSchema = z
   })
   .openapi("TeamInvite");
 
+export const OwnerClaimSchema = z
+  .object({
+    id: z.string().openapi({ example: "clm_01k6q2x8h4f7tbn3m9vz5cdr0e" }),
+    name: z.string().openapi({ description: "Who asked, by the name the business is told." }),
+    email: z.string().nullable(),
+    phone: z.string().openapi({ description: "The phone they gave, as typed (unverified)." }),
+    createdAt: Timestamp,
+  })
+  .openapi("OwnerClaim");
+
 export const TeamSchema = z
   .object({
     members: z.array(TeamMemberSchema).openapi({ description: "Owners first." }),
     invites: z.array(TeamInviteSchema).openapi({ description: "Sent and not yet accepted." }),
+    claims: z.array(OwnerClaimSchema).openapi({
+      description: `People asking to be owners (D-62), for an owner to approve or decline with POST …/team/claims/{claimId}/approve or /decline. After ${CLAIM_OWNER_DAYS} days with no answer, Salon Staff decide. Empty for managers.`,
+    }),
   })
   .openapi("Team");
 
@@ -915,6 +939,10 @@ export const ContactOptionsSchema = z
     phone: z
       .boolean()
       .openapi({ description: "You can see their mobile (POST …/candidates/{userId}/phone)." }),
+    phoneAfterCheck: z.boolean().openapi({
+      description:
+        "They share their number, but your salon isn't checked yet (D-62): it shows once we've checked it. Say so where Show number would be.",
+    }),
   })
   .openapi("ContactOptions");
 
@@ -1025,10 +1053,11 @@ export const ClaimSchema = z
   .object({
     id: z.string().openapi({ example: "clm_01k6q2x8h4f7tbn3m9vz5cdr0e" }),
     salonId: z.string(),
-    status: z.enum(["pending_email", "pending_review", "approved", "rejected"]).openapi({
-      description:
-        "`pending_email`: waiting for the code (or link) sent to the listing's own email or mobile (`via`). `pending_review`: staff are checking it.",
-    }),
+    status: z
+      .enum(["pending_email", "pending_owners", "pending_review", "approved", "rejected"])
+      .openapi({
+        description: `\`pending_email\`: waiting for the code (or link) sent to the listing's own email or mobile (\`via\`). \`pending_owners\`: the salon already has owners, and they're asked to say yes (D-62); after ${CLAIM_OWNER_DAYS} days with no answer, staff decide. \`pending_review\`: staff are checking it.`,
+      }),
     via: z.enum(["email", "phone", "call"]).nullable().openapi({
       description:
         "Where the code went while `pending_email`: the listing's email, its mobile (SMS), or its landline or mobile (a call).",

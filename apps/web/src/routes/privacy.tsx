@@ -143,11 +143,13 @@ function Privacy() {
             number).
           </p>
           <p>
-            <strong>Salons in our directory.</strong> Salon pages are built from public business
-            information (Overture Maps, the Australian Bureau of Statistics and the Australian
-            Business Register): the business name, address, phone, website and ABN. For a sole
-            trader that may include a person's name. An owner can claim the page and correct it, or
-            ask us at {support} to remove it.
+            <strong>Salons in our directory.</strong> We keep a list of salons built from public
+            business information (Overture Maps, the Australian Bureau of Statistics and the
+            Australian Business Register): the business name, address, phone, email, website and
+            ABN. For a sole trader that may include a person's name. We use it so salons can find
+            and claim theirs, and to send claim codes to the business's own details. A salon gets a
+            public page only once someone who runs it claims it. An owner can correct its details,
+            or ask us at {support} to remove it.
           </p>
         </Section>
 

@@ -126,6 +126,12 @@ export default function SalonApplicationScreen() {
           ) : null}
         </View>
       ) : null}
+      {person && contact?.phoneAfterCheck ? (
+        <Text variant="small" color="textSecondary">
+          {person.firstName}’s number shows once we’ve checked your salon, usually within a working
+          day.
+        </Text>
+      ) : null}
 
       <View>
         <Text variant="overline" color="textMuted" style={styles.label}>

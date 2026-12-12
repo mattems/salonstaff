@@ -294,6 +294,54 @@ function Actions({ d }: { d: SalonDetail }) {
         </Panel>
       ) : null}
 
+      {moderate && (salon.source === "owner" || salon.claimed_at) ? (
+        <Panel
+          title={salon.checked_at ? "Checked" : "Not checked yet"}
+          description="D-62: the business is real (ABN, website, Instagram or Google listing), the person runs it (a call to a number you found yourself, a code word in its Instagram bio or website, or a bill or lease emailed to support), and its jobs look real."
+        >
+          {salon.checked_at ? (
+            <ActionDialog
+              label="Take away"
+              destructive
+              title="Mark it not checked"
+              description="It stops showing as a verified business, and can't see applicants' numbers or reach people who haven't applied. Asks for your passkey."
+              run={async () => {
+                const confirmation = await confirmWithPasskey(
+                  "salon.check",
+                  confirmationTargets.salonCheck(salon.id, false),
+                );
+                return unwrap(
+                  await api.POST("/admin/v1/salons/{id}/check", {
+                    ...path,
+                    body: { checked: false, confirmation },
+                  }),
+                );
+              }}
+              done="No longer checked"
+            />
+          ) : (
+            <ActionDialog
+              label="Checked"
+              title="Mark the salon checked"
+              description="You've checked the business is real and that the person runs it. It shows as a verified business and can see applicants' numbers. Asks for your passkey. To turn it down, suspend it."
+              run={async () => {
+                const confirmation = await confirmWithPasskey(
+                  "salon.check",
+                  confirmationTargets.salonCheck(salon.id, true),
+                );
+                return unwrap(
+                  await api.POST("/admin/v1/salons/{id}/check", {
+                    ...path,
+                    body: { checked: true, confirmation },
+                  }),
+                );
+              }}
+              done="Salon checked"
+            />
+          )}
+        </Panel>
+      ) : null}
+
       {moderate && salon.abn ? (
         <Panel
           title="ABN"
@@ -570,6 +618,14 @@ export function SalonPage() {
                     ? `Directory listing${salon.claimed_at ? `, claimed ${formatDate(salon.claimed_at)}` : ""}`
                     : "Made by its owner",
                 ],
+                [
+                  "Checked",
+                  salon.checked_at
+                    ? `${formatDate(salon.checked_at)}, by ${salon.checked_by ?? "unknown"}`
+                    : salon.source === "owner" || salon.claimed_at
+                      ? "Not yet: it can't see applicants' numbers or reach people who haven't applied"
+                      : null,
+                ],
                 ["Contact", [d.contact_name, d.phone].filter(Boolean).join(" · ")],
                 ["Business email", d.email],
                 ["Address", d.address],
@@ -580,15 +636,19 @@ export function SalonPage() {
                 ["Registered name", d.abn_entity_name],
                 [
                   "Public page",
-                  <a
-                    key="page"
-                    href={`${APP_URL}${salon.path}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="underline underline-offset-4"
-                  >
-                    {salon.path}
-                  </a>,
+                  salon.source === "owner" || salon.claimed_at ? (
+                    <a
+                      key="page"
+                      href={`${APP_URL}${salon.path}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="underline underline-offset-4"
+                    >
+                      {salon.path}
+                    </a>
+                  ) : (
+                    "None until it's claimed (D-62)"
+                  ),
                 ],
                 ["Publishing", entitlementText(d)],
                 ["Free until", formatDate(d.free_until)],

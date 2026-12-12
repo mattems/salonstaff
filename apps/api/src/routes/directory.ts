@@ -1,5 +1,12 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { claims, isClaimed, publicSite, type Salon, salonsFor } from "@salonstaff/db";
+import {
+  claims,
+  isClaimed,
+  type ProvenClaim,
+  publicSite,
+  type Salon,
+  salonsFor,
+} from "@salonstaff/db";
 import {
   ApiError,
   AU_STATES,
@@ -27,8 +34,15 @@ import type { AppEnv } from "../env";
 import { lookupAbn } from "../lib/abr";
 import { userActor } from "../lib/actor";
 import { NearQuery, nearFrom } from "../lib/near";
-import { appUrl, placeCall, sendEmail, sendSms, tellOwnersAboutClaim } from "../lib/notify";
-import { problemResponse } from "../lib/openapi";
+import {
+  appUrl,
+  askOwnersAboutClaim,
+  placeCall,
+  sendEmail,
+  sendSms,
+  tellOwnersAboutClaim,
+} from "../lib/notify";
+import { orNull, problemResponse } from "../lib/openapi";
 import { createRouter } from "../lib/router";
 import {
   AuStateSchema,
@@ -56,7 +70,10 @@ import {
   pageJson,
 } from "../lib/views";
 
-/** The public salon directory, salon pages, and claiming a listing (D-04). */
+/**
+ * The public salon directory and salon pages (salons on Salon Staff only, D-62), and claiming a
+ * listing (D-04, D-22), which starts from finding it when adding a salon.
+ */
 export const directoryRoutes = createRouter();
 
 const TAGS = ["Directory"];
@@ -71,7 +88,7 @@ directoryRoutes.openapi(
     path: "/v1/salons",
     summary: "Search the salon directory",
     description:
-      "Salons with live jobs first, then the nearest (when searching near a point), then by name, 30 a page. Includes unclaimed listings. `q` matches the name, suburb and postcode; `suburb` is a suburb's slug; `hiring=true` keeps only salons with a live job. Near me: `lat` and `lng` (or `near` with a postcode) and `km`; salons are placed at their suburb's centre.",
+      "Salons with live jobs first, then the nearest (when searching near a point), then by name, 30 a page. Only salons on Salon Staff: unclaimed listings have no pages (D-62) and are found only when adding a salon (GET /v1/salons/matches). `q` matches the name, suburb and postcode; `suburb` is a suburb's slug; `hiring=true` keeps only salons with a live job. Near me: `lat` and `lng` (or `near` with a postcode) and `km`; salons are placed at their suburb's centre.",
     tags: TAGS,
     request: {
       query: z.object({
@@ -144,7 +161,10 @@ const SalonPageSchema = z
     kind: z.literal("salon"),
     salon: PublicSalonSchema,
     jobs: z.array(JobSummarySchema),
-    claimable: z.boolean().openapi({ description: "Unclaimed: its owner can claim it." }),
+    claimable: z.boolean().openapi({
+      description:
+        "Unclaimed: its owner can claim it. Always false now that unclaimed listings have no page (D-62); kept for older apps.",
+    }),
     breadcrumbs: z.array(BreadcrumbSchema),
     noindex: z.boolean(),
   })
@@ -274,7 +294,7 @@ directoryRoutes.openapi(
     method: "get",
     path: "/v1/salons/matches",
     summary: "Listed salons that may be yours",
-    description: `For adding a salon (D-22): listed salons with a name like \`name\`, in \`postcode\` or within 15km of it, best match first (up to 8). Claimed ones are included (\`claimed\`), and ones you're on the team of (\`yourRole\`). Claim a match with POST /v1/salons/{id}/claims; with none, add it with POST /v1/employer/salons.`,
+    description: `For adding a salon (D-22): listed salons with a name like \`name\`, in \`postcode\` or within 15km of it, best match first (up to 8). Unclaimed listings are found only here: they have no pages (D-62, \`listed\` is false). Claimed ones are included (\`claimed\`), and ones you're on the team of (\`yourRole\`). Claim a match with POST /v1/salons/{id}/claims; with none, add it with POST /v1/employer/salons.`,
     tags: TAGS,
     request: {
       query: z.object({
@@ -319,13 +339,18 @@ directoryRoutes.openapi(
 
 const SalonParams = z.object({ id: pathParam("id", "sln_01k6q2x8h4f7tbn3m9vz5cdr0e") });
 const ClaimConfirmedSchema = z
-  .object({ claim: ClaimSchema, salon: MySalonSchema })
+  .object({
+    claim: ClaimSchema,
+    // Your salon, now that you're an owner. Null when the salon already has owners: they're
+    // asked to say yes first (`claim.status` is `pending_owners`, D-62).
+    salon: orNull(MySalonSchema),
+  })
   .openapi("ClaimConfirmed");
-const SALON_HINT = "Find the listing with GET /v1/salons and use its `id`.";
+const SALON_HINT = "Find the listing with GET /v1/salons/matches and use its `id`.";
 
 async function visibleSalonFrom(c: Context<AppEnv>, value: string): Promise<Salon> {
   const id = idFrom("salon", value, "salon", SALON_HINT);
-  const salon = await publicSite(await c.get("db")()).salon(id);
+  const salon = await publicSite(await c.get("db")()).claimable(id);
   if (!salon)
     throw new ApiError("not_found", { detail: "No salon with that ID", hint: SALON_HINT });
   return salon;
@@ -398,8 +423,12 @@ function claimant(
 const ClaimOptionsSchema = z
   .object({
     salonId: z.string(),
+    salon: DirectorySalonSchema.extend({ postcode: z.string() }).openapi({
+      description:
+        "The listing, to show while claiming it: unclaimed listings have no page of their own (D-62).",
+    }),
     claimed: z.boolean().openapi({
-      description: "It has owners already: they're emailed if your claim is approved.",
+      description: "It has owners already: once you've proved it, they're asked to say yes (D-62).",
     }),
     abnOnFile: z.boolean().openapi({
       description:
@@ -441,6 +470,10 @@ directoryRoutes.openapi(
     return c.json(
       {
         salonId: encodeId("salon", salon.id),
+        salon: {
+          ...directorySalonJson(c.env, { salon, liveJobs: 0, distanceKm: null }),
+          postcode: salon.postcode,
+        },
         claimed: isClaimed(salon),
         abnOnFile: Boolean(salon.abn),
         methods: claimMethods(salon).map((method) => ({
@@ -495,7 +528,9 @@ directoryRoutes.openapi(
             (input.method === "phone" && salon.phone && normaliseAuMobile(salon.phone)) ||
             (input.method === "call" && callableNumber(salon.phone))
               ? ("pending_email" as const)
-              : ("pending_review" as const),
+              : isClaimed(salon)
+                ? ("pending_owners" as const)
+                : ("pending_review" as const),
           via: null,
           sentTo: null,
           codeExpiresAt: null,
@@ -568,9 +603,23 @@ directoryRoutes.openapi(
         `Hello. This is ${BRAND.name}. ${plainLine(contactName)} asked to manage the listing for ${name}. If that's you, or someone you've authorised, your code is ${spokenCode(code)}. Don't share it with anyone else. If you didn't expect this call, you can hang up: nothing changes.`,
       );
     }
+    askOwnersAboutClaim(c, started.owners, started.salon, plainLine(contactName));
     return c.json(claimJson(started.claim, started.salon), 201);
   },
 );
+
+/** What a claim proven by its code or link answers: your salon, or that its owners were asked. */
+async function provenJson(c: Context<AppEnv>, proven: ProvenClaim) {
+  if (proven.outcome === "owners_asked") {
+    askOwnersAboutClaim(c, proven.owners, proven.salon, plainLine(proven.claim.contactName));
+    return { claim: claimJson(proven.claim, proven.salon), salon: null };
+  }
+  tellOwnersAboutClaim(c, proven.otherOwners, proven.salon, proven.claim.contactName);
+  return {
+    claim: claimJson(proven.claim, proven.salon),
+    salon: mySalonJson(c.env, await freeListingsOf(c), proven.salon, "owner"),
+  };
+}
 
 directoryRoutes.openapi(
   createRoute({
@@ -578,7 +627,7 @@ directoryRoutes.openapi(
     path: "/v1/claims/verify/{token}",
     summary: "Confirm a claim from its emailed link",
     description:
-      "Sign in as the person who started the claim first. Completes the claim: you become an owner of the listing.",
+      "Sign in as the person who started the claim first. Completes the claim: you become an owner of the listing. On a salon that already has owners, they're asked to say yes first (D-62): `salon` is null and the claim is `pending_owners`.",
     tags: TAGS,
     request: { params: z.object({ token: pathParam("token", "q2f…") }) },
     responses: {
@@ -598,19 +647,12 @@ directoryRoutes.openapi(
         hint: "Send the request without dry_run to confirm the claim.",
       });
     }
-    const decision = await claims(await c.get("db")()).confirm(
+    const proven = await claims(await c.get("db")()).confirm(
       token,
       session.user.id,
       userActor(c, session.user.id),
     );
-    tellOwnersAboutClaim(c, decision.otherOwners, decision.salon, decision.claim.contactName);
-    return c.json(
-      {
-        claim: claimJson(decision.claim, decision.salon),
-        salon: mySalonJson(c.env, await freeListingsOf(c), decision.salon, "owner"),
-      },
-      200,
-    );
+    return c.json(await provenJson(c, proven), 200);
   },
 );
 
@@ -619,7 +661,7 @@ directoryRoutes.openapi(
     method: "post",
     path: "/v1/claims/{id}/code",
     summary: "Confirm a claim with its code",
-    description: `The six-digit code sent to the listing's email or mobile (D-22). Only the account that started the claim can use it, and only ${CLAIM_CODE_ATTEMPTS} wrong codes are taken (then start again, or ask staff to check). Completes the claim: you become an owner of the listing.`,
+    description: `The six-digit code sent to the listing's email or mobile (D-22). Only the account that started the claim can use it, and only ${CLAIM_CODE_ATTEMPTS} wrong codes are taken (then start again, or ask staff to check). Completes the claim: you become an owner of the listing, and the salon counts as checked (D-62). On a salon that already has owners, they're asked to say yes first: \`salon\` is null and the claim is \`pending_owners\`.`,
     tags: TAGS,
     request: {
       params: z.object({ id: pathParam("id", "clm_01k6q2x8h4f7tbn3m9vz5cdr0e") }),
@@ -658,21 +700,14 @@ directoryRoutes.openapi(
       });
     }
     const verify = c.get("phoneVerify")();
-    const decision = await claims(await c.get("db")()).confirmCode(
+    const proven = await claims(await c.get("db")()).confirmCode(
       id,
       session.user.id,
       c.req.valid("json").code,
       userActor(c, session.user.id),
       verify ? (to, code) => verify.check(to, code) : undefined,
     );
-    tellOwnersAboutClaim(c, decision.otherOwners, decision.salon, decision.claim.contactName);
-    return c.json(
-      {
-        claim: claimJson(decision.claim, decision.salon),
-        salon: mySalonJson(c.env, await freeListingsOf(c), decision.salon, "owner"),
-      },
-      200,
-    );
+    return c.json(await provenJson(c, proven), 200);
   },
 );
 
@@ -682,7 +717,7 @@ directoryRoutes.openapi(
     path: "/v1/claims/{id}/review",
     summary: "Ask staff to check a claim instead",
     description:
-      "For when the listing's email can't be reached. The emailed link stops working. Staff have only the ABN to go on, so a claim started without one is refused: start again with it.",
+      "For when the listing's email can't be reached. The emailed link stops working. A claim started without an ABN is refused: start again with it. On a salon that already has owners, they're asked first (`pending_owners`, D-62).",
     tags: TAGS,
     request: { params: z.object({ id: pathParam("id", "clm_01k6q2x8h4f7tbn3m9vz5cdr0e") }) },
     responses: {
@@ -717,9 +752,19 @@ directoryRoutes.openapi(
         errors: [{ path: "abn", message: "Needed for a staff check" }],
       });
     }
-    const claim = c.get("dryRun")
-      ? { ...existing, status: "pending_review" as const }
-      : await data.requestReview(id, session.user.id, userActor(c, session.user.id));
+    if (c.get("dryRun")) {
+      return c.json(
+        claimJson({ ...existing, status: "pending_review" as const }, { email: null, phone: null }),
+        200,
+      );
+    }
+    const { claim, owners } = await data.requestReview(
+      id,
+      session.user.id,
+      userActor(c, session.user.id),
+    );
+    const salon = owners.length ? await publicSite(db).claimable(claim.salonId) : null;
+    if (salon) askOwnersAboutClaim(c, owners, salon, plainLine(claim.contactName));
     return c.json(claimJson(claim, { email: null, phone: null }), 200);
   },
 );

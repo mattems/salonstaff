@@ -1,6 +1,7 @@
 # D-38 A salon can take itself out of the directory and keep its jobs
 
-**Status:** Accepted (2026-12-07).
+**Status:** Accepted (2026-12-07). D-62 hides unclaimed listings the same way: `listedSalon()` now
+also needs a claimed salon.
 
 **Decision.**
 - **A salon-wide switch, `salons.listed`** (migration 0026, on by default). Owners turn it off
