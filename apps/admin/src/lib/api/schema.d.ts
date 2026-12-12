@@ -549,6 +549,7 @@ export interface paths {
               | "staff.remove"
               | "user.ban"
               | "user.delete"
+              | "user.delete_play_test"
               | "salon.suspend"
               | "salon.remove"
               | "salon.delete"
@@ -1566,6 +1567,124 @@ export interface paths {
       };
     };
     delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/v1/play-test-accounts": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Accounts Google Play's test robot made
+     * @description Newest first. Google sign-in with a Gmail address, Not set up, nothing applied for or checked, every session from the Android app and every address on record from Google's test phones (D-59). The newest 500 accounts with the first signs are looked at.
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description The accounts */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              data: components["schemas"]["AdminPlayTestAccount"][];
+            };
+          };
+        };
+        /** @description Not through Cloudflare Access, not staff, the staff role does not allow this, or it needs confirming with a passkey (`confirmation_required`) */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    /**
+     * Delete accounts Google Play's test robot made
+     * @description Deletes each as deleting a person does, audited one by one with the reason. Every one is checked again first: if any is gone or no longer looks like the robot's, nothing is deleted. Up to 100 at a time. Must be confirmed with your passkey (action `user.delete_play_test`, target `confirmationTargets.playTestAccounts(ids)`: how many, then the SHA-256 of the IDs sorted and joined by spaces).
+     */
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            ids: string[];
+            reason: string;
+            /** @description `id` and `response`: from `POST /admin/v1/confirmations` for this action and target, answered by your passkey. Not needed for a dry run. `skip: true` is accepted only in local development. */
+            confirmation?: {
+              id?: string;
+              response?: {
+                [key: string]: unknown;
+              };
+              skip?: boolean;
+            };
+          };
+        };
+      };
+      responses: {
+        /** @description They are gone (or, in a dry run, would be) */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              deleted: number;
+              ids: string[];
+            };
+          };
+        };
+        /** @description Not through Cloudflare Access, not staff, the staff role does not allow this, or it needs confirming with a passkey (`confirmation_required`) */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description One of them doesn't exist: nothing was deleted */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description One of them doesn't look like the robot's: nothing was deleted */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
     options?: never;
     head?: never;
     patch?: never;
@@ -5536,6 +5655,33 @@ export interface components {
        * @example salonstaff://dev-sign-in?token=…
        */
       app_url: string;
+    };
+    AdminPlayTestAccount: {
+      /** @example usr_01k6q2x8h4f7tbn3m9vz5cdr0e */
+      id: string;
+      /** @description The name Google gave the account. */
+      name: string;
+      email: string | null;
+      created_at: string;
+      /** @description A job seeker profile it started, if any. It never has a verified mobile, so it is always Not set up. */
+      profile: {
+        name: string;
+        /** @example Melbourne VIC 3000 */
+        place: string;
+      } | null;
+      last_sign_in: {
+        at: string;
+        ip: string | null;
+        /** @description Null once its sessions are gone; the audit log keeps only the address. */
+        user_agent: string | null;
+        /**
+         * @description Null with no user agent.
+         * @example Salon Staff app on Android
+         */
+        device: string | null;
+      } | null;
+      /** @description Every address on record for it: all of them Google's test phones. */
+      addresses: string[];
     };
     AdminSalon: {
       /** @example sln_01k6q2x8h4f7tbn3m9vz5cdr0e */

@@ -12,6 +12,7 @@ export type Overview = Schemas["AdminOverview"];
 export type Queues = Schemas["AdminQueues"];
 export type User = Schemas["AdminUser"];
 export type UserDetail = Schemas["AdminUserDetail"];
+export type PlayTestAccount = Schemas["AdminPlayTestAccount"];
 export type Flag = Schemas["AdminFlag"];
 export type Salon = Schemas["AdminSalon"];
 export type SalonDetail = Schemas["AdminSalonDetail"];
@@ -92,6 +93,13 @@ export const userQuery = (id: string) =>
     queryFn: async (): Promise<UserDetail> =>
       unwrap(await api.GET("/admin/v1/users/{id}", { params: { path: { id } } })),
   });
+
+/** Accounts Google Play's pre-launch report made (D-59). */
+export const playTestAccountsQuery = queryOptions({
+  queryKey: ["play-test-accounts"],
+  queryFn: async (): Promise<PlayTestAccount[]> =>
+    unwrap(await api.GET("/admin/v1/play-test-accounts")).data,
+});
 
 export interface SalonFilters {
   q?: string | undefined;

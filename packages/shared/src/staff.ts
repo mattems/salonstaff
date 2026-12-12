@@ -1,3 +1,5 @@
+import { sha256Hex } from "./crypto";
+
 /**
  * Staff (the people who run Salon Staff) and what each role may do in the admin portal.
  * Staff are not users: Cloudflare Access proves who they are, by email address.
@@ -64,6 +66,8 @@ export const STAFF_CONFIRMED_ACTIONS = [
   "staff.remove",
   "user.ban",
   "user.delete",
+  // Deleting accounts Google Play's pre-launch robot made, several at once (D-59).
+  "user.delete_play_test",
   "salon.suspend",
   "salon.remove",
   "salon.delete",
@@ -114,6 +118,14 @@ export const confirmationTargets = {
       .filter((key) => change[key] !== undefined)
       .map((key) => `${key}=${change[key]}`);
     return parts.length ? parts.join(" ") : "nothing";
+  },
+  /**
+   * Play test accounts being deleted together (D-59): how many, and a hash of their IDs in
+   * order, which stays short however many there are.
+   */
+  async playTestAccounts(ids: readonly string[]) {
+    const sorted = [...new Set(ids)].sort();
+    return `${sorted.length} ${await sha256Hex(sorted.join(" "))}`;
   },
 } as const;
 

@@ -17,6 +17,7 @@ import { requestContext } from "./middleware/request-context";
 import { admin } from "./routes/admin";
 import "./routes/admin-passkeys";
 import "./routes/admin-users";
+import "./routes/admin-play-test-accounts";
 import "./routes/admin-salons";
 import "./routes/admin-jobs";
 import "./routes/admin-queues";

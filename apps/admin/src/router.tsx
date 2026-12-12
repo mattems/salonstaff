@@ -10,6 +10,7 @@ import { JobsPage, validateJobsSearch } from "./routes/jobs";
 import { OverviewPage } from "./routes/overview";
 import { PasskeysPage } from "./routes/passkeys";
 import { PaymentsPage } from "./routes/payments";
+import { PlayTestAccountsPage } from "./routes/play-test-accounts";
 import { ReportsPage } from "./routes/reports";
 import { SalonPage } from "./routes/salon";
 import { SalonsPage, validateSalonsSearch } from "./routes/salons";
@@ -53,6 +54,10 @@ const usersRoute = createRoute({
   component: UsersPage,
 });
 const userRoute = createRoute({ ...page("/users/$userId"), component: UserPage });
+const playTestAccountsRoute = createRoute({
+  ...page("/play-test-accounts"),
+  component: PlayTestAccountsPage,
+});
 const salonsRoute = createRoute({
   ...page("/salons"),
   validateSearch: validateSalonsSearch,
@@ -83,6 +88,7 @@ const routeTree = rootRoute.addChildren([
   reportsRoute,
   usersRoute,
   userRoute,
+  playTestAccountsRoute,
   salonsRoute,
   salonRoute,
   jobsRoute,
