@@ -16,6 +16,7 @@ import {
   RIGHT_TO_WORK_BASIS_VALUES,
   RIGHT_TO_WORK_VALUES,
   SALON_APPLICATION_STATUS_VALUES,
+  SHARE_PAGE_STYLE_VALUES,
   VERIFICATION_SCORE_PARTS,
   VERIFICATION_STATUSES,
 } from "@salonstaff/shared";
@@ -274,11 +275,16 @@ export const ProfileVisibilitySchema = z.enum(PROFILE_VISIBILITY_VALUES).openapi
     "`public`: salons can find you and your share link works. `salons`: salons can find you. `hidden`: only salons you apply to.",
 });
 export const ContactBySchema = z.enum(CONTACT_BY_VALUES);
+export const SharePageStyleSchema = z.enum(SHARE_PAGE_STYLE_VALUES).openapi({
+  description:
+    "How the share page looks (D-60): `editorial` (centred, like a magazine profile), `card` (details in a card beside the work) or `lookbook` (the work up front, then a résumé).",
+});
 
 export const ProfileSettingsSchema = z
   .object({
     visibility: ProfileVisibilitySchema,
     contactBy: ContactBySchema,
+    shareStyle: SharePageStyleSchema,
     shareCode: z.string().nullable().openapi({ example: "k7x2m9qd4h" }),
     sharePath: z.string().nullable().openapi({
       example: "/p/k7x2m9qd4h",
@@ -955,6 +961,7 @@ export const CandidateSchema = FullProfileSchema.extend({
 export const SharedProfileSchema = z
   .object({
     name: z.string().openapi({ example: "Jess D." }),
+    style: SharePageStyleSchema,
     profile: SeekerProfileSchema.omit({
       lastName: true,
       postcode: true,

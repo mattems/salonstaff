@@ -12,6 +12,7 @@ import {
   type ReportOutcome,
   type ReportReason,
   type RightToWork,
+  type SharePageStyle,
   uuidv7,
   type VerificationStatus,
 } from "@salonstaff/shared";
@@ -278,6 +279,8 @@ export const seekerProfiles = pgTable("seeker_profiles", {
   contactBy: text("contact_by").$type<ContactBy>().notNull().default("both"),
   /** Their share link's code (`/p/{code}`); works only while public. Made when first needed. */
   shareCode: text("share_code").unique(),
+  /** How their share page looks (D-60). */
+  shareStyle: text("share_style").$type<SharePageStyle>().notNull().default("editorial"),
   /** Object in the public media bucket. */
   photoKey: text("photo_key"),
   specialties: jsonb("specialties").$type<string[]>().notNull().default([]),

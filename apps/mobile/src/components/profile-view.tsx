@@ -110,13 +110,22 @@ export function ProfileView({
     <>
       <Card>
         <View style={styles.header}>
-          <ProfilePhoto photoUrl={p.photoUrl} firstName={p.firstName} lastName={p.lastName} size={72} />
+          <ProfilePhoto photoUrl={p.photoUrl} firstName={p.firstName} lastName={p.lastName} size={96} />
           <View style={styles.headerText}>
-            <Text variant="name">
+            <Text variant="name" style={styles.center}>
               {p.firstName} {p.lastName}
             </Text>
-            {p.headline ? <Text color="textSecondary">{p.headline}</Text> : null}
-            {p.openToWork ? <Pill label="Open to work" tone="brand" /> : null}
+            {p.headline ? (
+              <Text color="textSecondary" style={styles.center}>
+                {p.headline}
+              </Text>
+            ) : null}
+            {/* Its own row: a pill keeps to the start of whatever holds it. */}
+            {p.openToWork ? (
+              <View style={styles.pillRow}>
+                <Pill label="Open to work" tone="brand" />
+              </View>
+            ) : null}
           </View>
           {editable ? (
             <View style={styles.corner}>
@@ -262,10 +271,13 @@ function Divider() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  headerText: { flex: 1, gap: Spacing.one },
-  // The pencil sits in the card's top corner, level with the name.
-  corner: { alignSelf: 'flex-start' },
+  // Photo, name and headline centred one above the other.
+  header: { alignItems: 'center', gap: Spacing.three },
+  headerText: { alignSelf: 'stretch', alignItems: 'center', gap: Spacing.one },
+  center: { textAlign: 'center' },
+  pillRow: { flexDirection: 'row', marginTop: Spacing.one },
+  // The pencil sits in the card's top corner, beside the photo.
+  corner: { position: 'absolute', top: 0, right: 0 },
   facts: { gap: Spacing.two },
   fact: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },

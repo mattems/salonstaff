@@ -1,0 +1,1 @@
+ALTER TABLE "seeker_profiles" ADD COLUMN "share_style" text DEFAULT 'editorial' NOT NULL;

@@ -1,6 +1,7 @@
 /** D-13, D-19: who sees a job seeker's profile, sharing it, contacting them, their mobile and endorsements. */
 
 import { PHONE_EMAIL_DOMAIN } from "@salonstaff/auth";
+import { decodeId } from "@salonstaff/shared";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
@@ -20,6 +21,7 @@ type App = ReturnType<typeof createTestApp>;
 interface Settings {
   visibility: string;
   contactBy: string;
+  shareStyle: string;
   shareCode: string | null;
   sharePath: string | null;
 }
@@ -34,6 +36,7 @@ describe("profile visibility and the share link", () => {
     expect(mine.body.settings).toEqual({
       visibility: "salons",
       contactBy: "both",
+      shareStyle: "editorial",
       shareCode: null,
       sharePath: null,
     });
@@ -75,6 +78,45 @@ describe("profile visibility and the share link", () => {
     expect(renewed.body.shareCode).not.toBe(code);
     expect((await app.call(`/v1/profiles/${code}`)).status).toBe(404);
     expect((await app.call(`/v1/profiles/${renewed.body.shareCode}`)).status).toBe(200);
+  });
+
+  it("shows the share page in the style they choose (D-60)", async () => {
+    const app = createTestApp();
+    const seeker = await seekerWithProfile(app, "Stylish");
+    const opened = await seeker.api<Settings>("PATCH", "/v1/me/profile/settings", {
+      visibility: "public",
+    });
+    const code = opened.body.shareCode as string;
+    const styleOf = async () =>
+      ((await (await app.call(`/v1/profiles/${code}`)).json()) as { style: string }).style;
+    expect(await styleOf()).toBe("editorial");
+
+    // A dry run says what would change and changes nothing.
+    const dry = await seeker.api<Settings>("PATCH", "/v1/me/profile/settings?dry_run=true", {
+      shareStyle: "lookbook",
+    });
+    expect(dry.status).toBe(200);
+    expect(dry.body.shareStyle).toBe("lookbook");
+    expect(await styleOf()).toBe("editorial");
+
+    const chosen = await seeker.api<Settings>("PATCH", "/v1/me/profile/settings", {
+      shareStyle: "lookbook",
+    });
+    expect(chosen.body.shareStyle).toBe("lookbook");
+    expect(chosen.body.visibility).toBe("public");
+    expect(await styleOf()).toBe("lookbook");
+
+    const unknown = await seeker.api<{ hint: string }>("PATCH", "/v1/me/profile/settings", {
+      shareStyle: "neon",
+    });
+    expect(unknown.status).toBe(400);
+    expect(await styleOf()).toBe("lookbook");
+
+    const audited = await query<{ after: { shareStyle: string } }>(
+      sql`select after from audit_log where action = 'profile.settings_changed'
+        and target_id = ${decodeId("user", await idOf(seeker))} order by occurred_at desc, id desc limit 1`,
+    );
+    expect(audited[0]?.after.shareStyle).toBe("lookbook");
   });
 
   it("asks a job seeker with no mobile for one before anything else (D-41)", async () => {

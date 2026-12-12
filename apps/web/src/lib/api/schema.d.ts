@@ -1694,8 +1694,8 @@ export interface paths {
     options?: never;
     head?: never;
     /**
-     * Choose who sees your profile and how salons contact you
-     * @description `visibility`: `public` (salons can find you and your share link works), `salons` (salons can find you) or `hidden` (only salons you apply to). `contactBy`: `email` (Messages: salons can write to you in a conversation on Salon Staff, D-19; neither sees the other's email), `phone` (they can see your mobile), or `both`. Salons you applied to always see your profile. Going public the first time makes your share link.
+     * Choose who sees your profile, how salons contact you and how your share page looks
+     * @description `visibility`: `public` (salons can find you and your share link works), `salons` (salons can find you) or `hidden` (only salons you apply to). `contactBy`: `email` (Messages: salons can write to you in a conversation on Salon Staff, D-19; neither sees the other's email), `phone` (they can see your mobile), or `both`. `shareStyle`: how your share page looks (D-60): `editorial`, `card` or `lookbook`. Salons you applied to always see your profile. Going public the first time makes your share link.
      */
     patch: {
       parameters: {
@@ -1711,6 +1711,8 @@ export interface paths {
             visibility?: "public" | "salons" | "hidden";
             /** @enum {string} */
             contactBy?: "both" | "email" | "phone";
+            /** @enum {string} */
+            shareStyle?: "editorial" | "card" | "lookbook";
           };
         };
       };
@@ -9237,6 +9239,11 @@ export interface components {
       visibility: "public" | "salons" | "hidden";
       /** @enum {string} */
       contactBy: "both" | "email" | "phone";
+      /**
+       * @description How the share page looks (D-60): `editorial` (centred, like a magazine profile), `card` (details in a card beside the work) or `lookbook` (the work up front, then a résumé).
+       * @enum {string}
+       */
+      shareStyle: "editorial" | "card" | "lookbook";
       /** @example k7x2m9qd4h */
       shareCode: string | null;
       /**
@@ -10733,6 +10740,11 @@ export interface components {
     SharedProfile: {
       /** @example Jess D. */
       name: string;
+      /**
+       * @description How the share page looks (D-60): `editorial` (centred, like a magazine profile), `card` (details in a card beside the work) or `lookbook` (the work up front, then a résumé).
+       * @enum {string}
+       */
+      style: "editorial" | "card" | "lookbook";
       profile: {
         firstName: string;
         headline: string | null;

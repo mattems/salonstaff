@@ -1,4 +1,10 @@
-import { BRAND, PROFILE_VISIBILITY, publicName } from "@salonstaff/shared";
+import {
+  BRAND,
+  PROFILE_VISIBILITY,
+  publicName,
+  SHARE_PAGE_STYLES,
+  type SharePageStyle,
+} from "@salonstaff/shared";
 import { Button } from "@salonstaff/ui/components/button";
 import { Input } from "@salonstaff/ui/components/input";
 import { Label } from "@salonstaff/ui/components/label";
@@ -41,7 +47,10 @@ function Sharing() {
     <div className="space-y-6">
       <Visibility settings={full.settings} />
       {full.settings.sharePath && (
-        <ShareLink full={full} sharePath={full.settings.sharePath} visitors={linkVisitors} />
+        <>
+          <ShareLink full={full} sharePath={full.settings.sharePath} visitors={linkVisitors} />
+          <PageStyle settings={full.settings} sharePath={full.settings.sharePath} />
+        </>
       )}
       <HiddenSalons salons={hidden.items} />
     </div>
@@ -245,6 +254,65 @@ function ShareLink({
         </div>
       </SectionCard>
     </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// How the page looks (D-60)
+// ---------------------------------------------------------------------------
+
+function PageStyle({
+  settings,
+  sharePath,
+}: {
+  settings: Schemas["ProfileSettings"];
+  sharePath: string;
+}) {
+  const refresh = useRefresh();
+  const action = useAction();
+  return (
+    <SectionCard
+      title="How your page looks"
+      description="Pick a style for your share link. It's the same profile in each: only the layout changes."
+    >
+      <form
+        className="space-y-4"
+        onSubmit={action.submit(async (form) => {
+          const shareStyle = String(form.get("shareStyle")) as SharePageStyle;
+          unwrap(await api.PATCH("/v1/me/profile/settings", { body: { shareStyle } }));
+          await refresh("Saved. Your link shows the new style.");
+        })}
+      >
+        <RadioGroup name="shareStyle" defaultValue={settings.shareStyle} className="gap-3">
+          {SHARE_PAGE_STYLES.map((option) => (
+            <div
+              key={option.value}
+              className="flex items-start gap-3 rounded-lg border p-3 has-[[data-state=checked]]:border-primary"
+            >
+              <RadioGroupItem
+                id={`share-style-${option.value}`}
+                value={option.value}
+                className="mt-0.5"
+              />
+              <Label
+                htmlFor={`share-style-${option.value}`}
+                className="block flex-1 space-y-1 font-normal"
+              >
+                <span className="block font-medium">{option.label}</span>
+                <span className="block text-muted-foreground text-sm">{option.description}</span>
+              </Label>
+              <Button asChild size="sm" variant="ghost">
+                <a href={`${sharePath}?style=${option.value}`} target="_blank" rel="noreferrer">
+                  Preview
+                </a>
+              </Button>
+            </div>
+          ))}
+        </RadioGroup>
+        <FormMessage message={action.message} />
+        <SubmitButton pending={action.pending}>Save</SubmitButton>
+      </form>
+    </SectionCard>
   );
 }
 

@@ -668,6 +668,11 @@
             "type": "string",
             "enum": ["both", "email", "phone"]
           },
+          "shareStyle": {
+            "type": "string",
+            "enum": ["editorial", "card", "lookbook"],
+            "description": "How the share page looks (D-60): `editorial` (centred, like a magazine profile), `card` (details in a card beside the work) or `lookbook` (the work up front, then a résumé)."
+          },
           "shareCode": {
             "type": ["string", "null"],
             "example": "k7x2m9qd4h"
@@ -678,7 +683,7 @@
             "description": "Your share page on the website. Null unless your profile is public."
           }
         },
-        "required": ["visibility", "contactBy", "shareCode", "sharePath"]
+        "required": ["visibility", "contactBy", "shareStyle", "shareCode", "sharePath"]
       },
       "FullProfile": {
         "type": "object",
@@ -4161,6 +4166,11 @@
             "type": "string",
             "example": "Jess D."
           },
+          "style": {
+            "type": "string",
+            "enum": ["editorial", "card", "lookbook"],
+            "description": "How the share page looks (D-60): `editorial` (centred, like a magazine profile), `card` (details in a card beside the work) or `lookbook` (the work up front, then a résumé)."
+          },
           "profile": {
             "type": "object",
             "properties": {
@@ -4405,6 +4415,7 @@
         },
         "required": [
           "name",
+          "style",
           "profile",
           "experience",
           "education",
@@ -6284,8 +6295,8 @@
     },
     "/v1/me/profile/settings": {
       "patch": {
-        "summary": "Choose who sees your profile and how salons contact you",
-        "description": "`visibility`: `public` (salons can find you and your share link works), `salons` (salons can find you) or `hidden` (only salons you apply to). `contactBy`: `email` (Messages: salons can write to you in a conversation on Salon Staff, D-19; neither sees the other's email), `phone` (they can see your mobile), or `both`. Salons you applied to always see your profile. Going public the first time makes your share link.",
+        "summary": "Choose who sees your profile, how salons contact you and how your share page looks",
+        "description": "`visibility`: `public` (salons can find you and your share link works), `salons` (salons can find you) or `hidden` (only salons you apply to). `contactBy`: `email` (Messages: salons can write to you in a conversation on Salon Staff, D-19; neither sees the other's email), `phone` (they can see your mobile), or `both`. `shareStyle`: how your share page looks (D-60): `editorial`, `card` or `lookbook`. Salons you applied to always see your profile. Going public the first time makes your share link.",
         "tags": ["Me"],
         "requestBody": {
           "required": true,
@@ -6301,6 +6312,10 @@
                   "contactBy": {
                     "type": "string",
                     "enum": ["both", "email", "phone"]
+                  },
+                  "shareStyle": {
+                    "type": "string",
+                    "enum": ["editorial", "card", "lookbook"]
                   }
                 }
               }

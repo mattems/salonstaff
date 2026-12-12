@@ -56,9 +56,9 @@ myProfileRoutes.openapi(
   createRoute({
     method: "patch",
     path: "/v1/me/profile/settings",
-    summary: "Choose who sees your profile and how salons contact you",
+    summary: "Choose who sees your profile, how salons contact you and how your share page looks",
     description:
-      "`visibility`: `public` (salons can find you and your share link works), `salons` (salons can find you) or `hidden` (only salons you apply to). `contactBy`: `email` (Messages: salons can write to you in a conversation on Salon Staff, D-19; neither sees the other's email), `phone` (they can see your mobile), or `both`. Salons you applied to always see your profile. Going public the first time makes your share link.",
+      "`visibility`: `public` (salons can find you and your share link works), `salons` (salons can find you) or `hidden` (only salons you apply to). `contactBy`: `email` (Messages: salons can write to you in a conversation on Salon Staff, D-19; neither sees the other's email), `phone` (they can see your mobile), or `both`. `shareStyle`: how your share page looks (D-60): `editorial`, `card` or `lookbook`. Salons you applied to always see your profile. Going public the first time makes your share link.",
     tags: TAGS,
     request: jsonBody(profileSettingsSchema),
     responses: {
@@ -88,6 +88,7 @@ myProfileRoutes.openapi(
           ...profile,
           visibility: input.visibility ?? profile.visibility,
           contactBy: input.contactBy ?? profile.contactBy,
+          shareStyle: input.shareStyle ?? profile.shareStyle,
         }),
         200,
       );

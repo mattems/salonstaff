@@ -79,9 +79,12 @@ function RootDocument({ children }: { children: ReactNode }) {
   );
 }
 
-/** The salon management area has its own frame, with a sidebar (D-20). */
+/**
+ * Pages with their own frame: the salon management area, with a sidebar (D-20), and share pages,
+ * with no site header or footer (D-60).
+ */
 const ownFrame = (pathname: string) =>
-  pathname === "/employer" || pathname.startsWith("/employer/");
+  pathname === "/employer" || pathname.startsWith("/employer/") || pathname.startsWith("/p/");
 
 /**
  * `?view=app`: the app opened this page in its in-app browser (the terms, the privacy policy), so

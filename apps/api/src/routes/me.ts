@@ -235,6 +235,7 @@ meRoutes.openapi(
         payPeriod: "hour",
         visibility: "salons",
         contactBy: "both",
+        shareStyle: "editorial",
         shareCode: null,
         createdAt: now,
         ...current?.profile,
