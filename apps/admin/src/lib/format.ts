@@ -118,7 +118,13 @@ export function describeChange(event: Pick<AuditEvent, "action" | "before" | "af
     case "user.signed_out_everywhere":
       return `${field(after, "sessions_ended") ?? 0} sessions ended`;
     case "user.deleted":
-      return [field(before, "name"), field(before, "email")].filter(Boolean).join(", ");
+      return [
+        field(before, "name"),
+        field(before, "email"),
+        field(after, "play_test_account") === "true" ? "a Play test account" : undefined,
+      ]
+        .filter(Boolean)
+        .join(", ");
     case "salon.deleted":
       return field(before, "name") ?? "";
     case "directory.imported":

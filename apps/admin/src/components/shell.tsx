@@ -35,6 +35,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useMatches } from "@tanstack/react-router";
 import {
   BadgeCheck,
+  Bot,
   Briefcase,
   Building2,
   ChevronsUpDown,
@@ -78,6 +79,7 @@ interface NavItem {
     | "/claims"
     | "/reports"
     | "/users"
+    | "/play-test-accounts"
     | "/salons"
     | "/jobs"
     | "/payments"
@@ -132,6 +134,7 @@ const NAV: { label: string; items: NavItem[] }[] = [
     label: "Marketplace",
     items: [
       { to: "/users", label: "People", icon: Users },
+      { to: "/play-test-accounts", label: "Play test accounts", icon: Bot },
       { to: "/salons", label: "Salons", icon: Building2 },
       { to: "/jobs", label: "Jobs", icon: Briefcase },
       { to: "/payments", label: "Payments", icon: CreditCard },
@@ -153,6 +156,7 @@ const TITLES: Record<string, string> = {
   claims: "Claims",
   reports: "Reports",
   users: "People",
+  "play-test-accounts": "Play test accounts",
   salons: "Salons",
   jobs: "Jobs",
   payments: "Payments",

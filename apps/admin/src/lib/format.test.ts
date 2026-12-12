@@ -34,6 +34,14 @@ describe("audit details", () => {
     ],
     [{ action: "user.banned", before: null, after: { sessions_ended: 2 } }, "2 sessions ended"],
     [
+      {
+        action: "user.deleted",
+        before: { name: "Bessie Pratt", email: "bessiepratt.48213@gmail.com" },
+        after: { salons_deleted: [], play_test_account: true },
+      },
+      "Bessie Pratt, bessiepratt.48213@gmail.com, a Play test account",
+    ],
+    [
       { action: "directory.imported", before: null, after: { added: 5, duplicates: 1, errors: 0 } },
       "5 added, 1 duplicates, 0 errors",
     ],

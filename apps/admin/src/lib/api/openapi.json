@@ -5471,6 +5471,68 @@
         },
         "required": ["token", "sign_in_url", "app_url"]
       },
+      "AdminPlayTestAccount": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "usr_01k6q2x8h4f7tbn3m9vz5cdr0e"
+          },
+          "name": {
+            "type": "string",
+            "description": "The name Google gave the account."
+          },
+          "email": {
+            "type": ["string", "null"]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "profile": {
+            "type": ["object", "null"],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "place": {
+                "type": "string",
+                "example": "Melbourne VIC 3000"
+              }
+            },
+            "required": ["name", "place"],
+            "description": "A job seeker profile it started, if any. It never has a verified mobile, so it is always Not set up."
+          },
+          "last_sign_in": {
+            "type": ["object", "null"],
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "ip": {
+                "type": ["string", "null"]
+              },
+              "user_agent": {
+                "type": ["string", "null"],
+                "description": "Null once its sessions are gone; the audit log keeps only the address."
+              },
+              "device": {
+                "type": ["string", "null"],
+                "example": "Salon Staff app on Android",
+                "description": "Null with no user agent."
+              }
+            },
+            "required": ["at", "ip", "user_agent", "device"]
+          },
+          "addresses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Every address on record for it: all of them Google's test phones."
+          }
+        },
+        "required": ["id", "name", "email", "created_at", "profile", "last_sign_in", "addresses"]
+      },
       "AdminSalon": {
         "type": "object",
         "properties": {
@@ -6982,6 +7044,7 @@
                       "staff.remove",
                       "user.ban",
                       "user.delete",
+                      "user.delete_play_test",
                       "salon.suspend",
                       "salon.remove",
                       "salon.delete",
@@ -8097,6 +8160,145 @@
           },
           "404": {
             "description": "Nothing with that ID",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/v1/play-test-accounts": {
+      "get": {
+        "summary": "Accounts Google Play's test robot made",
+        "description": "Newest first. Google sign-in with a Gmail address, Not set up, nothing applied for or checked, every session from the Android app and every address on record from Google's test phones (D-59). The newest 500 accounts with the first signs are looked at.",
+        "tags": ["Admin"],
+        "responses": {
+          "200": {
+            "description": "The accounts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AdminPlayTestAccount"
+                      }
+                    }
+                  },
+                  "required": ["data"]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not through Cloudflare Access, not staff, the staff role does not allow this, or it needs confirming with a passkey (`confirmation_required`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete accounts Google Play's test robot made",
+        "description": "Deletes each as deleting a person does, audited one by one with the reason. Every one is checked again first: if any is gone or no longer looks like the robot's, nothing is deleted. Up to 100 at a time. Must be confirmed with your passkey (action `user.delete_play_test`, target `confirmationTargets.playTestAccounts(ids)`: how many, then the SHA-256 of the IDs sorted and joined by spaces).",
+        "tags": ["Admin"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1,
+                    "maxItems": 100
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500
+                  },
+                  "confirmation": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "response": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      },
+                      "skip": {
+                        "type": "boolean"
+                      }
+                    },
+                    "description": "`id` and `response`: from `POST /admin/v1/confirmations` for this action and target, answered by your passkey. Not needed for a dry run. `skip: true` is accepted only in local development."
+                  }
+                },
+                "required": ["ids", "reason"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "They are gone (or, in a dry run, would be)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "deleted": {
+                      "type": "integer"
+                    },
+                    "ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": ["deleted", "ids"]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not through Cloudflare Access, not staff, the staff role does not allow this, or it needs confirming with a passkey (`confirmation_required`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "One of them doesn't exist: nothing was deleted",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "One of them doesn't look like the robot's: nothing was deleted",
             "content": {
               "application/problem+json": {
                 "schema": {

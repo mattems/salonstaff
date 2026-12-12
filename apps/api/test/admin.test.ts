@@ -55,6 +55,8 @@ const BODIES: Record<string, unknown> = {
   "POST /admin/v1/users/{id}/sign-out-everywhere": undefined,
   "POST /admin/v1/users/{id}/sign-in-as": undefined,
   "POST /admin/v1/users/{id}/reset-verifications": { reason: "Testing" },
+  "GET /admin/v1/play-test-accounts": undefined,
+  "DELETE /admin/v1/play-test-accounts": { ids: [some.user], reason: "Testing" },
   "GET /admin/v1/salons": undefined,
   "GET /admin/v1/salons/{id}": undefined,
   "PATCH /admin/v1/salons/{id}": { suburb: "Newtown" },

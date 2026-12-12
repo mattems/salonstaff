@@ -10,6 +10,7 @@ import {
   LIMITS,
   nextFreeSlug,
   PRICING,
+  playTestAccountOf,
   type ReportOutcome,
   randomBase62,
   type Sides,
@@ -32,6 +33,7 @@ import {
   isNull,
   lt,
   lte,
+  max,
   or,
   type SQL,
   sql,
@@ -45,6 +47,7 @@ import { type SalonChanges, salonScope } from "./salon";
 import {
   accounts,
   applications,
+  auditLog,
   conversationReports,
   jobs,
   payments,
@@ -314,6 +317,64 @@ async function existingListings(tx: Executor, inputs: ListingInput[]) {
 /** For a query on `salons`: the ID of the salon's longest-standing owner. */
 const firstOwnerId = sql`(select m.user_id from salon_members m where m.salon_id = ${salons.id} and m.role = 'owner' order by m.created_at limit 1)`;
 
+/**
+ * Deletes someone and everything that is theirs, in the caller's transaction: profile,
+ * applications, checks. A salon they made goes too; a directory listing they claimed goes back
+ * to unclaimed. Audited as `user.deleted`, with anything in `after` added. Returns the files to
+ * delete from R2 once the transaction has committed.
+ */
+async function deleteUserIn(
+  tx: Executor,
+  user: AdminUser,
+  reason: string | undefined,
+  actor: Actor,
+  after: Record<string, unknown> = {},
+): Promise<FilesToDelete> {
+  const [profile] = await tx
+    .select({ key: seekerProfiles.photoKey })
+    .from(seekerProfiles)
+    .where(eq(seekerProfiles.userId, user.id));
+  const portfolio = await tx
+    .select({ key: portfolioItems.imageKey })
+    .from(portfolioItems)
+    .where(eq(portfolioItems.userId, user.id));
+  const evidence = await tx
+    .select({ key: seekerChecks.documentKey })
+    .from(seekerChecks)
+    .where(and(eq(seekerChecks.userId, user.id), isNotNull(seekerChecks.documentKey)));
+  const { deleted: made, unclaimed: claimedListings } = await releaseSalonsOf(
+    tx,
+    user.id,
+    actor,
+    "Their owner's account was deleted by staff",
+  );
+  await tx.delete(users).where(eq(users.id, user.id));
+  await recordAudit(tx, actor, {
+    action: "user.deleted",
+    targetType: "user",
+    targetId: user.id,
+    before: { name: user.name, email: user.email },
+    after: {
+      salons_deleted: made.map((s) => s.id),
+      listings_unclaimed: claimedListings.map((s) => s.id),
+      ...after,
+    },
+    reason,
+  });
+  return {
+    media: [
+      profile?.key,
+      user.photoKey,
+      ...portfolio.map((p) => p.key),
+      ...made.flatMap((s) => [s.logoKey, s.heroKey]),
+    ].filter((key): key is string => Boolean(key)),
+    private: evidence.map((e) => e.key).filter((key): key is string => Boolean(key)),
+  };
+}
+
+/** How many accounts with the cheap signs the Play test accounts list looks at closely (D-59). */
+export const PLAY_TEST_CANDIDATES = 500;
+
 // ---------------------------------------------------------------------------
 
 export interface BackOfficeOptions {
@@ -376,6 +437,98 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
       pendingClaims: claims?.n ?? 0,
       openReports: reports?.n ?? 0,
     };
+  }
+
+  /**
+   * What `playTestAccountOf` decides on (D-59), for each of these accounts that exists, with
+   * its verdict and what staff see of it. `lock` holds the accounts until the transaction ends.
+   */
+  async function playTestSignals(
+    ex: Executor,
+    ids: readonly string[],
+    options: { lock?: boolean } = {},
+  ) {
+    if (!ids.length) return [];
+    const people = ex
+      .select({
+        user: users,
+        firstName: seekerProfiles.firstName,
+        lastName: seekerProfiles.lastName,
+        suburb: seekerProfiles.suburb,
+        state: seekerProfiles.state,
+        postcode: seekerProfiles.postcode,
+        hasMobile,
+        teamCount,
+        applications: sql<number>`(select count(*)::int from ${applications} where ${applications.seekerId} = ${users.id})`,
+        checks: sql<number>`(select count(*)::int from ${seekerChecks} where ${seekerChecks.userId} = ${users.id})`,
+      })
+      .from(users)
+      .leftJoin(seekerProfiles, eq(seekerProfiles.userId, users.id))
+      .where(inArray(users.id, [...ids]));
+    const found = await (options.lock ? people.for("update", { of: users }) : people);
+    if (!found.length) return [];
+    const userIds = found.map((row) => row.user.id);
+    const providers = await ex
+      .select({ userId: accounts.userId, provider: accounts.providerId })
+      .from(accounts)
+      .where(inArray(accounts.userId, userIds));
+    const signedIn = await ex
+      .select({
+        userId: sessions.userId,
+        ip: sessions.ipAddress,
+        userAgent: sessions.userAgent,
+        at: sessions.createdAt,
+      })
+      .from(sessions)
+      .where(inArray(sessions.userId, userIds))
+      .orderBy(desc(sessions.createdAt));
+    // Every address they did anything from, kept for good: sessions go 60 days after they end.
+    const audited = await ex
+      .select({ userId: auditLog.actorId, ip: auditLog.ip, at: max(auditLog.occurredAt) })
+      .from(auditLog)
+      .where(and(eq(auditLog.actorType, "user"), inArray(auditLog.actorId, userIds)))
+      .groupBy(auditLog.actorId, auditLog.ip)
+      .orderBy(desc(max(auditLog.occurredAt)));
+    return found.map((row) => {
+      const id = row.user.id;
+      const theirSessions = signedIn.filter((s) => s.userId === id);
+      const theirAudit = audited.filter((a) => a.userId === id);
+      const verdict = playTestAccountOf({
+        email: row.user.email,
+        providers: providers.filter((p) => p.userId === id).map((p) => p.provider),
+        hasMobile: Boolean(row.hasMobile),
+        salons: Number(row.teamCount),
+        applications: Number(row.applications),
+        checks: Number(row.checks),
+        sessions: theirSessions,
+        auditIps: theirAudit.map((a) => a.ip),
+      });
+      const [newestSession] = theirSessions;
+      const newestAudit = theirAudit.find((a) => a.ip && a.at);
+      return {
+        user: row.user,
+        verdict,
+        profile:
+          row.firstName === null
+            ? null
+            : {
+                name: [row.firstName, row.lastName].filter(Boolean).join(" "),
+                place: [row.suburb, row.state, row.postcode].filter(Boolean).join(" "),
+              },
+        lastSignIn: newestSession
+          ? { at: newestSession.at, ip: newestSession.ip, userAgent: newestSession.userAgent }
+          : newestAudit?.at
+            ? { at: newestAudit.at, ip: newestAudit.ip, userAgent: null }
+            : null,
+        addresses: [
+          ...new Set(
+            [...theirSessions.map((s) => s.ip), ...theirAudit.map((a) => a.ip)].filter(
+              (ip): ip is string => Boolean(ip?.trim()),
+            ),
+          ),
+        ],
+      };
+    });
   }
 
   return {
@@ -833,46 +986,79 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
         reason: string | undefined,
         actor: Actor,
       ): Promise<FilesToDelete> {
+        return db.transaction((tx) => deleteUserIn(tx, user, reason, actor));
+      },
+    },
+
+    // -----------------------------------------------------------------------
+    // Accounts Google Play's pre-launch report made (D-59)
+    // -----------------------------------------------------------------------
+
+    playTestAccounts: {
+      /**
+       * The accounts `playTestAccountOf` says the robot made, newest first. Only the newest
+       * `limit` accounts with the cheap signs (Gmail, Google sign-in, Not set up, nothing
+       * applied for or checked) are looked at closely.
+       */
+      async list(limit = PLAY_TEST_CANDIDATES) {
+        const candidates = await db
+          .select({ id: users.id })
+          .from(users)
+          .where(
+            and(
+              ilike(users.email, "%@gmail.com"),
+              sql`not ${hasMobile}`,
+              sql`${teamCount} = 0`,
+              sql`exists (select 1 from ${accounts} where ${accounts.userId} = ${users.id} and ${accounts.providerId} = 'google')`,
+              sql`not exists (select 1 from ${applications} where ${applications.seekerId} = ${users.id})`,
+              sql`not exists (select 1 from ${seekerChecks} where ${seekerChecks.userId} = ${users.id})`,
+            ),
+          )
+          .orderBy(desc(users.id))
+          .limit(limit);
+        const rows = await playTestSignals(
+          db,
+          candidates.map((row) => row.id),
+        );
+        return rows
+          .filter((row) => row.verdict.robot)
+          .sort((a, b) => (a.user.id < b.user.id ? 1 : -1));
+      },
+
+      /**
+       * Deletes accounts the robot made, each as deleting a person does (`user.deleted`, with
+       * the reason). Every one is checked again first, in the same transaction: if any is gone
+       * or isn't the robot's, nothing is deleted and they're returned instead. Returns the files
+       * to delete from R2 once this has committed. `dryRun` checks them and deletes nothing.
+       */
+      async delete(
+        ids: readonly string[],
+        reason: string,
+        actor: Actor,
+        options: { dryRun?: boolean } = {},
+      ): Promise<
+        | { deleted: AdminUser[]; files: FilesToDelete }
+        | { missing: string[] }
+        | { refused: { user: AdminUser; because: string }[] }
+      > {
         return db.transaction(async (tx) => {
-          const [profile] = await tx
-            .select({ key: seekerProfiles.photoKey })
-            .from(seekerProfiles)
-            .where(eq(seekerProfiles.userId, user.id));
-          const portfolio = await tx
-            .select({ key: portfolioItems.imageKey })
-            .from(portfolioItems)
-            .where(eq(portfolioItems.userId, user.id));
-          const evidence = await tx
-            .select({ key: seekerChecks.documentKey })
-            .from(seekerChecks)
-            .where(and(eq(seekerChecks.userId, user.id), isNotNull(seekerChecks.documentKey)));
-          const { deleted: made, unclaimed: claimedListings } = await releaseSalonsOf(
-            tx,
-            user.id,
-            actor,
-            "Their owner's account was deleted by staff",
+          const rows = await playTestSignals(tx, ids, { lock: true });
+          const missing = ids.filter((id) => !rows.some((row) => row.user.id === id));
+          if (missing.length) return { missing };
+          const refused = rows.flatMap((row) =>
+            row.verdict.robot ? [] : [{ user: row.user, because: row.verdict.because }],
           );
-          await tx.delete(users).where(eq(users.id, user.id));
-          await recordAudit(tx, actor, {
-            action: "user.deleted",
-            targetType: "user",
-            targetId: user.id,
-            before: { name: user.name, email: user.email },
-            after: {
-              salons_deleted: made.map((s) => s.id),
-              listings_unclaimed: claimedListings.map((s) => s.id),
-            },
-            reason,
-          });
-          return {
-            media: [
-              profile?.key,
-              user.photoKey,
-              ...portfolio.map((p) => p.key),
-              ...made.flatMap((s) => [s.logoKey, s.heroKey]),
-            ].filter((key): key is string => Boolean(key)),
-            private: evidence.map((e) => e.key).filter((key): key is string => Boolean(key)),
-          };
+          if (refused.length) return { refused };
+          const files: FilesToDelete = { media: [], private: [] };
+          if (options.dryRun) return { deleted: rows.map((row) => row.user), files };
+          for (const row of rows) {
+            const gone = await deleteUserIn(tx, row.user, reason, actor, {
+              play_test_account: true,
+            });
+            files.media.push(...gone.media);
+            files.private.push(...gone.private);
+          }
+          return { deleted: rows.map((row) => row.user), files };
         });
       },
     },
