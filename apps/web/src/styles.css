@@ -1,6 +1,9 @@
 /* The shadcn theme, then our additions to it. No design yet: defaults only. */
 @import "@salonstaff/ui/globals.css";
 @import "@salonstaff/ui/extras.css";
+/* The share page's display serif (D-60). */
+@import "@fontsource/instrument-serif/latin-400.css";
+@import "@fontsource/instrument-serif/latin-400-italic.css";
 
 /*
  * Tailwind only generates classes it finds in source files. Scan this app,
@@ -8,3 +11,29 @@
  */
 @source "./";
 @source "../../../packages/ui/src";
+
+/*
+ * The share page (D-60) is the one public page in the app's brand (D-43, D-45): bone, ink and
+ * deep teal, with Instrument Serif for names and big numbers. Only `components/share-page` uses
+ * these; the rest of the site stays plain shadcn. Ink is `stone-900`, its secondary `stone-600`.
+ */
+@theme {
+  --font-display: "Instrument Serif", ui-serif, Georgia, serif;
+  --color-bone: #faf7f5;
+  --color-bone-muted: #f3eeea;
+  --color-hairline: #e7e0da;
+  --color-teal: #1f4e57;
+  --color-teal-soft: #dde9eb;
+  --color-teal-tint: #f2f7f8;
+  --color-teal-light: #8cc3cc;
+  --color-rose-tile: #f2dfe3;
+  --color-sage-tile: #dfe8dd;
+  --color-night: #141110;
+  --color-night-raised: #1f1b19;
+  --color-night-line: #3a3330;
+  --color-night-rose: #3a2229;
+  --color-night-sage: #223027;
+  --color-night-muted: #2a2522;
+  --color-night-soft: #c9c1bb;
+  --color-night-text: #f5f1ee;
+}

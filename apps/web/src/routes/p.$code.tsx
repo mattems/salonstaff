@@ -1,18 +1,20 @@
-import { BRAND } from "@salonstaff/shared";
-import { Button } from "@salonstaff/ui/components/button";
-import { createFileRoute, Link, notFound, useLocation } from "@tanstack/react-router";
-import { useState } from "react";
-import { ContactActions } from "@/components/contact-actions";
-import { selectClass } from "@/components/form";
-import { Page } from "@/components/page";
-import { ProfileView } from "@/components/profile-view";
-import { api, type Schemas, unwrap } from "@/lib/api";
+import { BRAND, SHARE_PAGE_STYLE_VALUES, type SharePageStyle } from "@salonstaff/shared";
+import { createFileRoute, notFound } from "@tanstack/react-router";
+import { SharePage } from "@/components/share-page";
+import { api, unwrap } from "@/lib/api";
 import { roleLabel } from "@/lib/format";
 import { seo } from "@/lib/seo";
-import { type Me, signInPath } from "@/lib/session";
 
-/** A job seeker's share page (D-13): reached only by the link they posted, never indexed. */
+const isStyle = (value: unknown): value is SharePageStyle =>
+  SHARE_PAGE_STYLE_VALUES.includes(value as SharePageStyle);
+
+/**
+ * A job seeker's share page (D-13): reached only by the link they posted, never indexed. It looks
+ * the way they chose (D-60), in its own frame.
+ */
 export const Route = createFileRoute("/p/$code")({
+  validateSearch: (search: Record<string, unknown>): { style?: SharePageStyle } =>
+    isStyle(search.style) ? { style: search.style } : {},
   loader: async ({ params }) => {
     const result = await api.GET("/v1/profiles/{code}", {
       params: { path: { code: params.code } },
@@ -39,80 +41,7 @@ export const Route = createFileRoute("/p/$code")({
 function SharedProfile() {
   const shared = Route.useLoaderData();
   const { me } = Route.useRouteContext();
-  return (
-    <Page width="wide">
-      <ProfileView full={shared} actions={<Reach shared={shared} me={me} />} />
-    </Page>
-  );
-}
-
-/** How the person looking can get in touch: only from a salon's team (D-13). */
-function Reach({ shared, me }: { shared: Schemas["SharedProfile"]; me: Me | null }) {
-  const { firstName } = shared.profile;
-  const salons = shared.viewer?.salons ?? [];
-  const [salonId, setSalonId] = useState(salons[0]?.id);
-  // From the router, not `window`: the server renders this link too.
-  const here = useLocation({ select: (location) => location.pathname });
-
-  if (!shared.viewer) {
-    if (me && !me.sides.salon) return null;
-    return (
-      <div className="space-y-3">
-        <p className="text-sm">
-          Hiring? Salons on {BRAND.name} can message {firstName} or ask for their number.
-        </p>
-        <div className="flex flex-wrap gap-2">
-          {me ? (
-            <Button asChild>
-              <Link to="/employer/onboarding" search={{ next: here }}>
-                Add your salon to contact {firstName}
-              </Link>
-            </Button>
-          ) : (
-            <Button asChild>
-              <a href={signInPath(here, "employer")}>Sign in or list your salon free</a>
-            </Button>
-          )}
-        </div>
-      </div>
-    );
-  }
-  const chosen = salons.find((s) => s.id === salonId);
-  if (!chosen) {
-    return <p className="text-muted-foreground text-sm">You can't contact this person.</p>;
-  }
-  return (
-    <div className="space-y-3">
-      {salons.length > 1 && (
-        <label className="flex max-w-sm items-center gap-2 text-sm">
-          <span className="shrink-0 text-muted-foreground">Contact as</span>
-          <select
-            className={selectClass}
-            value={chosen.id}
-            onChange={(event) => setSalonId(event.target.value)}
-          >
-            {salons.map((salon) => (
-              <option key={salon.id} value={salon.id}>
-                {salon.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      <ContactActions
-        key={chosen.id}
-        salonId={chosen.id}
-        candidateId={chosen.candidateId}
-        firstName={firstName}
-        contact={chosen.contact}
-      />
-      <Link
-        to="/employer/$salonId/candidates/$id"
-        params={{ salonId: chosen.id, id: chosen.candidateId }}
-        className="text-sm underline"
-      >
-        See {firstName}'s full profile
-      </Link>
-    </div>
-  );
+  // `?style=` shows another style without saving it: the job seeker trying them on (D-60).
+  const { style } = Route.useSearch();
+  return <SharePage shared={shared} me={me} style={style ?? shared.style} />;
 }

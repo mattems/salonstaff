@@ -31,7 +31,8 @@ import {
   roleLabel,
 } from "@/lib/format";
 
-function duration(start: string, end: string | null) {
+/** "1 yr 3 mos", from "2025-10" to "2026-12", or to now when `end` is null. */
+export function duration(start: string, end: string | null) {
   const [sy = 0, sm = 1] = start.split("-").map(Number);
   const now = new Date();
   const [ey = now.getFullYear(), em = now.getMonth() + 1] = end

@@ -3720,6 +3720,11 @@ export interface components {
       visibility: "public" | "salons" | "hidden";
       /** @enum {string} */
       contactBy: "both" | "email" | "phone";
+      /**
+       * @description How the share page looks (D-60): `editorial` (centred, like a magazine profile), `card` (details in a card beside the work) or `lookbook` (the work up front, then a résumé).
+       * @enum {string}
+       */
+      shareStyle: "editorial" | "card" | "lookbook";
       /** @example k7x2m9qd4h */
       shareCode: string | null;
       /**
@@ -5216,6 +5221,11 @@ export interface components {
     SharedProfile: {
       /** @example Jess D. */
       name: string;
+      /**
+       * @description How the share page looks (D-60): `editorial` (centred, like a magazine profile), `card` (details in a card beside the work) or `lookbook` (the work up front, then a résumé).
+       * @enum {string}
+       */
+      style: "editorial" | "card" | "lookbook";
       profile: {
         firstName: string;
         headline: string | null;

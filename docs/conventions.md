@@ -47,7 +47,9 @@ Short rules per area. `CLAUDE.md` has the ones that apply everywhere.
 - Basic shadcn only. Never edit generated files in `packages/ui/src/components`.
 
 ## Website (`apps/web`)
-- No design yet: plain shadcn, default theme. Matt designs it later.
+- No design yet: plain shadcn, default theme. Matt designs it later. The one exception is the job
+  seeker's share page (`/p/<code>`, D-60, `components/share-page/`): its own frame and the app's brand
+  tokens (`bg-bone`, `text-teal`, `font-display`… in `styles.css`). Don't use those tokens elsewhere.
 - The salon area (`/employer`, D-20) has its own frame, `components/salon-shell.tsx`: shadcn's sidebar
   (Radix, like every component in `packages/ui`) instead of the site's header and footer. New salon pages
   go in its sidebar: across all salons under Hiring, or one salon's under its name.

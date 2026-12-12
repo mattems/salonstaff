@@ -1,6 +1,12 @@
-import { PROFILE_VISIBILITY, type ProfileVisibility } from '@salonstaff/shared';
+import {
+  PROFILE_VISIBILITY,
+  type ProfileVisibility,
+  SHARE_PAGE_STYLES,
+  type SharePageStyle,
+} from '@salonstaff/shared';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
+import * as WebBrowser from 'expo-web-browser';
 import { Fragment, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
 
@@ -39,6 +45,16 @@ const VISIBILITY_OPTIONS = PROFILE_VISIBILITY.map((option) => ({
   icon: VISIBILITY_ICONS[option.value],
 }));
 
+const STYLE_ICONS: Record<SharePageStyle, IconName> = {
+  editorial: 'quote',
+  card: 'identity',
+  lookbook: 'photos',
+};
+const STYLE_OPTIONS = SHARE_PAGE_STYLES.map((option) => ({
+  ...option,
+  icon: STYLE_ICONS[option.value],
+}));
+
 function SharingScreen() {
   const { data, error, loading, refreshing, reload, refresh, setData } = useRequest(
     async () => {
@@ -59,7 +75,14 @@ function SharingScreen() {
       <StaleBanner message={error} onRetry={reload} />
       <Visibility value={data.profile.settings.visibility} onSaved={setSettings} />
       {data.profile.settings.sharePath ? (
-        <ShareLink full={data.profile} sharePath={data.profile.settings.sharePath} onRenewed={setSettings} />
+        <>
+          <ShareLink full={data.profile} sharePath={data.profile.settings.sharePath} onRenewed={setSettings} />
+          <PageStyle
+            value={data.profile.settings.shareStyle}
+            sharePath={data.profile.settings.sharePath}
+            onSaved={setSettings}
+          />
+        </>
       ) : null}
       <HiddenSalons salons={data.hidden} onChange={reload} />
     </Screen>
@@ -204,6 +227,64 @@ function ShareLink({
           A new link stops the old link and QR code working.
         </Text>
       </Card>
+    </View>
+  );
+}
+
+// ---------- How the page looks (D-60) ----------
+
+function PageStyle({
+  value,
+  sharePath,
+  onSaved,
+}: {
+  value: SharePageStyle;
+  sharePath: string;
+  onSaved: (settings: Schemas['ProfileSettings']) => void;
+}) {
+  const theme = useTheme();
+  const [problem, setProblem] = useState<string | null>(null);
+  // What they just tapped, shown as chosen straight away; put back if the save fails.
+  const [choice, setChoice] = useState<SharePageStyle | null>(null);
+  const saving = choice !== null;
+
+  async function choose(shareStyle: SharePageStyle) {
+    if (shareStyle === value || saving) return;
+    setProblem(null);
+    setChoice(shareStyle);
+    try {
+      onSaved(await api.saveSettings({ shareStyle }));
+    } catch (err) {
+      setProblem(`That wasn’t saved. ${errorMessage(err)}`);
+    } finally {
+      setChoice(null);
+    }
+  }
+
+  /** Their page as anyone with the link sees it, in the style chosen, over the app. */
+  function preview() {
+    void WebBrowser.openBrowserAsync(siteUrl(`${sharePath}?style=${choice ?? value}`), {
+      presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET,
+      dismissButtonStyle: 'done',
+    });
+  }
+
+  return (
+    <View style={styles.section}>
+      <Text variant="overline" color="textMuted">
+        How your page looks
+      </Text>
+      <RadioList options={STYLE_OPTIONS} value={choice ?? value} onChange={choose} />
+      {saving ? (
+        <View style={styles.saving} accessibilityLiveRegion="polite">
+          <ActivityIndicator size="small" color={theme.brand} />
+          <Text variant="caption" color="textMuted">
+            Saving…
+          </Text>
+        </View>
+      ) : null}
+      <ErrorBanner message={problem} />
+      <Button title="See your page" variant="secondary" onPress={preview} />
     </View>
   );
 }

@@ -495,6 +495,31 @@ export const CONTACT_BY = [
 export type ContactBy = (typeof CONTACT_BY)[number]["value"];
 export const CONTACT_BY_VALUES = CONTACT_BY.map((v) => v.value) as [ContactBy, ...ContactBy[]];
 
+/** How a job seeker's share page looks (D-60). The first is the default. */
+export const SHARE_PAGE_STYLES = [
+  {
+    value: "editorial",
+    label: "Editorial",
+    description:
+      "Your photo and name centred at the top, then your work, story and references, like a magazine profile.",
+  },
+  {
+    value: "card",
+    label: "Profile card",
+    description: "Your details in a card beside your work: quick for salons to scan.",
+  },
+  {
+    value: "lookbook",
+    label: "Lookbook",
+    description: "Your best work up front on a dark background, then a classic résumé.",
+  },
+] as const;
+export type SharePageStyle = (typeof SHARE_PAGE_STYLES)[number]["value"];
+export const SHARE_PAGE_STYLE_VALUES = SHARE_PAGE_STYLES.map((s) => s.value) as [
+  SharePageStyle,
+  ...SharePageStyle[],
+];
+
 /**
  * What a person can choose to hear about, by push and by email (D-15). Sign-in and security
  * notices, and salons' notices about their salon, always go.

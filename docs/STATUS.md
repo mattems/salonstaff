@@ -8,6 +8,13 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- Share pages have a design (D-60, 2026-12-12): `/p/<code>` is now a landing page in its own frame
+  (no site header or footer; a Dashboard link for anyone signed in; a footer inviting people to make
+  their own profile or list a job), in one of three styles the job seeker picks in Visibility and
+  sharing on the web and in the app: Editorial (the default), Profile card or Lookbook. `?style=`
+  previews one without saving. Contact moved into a dialog; on a phone Contact and Share stay at the
+  bottom. New column `seeker_profiles.share_style` (migration 0031) and the Instrument Serif font
+  on the web. In the app, the job seeker's own profile header is centred. Not yet deployed.
 - Play test accounts know Google's fetchers (D-59, 2026-12-12): once deployed, the screen missed
   ten robot accounts from 9–12 Dec, all from addresses in Google's published list of its fetchers
   for its own products (74.125.209–214.x, 192.178.15.x), not Test Lab's. Those blocks are now part

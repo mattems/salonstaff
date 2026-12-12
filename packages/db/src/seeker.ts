@@ -508,6 +508,7 @@ export function seeker(db: Db, userId: string) {
         const after = {
           visibility: input.visibility ?? before.visibility,
           contactBy: input.contactBy ?? before.contactBy,
+          shareStyle: input.shareStyle ?? before.shareStyle,
           shareCode:
             (input.visibility ?? before.visibility) === "public" && !before.shareCode
               ? shareCode()
@@ -518,13 +519,25 @@ export function seeker(db: Db, userId: string) {
           .set(after)
           .where(eq(seekerProfiles.userId, userId))
           .returning();
-        if (after.visibility !== before.visibility || after.contactBy !== before.contactBy) {
+        if (
+          after.visibility !== before.visibility ||
+          after.contactBy !== before.contactBy ||
+          after.shareStyle !== before.shareStyle
+        ) {
           await recordAudit(tx, actor, {
             action: "profile.settings_changed",
             targetType: "user",
             targetId: userId,
-            before: { visibility: before.visibility, contactBy: before.contactBy },
-            after: { visibility: after.visibility, contactBy: after.contactBy },
+            before: {
+              visibility: before.visibility,
+              contactBy: before.contactBy,
+              shareStyle: before.shareStyle,
+            },
+            after: {
+              visibility: after.visibility,
+              contactBy: after.contactBy,
+              shareStyle: after.shareStyle,
+            },
           });
         }
         return row as SeekerProfile;

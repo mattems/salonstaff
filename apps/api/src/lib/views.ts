@@ -118,6 +118,7 @@ export function profileJson(env: Env, row: SeekerProfile) {
 export const profileSettingsJson = (row: SeekerProfile) => ({
   visibility: row.visibility,
   contactBy: row.contactBy,
+  shareStyle: row.shareStyle,
   shareCode: row.shareCode,
   sharePath: row.shareCode && shareLinkWorks(row.visibility) ? profilePath(row.shareCode) : null,
 });
@@ -225,6 +226,7 @@ export function sharedProfileJson(env: Env, { full }: SharedProfile) {
   const { profile: _, verification, education, ...rest } = fullProfileJson(env, full);
   return {
     name: publicName(full.profile.firstName, full.profile.lastName),
+    style: full.profile.shareStyle,
     profile,
     ...rest,
     // Passed or not, but not the verification ID: that's for salons.

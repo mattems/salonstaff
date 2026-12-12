@@ -6,27 +6,38 @@
 import { Button } from "@salonstaff/ui/components/button";
 import { Link } from "@tanstack/react-router";
 import { MessageSquare, Phone } from "lucide-react";
-import { useState } from "react";
+import { cloneElement, type ReactElement, useState } from "react";
 import { toast } from "sonner";
 import { localMobile } from "@/components/account-security";
 import { api, errorMessage, type Schemas, unwrap } from "@/lib/api";
+
+/** Class names for a page with a look of its own (the share page, D-60). */
+export interface ContactLook {
+  solid: string;
+  outline: string;
+  muted: string;
+}
 
 export function ContactActions({
   salonId,
   candidateId,
   firstName,
   contact,
+  look,
 }: {
   salonId: string;
   candidateId: string;
   firstName: string;
   contact: Schemas["ContactOptions"];
+  /** Without it, the site's plain buttons. */
+  look?: ContactLook;
 }) {
   const [phone, setPhone] = useState<string | null>(null);
   const [revealing, setRevealing] = useState(false);
+  const muted = look?.muted ?? "text-muted-foreground";
 
   if (!contact.message && !contact.phone) {
-    return <p className="text-muted-foreground text-sm">You can't contact this person.</p>;
+    return <p className={`${muted} text-sm`}>You can't contact this person.</p>;
   }
 
   async function reveal() {
@@ -49,35 +60,57 @@ export function ContactActions({
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
         {contact.message && (
-          <Button asChild>
+          <Action look={look}>
             <Link
               to="/employer/$salonId/messages"
               params={{ salonId }}
               search={{ with: candidateId }}
             >
-              <MessageSquare aria-hidden />
+              <MessageSquare className="size-4" aria-hidden />
               Message {firstName}
             </Link>
-          </Button>
+          </Action>
         )}
         {contact.phone &&
           (phone ? (
-            <Button asChild variant="outline">
+            <Action look={look} outline>
               <a href={`tel:${phone}`}>
-                <Phone aria-hidden />
+                <Phone className="size-4" aria-hidden />
                 Call {localMobile(phone)}
               </a>
-            </Button>
+            </Action>
           ) : (
-            <Button variant="outline" disabled={revealing} onClick={reveal}>
-              <Phone aria-hidden />
-              Show number
-            </Button>
+            <Action look={look} outline>
+              <button type="button" disabled={revealing} onClick={reveal}>
+                <Phone className="size-4" aria-hidden />
+                Show number
+              </button>
+            </Action>
           ))}
       </div>
-      <p className="text-muted-foreground text-xs">
+      <p className={`${muted} text-xs`}>
         {firstName} sees in their inbox that you looked at their number.
       </p>
     </div>
   );
+}
+
+/** One of the buttons: the site's own, or styled by `look`. */
+function Action({
+  look,
+  outline = false,
+  children,
+}: {
+  look?: ContactLook;
+  outline?: boolean;
+  children: ReactElement<{ className?: string }>;
+}) {
+  if (!look) {
+    return (
+      <Button asChild variant={outline ? "outline" : "default"}>
+        {children}
+      </Button>
+    );
+  }
+  return cloneElement(children, { className: outline ? look.outline : look.solid });
 }

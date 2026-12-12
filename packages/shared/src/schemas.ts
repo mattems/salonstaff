@@ -12,6 +12,7 @@ import {
   RIGHT_TO_WORK_BASIS_VALUES,
   RIGHT_TO_WORK_VALUES,
   SALON_APPLICATION_STATUS_VALUES,
+  SHARE_PAGE_STYLE_VALUES,
   WEEKDAY_VALUES,
 } from "./constants";
 import { CONTACT_DETAIL_MESSAGES, contactDetailIn } from "./contact-details";
@@ -247,10 +248,14 @@ export const educationSchema = z.object({
 });
 export type EducationInput = z.infer<typeof educationSchema>;
 
-/** Who sees the profile and how salons may contact them (D-13). Send only what changes. */
+/**
+ * Who sees the profile, how salons may contact them (D-13) and how their share page looks (D-60).
+ * Send only what changes.
+ */
 export const profileSettingsSchema = z.object({
   visibility: z.enum(PROFILE_VISIBILITY_VALUES).optional(),
   contactBy: z.enum(CONTACT_BY_VALUES).optional(),
+  shareStyle: z.enum(SHARE_PAGE_STYLE_VALUES).optional(),
 });
 export type ProfileSettingsInput = z.infer<typeof profileSettingsSchema>;
 
