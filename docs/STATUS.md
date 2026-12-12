@@ -871,6 +871,9 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
     Statistics and the Australian Business Register, with their licences (D-09).
   - **Not tried:** in a browser or the app (API and shared tests cover the rules); a NZ number
     through Twilio.
+- Cloudflare's security suggestions (2026-12-12): `/.well-known/security.txt` served from the
+  dashboard (Contact `support@`), DMARC Management on (DMARC still `p=none`; to `p=quarantine` once
+  the reports show only Resend), Bot Fight Mode left off on purpose (D-58). First-deploy.md §3b.
 Job seekers first, in the app (iOS and Android): docs/launch-checklist.md (decisions, what App Review needs, keys and
 deploy, testing on a phone, growth).
 
