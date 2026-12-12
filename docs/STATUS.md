@@ -18,6 +18,9 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   `layoutData`), a page you go back to waits for current data (`defaultStaleReloadMode:
   "blocking"`), and the first click no longer asks who is signed in (`rememberMe`). Locally with
   250 ms added per API call, a salon page opens in about half the time, in one step. No API change.
+  Checked again after merging (2026-12-12): every page renders for a visitor, the demo job seeker and
+  the demo salon owner, and changes in one step. A salon's job page read the job and then its
+  applicants; it now reads both together (0.69 s to 0.37 s with the added 250 ms).
 - Turnstile only when a code is asked for (D-56, 2026-12-12): the website's check runs when the
   button is pressed, not when the page loads, and is taken down once it answers
   (`useHumanCheck()`), so there's no box on the code screen and none on the account page. If

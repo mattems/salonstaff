@@ -21,15 +21,15 @@ export const Route = createFileRoute("/employer/$salonId/jobs/$id/")({
   validateSearch: validateApplicantSearch,
   loaderDeps: ({ search }) => applicantDeps(search),
   loader: async ({ params, deps }) => {
+    // The job and its applicants together, not one after the other (D-57): the address has the
+    // job's ID. If the job isn't there, the page is a 404 and the applicants are never used.
+    const applicants = loadApplicants(deps, { salonId: params.salonId, jobId: params.id });
+    applicants.catch(() => {});
     const result = await api.GET("/v1/employer/salons/{salonId}/jobs/{id}", {
       params: { path: { salonId: params.salonId, id: params.id } },
     });
     if (result.response.status === 404) throw notFound();
-    const job = unwrap(result);
-    return {
-      job,
-      applicants: await loadApplicants(deps, { salonId: params.salonId, jobId: job.id }),
-    };
+    return { job: unwrap(result), applicants: await applicants };
   },
   head: ({ loaderData }) => privatePage(loaderData?.job.title ?? "Job"),
   component: JobPage,
