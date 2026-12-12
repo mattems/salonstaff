@@ -1,11 +1,11 @@
 import { AUTH_PATH, createAuth, signInWithoutCode } from "@salonstaff/auth";
 import { codeLimits, type Db, signIns } from "@salonstaff/db";
-import { ApiError, BRAND, encodeId, LIMITS, sha256Hex } from "@salonstaff/shared";
+import { type AccountKind, ApiError, BRAND, encodeId, LIMITS, sha256Hex } from "@salonstaff/shared";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
 import type { AppEnv } from "../env";
 import { userActor } from "../lib/actor";
-import { authConfig, isLocal } from "../lib/auth-config";
+import { authConfig, authFor, isLocal, isReviewMobile } from "../lib/auth-config";
 import { requireRealMobile } from "../lib/line-type";
 import { appUrl, sendEmail, sendSms } from "../lib/notify";
 import { requireHuman } from "../lib/turnstile";
@@ -41,8 +41,8 @@ const LIMITED = new Set([
  * `/sign-in/phone-number` would make one), and the routes with an audited /v1/me equivalent:
  * changing the email (/v1/me/email), the mobile (/v1/me/mobile: `updatePhoneNumber` on
  * /phone-number/verify is refused below), the name (PATCH /v1/me), sessions (/v1/me/sessions) and
- * disconnecting Google or Apple (/v1/me/sign-in-methods). Job seekers are refused every way but
- * their mobile by the auth package's session hook (D-41, `signInAllowed`).
+ * disconnecting Google or Apple (/v1/me/sign-in-methods). Each signs in to one kind of account
+ * (D-61, `kindOfPath`): the mobile's endpoints a job seeker's, the rest a salon's.
  */
 export const ALLOWED = new Set([
   "/sign-in/social",
@@ -58,6 +58,23 @@ export const ALLOWED = new Set([
 ]);
 /** Where Google and Apple send people back. */
 const CALLBACK = /^\/callback\/(google|apple)$/;
+
+/**
+ * The kind of account an endpoint signs in to (D-61): a code to a mobile is a job seeker's; an
+ * email code, Google and Apple are a salon's. Undefined for reading a session or signing out.
+ */
+export function kindOfPath(rest: string): AccountKind | undefined {
+  if (rest.startsWith("/phone-number/")) return "seeker";
+  if (
+    rest.startsWith("/email-otp/") ||
+    rest === "/sign-in/email-otp" ||
+    rest === "/sign-in/social" ||
+    rest === "/link-social" ||
+    CALLBACK.test(rest)
+  )
+    return "salon";
+  return undefined;
+}
 
 /** Sending and checking codes share one per-IP limit, wherever they're asked for. */
 export async function withinCodeLimit(c: Context<AppEnv>): Promise<boolean> {
@@ -181,18 +198,24 @@ async function unusedMobile(db: Db): Promise<string> {
 
 /**
  * Local development only: sign in as a demo person without a code. Anywhere else it 404s.
- * The springboard lists the demo accounts. A new demo job seeker gets a verified mobile, as a
- * real one signs up with (D-41); `role: "employer"` is someone setting up a salon, with none.
+ * The springboard lists the demo accounts. `kind` is which kind of account (D-61): a new demo job
+ * seeker gets a verified mobile, as a real one signs up with; a new salon account has no salon
+ * yet. `role: "employer"` is the old way of saying `kind: "salon"`.
  */
 auth.post(`${AUTH_PATH}/dev-login`, async (c) => {
   if (!isLocal(c.env)) return c.notFound();
-  const body = (await c.req.json().catch(() => ({}))) as { email?: string; role?: string };
-  const salon = body.role === "employer";
-  const email = body.email ?? (salon ? "owner1@salonstaff.test" : "seeker@salonstaff.test");
+  const body = (await c.req.json().catch(() => ({}))) as {
+    email?: string;
+    kind?: string;
+    role?: string;
+  };
+  const kind: AccountKind = body.kind === "salon" || body.role === "employer" ? "salon" : "seeker";
+  const email =
+    body.email ?? (kind === "salon" ? "owner1@salonstaff.test" : "seeker@salonstaff.test");
   const db = await c.get("db")();
   const cookie = await signInWithoutCode(
-    await authConfig(c, db),
-    { email, name: "", phoneNumber: salon ? undefined : await unusedMobile(db) },
+    { ...(await authConfig(c, db, kind)), kind },
+    { email, name: "", phoneNumber: kind === "salon" ? undefined : await unusedMobile(db) },
     { ipAddress: c.req.header("CF-Connecting-IP"), userAgent: c.req.header("User-Agent") },
   );
   c.header("Set-Cookie", cookie, { append: true });
@@ -207,11 +230,11 @@ const recoverSchema = z.object({
 });
 
 /**
- * "Lost your number?" (D-41). A job seeker signs in with a code to their email, asked for with
- * /email-otp/send-verification-otp (`type: "sign-in"`) as usual. Their mobile comes off the account
- * and every other session ends; the job seeker side stays closed until they verify a mobile again.
- * Audited, and the email is told. Anyone else (on a salon's team, or with no mobile) is just signed
- * in. No account is made for an unknown address. Answers as `/sign-in/email-otp` does.
+ * "Lost your number?" (D-41). A job seeker signs in to their account (D-61: only a job seeker's)
+ * with a code to their email, asked for with /email-otp/send-verification-otp (`type: "sign-in"`)
+ * as usual. Their mobile comes off the account and every other session ends; nothing a job seeker
+ * does opens until they verify a mobile again. Audited, and the email is told. No account is made
+ * for an address no job seeker has. Answers as `/sign-in/email-otp` does.
  */
 auth.post(`${AUTH_PATH}/recover`, async (c) => {
   if (!(await withinCodeLimit(c))) return tooMany(c);
@@ -224,7 +247,7 @@ auth.post(`${AUTH_PATH}/recover`, async (c) => {
   }
   const { email, otp } = body.data;
   const db = await c.get("db")();
-  const config = await authConfig(c, db);
+  const config = await authConfig(c, db, "seeker");
   const recovering = createAuth({
     ...config,
     recovery: {
@@ -303,8 +326,14 @@ auth.on(["GET", "POST"], `${AUTH_PATH}/*`, async (c) => {
       !(await withinDestinationLimit(c, destination, { onAccount }))
     )
       return tooMany(c);
-    // Signing up: a number on no account yet must be a real mobile (D-41).
-    if (rest === "/phone-number/send-otp" && typeof destination === "string" && !onAccount) {
+    // Signing up: a number on no account yet must be a real mobile (D-41). App Review's isn't
+    // texted, so it's never looked up (D-61).
+    if (
+      rest === "/phone-number/send-otp" &&
+      typeof destination === "string" &&
+      !onAccount &&
+      !isReviewMobile(c.env, destination)
+    ) {
       await requireRealMobile(c, destination);
     }
     // Locally with Twilio Verify, only your own numbers get a real text (D-23).
@@ -343,6 +372,6 @@ auth.on(["GET", "POST"], `${AUTH_PATH}/*`, async (c) => {
   }
   const config = await authConfig(c, await c.get("db")());
   const publicUrl = new URL(`${config.baseUrl}${rest}${new URL(c.req.url).search}`);
-  const handler = await c.get("auth")();
+  const handler = await authFor(c, kindOfPath(rest));
   return handler.handler(new Request(publicUrl, c.req.raw));
 });

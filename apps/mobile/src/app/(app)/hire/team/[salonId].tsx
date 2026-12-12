@@ -17,7 +17,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { type SheetAction, showActions } from '@/lib/action-sheet';
 import { api, errorMessage, type SalonRole, type TeamInvite, type TeamMember } from '@/lib/api';
 import { formatDate, splitName } from '@/lib/format';
-import { useMode } from '@/lib/mode';
+import { useSalons } from '@/lib/salons';
 
 const ROLE: Record<SalonRole, string> = { owner: 'Owner', manager: 'Manager' };
 
@@ -28,7 +28,7 @@ const ROLE: Record<SalonRole, string> = { owner: 'Owner', manager: 'Manager' };
 export default function TeamScreen() {
   const { salonId } = useLocalSearchParams<{ salonId: string }>();
   const router = useRouter();
-  const { salons, refreshSalons } = useMode();
+  const { salons, refreshSalons } = useSalons();
   const [busy, setBusy] = useState(false);
   const { data, error, loading, refreshing, reload, refresh } = useRequest(
     () => api.salon.team(salonId),

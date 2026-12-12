@@ -1,13 +1,15 @@
 /**
  * The accounts Google Play's pre-launch report leaves behind (D-59). Each Android upload to a
  * testing track sets Google's robot loose on the app on its own test phones: it signs in with
- * Google (a made-up Gmail address), never adds a mobile, and so stays "Not set up".
+ * Google (a made-up Gmail address), which makes a salon's account (D-61), and never adds a salon,
+ * so stays "Not set up".
  *
  * What gives it away is where it connects from: Google's own networks (Firebase Test Lab's
  * phones, its fetchers and crawlers), whose addresses Google publishes. A real job seeker
  * connects from their own internet or phone company, so one address outside those blocks is
  * enough to rule an account out.
  */
+import type { AccountKind } from "./rules";
 
 /**
  * Where Google's own machines connect from. Firebase Test Lab's published blocks, physical and
@@ -242,8 +244,8 @@ export interface PlayTestAccountInput {
   email: string;
   /** Google or Apple, connected to the account. */
   providers: readonly string[];
-  /** A verified mobile (App Review's account counts, D-28). */
-  hasMobile: boolean;
+  /** Google sign-in makes a salon's account (D-61): the robot's is never a job seeker's. */
+  kind: AccountKind;
   /** Salons they're on the team of. */
   salons: number;
   applications: number;
@@ -259,8 +261,8 @@ export type PlayTestVerdict = { robot: true } | { robot: false; because: string 
 
 /**
  * Whether an account is one Google Play's pre-launch robot made (D-59), and if not, why not.
- * Every sign must be there: Google sign-in with a Gmail address, still "Not set up" with
- * nothing applied for or checked, every session from the Android app, and every address on
+ * Every sign must be there: Google sign-in with a Gmail address, a salon's account still "Not set
+ * up" (on no salon's team) with nothing applied for or checked, every session from the Android app, and every address on
  * record in a block Google publishes for its own machines.
  */
 export function playTestAccountOf(input: PlayTestAccountInput): PlayTestVerdict {
@@ -268,7 +270,7 @@ export function playTestAccountOf(input: PlayTestAccountInput): PlayTestVerdict 
   if (!/@gmail\.com$/i.test(input.email.trim())) return no("Their email isn't a Gmail address.");
   if (!input.providers.length || input.providers.some((p) => p !== "google"))
     return no("They don't sign in with Google alone.");
-  if (input.hasMobile) return no("They have a verified mobile.");
+  if (input.kind !== "salon") return no("It's a job seeker's account.");
   if (input.salons > 0) return no("They're on a salon's team.");
   if (input.applications > 0) return no("They've applied for a job.");
   if (input.checks > 0) return no("They've started a verification check.");

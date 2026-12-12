@@ -29,7 +29,7 @@ function nextStep(blocker: string, jobPath: string): { label: string; href: stri
   switch (blocker) {
     case "login":
       return { label: "Sign in to apply", href: signInPath(jobPath) };
-    case "own_salon":
+    case "salon_account":
       return null;
     case "profile":
       return { label: "Make your profile", href: `/account?next=${encodeURIComponent(jobPath)}` };
@@ -47,6 +47,8 @@ function nextStep(blocker: string, jobPath: string): { label: string; href: stri
 }
 
 export function ApplyPanel({ job, viewer }: { job: Schemas["JobDetail"]; viewer: Viewer | null }) {
+  // A salon's account never applies or saves (D-61): nothing to show it.
+  if (viewer?.blocker === "salon_account") return null;
   return (
     <Card>
       <CardHeader>

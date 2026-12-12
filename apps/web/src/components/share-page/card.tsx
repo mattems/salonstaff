@@ -316,7 +316,7 @@ export function Card({ shared, me }: StyleProps) {
       </main>
 
       <div className="border-hairline border-t bg-white pt-12">
-        <ShareFooter shared={shared} />
+        <ShareFooter shared={shared} me={me} />
       </div>
       <PhoneBar shared={shared} me={me} />
     </div>

@@ -13,7 +13,7 @@ import { TextField } from '@/components/text-field';
 import { Spacing } from '@/constants/theme';
 import { useDiscardPrompt } from '@/hooks/use-discard-prompt';
 import { ApiProblem, api, errorMessage, type SalonRole } from '@/lib/api';
-import { useMode } from '@/lib/mode';
+import { useSalons } from '@/lib/salons';
 
 const ROLES = [
   {
@@ -34,7 +34,7 @@ const email = z.string().trim().pipe(z.email('Enter an email address'));
 export default function InviteScreen() {
   const { salonId } = useLocalSearchParams<{ salonId: string }>();
   const router = useRouter();
-  const { salons } = useMode();
+  const { salons } = useSalons();
   const salon = salons.find((s) => s.id === salonId);
   const [address, setAddress] = useState('');
   const [role, setRole] = useState<SalonRole>('manager');

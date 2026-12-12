@@ -70,6 +70,7 @@ import {
   portfolioItems,
   type profileContacts,
   profileViews,
+  salonClaims,
   salonMembers,
   salons,
   savedJobs,
@@ -214,8 +215,20 @@ export interface Account {
   unreadMessages: number;
   /** Their applications a salon moved on since they last opened their applications (D-43). */
   applicationUpdates: number;
+  /**
+   * A salon account's claims waiting for a code or for staff (D-22, D-61), newest first, so a
+   * claim with staff isn't mistaken for having no salon yet. A job seeker's account has none.
+   */
+  pendingClaims: PendingClaim[];
   /** The site-wide switches (D-29), so the website and app know what to offer. */
   features: SiteSettings;
+}
+
+export interface PendingClaim {
+  id: string;
+  status: "pending_email" | "pending_review";
+  salon: { id: string; name: string };
+  createdAt: Date;
 }
 
 /** How their search is going, for their profile page (D-43). */
@@ -289,8 +302,8 @@ export function seeker(db: Db, userId: string) {
     async account(): Promise<Account | null> {
       const [user] = await db.select().from(users).where(eq(users.id, userId));
       if (!user) return null;
-      const [profile, checkRows, mySalons, unreadMessages, features, [updates]] = await Promise.all(
-        [
+      const [profile, checkRows, mySalons, unreadMessages, features, [updates], claimRows] =
+        await Promise.all([
           profileRow(),
           db.select().from(seekerChecks).where(eq(seekerChecks.userId, userId)),
           salonsFor(db).ofUser(userId),
@@ -308,8 +321,25 @@ export function seeker(db: Db, userId: string) {
                   : isNotNull(applications.statusChangedAt),
               ),
             ),
-        ],
-      );
+          user.kind === "salon"
+            ? db
+                .select({
+                  id: salonClaims.id,
+                  status: salonClaims.status,
+                  createdAt: salonClaims.createdAt,
+                  salon: { id: salons.id, name: salons.name },
+                })
+                .from(salonClaims)
+                .innerJoin(salons, eq(salons.id, salonClaims.salonId))
+                .where(
+                  and(
+                    eq(salonClaims.userId, userId),
+                    inArray(salonClaims.status, ["pending_email", "pending_review"]),
+                  ),
+                )
+                .orderBy(desc(salonClaims.createdAt))
+            : Promise.resolve([]),
+        ]);
       return {
         user,
         profile,
@@ -318,6 +348,10 @@ export function seeker(db: Db, userId: string) {
         // The inbox: their conversations with salons (D-19).
         unreadMessages,
         applicationUpdates: updates?.n ?? 0,
+        pendingClaims: claimRows.map((row) => ({
+          ...row,
+          status: row.status === "pending_review" ? "pending_review" : "pending_email",
+        })),
         features,
       };
     },
@@ -349,6 +383,35 @@ export function seeker(db: Db, userId: string) {
           after: { name },
         });
         return row as User;
+      });
+    },
+
+    /**
+     * A salon account's phone (D-61): optional, as typed, never verified or a way in. Null clears
+     * it. A job seeker's account has its verified mobile instead.
+     */
+    async setContactPhone(phone: string | null, actor: Actor): Promise<void> {
+      await db.transaction(async (tx) => {
+        const [before] = await tx.select().from(users).where(eq(users.id, userId)).for("update");
+        if (!before) throw new ApiError("unauthenticated", { hint: "Sign in again." });
+        if (before.kind !== "salon") {
+          throw new ApiError("conflict", {
+            detail: "Job seekers have their verified mobile instead",
+            hint: "Change your mobile with POST /v1/me/mobile.",
+          });
+        }
+        if (before.contactPhone === phone) return;
+        await tx
+          .update(users)
+          .set({ contactPhone: phone, updatedAt: new Date() })
+          .where(eq(users.id, userId));
+        await recordAudit(tx, actor, {
+          action: "user.contact_phone_changed",
+          targetType: "user",
+          targetId: userId,
+          before: { contactPhone: before.contactPhone },
+          after: { contactPhone: phone },
+        });
       });
     },
 

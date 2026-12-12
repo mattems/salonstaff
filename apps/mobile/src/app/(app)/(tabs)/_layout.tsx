@@ -7,20 +7,20 @@ import { useLatestMyProfile } from '@/hooks/use-my-profile';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/lib/auth';
 import { mediaUrl } from '@/lib/config';
-import { useMode } from '@/lib/mode';
+import { useSalons } from '@/lib/salons';
 
 const badge = (n: number) => (n > 99 ? '99+' : String(n));
 
 /**
- * The system tab bar (iOS's own, with its glass and badges). A job seeker's tabs (Saved opens from
- * Jobs), or on the salon side (D-20) the salon's: its jobs, applicants, messages and your account.
- * Switching sides remounts the tabs, starting on the first.
+ * The system tab bar (iOS's own, with its glass and badges). A job seeker's account has its tabs
+ * (Saved opens from Jobs); a salon's account (D-61) has the salon's: its jobs, applicants, messages
+ * and your account. The other kind's tabs are hidden.
  */
 export default function TabsLayout() {
   const theme = useTheme();
   const { user } = useAuth();
-  const { mode, salonUnread } = useMode();
-  const seeker = mode === 'seeker';
+  const { salonUnread } = useSalons();
+  const seeker = user?.kind !== 'salon';
   const unread = user?.unreadMessages ?? 0;
   // Applications a salon moved on since they last looked (D-43).
   const updates = user?.applicationUpdates ?? 0;

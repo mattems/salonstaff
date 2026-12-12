@@ -2,7 +2,9 @@
 
 **Status:** Accepted (2026-12-08). Being built in steps; see "Steps". Changes D-02 (who may use which
 sign-in), D-08 (Turnstile and the line-type lookup are built now), D-11 (joining a team no longer
-makes you an employer) and D-24 (the app's front door, and email in setting up).
+makes you an employer) and D-24 (the app's front door, and email in setting up). **"Two sides on one
+account" is replaced by D-61** (two kinds of account); mobile-only sign-in for job seekers, email in
+setting up, "Lost your number?", the score and the bot protection stay.
 
 **Problem.** An account had one role, `seeker` or `employer`, and it only went one way: creating or
 claiming a salon or accepting a team invite made a seeker an employer for good (`makeEmployer`). After

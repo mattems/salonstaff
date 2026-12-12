@@ -118,8 +118,8 @@ describe("changing your email", () => {
 
   it("sends no code to an address that's another account's, and never changes to it", async () => {
     const app = createTestApp();
-    const me = await app.person("Mover", { role: "employer" });
-    const other = await app.person("Taken", { role: "employer" });
+    const me = await app.person("Mover", { kind: "salon" });
+    const other = await app.person("Taken", { kind: "salon" });
     const before = app.sent.length;
     const asked = await me.api("POST", "/v1/me/email", { email: other.email });
     expect(asked.status).toBe(200);
@@ -127,7 +127,7 @@ describe("changing your email", () => {
     const told = app.sent.slice(before).filter((m) => m.to === other.email);
     expect(told).toHaveLength(1);
     expect(told[0]?.subject).toContain("already on a");
-    expect(told[0]?.text).toContain("add your mobile");
+    expect(told[0]?.text).toContain("Salon sign in");
     expect(told[0]?.text).not.toMatch(/\b\d{6}\b/);
     const guessed = await me.api("POST", "/v1/me/email/confirm", {
       email: other.email,
@@ -135,6 +135,16 @@ describe("changing your email", () => {
     });
     expect(guessed.status).toBe(400);
     expect((await me.api<{ email: string }>("GET", "/v1/me")).body.email).toBe(me.email);
+
+    // A job seeker's account may have it: one of each kind per address (D-61).
+    const seeker = await mobileOnly(app);
+    expect((await seeker.api("POST", "/v1/me/email", { email: other.email })).status).toBe(200);
+    const added = await seeker.api<{ email: string }>("POST", "/v1/me/email/confirm", {
+      email: other.email,
+      code: codeFor(app.sent, other.email),
+    });
+    expect(added.status).toBe(200);
+    expect(added.body.email).toBe(other.email);
   });
 
   it("adds the first email to an account made with a mobile number", async () => {
@@ -156,7 +166,7 @@ describe("changing your email", () => {
     expect(app.sent.length).toBe(before);
   });
 
-  it("can't be done with Better Auth's own endpoints, nor can the role be changed", async () => {
+  it("can't be done with Better Auth's own endpoints, nor can the kind be changed", async () => {
     const app = createTestApp();
     const me = await app.person("Sneaky");
     for (const path of [
@@ -178,10 +188,17 @@ describe("changing your email", () => {
       "/v1/auth/get-access-token",
       "/v1/auth/delete-user",
     ]) {
-      const response = await me.api("POST", path, { newEmail: "x@example.test", role: "employer" });
+      const response = await me.api("POST", path, {
+        newEmail: "x@example.test",
+        role: "employer",
+        kind: "salon",
+      });
       expect(response.status, path).toBe(404);
     }
-    expect((await me.api<{ role: string }>("GET", "/v1/me")).body.role).toBe("seeker");
+    expect((await me.api<{ kind: string }>("GET", "/v1/me")).body.kind).toBe("seeker");
+    // Nor by changing your own details.
+    expect((await me.api("PATCH", "/v1/me", { name: "Sneaky", kind: "salon" })).status).toBe(200);
+    expect((await me.api<{ kind: string }>("GET", "/v1/me")).body.kind).toBe("seeker");
   });
 });
 
@@ -241,7 +258,7 @@ interface Methods {
 describe("Google and Apple", () => {
   it("shows what's connected, and disconnects it", async () => {
     const app = createTestApp();
-    const me = await app.person("Linked", { role: "employer" });
+    const me = await app.person("Linked", { kind: "salon" });
     const listed = await me.api<Methods>("GET", "/v1/me/sign-in-methods");
     expect(listed.status).toBe(200);
     expect(listed.body.email).toBe(me.email);

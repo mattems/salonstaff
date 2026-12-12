@@ -89,7 +89,7 @@ export function TopBar({ me, tone = "light" }: { me: Me | null; tone?: Tone }) {
       </Link>
       {me && (
         <Link
-          to={me.sides.salon ? "/employer" : "/account"}
+          to={me.kind === "salon" ? "/employer" : "/account"}
           className={pill(tone, "outline", "sm")}
         >
           Dashboard
@@ -104,11 +104,11 @@ export function TopBar({ me, tone = "light" }: { me: Me | null; tone?: Tone }) {
 // ---------------------------------------------------------------------------
 
 /**
- * Whether to offer "Contact": to salons, and to anyone signed out (who may be one). Someone signed
- * in only as a job seeker has no way to contact another.
+ * Whether to offer "Contact": to salons, and to anyone signed out (who may be one). A job seeker's
+ * account has no way to contact another (D-61).
  */
 export const offersContact = ({ shared, me }: StyleProps) =>
-  !!shared.viewer || !me || me.sides.salon;
+  !!shared.viewer || !me || me.kind === "salon";
 
 /** "Contact Jess", opening how: a salon's ways to get in touch, or signing in to get them. */
 export function ContactButton({
@@ -611,10 +611,18 @@ export function Tile({
 }
 
 // ---------------------------------------------------------------------------
-// The footer: a profile of your own, or hiring
+// The footer: a profile of your own, or hiring (each only to whoever can use it, D-61)
 // ---------------------------------------------------------------------------
 
-export function ShareFooter({ shared, tone = "light" }: { shared: Shared; tone?: Tone }) {
+export function ShareFooter({
+  shared,
+  me,
+  tone = "light",
+}: {
+  shared: Shared;
+  me: Me | null;
+  tone?: Tone;
+}) {
   const dark = tone === "dark";
   const { firstName } = shared.profile;
   const tiles = [
@@ -636,11 +644,11 @@ export function ShareFooter({ shared, tone = "light" }: { shared: Shared; tone?:
       href: "/for-salons",
       look: dark ? "bg-night-sage" : "bg-sage-tile",
     },
-  ];
+  ].filter((tile) => (tile.action === "List a job" ? me?.kind !== "seeker" : me?.kind !== "salon"));
   return (
     <footer className={dark ? "bg-night text-night-text" : "text-stone-900"}>
       <div className={cn("mx-auto max-w-6xl px-4 pb-10 sm:px-6", dark ? "pt-16 sm:pt-20" : "pt-4")}>
-        <div className="grid gap-3 md:grid-cols-2 md:gap-4">
+        <div className={cn("grid gap-3 md:gap-4", tiles.length > 1 && "md:grid-cols-2")}>
           {tiles.map((tile) => (
             <div key={tile.action} className={cn("rounded-3xl p-7 sm:p-10", tile.look)}>
               {!dark && (

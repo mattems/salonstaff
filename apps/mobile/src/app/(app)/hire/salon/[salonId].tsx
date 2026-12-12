@@ -19,7 +19,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { showActions } from '@/lib/action-sheet';
 import { api, errorMessage, type MySalonDetail } from '@/lib/api';
 import { mediaUrl } from '@/lib/config';
-import { useMode } from '@/lib/mode';
+import { useSalons } from '@/lib/salons';
 import { pickImage } from '@/lib/pick-image';
 
 const ABN_STATUS: Record<MySalonDetail['abnStatus'], string> = {
@@ -38,7 +38,7 @@ const PICTURE: Record<Picture, { title: string; noun: string }> = {
 };
 
 /**
- * One of your salons (D-20): its photos, details, directory listing and team, all changed here
+ * One of your salons (D-20, D-61): its photos, details, directory listing and team, all changed here
  * as on the website's salon area. Owners change them; managers see them. Billing stays on the
  * website.
  */
@@ -46,7 +46,7 @@ export default function SalonScreen() {
   const { salonId } = useLocalSearchParams<{ salonId: string }>();
   const router = useRouter();
   const theme = useTheme();
-  const { refreshSalons } = useMode();
+  const { refreshSalons } = useSalons();
   const [busy, setBusy] = useState<Picture | 'listed' | null>(null);
   /** The switch's value while it saves, so it moves at once. */
   const [listing, setListing] = useState<boolean | null>(null);

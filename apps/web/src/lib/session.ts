@@ -82,14 +82,13 @@ export const isClaimPath = (path: string) =>
   /^\/salons\/[^/]+\/[^/]+\/[^/]+\/claim(?:$|\?)/.test(path);
 
 /**
- * Where to go once signed in (D-02 flows). The salon sign-in, and someone on a salon's team, go to
- * the salon area, unless they also look for work and have a profile (D-41: one account can have
- * both sides). Anyone else goes to their account, which asks for a mobile if it has none.
+ * Where to go once signed in (D-02 flows), by the account's kind (D-61). A salon's account goes to
+ * the salon area, adding its salon first; a job seeker's to their account until they have a
+ * profile. A claim or invite page is always gone back to: it says so if it's for the other kind.
  */
-export function landingAfterSignIn(me: Me, next: string | undefined, as?: string): string {
+export function landingAfterSignIn(me: Me, next: string | undefined): string {
   if (next && isClaimPath(next)) return next;
-  const seekerFirst = me.sides.seeker && me.profile !== null;
-  if (as === "employer" || (me.sides.salon && !seekerFirst)) {
+  if (me.kind === "salon") {
     // A new salon owner adds their salon first, then goes back where they were.
     if (me.salons.length === 0)
       return next
@@ -100,3 +99,6 @@ export function landingAfterSignIn(me: Me, next: string | undefined, as?: string
   if (!me.profile) return next ? `/account?next=${encodeURIComponent(next)}` : "/account";
   return next ?? "/jobs";
 }
+
+/** The other kind's home, for a page that isn't for this account (D-61). */
+export const homeOf = (me: Me) => (me.kind === "salon" ? "/employer" : "/account");

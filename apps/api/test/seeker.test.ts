@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   addMobile,
   form,
+  legacySeeker,
   PDF,
   PNG,
   profileInput,
@@ -30,16 +31,21 @@ interface FullProfile {
 }
 
 describe("a job seeker's profile", () => {
-  it("needs a sign-in, and a verified mobile (D-41)", async () => {
+  it("needs a job seeker's account with a verified mobile (D-41, D-61)", async () => {
     const app = createTestApp();
     expect((await app.call("/v1/me")).status).toBe(401);
-    // Signed in by Google, Apple or email: no job seeker side until a mobile is verified.
-    const other = await app.person("Emailed", { role: "employer" });
-    const refused = await other.api<{ hint: string }>("PUT", "/v1/me/profile", profileInput());
+    // A salon's account (Google, Apple or email) has no profile, ever.
+    const salonSide = await app.person("Emailed", { kind: "salon" });
+    const refused = await salonSide.api<{ hint: string }>("PUT", "/v1/me/profile", profileInput());
     expect(refused.status).toBe(403);
-    expect(refused.body.hint).toContain("/v1/me/mobile");
-    await addMobile(app, other);
-    expect((await other.api("PUT", "/v1/me/profile", profileInput())).status).toBe(200);
+    expect(refused.body.hint).toContain("Job seekers have their own account");
+    // A job seeker's account whose mobile came off ("Lost your number?") verifies one again.
+    const lost = await legacySeeker(app, "Lost");
+    const noMobile = await lost.api<{ hint: string }>("PUT", "/v1/me/profile", profileInput());
+    expect(noMobile.status).toBe(403);
+    expect(noMobile.body.hint).toContain("/v1/me/mobile");
+    await addMobile(app, lost);
+    expect((await lost.api("PUT", "/v1/me/profile", profileInput())).status).toBe(200);
   });
 
   it("saves the basics, then the sections", async () => {
@@ -175,12 +181,12 @@ describe("a job seeker's profile", () => {
 
     const whoami = await me.api<{
       name: string;
-      role: string;
+      kind: string;
       profile: unknown;
       salons: unknown[];
     }>("GET", "/v1/me");
     expect(whoami.body.name).toMatch(/^Sam Tester/);
-    expect(whoami.body.role).toBe("seeker");
+    expect(whoami.body.kind).toBe("seeker");
     expect(whoami.body.profile).not.toBeNull();
     expect(whoami.body.salons).toEqual([]);
   });

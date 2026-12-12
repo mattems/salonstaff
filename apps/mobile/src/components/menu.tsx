@@ -1,7 +1,7 @@
 /**
  * The style guide's MenuGroup (D-43, D-44): rows in a box with a hairline border all round and
- * `Radius.lg` corners, divided by full-width hairlines. The Profile tab's menus, and the salon
- * side's lists of things to open or change.
+ * `Radius.lg` corners, divided by full-width hairlines. The Profile tab's menus, and a salon
+ * account's lists of things to open or change.
  */
 import { Children, Fragment, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';

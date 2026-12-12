@@ -1,14 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import type { CurrentSession } from "@salonstaff/auth";
-import {
-  checks,
-  type Db,
-  type JobWithSalon,
-  publicSite,
-  salonScope,
-  salonsFor,
-  seeker,
-} from "@salonstaff/db";
+import { checks, type Db, type JobWithSalon, publicSite, salonScope, seeker } from "@salonstaff/db";
 import {
   ApiError,
   type ApplyBlocker,
@@ -26,7 +18,7 @@ import {
   publicName,
 } from "@salonstaff/shared";
 import type { Context } from "hono";
-import type { AppEnv, Env } from "../env";
+import type { AppEnv } from "../env";
 import { userActor } from "../lib/actor";
 import { NearQuery, nearFrom, roundedKm } from "../lib/near";
 import { appUrl, notify } from "../lib/notify";
@@ -51,7 +43,13 @@ import {
   RedirectSchema,
   ViewerSchema,
 } from "../lib/schemas";
-import { hasVerifiedMobile, idFrom, jobMarksFor, requireUser } from "../lib/session";
+import {
+  hasVerifiedMobile,
+  idFrom,
+  jobMarksFor,
+  requireSeekerAccount,
+  requireUser,
+} from "../lib/session";
 import { jobDetailJson, jobSummaryJson, pageJson } from "../lib/views";
 
 /** The public job feed and job ads, applying and saving. */
@@ -209,9 +207,9 @@ const BLOCKED_BY: Record<
   }
 > = {
   login: { code: "unauthenticated", hint: "Sign in, then apply." },
-  own_salon: {
+  salon_account: {
     code: "forbidden",
-    hint: "You can't apply to a salon whose team you're on. Leave its team first if you're moving on.",
+    hint: "This is a salon's account (D-61). Job seekers apply with their own account, signed in to with a code to their mobile.",
   },
   applied: { code: "conflict", hint: "See where it's up to with GET /v1/me/applications." },
   profile: { code: "cannot_apply", hint: "Save your profile with PUT /v1/me/profile, then apply." },
@@ -226,19 +224,18 @@ const BLOCKED_BY: Record<
 };
 
 /** Whether the signed-in person could apply for this job, and if not, why. */
-async function eligibility(env: Env, db: Db, session: CurrentSession, row: JobWithSalon) {
+async function eligibility(db: Db, session: CurrentSession, row: JobWithSalon) {
   const me = seeker(db, session.user.id);
-  const [state, profile, summary, team] = await Promise.all([
+  const [state, profile, summary] = await Promise.all([
     me.viewerState(row.job.id),
     me.profile(),
     checks(db).summaryFor(session.user.id),
-    salonsFor(db).membership(session.user.id, row.job.salonId),
   ]);
   const result = eligibilityOf({
     signedIn: true,
-    ownSalon: team !== null,
+    salonAccount: session.user.kind === "salon",
     hasProfile: profile !== null,
-    hasMobile: hasVerifiedMobile(env, session.user),
+    hasMobile: hasVerifiedMobile(session.user),
     qualification: summary.qualification,
     alreadyApplied: state.applied,
     requireQualification: row.job.requireQualification,
@@ -249,7 +246,7 @@ async function eligibility(env: Env, db: Db, session: CurrentSession, row: JobWi
 async function viewerFor(c: Context<AppEnv>, db: Db, row: JobWithSalon, live: boolean) {
   const session = await c.get("session")();
   if (!session) return null;
-  const { state: found, result } = await eligibility(c.env, db, session, row);
+  const { state: found, result } = await eligibility(db, session, row);
   const state = {
     ...found,
     applicationId: found.applicationId ? encodeId("application", found.applicationId) : null,
@@ -410,7 +407,7 @@ jobsRoutes.openapi(
     const input = c.req.valid("json");
     const row = await liveJobFrom(c, c.req.valid("param").id);
     const db = await c.get("db")();
-    const { result } = await eligibility(c.env, db, session, row);
+    const { result } = await eligibility(db, session, row);
     if (!result.canApply) {
       const { code, hint } = BLOCKED_BY[result.blocker];
       throw new ApiError(code, { detail: result.reason, hint });
@@ -479,7 +476,7 @@ jobsRoutes.openapi(
     },
   }),
   async (c) => {
-    const session = await requireUser(c);
+    const session = await requireSeekerAccount(c);
     const row = await liveJobFrom(c, c.req.valid("param").id);
     if (!c.get("dryRun")) {
       await seeker(await c.get("db")(), session.user.id).save(
@@ -503,7 +500,7 @@ jobsRoutes.openapi(
     responses: { 200: json(SavedSchema, "Not saved"), 401: errors[401], 404: errors[404] },
   }),
   async (c) => {
-    const session = await requireUser(c);
+    const session = await requireSeekerAccount(c);
     const id = idFrom("job", c.req.valid("param").id, "job", JOB_HINT);
     if (!c.get("dryRun")) {
       await seeker(await c.get("db")(), session.user.id).save(

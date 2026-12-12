@@ -13,6 +13,7 @@
  * are made up.
  */
 import {
+  type AccountKind,
   type AuState,
   type EmploymentType,
   educationSchema,
@@ -288,15 +289,26 @@ const DIRECTORY: {
   { name: "The Parlour Hair Co.", suburb: "Leederville", state: "WA", postcode: "6007" },
 ];
 
-async function userByEmail(db: Db, email: string, name: string, role: "seeker" | "employer") {
-  const [existing] = await db.select().from(users).where(eq(users.email, email));
+/** A demo account of one kind (D-61): an address may have one of each. */
+async function userByEmail(db: Db, email: string, name: string, kind: AccountKind) {
+  const [existing] = await db.select().from(users).where(byEmail(email, kind));
   if (existing) return { user: existing, created: false };
   const [user] = await db
     .insert(users)
-    .values({ id: uuidv7(), email, name, emailVerified: true, role })
+    .values({
+      id: uuidv7(),
+      email,
+      name,
+      emailVerified: true,
+      kind,
+      role: kind === "salon" ? "employer" : "seeker",
+    })
     .returning();
   return { user: user as typeof users.$inferSelect, created: true };
 }
+
+const byEmail = (email: string, kind: AccountKind) =>
+  and(eq(users.email, email), eq(users.kind, kind));
 
 async function seedSalons(db: Db): Promise<number> {
   let created = 0;
@@ -305,7 +317,7 @@ async function seedSalons(db: Db): Promise<number> {
       db,
       `owner${i + 1}@salonstaff.test`,
       "Demo Owner",
-      "employer",
+      "salon",
     );
     if ((await salonsFor(db).ofUser(owner.id)).length > 0) continue;
     if (!isValidAbn(s.abn)) throw new Error(`The demo ABN for ${s.name} doesn't pass the checksum`);
@@ -438,11 +450,11 @@ async function seedSeeker(db: Db): Promise<boolean> {
 async function seedGroup(db: Db): Promise<void> {
   const [first, second] = await Promise.all(
     ["owner1@salonstaff.test", "owner2@salonstaff.test"].map(async (email) => {
-      const [user] = await db.select().from(users).where(eq(users.email, email));
+      const [user] = await db.select().from(users).where(byEmail(email, "salon"));
       return user ? (await salonsFor(db).ofUser(user.id))[0] : undefined;
     }),
   );
-  const [owner1] = await db.select().from(users).where(eq(users.email, "owner1@salonstaff.test"));
+  const [owner1] = await db.select().from(users).where(byEmail("owner1@salonstaff.test", "salon"));
   if (!owner1 || !first || !second) return;
   await db
     .insert(salonMembers)
@@ -472,7 +484,7 @@ async function seedStaff(db: Db): Promise<string | null> {
  * public profile and an endorsement from owner1. Each part only if it's missing.
  */
 async function seedSeekerSharing(db: Db): Promise<void> {
-  const [user] = await db.select().from(users).where(eq(users.email, "seeker@salonstaff.test"));
+  const [user] = await db.select().from(users).where(byEmail("seeker@salonstaff.test", "seeker"));
   if (!user) return;
   await db
     .update(users)

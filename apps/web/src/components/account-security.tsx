@@ -53,9 +53,10 @@ export function AccountSecurity({ methods, sessions }: { methods: Methods; sessi
   return (
     <>
       <EmailCard email={methods.email} mobileOnly={methods.mobileOnly} />
-      <MobileCard phoneNumber={methods.phoneNumber} />
-      {/* D-41: job seekers sign in with their mobile only, so Google and Apple are for salon teams. */}
-      {(!methods.mobileOnly || methods.providers.some((p) => p.connected)) && (
+      {/* D-61: a job seeker's account signs in with its mobile; a salon's with email, Google or Apple. */}
+      {methods.mobileOnly ? (
+        <MobileCard phoneNumber={methods.phoneNumber} />
+      ) : (
         <SignInMethods methods={methods} />
       )}
       <Sessions sessions={sessions} />
@@ -225,7 +226,7 @@ function MobileCard({ phoneNumber }: { phoneNumber: string | null }) {
               number salons see if you let them call you.
             </>
           ) : (
-            "No mobile yet. Add one to look for work (job seekers need one), sign in with an SMS code and let salons call you."
+            "No mobile yet. Add your new one to keep looking for work: you sign in with it, and salons can call you on it if you let them."
           )}
         </CardDescription>
       </CardHeader>
@@ -374,19 +375,14 @@ function SignInMethods({ methods }: { methods: Methods }) {
     }
   }
 
-  // A job seeker sees only what they connected before D-41, to disconnect it.
-  const shown = methods.mobileOnly
-    ? methods.providers.filter((p) => p.connected)
-    : methods.providers;
+  const shown = methods.providers;
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>Other ways you sign in</CardTitle>
         <CardDescription>
-          {methods.mobileOnly
-            ? "Job seekers sign in with a code to their mobile, so you can disconnect this."
-            : "Connect Google or Apple to sign in with one click. Its email doesn't have to match."}
+          Connect Google or Apple to sign in with one click. Its email doesn't have to match.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">

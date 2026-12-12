@@ -3,8 +3,8 @@ import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 
 /**
- * The number on the app's icon: their unread messages, as the Inbox and Messages tab badges add
- * up, so one icon covers both sides (D-20). Pushes set it while the app is closed or in the
+ * The number on the app's icon: their unread messages, as the Inbox tab's badge (or a salon
+ * account's Messages tab, D-61) has them. Pushes set it while the app is closed or in the
  * background (the API's `unreadOnAppIcon`); this keeps it right while it's open, and clears it when
  * they sign out, as this layout unmounts. iOS shows it once notifications are allowed; Android
  * launchers that show counts do, the rest show a dot while a notification is in the shade.

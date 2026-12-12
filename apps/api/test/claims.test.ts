@@ -43,7 +43,7 @@ describe("claiming a directory listing", () => {
     const salon = await listing({ email });
     const salonId = encodeId("salon", salon.id);
 
-    const claimant = await app.person("Claimant");
+    const claimant = await app.person("Claimant", { kind: "salon" });
     const wrongAbn = await claimant.api<{ code: string }>(
       "POST",
       `/v1/salons/${salonId}/claims`,
@@ -93,7 +93,7 @@ describe("claiming a directory listing", () => {
     expect(stored[0]?.token_hash).not.toContain(token);
 
     // Someone else holding the link can't use it.
-    const stranger = await app.person("Stranger");
+    const stranger = await app.person("Stranger", { kind: "salon" });
     expect((await stranger.api("POST", `/v1/claims/verify/${token}`)).status).toBe(403);
     expect((await claimant.api("POST", "/v1/claims/verify/not-a-real-token")).status).toBe(400);
 
@@ -105,11 +105,11 @@ describe("claiming a directory listing", () => {
     expect(confirmed.body.claim.status).toBe("approved");
     expect(confirmed.body.salon.id).toBe(salonId);
     expect(confirmed.body.salon.entitlement.via).toBe("free");
-    const me = await claimant.api<{ role: string; salons: { id: string; role: string }[] }>(
+    const me = await claimant.api<{ kind: string; salons: { id: string; role: string }[] }>(
       "GET",
       "/v1/me",
     );
-    expect(me.body).toMatchObject({ role: "employer", salons: [{ id: salonId, role: "owner" }] });
+    expect(me.body).toMatchObject({ kind: "salon", salons: [{ id: salonId, role: "owner" }] });
     // Single use.
     expect((await claimant.api("POST", `/v1/claims/verify/${token}`)).status).toBe(400);
     // Its owner has nothing more to claim; someone else still can (D-11). It can post jobs.
@@ -151,7 +151,7 @@ describe("claiming a directory listing", () => {
     const salonId = encodeId("salon", salon.id);
 
     // No name or phone on the account: they're needed in the claim.
-    const nameless = await app.person("Nameless", { role: "employer" });
+    const nameless = await app.person("Nameless", { kind: "salon" });
     const missing = await nameless.api<{ errors: { path: string }[] }>(
       "POST",
       `/v1/salons/${salonId}/claims`,
@@ -161,9 +161,9 @@ describe("claiming a directory listing", () => {
     expect(missing.body.errors.map((e) => e.path)).toEqual(["contactName", "phone"]);
 
     // With them on the account, what's typed doesn't count.
-    const named = await app.person("Named");
+    const named = await app.person("Named", { kind: "salon" });
     await query(
-      sql`update users set name = 'Nina Named', phone_number = '+61412000222' where email = ${named.email}`,
+      sql`update users set name = 'Nina Named', contact_phone = '+61412000222' where email = ${named.email}`,
     );
     const started = await named.api<Claim>("POST", `/v1/salons/${salonId}/claims`, {
       abn: salon.abn,
@@ -185,8 +185,8 @@ describe("claiming a directory listing", () => {
     // No email on the listing: review is the only way.
     const salon = await listing({ abn: null });
     const salonId = encodeId("salon", salon.id);
-    const first = await app.person("First");
-    const second = await app.person("Second");
+    const first = await app.person("First", { kind: "salon" });
+    const second = await app.person("Second", { kind: "salon" });
     const a = await first.api<Claim>(
       "POST",
       `/v1/salons/${salonId}/claims`,
@@ -201,12 +201,22 @@ describe("claiming a directory listing", () => {
     expect((await first.api<Claim>("GET", `/v1/salons/${salonId}/claims/mine`)).body.id).toBe(
       a.body.id,
     );
+    // Their account says it's waiting, so it isn't taken for a new one with nothing (D-61).
+    type Pending = { pendingClaims: { id: string; status: string; salon: { id: string } }[] };
+    expect((await first.api<Pending>("GET", "/v1/me")).body.pendingClaims).toEqual([
+      expect.objectContaining({
+        id: a.body.id,
+        status: "pending_review",
+        salon: expect.objectContaining({ id: salonId }),
+      }),
+    ]);
 
     const staffId = uuidv7();
     const decision = await withDb((db) =>
       claims(db).approve(decodeId("claim", a.body.id) as string, staffId, "Checked the ABN"),
     );
     expect(decision.claim.status).toBe("approved");
+    expect((await first.api<Pending>("GET", "/v1/me")).body.pendingClaims).toEqual([]);
     expect(decision.salon.claimedAt).not.toBeNull();
     expect(decision.otherOwners).toEqual([]);
     expect(
@@ -229,7 +239,7 @@ describe("claiming a directory listing", () => {
 
     const otherEmail = `x-${uid()}@listed.test`;
     const other = await listing({ email: otherEmail });
-    const third = await app.person("Third");
+    const third = await app.person("Third", { kind: "salon" });
     const c = await third.api<Claim>(
       "POST",
       `/v1/salons/${encodeId("salon", other.id)}/claims`,
@@ -243,7 +253,7 @@ describe("claiming a directory listing", () => {
       claims(db).reject(decodeId("claim", c.body.id) as string, staffId, "Couldn't confirm"),
     );
     expect(rejected.claim).toMatchObject({ status: "rejected", decisionNote: "Couldn't confirm" });
-    expect((await third.api<{ role: string }>("GET", "/v1/me")).body.role).toBe("seeker");
+    expect((await third.api<{ salons: unknown[] }>("GET", "/v1/me")).body.salons).toEqual([]);
   });
 
   it("lets someone who already runs a salon claim another listing", async () => {
@@ -267,7 +277,7 @@ describe("claiming a directory listing", () => {
     const app = createTestApp();
     const salon = await listing({ abn: null });
     const salonId = encodeId("salon", salon.id);
-    const original = await app.person("Original", { role: "employer" });
+    const original = await app.person("Original", { kind: "salon" });
     const first = await original.api<Claim>(
       "POST",
       `/v1/salons/${salonId}/claims`,
@@ -277,7 +287,7 @@ describe("claiming a directory listing", () => {
       claims(db).approve(decodeId("claim", first.body.id) as string, uuidv7()),
     );
 
-    const successor = await app.person("Successor");
+    const successor = await app.person("Successor", { kind: "salon" });
     const second = await successor.api<Claim>(
       "POST",
       `/v1/salons/${salonId}/claims`,
@@ -301,7 +311,7 @@ describe("claiming a directory listing", () => {
   it("returns a claimed listing to the directory when its owner deletes their account", async () => {
     const app = createTestApp();
     const salon = await listing({ abn: null });
-    const person = await app.person("Departing");
+    const person = await app.person("Departing", { kind: "salon" });
     const started = await person.api<Claim>(
       "POST",
       `/v1/salons/${encodeId("salon", salon.id)}/claims`,
@@ -346,7 +356,7 @@ describe("claims hardened in the 2026-12-11 audit", () => {
   it("C-8: a dry run doesn't ask the business register", async () => {
     const withRegister = createTestApp({ env: { ABR_GUID: "test-guid" } });
     const salon = await listing({ abn: null });
-    const claimant = await withRegister.person("Dry");
+    const claimant = await withRegister.person("Dry", { kind: "salon" });
     const register = vi
       .spyOn(globalThis, "fetch")
       .mockImplementation(async () => new Response("callback({})"));
@@ -367,7 +377,7 @@ describe("claims hardened in the 2026-12-11 audit", () => {
   it("T-12: a claim started without an ABN can't be switched to a staff check", async () => {
     const email = `noabn-${uid()}@listed.test`;
     const salon = await listing({ email });
-    const claimant = await app.person("NoAbn");
+    const claimant = await app.person("NoAbn", { kind: "salon" });
     const started = await claimant.api<Claim>(
       "POST",
       `/v1/salons/${encodeId("salon", salon.id)}/claims`,
@@ -393,11 +403,15 @@ describe("claims hardened in the 2026-12-11 audit", () => {
     const salon = await listing({ email });
     const salonId = encodeId("salon", salon.id);
     for (let i = 0; i < CONTACT_LIMITS.wrongClaimGuessesPerListing; i++) {
-      const guesser = await app.person(`Guesser${i}`);
+      const guesser = await app.person(`Guesser${i}`, { kind: "salon" });
       expect((await start(guesser, salonId, byEmail(`info${i}@guess.test`))).status).toBe(400);
     }
     // Now even the right email answers the same refusal, so it tells nothing.
-    const right = await start(await app.person("Owner"), salonId, byEmail(email));
+    const right = await start(
+      await app.person("Owner", { kind: "salon" }),
+      salonId,
+      byEmail(email),
+    );
     expect(right.status).toBe(429);
     expect(app.sent.some((m) => m.to === email)).toBe(false);
   });
@@ -406,7 +420,7 @@ describe("claims hardened in the 2026-12-11 audit", () => {
     const ip = `203.0.113.${Math.floor(Math.random() * 250) + 1}-${uid()}`;
     let guesses = 0;
     while (guesses < CONTACT_LIMITS.wrongClaimGuessesPerIp) {
-      const guesser = await app.person("IpGuesser");
+      const guesser = await app.person("IpGuesser", { kind: "salon" });
       for (
         let i = 0;
         i < CONTACT_LIMITS.claimsPerDay && guesses < CONTACT_LIMITS.wrongClaimGuessesPerIp;
@@ -425,7 +439,7 @@ describe("claims hardened in the 2026-12-11 audit", () => {
     }
     const email = `fresh-${uid()}@listed.test`;
     const salon = await listing({ email });
-    const from = await app.person("SameIp");
+    const from = await app.person("SameIp", { kind: "salon" });
     expect((await start(from, encodeId("salon", salon.id), byEmail(email), ip)).status).toBe(429);
     // Another address is fine.
     expect((await start(from, encodeId("salon", salon.id), byEmail(email))).status).toBe(201);

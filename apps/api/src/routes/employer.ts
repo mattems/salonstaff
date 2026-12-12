@@ -54,7 +54,7 @@ import {
   SalonJobSchema,
   SalonParams,
 } from "../lib/schemas";
-import { idFrom, requireActiveSalon, requireSalon, requireUser } from "../lib/session";
+import { idFrom, requireActiveSalon, requireSalon, requireSalonAccount } from "../lib/session";
 import { deleteUploads, inspectPicture, requireUploadAllowance, storeUpload } from "../lib/storage";
 import {
   applicantJson,
@@ -178,7 +178,7 @@ employerRoutes.openapi(
     method: "post",
     path: "/v1/employer/salons",
     summary: "Add a salon",
-    description: `You become its owner; an account can have any number of salons (a group's locations). The ABN is checksum-checked, then looked up on the Australian Business Register. If the business is already in the directory (an unclaimed listing with that ABN), claim it instead: the 409's \`hint\` names its claim page. Your account becomes an employer account.`,
+    description: `You become its owner; an account can have any number of salons (a group's locations). The ABN is checksum-checked, then looked up on the Australian Business Register. If the business is already in the directory (an unclaimed listing with that ABN), claim it instead: the 409's \`hint\` names its claim page. Needs a salon's account (D-61).`,
     tags: TAGS,
     request: jsonBody(salonSchema),
     responses: {
@@ -189,7 +189,7 @@ employerRoutes.openapi(
     },
   }),
   async (c) => {
-    const session = await requireUser(c);
+    const session = await requireSalonAccount(c);
     const input = c.req.valid("json");
     if (!isValidAbn(input.abn)) throw abnProblem();
     const salons = salonsFor(await c.get("db")());
@@ -225,7 +225,7 @@ employerRoutes.openapi(
     },
   }),
   async (c) => {
-    const session = await requireUser(c);
+    const session = await requireSalonAccount(c);
     const desk = await employerDesk(await c.get("db")(), session.user.id);
     const unread = await desk.unreadBySalon();
     const freeListings = await freeListingsOf(c);

@@ -120,6 +120,14 @@ function Onboarding() {
         }
       />
       <Progress current={stepIndex(step)} />
+      {step.kind === "find" &&
+        me.pendingClaims
+          .filter((claim) => claim.status === "pending_review")
+          .map((claim) => (
+            <Notice key={claim.id} title={`We're checking your claim to ${claim.salon.name}`}>
+              We'll email you once it's decided. You can add another salon meanwhile.
+            </Notice>
+          ))}
       {next && step.kind !== "pictures" && (
         <Notice title="Then back to where you were">
           Once your salon is added, we'll take you back to get in touch.
@@ -465,7 +473,7 @@ function DetailsStep({
               name: query?.name,
               postcode: query?.postcode,
               contactName: me.name,
-              phone: me.phoneNumber,
+              phone: me.contactPhone,
             }}
             errors={action.errors}
           />

@@ -10,7 +10,6 @@ import { useFreshInbox } from '@/hooks/use-fresh-inbox';
 import { useHomeShortcuts } from '@/hooks/use-home-shortcuts';
 import { useStatusBarStyle, useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/lib/auth';
-import { sidesOf, useMode } from '@/lib/mode';
 import {
   type Destination,
   destinationOf,
@@ -18,39 +17,57 @@ import {
   pushStatus,
   registerForPush,
 } from '@/lib/push-notifications';
+import { useSalons } from '@/lib/salons';
 
 export const unstable_settings = { anchor: '(tabs)' };
+
+/** Screens that set an account up: nothing else is pushed over them. */
+const SETTING_UP = new Set(['setup', 'salon-setup', 'add-mobile']);
 
 export default function AppLayout() {
   const theme = useTheme();
   const statusBarStyle = useStatusBarStyle();
   const { user, refresh } = useAuth();
-  const { mode, canUseSalon, setMode, refreshSalons, salonUnread } = useMode();
+  const { refreshSalons, salonUnread } = useSalons();
   const router = useRouter();
   const segments = useSegments();
-  const settingUp = (segments as string[]).includes('setup');
-  const nudged = useRef(false);
-  const salonSide = mode === 'salon';
-  // Only with the job seeker side (D-41): without a verified mobile, Profile asks for one first.
-  const needsProfile = !!user && !user.profile && !salonSide && sidesOf(user).seeker;
+  const settingUp = (segments as string[]).some((s) => SETTING_UP.has(s));
+  const nudged = useRef(new Set<string>());
+  const salonAccount = user?.kind === 'salon';
+  const seeker = user?.kind === 'seeker';
+  // What a new account does first (D-61), once a launch each: a job seeker without a verified
+  // mobile (after "Lost your number?") adds one, then a job seeker sets up their profile (D-24); a
+  // salon's account with no salon yet finds and claims it, or adds it (D-22), unless a claim of
+  // theirs is with staff: Hiring says so instead.
+  const waiting = !!user?.pendingClaims.some((claim) => claim.status === 'pending_review');
+  const firstStep = !user
+    ? null
+    : seeker && !user.phoneNumber
+      ? 'add-mobile'
+      : seeker && !user.profile
+        ? 'setup'
+        : salonAccount && !user.salons.length && !waiting
+          ? 'salon-setup'
+          : null;
 
   // A long press on the app's icon offers their profile and sharing it, once they have one.
   useHomeShortcuts(!!user?.profile);
-  // The number on the app's icon: unread messages on both sides.
-  useAppIconBadge((user?.unreadMessages ?? 0) + salonUnread);
+  // The number on the app's icon: unread messages, as the Inbox or Messages badge has them.
+  const unread = salonAccount ? salonUnread : (user?.unreadMessages ?? 0);
+  useAppIconBadge(unread);
 
-  // A new job seeker sets up their profile, one question at a time (D-24). Not on the salon side
-  // (D-20): a salon's team needs no profile.
   useEffect(() => {
-    if (nudged.current || !needsProfile) return;
-    nudged.current = true;
-    router.push('/setup/name');
-  }, [needsProfile, router]);
+    if (!firstStep || settingUp || nudged.current.has(firstStep)) return;
+    nudged.current.add(firstStep);
+    router.push(
+      firstStep === 'add-mobile' ? '/add-mobile' : firstStep === 'setup' ? '/setup/name' : '/salon-setup',
+    );
+  }, [firstStep, settingUp, router]);
 
-  // Push notifications (D-15): once there's a profile, or on the salon side, send this phone's token;
-  // again on each launch, as tokens change. It asks permission first, unless they said "Not now"
-  // while setting up. Not during setup, which asks with its own screen.
-  const hasProfile = !!user?.profile || salonSide;
+  // Push notifications (D-15): once there's a profile, or a salon, send this phone's token; again
+  // on each launch, as tokens change. It asks permission first, unless they said "Not now" while
+  // setting up. Not during setup, which asks with its own screen.
+  const hasProfile = salonAccount ? !!user?.salons.length : !!user?.profile;
   const [pushReachesPhone, setPushReachesPhone] = useState<boolean | null>(null);
   useEffect(() => {
     if (!hasProfile || settingUp) return;
@@ -80,25 +97,25 @@ export default function AppLayout() {
     return () => sub.remove();
   }, [hasProfile, settingUp, pushReachesPhone]);
 
-  // Keep the Inbox badge (or on the salon side, the Messages badge) current, without a socket.
-  // Someone on a salon's team has both counts refreshed on either side: the app's icon adds them up.
+  // Keep the Inbox badge (or a salon's Messages badge) current, without a socket.
   const refreshBadges = useCallback(
-    () => (canUseSalon ? Promise.all([refresh(), refreshSalons()]) : refresh()),
-    [canUseSalon, refresh, refreshSalons],
+    () => (salonAccount ? Promise.all([refresh(), refreshSalons()]) : refresh()),
+    [salonAccount, refresh, refreshSalons],
   );
-  const messagePushes = useFreshInbox(refreshBadges, pushReachesPhone, salonSide ? 'salon' : 'seeker');
+  const kind = salonAccount ? 'salon' : 'seeker';
+  const messagePushes = useFreshInbox(refreshBadges, pushReachesPhone, kind);
 
-  // A push's screen, or the website for anything the app doesn't have.
+  // A push's screen, or the website for anything the app doesn't have. A screen for the other
+  // kind of account (a push from before they signed out, say) isn't opened.
   const open = useCallback(
     (destination: Destination) => {
       if (!user) return;
       if ('screen' in destination) {
-        // A salon's notice (a new applicant, a reply) shows on the salon side.
-        if (destination.side === 'salon' && !salonSide && user.salons.length) void setMode('salon');
+        if (destination.kind && destination.kind !== user.kind) return;
         router.push(destination.screen);
       } else WebBrowser.openBrowserAsync(destination.web);
     },
-    [user, router, salonSide, setMode],
+    [user, router],
   );
 
   // A tapped push opens its screen (also when it launched the app).
@@ -141,6 +158,15 @@ export default function AppLayout() {
           name="setup"
           options={{ headerShown: false, presentation: 'fullScreenModal', gestureEnabled: false }}
         />
+        <Stack.Screen
+          name="add-mobile"
+          options={{ headerShown: false, presentation: 'fullScreenModal', gestureEnabled: false }}
+        />
+        <Stack.Screen
+          name="salon-setup"
+          options={{ headerShown: false, presentation: 'fullScreenModal', gestureEnabled: false }}
+        />
+        <Stack.Screen name="account-details" options={{ title: 'Name and phone' }} />
         <Stack.Screen name="edit-profile" options={{ title: 'Basics' }} />
         <Stack.Screen name="verification" options={{ title: 'Verification' }} />
         {/* Its serif title says what it is. */}
@@ -196,12 +222,7 @@ export default function AppLayout() {
         <Stack.Screen name="verify-complete" options={{ headerShown: false }} />
       </Stack>
       {/* A message while the app is open, in place of the phone's banner. */}
-      <MessageNotice
-          onOpen={open}
-          side={salonSide ? 'salon' : 'seeker'}
-          unread={salonSide ? salonUnread : (user.unreadMessages ?? 0)}
-          pushes={messagePushes}
-        />
+      <MessageNotice onOpen={open} kind={kind} unread={unread} pushes={messagePushes} />
     </View>
   );
 }

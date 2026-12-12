@@ -5,7 +5,6 @@ import {
   type Db,
   profileValues,
   type SeekerProfile,
-  salonsFor,
   seeker,
   summarise,
 } from "@salonstaff/db";
@@ -20,12 +19,10 @@ import {
   salonOnAccountDeletion,
   salonPath,
   seekerProfileSchema,
-  sidesOf,
 } from "@salonstaff/shared";
 import type { Context } from "hono";
 import type { AppEnv } from "../env";
 import { userActor } from "../lib/actor";
-import { isReviewAccount } from "../lib/auth-config";
 import { problemResponse } from "../lib/openapi";
 import { createRouter } from "../lib/router";
 import {
@@ -43,7 +40,13 @@ import {
   PortfolioItemSchema,
   pathParam,
 } from "../lib/schemas";
-import { idFrom, jobMarksFor, requireSeeker, requireUser } from "../lib/session";
+import {
+  idFrom,
+  jobMarksFor,
+  requireSeeker,
+  requireSeekerAccount,
+  requireUser,
+} from "../lib/session";
 import {
   deleteUploads,
   inspectPicture,
@@ -69,21 +72,15 @@ const TAGS = ["Me"];
 
 /** The `Me` answer for an account. */
 export function meJson(c: Context<AppEnv>, account: Account) {
-  const { user, profile, checks, salons, unreadMessages, applicationUpdates, features } = account;
-  const sides = sidesOf({
-    hasMobile:
-      Boolean(user.phoneNumber && user.phoneNumberVerified) ||
-      isReviewAccount(c.env, realEmail(user.email)),
-    salons: salons.length,
-  });
+  const { user, profile, checks, salons, unreadMessages, applicationUpdates, pendingClaims } =
+    account;
   return {
     id: encodeId("user", user.id),
+    kind: user.kind,
     name: user.name,
     email: realEmail(user.email),
     phoneNumber: user.phoneNumberVerified ? user.phoneNumber : null,
-    sides,
-    // For apps from before D-41, which started someone on a salon's team on the salon side.
-    role: sides.salon ? ("employer" as const) : ("seeker" as const),
+    contactPhone: user.kind === "salon" ? user.contactPhone : null,
     photoUrl: mediaUrl(c.env, profile ? profile.photoKey : user.photoKey),
     createdAt: user.createdAt.toISOString(),
     profile: profile ? profileJson(c.env, profile) : null,
@@ -99,7 +96,13 @@ export function meJson(c: Context<AppEnv>, account: Account) {
     })),
     unreadMessages,
     applicationUpdates,
-    features,
+    pendingClaims: pendingClaims.map((claim) => ({
+      id: encodeId("claim", claim.id),
+      status: claim.status,
+      salon: { id: encodeId("salon", claim.salon.id), name: claim.salon.name },
+      createdAt: claim.createdAt.toISOString(),
+    })),
+    features: account.features,
   };
 }
 
@@ -115,8 +118,6 @@ async function fullProfile(c: Context<AppEnv>, db: Db, userId: string) {
 }
 
 const emptyChecks = () => summarise([]);
-
-const onATeam = async (db: Db, userId: string) => (await salonsFor(db).ofUser(userId)).length > 0;
 
 const notYours = (what: string) =>
   new ApiError("not_found", {
@@ -146,30 +147,52 @@ meRoutes.openapi(
   createRoute({
     method: "patch",
     path: "/v1/me",
-    summary: "Change your name",
+    summary: "Change your name or phone",
     description:
-      "The name a salon's team and the people you invite see. A job seeker's name follows their profile: change it with PUT /v1/me/profile instead.",
+      "The name a salon's team and the people you invite see. A job seeker's name follows their profile: change it with PUT /v1/me/profile instead. `contactPhone` is a salon account's phone (D-61): optional and unverified, told to a business when you claim its listing (D-36); blank or `null` clears it. A field left out stays as it is.",
     tags: TAGS,
     request: jsonBody(
       z
-        .object({ name: z.string().trim().min(1).max(100).openapi({ example: "Olive Owner" }) })
+        .object({
+          name: z.string().trim().min(1).max(100).optional().openapi({ example: "Olive Owner" }),
+          contactPhone: z
+            .string()
+            .trim()
+            .max(20)
+            .regex(/^$|^\+?[\d ()-]{8,20}$/, "A phone number, like 0412 345 678")
+            .nullish()
+            .openapi({ example: "0412 345 678" }),
+        })
         .openapi("AccountChanges"),
     ),
     responses: {
       200: json(MeSchema, "Your account"),
       400: errors[400],
       401: errors[401],
-      409: problemResponse("Your name comes from your job seeker profile"),
+      409: problemResponse(
+        "Your name comes from your job seeker profile, or a job seeker has a mobile instead",
+      ),
     },
   }),
   async (c) => {
     const session = await requireUser(c);
     const me = seeker(await c.get("db")(), session.user.id);
-    const { name } = c.req.valid("json");
-    if (!c.get("dryRun")) await me.rename(name, userActor(c, session.user.id));
+    const { name, contactPhone } = c.req.valid("json");
+    const phone = contactPhone === undefined ? undefined : contactPhone || null;
+    if (!c.get("dryRun")) {
+      const actor = userActor(c, session.user.id);
+      if (name !== undefined) await me.rename(name, actor);
+      if (phone !== undefined) await me.setContactPhone(phone, actor);
+    }
     const account = await me.account();
     if (!account) throw new ApiError("unauthenticated", { hint: "Sign in again." });
-    if (c.get("dryRun")) account.user = { ...account.user, name };
+    if (c.get("dryRun")) {
+      account.user = {
+        ...account.user,
+        ...(name !== undefined ? { name } : {}),
+        ...(phone !== undefined ? { contactPhone: phone } : {}),
+      };
+    }
     return c.json(meJson(c, account), 200);
   },
 );
@@ -344,8 +367,8 @@ meRoutes.openapi(
     const { file } = c.req.valid("form");
     const db = await c.get("db")();
     const scope = seeker(db, session.user.id);
-    // Without a profile it's the account's picture, for someone on a salon's team (D-31).
-    if (!(await onATeam(db, session.user.id))) await scope.requireProfile();
+    // A salon's account has the account's picture; a job seeker's is their profile's (D-31).
+    if (session.user.kind === "seeker") await scope.requireProfile();
     // Before the dry run too: it reads the whole file like the real thing.
     await requireUploadAllowance(c.env, session.user.id);
     if (c.get("dryRun")) {
@@ -421,7 +444,7 @@ meRoutes.openapi(
     const db = await c.get("db")();
     const scope = seeker(db, session.user.id);
     if (c.get("dryRun")) {
-      if (!(await onATeam(db, session.user.id))) await scope.requireProfile();
+      if (session.user.kind === "seeker") await scope.requireProfile();
       return c.json({ photoUrl: null }, 200);
     }
     const { previousKey } = await scope.setPhoto(null, userActor(c, session.user.id));
@@ -840,7 +863,7 @@ meRoutes.openapi(
     },
   }),
   async (c) => {
-    const session = await requireUser(c);
+    const session = await requireSeekerAccount(c);
     const rows = await seeker(await c.get("db")(), session.user.id).applications();
     const marks = await jobMarksFor(c, rows);
     return c.json(
@@ -863,7 +886,7 @@ meRoutes.openapi(
     responses: { 204: { description: "Marked as seen" }, 401: errors[401] },
   }),
   async (c) => {
-    const session = await requireUser(c);
+    const session = await requireSeekerAccount(c);
     if (!c.get("dryRun")) {
       await seeker(await c.get("db")(), session.user.id).markApplicationsSeen();
     }
@@ -882,7 +905,7 @@ meRoutes.openapi(
     responses: { 200: json(MyActivitySchema, "Your activity"), 401: errors[401] },
   }),
   async (c) => {
-    const session = await requireUser(c);
+    const session = await requireSeekerAccount(c);
     return c.json(await seeker(await c.get("db")(), session.user.id).activity(), 200);
   },
 );
@@ -903,7 +926,7 @@ meRoutes.openapi(
     },
   }),
   async (c) => {
-    const session = await requireUser(c);
+    const session = await requireSeekerAccount(c);
     const rows = await seeker(await c.get("db")(), session.user.id).saved();
     const marks = await jobMarksFor(c, rows);
     return c.json({ items: rows.map((row) => jobSummaryJson(c.env, row, marks)) }, 200);

@@ -294,7 +294,7 @@ export function Lookbook({ shared, me }: StyleProps) {
         )}
       />
 
-      <ShareFooter shared={shared} tone="dark" />
+      <ShareFooter shared={shared} me={me} tone="dark" />
       <PhoneBar shared={shared} me={me} tone="dark" />
     </div>
   );

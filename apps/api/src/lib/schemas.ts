@@ -4,6 +4,7 @@
  */
 import { z } from "@hono/zod-openapi";
 import {
+  ACCOUNT_KINDS,
   APPLICATION_STATUS_VALUES,
   AU_STATE_VALUES,
   CONTACT_BY_VALUES,
@@ -325,33 +326,34 @@ export const FeaturesSchema = z
   })
   .openapi("Features");
 
+const PendingClaimSchema = z
+  .object({
+    id: z.string().openapi({ example: "clm_01k6q2x8h4f7tbn3m9vz5cdr0e" }),
+    status: z.enum(["pending_email", "pending_review"]),
+    salon: z.object({ id: z.string(), name: z.string() }),
+    createdAt: z.string(),
+  })
+  .openapi("PendingClaim");
+
 export const MeSchema = z
   .object({
     id: z.string().openapi({ example: "usr_01k6q2x8h4f7tbn3m9vz5cdr0e" }),
+    kind: z.enum(ACCOUNT_KINDS).openapi({
+      description:
+        "A job seeker's account or a salon's (D-61), fixed when it's made. A job seeker's signs in with a code to their mobile and has a profile, applications and conversations with salons; a salon's signs in with an email code, Google or Apple and runs its salons (`salons`). Someone who is both has two accounts.",
+    }),
     name: z.string(),
     email: z
       .string()
       .nullable()
       .openapi({ description: "Null for an account made with a mobile number and no email yet." }),
-    phoneNumber: z
-      .string()
-      .nullable()
-      .openapi({ description: "Your verified mobile. Null until you've added one." }),
-    sides: z
-      .object({
-        seeker: z.boolean().openapi({
-          description:
-            "Looking for work: a profile, applications and conversations with salons. Needs a verified mobile (or a profile made before mobiles were required).",
-        }),
-        salon: z.boolean().openapi({ description: "On a salon's team (`salons`)." }),
-      })
-      .openapi({
-        description:
-          "Which sides of Salon Staff you have (D-41). One account can have both: a manager can also be looking for work.",
-      }),
-    role: z.enum(["seeker", "employer"]).openapi({
-      deprecated: true,
-      description: "Use `sides`. `employer` when you're on a salon's team, else `seeker`.",
+    phoneNumber: z.string().nullable().openapi({
+      description:
+        "A job seeker's verified mobile: how they sign in. Null after \"Lost your number?\" until they add one, and always for a salon's account.",
+    }),
+    contactPhone: z.string().nullable().openapi({
+      description:
+        "A salon account's phone (D-61), as typed: optional, unverified and never a way in. Always null for a job seeker, who has `phoneNumber`.",
     }),
     photoUrl: z.string().nullable().openapi({
       description:
@@ -370,6 +372,10 @@ export const MeSchema = z
     applicationUpdates: z.number().int().openapi({
       description:
         "Your applications a salon has moved on (opened, shortlisted, interview, hired or not progressing) since you last opened them (POST /v1/me/applications/seen). For a badge (D-43).",
+    }),
+    pendingClaims: z.array(PendingClaimSchema).openapi({
+      description:
+        "A salon account's claims still waiting for the code (`pending_email`) or for staff (`pending_review`), newest first (D-22, D-61): an account with one isn't simply new. See each with GET /v1/salons/{id}/claims/mine. Always empty for a job seeker's account.",
     }),
     features: FeaturesSchema,
   })
@@ -457,7 +463,7 @@ export const JobDetailSchema = JobSummarySchema.extend({
 
 export const ApplyBlockerSchema = z.enum([
   "login",
-  "own_salon",
+  "salon_account",
   "applied",
   "profile",
   "mobile",

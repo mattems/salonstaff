@@ -1,6 +1,7 @@
 # D-59 Finding and deleting Google Play's test accounts
 
-**Status:** Accepted (2026-12-12). Replaces "keep them and ignore them" (2026-12-09).
+**Status:** Accepted (2026-12-12). Replaces "keep them and ignore them" (2026-12-09). Google
+sign-in now makes a salon's account, so the rule looks for salon accounts with no salon (D-61).
 
 **Problem.** Every Android upload to a Play testing track runs Google's pre-launch report: a robot
 uses the app on Google's test phones, signs in with Google (a made-up Gmail address such as

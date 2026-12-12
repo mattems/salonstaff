@@ -80,9 +80,6 @@ export function PlayTestAccountsPage() {
                   <span className="font-medium break-all">{row.email ?? row.name}</span>
                   <span className="text-xs text-muted-foreground">
                     {row.name} · joined {formatDate(row.created_at)} · Not set up
-                    {row.profile
-                      ? ` (profile started: ${row.profile.place || row.profile.name})`
-                      : ""}
                   </span>
                   <LastSignIn row={row} />
                 </li>
@@ -140,15 +137,7 @@ export function PlayTestAccountsPage() {
                     ) : null}
                   </TableCell>
                   <TableCell className="whitespace-nowrap">{formatDate(row.created_at)}</TableCell>
-                  <TableCell>
-                    Not set up
-                    {row.profile ? (
-                      <div className="text-xs text-muted-foreground">
-                        Profile started: {row.profile.name}
-                        {row.profile.place ? `, ${row.profile.place}` : ""}
-                      </div>
-                    ) : null}
-                  </TableCell>
+                  <TableCell>Not set up</TableCell>
                   <TableCell>
                     <LastSignIn row={row} />
                   </TableCell>

@@ -8,10 +8,11 @@ import { toast } from "sonner";
 import { authCall, errorMessage } from "@/lib/api";
 import { forgetMe, type Me } from "@/lib/session";
 
+/** Signs out, then goes home, or to `href` (another kind's sign-in, say). */
 export function useSignOut() {
   const router = useRouter();
   const navigate = useNavigate();
-  return async () => {
+  return async (href?: string) => {
     try {
       await authCall("sign-out", {});
     } catch (error) {
@@ -19,7 +20,8 @@ export function useSignOut() {
       return;
     }
     forgetMe();
-    await navigate({ to: "/" });
+    if (href) await navigate({ href });
+    else await navigate({ to: "/" });
     await router.invalidate();
   };
 }
@@ -43,23 +45,26 @@ export function SiteHeader({ me }: { me: Me | null }) {
               Salons
             </Link>
           </Button>
-          <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
-            <Link to="/for-salons">For salons</Link>
-          </Button>
+          {/* A job seeker's account doesn't see what's for salons (D-61). */}
+          {me?.kind !== "seeker" && (
+            <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
+              <Link to="/for-salons">For salons</Link>
+            </Button>
+          )}
         </nav>
         <div className="ml-auto flex items-center gap-1 text-sm">
           {me ? (
             <>
-              {/* One account can have both sides (D-41): a manager can also be looking for work. */}
-              {me.sides.salon && (
-                <Button asChild variant="ghost" size="sm">
-                  <Link to="/employer">Dashboard</Link>
-                </Button>
-              )}
-              {!me.sides.seeker ? (
-                <Button asChild variant="ghost" size="sm">
-                  <Link to={me.sides.salon ? "/employer/account" : "/account"}>Account</Link>
-                </Button>
+              {/* Each account is one kind (D-61). */}
+              {me.kind === "salon" ? (
+                <>
+                  <Button asChild variant="ghost" size="sm">
+                    <Link to="/employer">Dashboard</Link>
+                  </Button>
+                  <Button asChild variant="ghost" size="sm">
+                    <Link to="/employer/account">Account</Link>
+                  </Button>
+                </>
               ) : (
                 <>
                   <InboxBell unread={me.unreadMessages} />
@@ -71,7 +76,7 @@ export function SiteHeader({ me }: { me: Me | null }) {
                   </Button>
                 </>
               )}
-              <Button variant="outline" size="sm" onClick={signOut}>
+              <Button variant="outline" size="sm" onClick={() => signOut()}>
                 Sign out
               </Button>
             </>
@@ -113,7 +118,7 @@ function InboxBell({ unread }: { unread: number }) {
   );
 }
 
-export function SiteFooter() {
+export function SiteFooter({ me }: { me: Me | null }) {
   return (
     <footer className="mt-12 border-t">
       <div className="mx-auto flex max-w-6xl flex-wrap justify-between gap-4 px-4 py-8 text-muted-foreground text-sm sm:px-6">
@@ -127,9 +132,11 @@ export function SiteFooter() {
           <Link to="/salons" className="hover:underline">
             Salons
           </Link>
-          <Link to="/for-salons" className="hover:underline">
-            For salons
-          </Link>
+          {me?.kind !== "seeker" && (
+            <Link to="/for-salons" className="hover:underline">
+              For salons
+            </Link>
+          )}
           <Link to="/terms" className="hover:underline">
             Terms
           </Link>

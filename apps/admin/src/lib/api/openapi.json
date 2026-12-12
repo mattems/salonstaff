@@ -38,6 +38,11 @@
             "type": "string",
             "example": "usr_01k6q2x8h4f7tbn3m9vz5cdr0e"
           },
+          "kind": {
+            "type": "string",
+            "enum": ["seeker", "salon"],
+            "description": "A job seeker's account or a salon's (D-61), fixed when it's made. A job seeker's signs in with a code to their mobile and has a profile, applications and conversations with salons; a salon's signs in with an email code, Google or Apple and runs its salons (`salons`). Someone who is both has two accounts."
+          },
           "name": {
             "type": "string"
           },
@@ -47,28 +52,11 @@
           },
           "phoneNumber": {
             "type": ["string", "null"],
-            "description": "Your verified mobile. Null until you've added one."
+            "description": "A job seeker's verified mobile: how they sign in. Null after \"Lost your number?\" until they add one, and always for a salon's account."
           },
-          "sides": {
-            "type": "object",
-            "properties": {
-              "seeker": {
-                "type": "boolean",
-                "description": "Looking for work: a profile, applications and conversations with salons. Needs a verified mobile (or a profile made before mobiles were required)."
-              },
-              "salon": {
-                "type": "boolean",
-                "description": "On a salon's team (`salons`)."
-              }
-            },
-            "required": ["seeker", "salon"],
-            "description": "Which sides of Salon Staff you have (D-41). One account can have both: a manager can also be looking for work."
-          },
-          "role": {
-            "type": "string",
-            "enum": ["seeker", "employer"],
-            "deprecated": true,
-            "description": "Use `sides`. `employer` when you're on a salon's team, else `seeker`."
+          "contactPhone": {
+            "type": ["string", "null"],
+            "description": "A salon account's phone (D-61), as typed: optional, unverified and never a way in. Always null for a job seeker, who has `phoneNumber`."
           },
           "photoUrl": {
             "type": ["string", "null"],
@@ -107,17 +95,24 @@
             "type": "integer",
             "description": "Your applications a salon has moved on (opened, shortlisted, interview, hired or not progressing) since you last opened them (POST /v1/me/applications/seen). For a badge (D-43)."
           },
+          "pendingClaims": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PendingClaim"
+            },
+            "description": "A salon account's claims still waiting for the code (`pending_email`) or for staff (`pending_review`), newest first (D-22, D-61): an account with one isn't simply new. See each with GET /v1/salons/{id}/claims/mine. Always empty for a job seeker's account."
+          },
           "features": {
             "$ref": "#/components/schemas/Features"
           }
         },
         "required": [
           "id",
+          "kind",
           "name",
           "email",
           "phoneNumber",
-          "sides",
-          "role",
+          "contactPhone",
           "photoUrl",
           "createdAt",
           "profile",
@@ -125,6 +120,7 @@
           "salons",
           "unreadMessages",
           "applicationUpdates",
+          "pendingClaims",
           "features"
         ]
       },
@@ -403,6 +399,35 @@
         },
         "required": ["id", "name", "path", "status", "role", "onAccountDeletion"]
       },
+      "PendingClaim": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "clm_01k6q2x8h4f7tbn3m9vz5cdr0e"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending_email", "pending_review"]
+          },
+          "salon": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "name"]
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": ["id", "status", "salon", "createdAt"]
+      },
       "Features": {
         "type": "object",
         "properties": {
@@ -472,9 +497,14 @@
             "minLength": 1,
             "maxLength": 100,
             "example": "Olive Owner"
+          },
+          "contactPhone": {
+            "type": ["string", "null"],
+            "maxLength": 20,
+            "pattern": "^$|^\\+?[\\d ()-]{8,20}$",
+            "example": "0412 345 678"
           }
-        },
-        "required": ["name"]
+        }
       },
       "MyProfile": {
         "allOf": [
@@ -1280,7 +1310,7 @@
           },
           "mobileOnly": {
             "type": "boolean",
-            "description": "You sign in with a code to your mobile only: a job seeker who isn't on a salon's team (D-41). Google, Apple and email codes are refused, and Google and Apple can't be connected."
+            "description": "A job seeker's account, which signs in with a code to its mobile only (D-61): Google and Apple can't be connected. False for a salon's account, which signs in with an email code, Google or Apple."
           },
           "providers": {
             "type": "array",
@@ -1980,7 +2010,7 @@
             "type": ["string", "null"],
             "enum": [
               "login",
-              "own_salon",
+              "salon_account",
               "applied",
               "profile",
               "mobile",
@@ -4649,7 +4679,7 @@
           },
           "employers": {
             "type": "integer",
-            "description": "People on at least one salon's team (D-41)."
+            "description": "Salon accounts (D-61), with a salon or not yet."
           },
           "salons": {
             "type": "object",
@@ -4709,23 +4739,15 @@
                 "email": {
                   "type": ["string", "null"]
                 },
-                "sides": {
-                  "type": "object",
-                  "properties": {
-                    "seeker": {
-                      "type": "boolean"
-                    },
-                    "salon": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": ["seeker", "salon"]
+                "kind": {
+                  "type": "string",
+                  "enum": ["seeker", "salon"]
                 },
                 "created_at": {
                   "type": "string"
                 }
               },
-              "required": ["id", "name", "email", "sides", "created_at"]
+              "required": ["id", "name", "email", "kind", "created_at"]
             }
           }
         },
@@ -4899,24 +4921,17 @@
             "description": "Null for a mobile sign-up with no email yet."
           },
           "phone": {
-            "type": ["string", "null"]
+            "type": ["string", "null"],
+            "description": "A job seeker's verified mobile, or a salon account's contact phone (unverified)."
           },
-          "sides": {
-            "type": "object",
-            "properties": {
-              "seeker": {
-                "type": "boolean"
-              },
-              "salon": {
-                "type": "boolean"
-              }
-            },
-            "required": ["seeker", "salon"],
-            "description": "Job seeker (a verified mobile, or a profile from before mobiles were required) and salon (on a salon's team); one person can have both (D-41)."
+          "kind": {
+            "type": "string",
+            "enum": ["seeker", "salon"],
+            "description": "A job seeker's account (signs in by mobile) or a salon's (email code, Google or Apple), fixed when it's made (D-61). Someone who is both has two accounts."
           },
           "app_review": {
             "type": "boolean",
-            "description": "App Review's account (D-28, `APP_REVIEW_EMAIL`): a job seeker without a mobile, since the reviewer can't receive an SMS."
+            "description": "One of App Review's accounts (D-28, D-61): the salon account `APP_REVIEW_EMAIL` or the job seeker `APP_REVIEW_MOBILE`, which sign in with a fixed code."
           },
           "banned_at": {
             "type": ["string", "null"]
@@ -4939,7 +4954,7 @@
           "name",
           "email",
           "phone",
-          "sides",
+          "kind",
           "app_review",
           "banned_at",
           "banned_reason",
@@ -5499,20 +5514,6 @@
           "created_at": {
             "type": "string"
           },
-          "profile": {
-            "type": ["object", "null"],
-            "properties": {
-              "name": {
-                "type": "string"
-              },
-              "place": {
-                "type": "string",
-                "example": "Melbourne VIC 3000"
-              }
-            },
-            "required": ["name", "place"],
-            "description": "A job seeker profile it started, if any. It never has a verified mobile, so it is always Not set up."
-          },
           "last_sign_in": {
             "type": ["object", "null"],
             "properties": {
@@ -5542,7 +5543,7 @@
             "description": "Every address on record for it: all of them Google's own machines."
           }
         },
-        "required": ["id", "name", "email", "created_at", "profile", "last_sign_in", "addresses"]
+        "required": ["id", "name", "email", "created_at", "last_sign_in", "addresses"]
       },
       "AdminSalon": {
         "type": "object",
@@ -7563,11 +7564,11 @@
             "schema": {
               "type": "string",
               "enum": ["seeker", "salon"],
-              "description": "Only people with this side."
+              "description": "Only accounts of this kind."
             },
             "required": false,
-            "description": "Only people with this side.",
-            "name": "side",
+            "description": "Only accounts of this kind.",
+            "name": "kind",
             "in": "query"
           },
           {
@@ -8185,7 +8186,7 @@
     "/admin/v1/play-test-accounts": {
       "get": {
         "summary": "Accounts Google Play's test robot made",
-        "description": "Newest first. Google sign-in with a Gmail address, Not set up, nothing applied for or checked, every session from the Android app and every address on record in a block Google publishes for its own machines (D-59). The newest 500 accounts with the first signs are looked at.",
+        "description": "Newest first. Google sign-in with a Gmail address (a salon's account, D-61) with no salon, every session from the Android app and every address on record in a block Google publishes for its own machines (D-59). The newest 500 accounts with the first signs are looked at.",
         "tags": ["Admin"],
         "responses": {
           "200": {

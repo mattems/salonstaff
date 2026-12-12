@@ -3,22 +3,36 @@ import { useEffect } from 'react';
 
 import { announceSaved, JobForm } from '@/components/job-form';
 import { EmptyView, LoadingView } from '@/components/state-views';
-import { useMode } from '@/lib/mode';
+import { useUser } from '@/lib/auth';
+import { useSalons } from '@/lib/salons';
 
 /**
- * Post a job (D-20): which salon it's for (when there are several), then the job, published or
+ * Post a job (D-55): which salon it's for (when there are several), then the job, published or
  * saved as a draft. `salonId` chooses the salon; the job opens once it's saved.
  */
 export default function NewJobScreen() {
   const { salonId } = useLocalSearchParams<{ salonId?: string }>();
   const router = useRouter();
-  const { salons, refreshSalons } = useMode();
+  const user = useUser();
+  const { salons, refreshSalons } = useSalons();
 
   // What each salon can publish now (a listing may have just been bought on the website).
   useEffect(() => {
     void refreshSalons();
   }, [refreshSalons]);
 
+  // No salon yet (setting up was put off): that comes first.
+  if (!user.salons.length) {
+    return (
+      <EmptyView
+        icon="store"
+        title="Add your salon first"
+        body="Find it and claim it, or add it. Then post its jobs."
+        actionLabel="Add your salon"
+        onAction={() => router.replace('/salon-setup')}
+      />
+    );
+  }
   if (!salons.length) return <LoadingView />;
   const open = salons.filter((s) => s.status === 'active');
   if (!open.length) {

@@ -31,7 +31,7 @@ function inviteToken(app: App, to: string): string {
 /** An owner, and someone they invited and who accepted, as `role`. */
 async function ownerAndInvitee(app: App, role: "owner" | "manager" = "manager") {
   const { owner, salon } = await salonOwner(app);
-  const person = await app.person("Invitee");
+  const person = await app.person("Invitee", { kind: "salon" });
   const invited = await owner.api("POST", owner.at("/team/invites"), {
     email: person.email,
     role,
@@ -50,7 +50,7 @@ describe("salon teams (D-11)", () => {
   it("invites someone by email, who accepts and becomes a manager", async () => {
     const app = createTestApp();
     const { owner, salon } = await salonOwner(app);
-    const person = await app.person("Manny");
+    const person = await app.person("Manny", { kind: "salon" });
     const invited = await owner.api<{ id: string; role: string }>(
       "POST",
       owner.at("/team/invites"),
@@ -76,12 +76,12 @@ describe("salon teams (D-11)", () => {
     expect(accepted.body).toMatchObject({ id: salon.id, role: "manager" });
     // Single use, and they're on the salon's team now.
     expect((await person.api("POST", `/v1/invites/${token}/accept`)).status).toBe(400);
-    const me = await person.api<{ role: string; salons: { id: string; role: string }[] }>(
+    const me = await person.api<{ kind: string; salons: { id: string; role: string }[] }>(
       "GET",
       "/v1/me",
     );
     expect(me.body).toMatchObject({
-      role: "employer",
+      kind: "salon",
       salons: [{ id: salon.id, role: "manager" }],
     });
 
@@ -93,29 +93,23 @@ describe("salon teams (D-11)", () => {
     expect(team.body.invites).toEqual([]);
   });
 
-  it("keeps a job seeker's side when they join, hidden from that salon (D-41)", async () => {
+  it("is joined by a salon's account only: a job seeker's can't accept (D-61)", async () => {
     const app = createTestApp();
-    const { owner, salon } = await salonOwner(app);
+    const { owner } = await salonOwner(app);
     const seeker = await readySeeker(app, "Stylist");
     await owner.api("POST", owner.at("/team/invites"), { email: seeker.email, role: "manager" });
-    const accepted = await seeker.api(
-      "POST",
-      `/v1/invites/${inviteToken(app, seeker.email)}/accept`,
-    );
+    const token = inviteToken(app, seeker.email);
+    const refused = await seeker.api<{ hint: string }>("POST", `/v1/invites/${token}/accept`);
+    expect(refused.status).toBe(403);
+    expect(refused.body.hint).toContain("Salons have their own account");
+
+    // The same person, with a salon's account on the same email, joins with it.
+    const salonSide = await app.person("Stylist", { kind: "salon", email: seeker.email });
+    const accepted = await salonSide.api<{ role: string }>("POST", `/v1/invites/${token}/accept`);
     expect(accepted.status).toBe(200);
-
-    const me = await seeker.api<{ sides: unknown }>("GET", "/v1/me");
-    expect(me.body.sides).toEqual({ seeker: true, salon: true });
-    expect((await seeker.api("GET", "/v1/me/profile")).status).toBe(200);
-    const hidden = await seeker.api<{ items: { id: string }[] }>("GET", "/v1/me/hidden-salons");
-    expect(hidden.body.items.map((h) => h.id)).toEqual([salon.id]);
-
-    // They can still apply elsewhere, but not to their own salon.
-    const ownJob = await postJob(owner);
-    const { owner: elsewhere } = await salonOwner(app);
-    const otherJob = await postJob(elsewhere);
-    expect((await seeker.api("POST", `/v1/jobs/${ownJob.id}/apply`, APPLY)).status).toBe(403);
-    expect((await seeker.api("POST", `/v1/jobs/${otherJob.id}/apply`, APPLY)).status).toBe(201);
+    // Two accounts that know nothing of each other: the job seeker's still has no salon.
+    const me = await seeker.api<{ kind: string; salons: unknown[] }>("GET", "/v1/me");
+    expect(me.body).toMatchObject({ kind: "seeker", salons: [] });
   });
 
   it("lets managers run jobs and applicants, and keeps details, billing and the team to owners", async () => {
@@ -174,7 +168,7 @@ describe("salon teams (D-11)", () => {
   it("invites as an owner, replaces and cancels invites", async () => {
     const app = createTestApp();
     const { owner, salon } = await salonOwner(app);
-    const person = await app.person("Partner");
+    const person = await app.person("Partner", { kind: "salon" });
     await owner.api("POST", owner.at("/team/invites"), { email: person.email, role: "manager" });
     const firstToken = inviteToken(app, person.email);
     // Inviting the same address again replaces the first invite.
@@ -192,7 +186,7 @@ describe("salon teams (D-11)", () => {
         .status,
     ).toBe(409);
 
-    const other = await app.person("Never");
+    const other = await app.person("Never", { kind: "salon" });
     await owner.api("POST", owner.at("/team/invites"), { email: other.email, role: "manager" });
     const token = inviteToken(app, other.email);
     const invite = (await owner.api<Team>("GET", owner.at("/team"))).body.invites[0];
@@ -312,7 +306,7 @@ describe("salon teams (D-11)", () => {
     const invited = `invited-${crypto.randomUUID().slice(0, 8)}@example.test`;
     await owner.api("POST", owner.at("/team/invites"), { email: invited, role: "manager" });
     const token = inviteToken(app, invited);
-    const someoneElse = await app.person("Forwarded");
+    const someoneElse = await app.person("Forwarded", { kind: "salon" });
     const before = app.sent.length;
     expect((await someoneElse.api("POST", `/v1/invites/${token}/accept`)).status).toBe(200);
 

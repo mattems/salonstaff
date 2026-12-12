@@ -22,18 +22,14 @@ import { formatMobile } from '@/lib/format';
 import { type SetupStep, useSetup } from '@/lib/setup';
 
 /**
- * One step of setting up (D-24): back, a bar per step filled in ink up to this one and "3 of 8", the
- * question in the display serif, what they answer it with, and the buttons kept at the bottom (above
- * the keyboard). The first step and the email step also say who is signed in, with a way out: the
- * wrong number would otherwise be stuck here (setup can't be swiped away).
+ * One step of setting up a job seeker (D-24): back, a bar per step filled in ink up to this one and
+ * "3 of 8", the question in the display serif, what they answer it with, and the buttons kept at
+ * the bottom (above the keyboard). The first step and the email step also say who is signed in,
+ * with a way out: the wrong number would otherwise be stuck here (setup can't be swiped away).
  */
 export function SetupScreen({
   step,
-  title,
-  subtitle,
-  children,
-  footer,
-  onBack,
+  ...rest
 }: {
   step: SetupStep;
   title: string;
@@ -43,14 +39,48 @@ export function SetupScreen({
   /** Back within this step (the email's code, back to its address) instead of to the step before. */
   onBack?: () => void;
 }) {
+  const { steps } = useSetup();
+  const index = steps.indexOf(step);
+  return (
+    <SetupFrame
+      progress={{ index, total: steps.length }}
+      back={index > 0}
+      exit={step === 'name' || step === 'email'}
+      {...rest}
+    />
+  );
+}
+
+/**
+ * The look of a setup step, for any of them: a salon's setup (D-61) and adding a mobile use it too.
+ * `progress` draws the bars ("2 of 4"); `back` shows Back (`onBack`, or back a screen); `exit` says
+ * who is signed in, with "Not you? Sign out".
+ */
+export function SetupFrame({
+  progress,
+  title,
+  subtitle,
+  children,
+  footer,
+  onBack,
+  back = false,
+  exit = false,
+}: {
+  progress?: { index: number; total: number } | null;
+  title: string;
+  subtitle?: string;
+  children?: ReactNode;
+  footer: ReactNode;
+  onBack?: () => void;
+  back?: boolean;
+  exit?: boolean;
+}) {
   const theme = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { steps } = useSetup();
   const { user, signOut } = useAuth();
-  const index = steps.indexOf(step);
   const signedInAs = user?.phoneNumber ? formatMobile(user.phoneNumber) : (user?.email ?? null);
-  const showExit = step === 'name' || step === 'email';
+  const other = user?.phoneNumber ? 'number' : 'account';
 
   // Android's back button does what the Back on screen does.
   useFocusEffect(
@@ -68,8 +98,8 @@ export function SetupScreen({
     Alert.alert(
       'Sign out?',
       signedInAs
-        ? `You’re signed in as ${signedInAs}. Sign out to use a different number.`
-        : 'Sign out to use a different number.',
+        ? `You’re signed in as ${signedInAs}. Sign out to use a different ${other}.`
+        : `Sign out to use a different ${other}.`,
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Sign out', style: 'destructive', onPress: () => void signOut() },
@@ -100,7 +130,7 @@ export function SetupScreen({
       style={[styles.flex, { backgroundColor: theme.background }]}
       behavior="padding">
       <View style={[styles.top, { paddingTop: insets.top + Spacing.two }]}>
-        {index > 0 || onBack ? (
+        {back || onBack ? (
           <Pressable
             onPress={onBack ?? (() => router.back())}
             hitSlop={10}
@@ -113,23 +143,36 @@ export function SetupScreen({
             <Icon name="chevronLeft" size={16} color={theme.text} />
           </Pressable>
         ) : (
-          // The first step has no Back, but keeps its room so the bars don't move.
+          // No Back (a first step), but its room is kept so the bars don't move.
           <View style={styles.backSize} />
         )}
-        <View
-          style={styles.bars}
-          accessible
-          accessibilityLabel={`Step ${index + 1} of ${steps.length}`}>
-          {steps.map((s, i) => (
+        {progress ? (
+          <>
             <View
-              key={s}
-              style={[styles.bar, { backgroundColor: i <= index ? theme.text : theme.border }]}
-            />
-          ))}
-        </View>
-        <Text variant="small" color="textSecondary" importantForAccessibility="no" accessibilityElementsHidden>
-          {index + 1} of {steps.length}
-        </Text>
+              style={styles.bars}
+              accessible
+              accessibilityLabel={`Step ${progress.index + 1} of ${progress.total}`}>
+              {Array.from({ length: progress.total }, (_, i) => (
+                <View
+                  key={i}
+                  style={[
+                    styles.bar,
+                    { backgroundColor: i <= progress.index ? theme.text : theme.border },
+                  ]}
+                />
+              ))}
+            </View>
+            <Text
+              variant="small"
+              color="textSecondary"
+              importantForAccessibility="no"
+              accessibilityElementsHidden>
+              {progress.index + 1} of {progress.total}
+            </Text>
+          </>
+        ) : (
+          <View style={styles.bars} />
+        )}
       </View>
 
       <ScrollView
@@ -143,7 +186,7 @@ export function SetupScreen({
           {subtitle ? <Text color="textSecondary">{subtitle}</Text> : null}
         </View>
         {children}
-        {showExit ? (
+        {exit ? (
           <Pressable
             onPress={confirmSignOut}
             hitSlop={8}

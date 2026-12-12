@@ -1,6 +1,7 @@
 # D-20 One salon area for all your salons, and the salon side of the app
 
-**Status:** Accepted (2026-11-28). Builds on D-11 (several salons per account, salon teams).
+**Status:** Accepted (2026-11-28). Builds on D-11 (several salons per account, salon teams). The
+app's side switch is gone: a salon's account sees only the salon tabs (D-61).
 
 **Decision.**
 

@@ -10,9 +10,8 @@ import {
 } from "@salonstaff/db";
 import { ApiError, decodeId, type IdKind } from "@salonstaff/shared";
 import type { Context } from "hono";
-import type { AppEnv, Env } from "../env";
+import type { AppEnv } from "../env";
 import { userActor } from "./actor";
-import { isReviewAccount } from "./auth-config";
 
 /** The signed-in person, or a 401. */
 export async function requireUser(c: Context<AppEnv>): Promise<CurrentSession> {
@@ -35,29 +34,52 @@ export async function jobMarksFor(
 ): Promise<JobMarks> {
   if (rows.length === 0) return NO_JOB_MARKS;
   const session = await c.get("session")();
-  if (!session) return NO_JOB_MARKS;
+  if (session?.user.kind !== "seeker") return NO_JOB_MARKS;
   return seeker(await c.get("db")(), session.user.id).jobMarks(rows.map((row) => row.job.id));
 }
 
 /**
  * Whether the account has a verified Australian or NZ mobile. Only a code-verified flow sets one
- * (sign-in by SMS, POST /v1/me/mobile). App Review's account counts as having one: the reviewer
- * can't receive an SMS (D-28).
+ * (sign-in by SMS, POST /v1/me/mobile); a job seeker's account loses it only through "Lost your
+ * number?" (`POST /v1/auth/recover`) until they add one again.
  */
-export function hasVerifiedMobile(env: Env, user: CurrentSession["user"]): boolean {
-  return Boolean(user.phoneNumber) || isReviewAccount(env, user.email);
+export function hasVerifiedMobile(user: CurrentSession["user"]): boolean {
+  return Boolean(user.phoneNumber);
 }
 
 /**
- * Someone with the job seeker side (D-41, `sidesOf`): a verified mobile. Being on a salon's team
- * doesn't take it away; losing their number (`POST /v1/auth/recover`) does, until they add one.
+ * A job seeker's account (D-61) with a verified mobile. A salon's account gets a 403 that says
+ * so: job seekers have their own accounts.
  */
 export async function requireSeeker(c: Context<AppEnv>): Promise<CurrentSession> {
-  const session = await requireUser(c);
-  if (hasVerifiedMobile(c.env, session.user)) return session;
+  const session = await requireSeekerAccount(c);
+  if (hasVerifiedMobile(session.user)) return session;
   throw new ApiError("forbidden", {
     detail: "Add your mobile to look for work",
     hint: "Job seekers need a verified Australian or NZ mobile. Add one with POST /v1/me/mobile and confirm its code with POST /v1/me/mobile/confirm.",
+  });
+}
+
+/** A job seeker's account (D-61), mobile or not (yet): a salon's account gets a 403. */
+export async function requireSeekerAccount(c: Context<AppEnv>): Promise<CurrentSession> {
+  const session = await requireUser(c);
+  if (session.user.kind === "seeker") return session;
+  throw new ApiError("forbidden", {
+    detail: "This is a salon's account",
+    hint: "Job seekers have their own account, signed in to with a code to their mobile (POST /v1/auth/phone-number/send-otp). Sign out and sign in with it.",
+  });
+}
+
+/**
+ * A salon's account (D-61), on a salon's team or still adding its first: a job seeker's account
+ * gets a 403. Anything about one salon also needs `requireSalon`.
+ */
+export async function requireSalonAccount(c: Context<AppEnv>): Promise<CurrentSession> {
+  const session = await requireUser(c);
+  if (session.user.kind === "salon") return session;
+  throw new ApiError("forbidden", {
+    detail: "This is a job seeker's account",
+    hint: "Salons have their own account, signed in to with an email code, Google or Apple. Sign out and sign in with it.",
   });
 }
 
@@ -70,7 +92,7 @@ export async function requireSalon(
   salonParam: string,
   need: "manager" | "owner" = "manager",
 ) {
-  const session = await requireUser(c);
+  const session = await requireSalonAccount(c);
   const db = await c.get("db")();
   const hint =
     "List your salons with GET /v1/employer/salons and use an `id` from there. Create one with POST /v1/employer/salons, or claim your business's listing from its page in the directory.";

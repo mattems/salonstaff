@@ -60,9 +60,10 @@ function Terms() {
               learn that someone under 16 has an account, we'll close it and delete their details.
             </li>
             <li>
-              Give true details about yourself, and keep to one account. You're responsible for what
-              happens on it, so keep the email and mobile you sign in with secure, and tell us at{" "}
-              {support} if you think someone else has got in.
+              Give true details about yourself, and keep to one account of each kind: one to look
+              for work and one for your salons. You're responsible for what happens on them, so keep
+              the email and mobile you sign in with secure, and tell us at {support} if you think
+              someone else has got in.
             </li>
             <li>
               You can delete your account at any time: in the app (Profile, then Delete account) or

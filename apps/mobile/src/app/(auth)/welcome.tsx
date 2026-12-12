@@ -301,9 +301,9 @@ export default function WelcomeScreen() {
             Already have an account? <Text variant="smallStrong" style={styles.white}>Sign in</Text>
           </Text>
         </Pressable>
-        {/* Salon teams sign in their own way (D-41): job seekers use their mobile only. */}
+        {/* Salon accounts sign in their own way (D-61): job seekers use their mobile only. */}
         <Pressable
-          onPress={() => router.push({ pathname: '/sign-in', params: { as: 'salon' } })}
+          onPress={() => router.push({ pathname: '/for-salons', params: { intent: 'signin' } })}
           hitSlop={8}
           accessibilityRole="button"
           style={styles.signIn}>

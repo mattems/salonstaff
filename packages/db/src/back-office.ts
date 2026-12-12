@@ -4,6 +4,7 @@
  * Every change writes its audit row in the same transaction.
  */
 import {
+  type AccountKind,
   AU_STATE_VALUES,
   type AuState,
   isValidAbn,
@@ -13,9 +14,7 @@ import {
   playTestAccountOf,
   type ReportOutcome,
   randomBase62,
-  type Sides,
   type SiteSettings,
-  sidesOf,
   slugify,
   uuidv7,
   type VerificationStatus,
@@ -130,32 +129,8 @@ export class DuplicateListingError extends Error {}
 const live = () => and(eq(jobs.status, "published"), gt(jobs.expiresAt, sql`now()`));
 const applicantCount = sql<number>`(select count(*)::int from ${applications} where ${applications.jobId} = ${jobs.id})`;
 const openFlagCount = sql<number>`(select count(*)::int from ${userFlags} where ${userFlags.userId} = ${users.id} and ${userFlags.resolvedAt} is null)`;
-// What decides someone's sides (D-41, `sidesOf`): a verified mobile, a salon's team.
+/** How many salons' teams someone is on (D-11): a salon account with none is still setting up. */
 const teamCount = sql<number>`(select count(*)::int from ${salonMembers} where ${salonMembers.userId} = ${users.id})`;
-/**
- * A verified mobile, in SQL. App Review's account counts as having one (D-28): the reviewer can't
- * receive an SMS, and the API treats it as a job seeker.
- */
-function hasMobileSql(reviewEmail: string | null) {
-  const verified = sql`(${users.phoneNumber} is not null and ${users.phoneNumberVerified})`;
-  return reviewEmail
-    ? sql<boolean>`(${verified} or lower(${users.email}) = ${reviewEmail})`
-    : sql<boolean>`${verified}`;
-}
-/** A row selected with `sideColumns`, with its sides in place of them. */
-function withSides<T extends { hasMobile: boolean; teamCount: number }>(
-  row: T,
-): Omit<T, "hasMobile" | "teamCount"> & { sides: Sides } {
-  const { hasMobile, teamCount, ...rest } = row;
-  return {
-    ...rest,
-    sides: sidesOf({
-      hasMobile: Boolean(hasMobile),
-      salons: Number(teamCount),
-    }),
-  };
-}
-export type AdminSide = keyof Sides;
 const idVerified = sql<boolean>`exists (select 1 from ${seekerChecks} where ${seekerChecks.userId} = ${users.id} and ${seekerChecks.kind} = 'identity' and ${seekerChecks.status} = 'verified')`;
 const liveJobCount = sql<number>`(select count(*)::int from ${jobs} where ${jobs.salonId} = ${salons.id} and ${jobs.status} = 'published' and ${jobs.expiresAt} > now())`;
 
@@ -378,17 +353,20 @@ export const PLAY_TEST_CANDIDATES = 500;
 // ---------------------------------------------------------------------------
 
 export interface BackOfficeOptions {
-  /** App Review's account (D-28, `APP_REVIEW_EMAIL`), counted as having a verified mobile. */
+  /** App Review's salon account (D-28, `APP_REVIEW_EMAIL`), marked on staff's lists. */
   reviewEmail?: string | null | undefined;
+  /** App Review's job seeker account (D-61, `APP_REVIEW_MOBILE`), marked on staff's lists. */
+  reviewMobile?: string | null | undefined;
 }
 
 export function backOffice(db: Db, options: BackOfficeOptions = {}) {
   const reviewEmail = options.reviewEmail?.trim().toLowerCase() || null;
-  const hasMobile = hasMobileSql(reviewEmail);
-  const seekerSide = hasMobile;
-  const sideColumns = { hasMobile, teamCount };
-  const isAppReview = (email: string) =>
-    reviewEmail !== null && email.toLowerCase() === reviewEmail;
+  const reviewMobile = options.reviewMobile?.trim() || null;
+  /** One of App Review's two accounts (D-28, D-61). */
+  const isAppReview = (user: Pick<AdminUser, "kind" | "email" | "phoneNumber">) =>
+    user.kind === "salon"
+      ? reviewEmail !== null && user.email.toLowerCase() === reviewEmail
+      : reviewMobile !== null && user.phoneNumber === reviewMobile;
 
   async function userById(id: string): Promise<AdminUser | null> {
     const [row] = await db.select().from(users).where(eq(users.id, id)).limit(1);
@@ -452,18 +430,11 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
     const people = ex
       .select({
         user: users,
-        firstName: seekerProfiles.firstName,
-        lastName: seekerProfiles.lastName,
-        suburb: seekerProfiles.suburb,
-        state: seekerProfiles.state,
-        postcode: seekerProfiles.postcode,
-        hasMobile,
         teamCount,
         applications: sql<number>`(select count(*)::int from ${applications} where ${applications.seekerId} = ${users.id})`,
         checks: sql<number>`(select count(*)::int from ${seekerChecks} where ${seekerChecks.userId} = ${users.id})`,
       })
       .from(users)
-      .leftJoin(seekerProfiles, eq(seekerProfiles.userId, users.id))
       .where(inArray(users.id, [...ids]));
     const found = await (options.lock ? people.for("update", { of: users }) : people);
     if (!found.length) return [];
@@ -496,7 +467,7 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
       const verdict = playTestAccountOf({
         email: row.user.email,
         providers: providers.filter((p) => p.userId === id).map((p) => p.provider),
-        hasMobile: Boolean(row.hasMobile),
+        kind: row.user.kind,
         salons: Number(row.teamCount),
         applications: Number(row.applications),
         checks: Number(row.checks),
@@ -508,13 +479,6 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
       return {
         user: row.user,
         verdict,
-        profile:
-          row.firstName === null
-            ? null
-            : {
-                name: [row.firstName, row.lastName].filter(Boolean).join(" "),
-                place: [row.suburb, row.state, row.postcode].filter(Boolean).join(" "),
-              },
         lastSignIn: newestSession
           ? { at: newestSession.at, ip: newestSession.ip, userAgent: newestSession.userAgent }
           : newestAudit?.at
@@ -585,18 +549,14 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
         waiting,
         newest,
       ] = await Promise.all([
-        one(db.select({ n: count() }).from(users).where(seekerSide)),
+        one(db.select({ n: count() }).from(users).where(eq(users.kind, "seeker"))),
         one(
           db
             .select({ n: sql<number>`count(distinct ${seekerChecks.userId})::int` })
             .from(seekerChecks)
             .where(and(eq(seekerChecks.kind, "identity"), eq(seekerChecks.status, "verified"))),
         ),
-        one(
-          db
-            .select({ n: sql<number>`count(distinct ${salonMembers.userId})::int` })
-            .from(salonMembers),
-        ),
+        one(db.select({ n: count() }).from(users).where(eq(users.kind, "salon"))),
         one(db.select({ n: count() }).from(salons)),
         one(db.select({ n: count() }).from(salons).where(claimed())),
         one(db.select({ n: count() }).from(jobs).where(live())),
@@ -622,7 +582,7 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
             name: users.name,
             email: users.email,
             createdAt: users.createdAt,
-            ...sideColumns,
+            kind: users.kind,
           })
           .from(users)
           .orderBy(desc(users.id))
@@ -643,7 +603,7 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
         featuredJobs,
         revenueCents,
         ...waiting,
-        newest: newest.map(withSides),
+        newest,
       };
     },
 
@@ -662,8 +622,8 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
         limit: number;
         before?: string | undefined;
         q?: string | undefined;
-        /** Only people with this side (D-41). */
-        side?: AdminSide | undefined;
+        /** Only accounts of this kind (D-61). */
+        kind?: AccountKind | undefined;
         banned?: boolean | undefined;
         flagged?: boolean | undefined;
       }) {
@@ -672,11 +632,7 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
         const phone = q ? phonePattern(q) : null;
         const where = and(
           options.before ? lt(users.id, options.before) : undefined,
-          options.side === "seeker"
-            ? seekerSide
-            : options.side === "salon"
-              ? sql`${teamCount} > 0`
-              : undefined,
+          options.kind ? eq(users.kind, options.kind) : undefined,
           options.banned === undefined
             ? undefined
             : options.banned
@@ -708,14 +664,13 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
             lastName: seekerProfiles.lastName,
             openFlags: openFlagCount,
             idVerified,
-            ...sideColumns,
           })
           .from(users)
           .leftJoin(seekerProfiles, eq(seekerProfiles.userId, users.id))
           .where(where)
           .orderBy(desc(users.id))
           .limit(options.limit);
-        return rows.map((row) => ({ ...withSides(row), appReview: isAppReview(row.user.email) }));
+        return rows.map((row) => ({ ...row, appReview: isAppReview(row.user) }));
       },
 
       /** Everything staff see on a person's page. */
@@ -801,13 +756,7 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
           endorsements,
           signIns,
           recentSessions: recent,
-          appReview: isAppReview(row.user.email),
-          sides: sidesOf({
-            hasMobile:
-              Boolean(row.user.phoneNumber && row.user.phoneNumberVerified) ||
-              isAppReview(row.user.email),
-            salons: owned.length,
-          }),
+          appReview: isAppReview(row.user),
           checks,
           applications: applied,
           salons: owned,
@@ -1007,7 +956,7 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
           .where(
             and(
               ilike(users.email, "%@gmail.com"),
-              sql`not ${hasMobile}`,
+              eq(users.kind, "salon"),
               sql`${teamCount} = 0`,
               sql`exists (select 1 from ${accounts} where ${accounts.userId} = ${users.id} and ${accounts.providerId} = 'google')`,
               sql`not exists (select 1 from ${applications} where ${applications.seekerId} = ${users.id})`,

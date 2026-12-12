@@ -12,6 +12,7 @@ import { Breadcrumbs } from "./listing";
 import { Notice, Page, PageHeader } from "./page";
 import { SalonLogo } from "./salon-brand";
 import type { SalonPage } from "./salons-pages";
+import { WrongKind } from "./wrong-kind";
 
 export function ClaimView({ page, me }: { page: SalonPage; me: Me | null }) {
   const { salon } = page;
@@ -51,6 +52,8 @@ export function ClaimView({ page, me }: { page: SalonPage; me: Me | null }) {
             </Button>
           </CardContent>
         </Card>
+      ) : me.kind !== "salon" ? (
+        <WrongKind me={me} what="Claiming a listing" here={claimPath} />
       ) : (
         <Card>
           <CardContent>

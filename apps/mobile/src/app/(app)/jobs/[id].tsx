@@ -35,6 +35,7 @@ export default function JobDetailScreen() {
   const { path } = useLocalSearchParams<{ id: string; path: string }>();
   // Refetch on focus so `viewer` is fresh after applying or verifying.
   const router = useRouter();
+  const seeker = useUser().kind === 'seeker';
   const { data: ad, error, loading, reload, setData } = useRequest(() => jobAdOrGone(path), {
     refetchOnFocus: true,
   });
@@ -49,8 +50,8 @@ export default function JobDetailScreen() {
         icon="jobs"
         title="This job is no longer listed"
         body="The salon has taken it down."
-        actionLabel="Find jobs"
-        onAction={() => router.navigate('/')}
+        actionLabel={seeker ? 'Find jobs' : undefined}
+        onAction={seeker ? () => router.navigate('/') : undefined}
       />
     );
   }
@@ -89,7 +90,7 @@ function blockerCta(viewer: JobViewer): Cta | null {
     case 'profile':
       return { label: 'Complete profile', href: '/edit-profile', icon: 'edit' };
     case 'mobile':
-      return { label: 'Add your mobile', href: '/profile/security', icon: 'phone' };
+      return { label: 'Add your mobile', href: '/add-mobile', icon: 'phone' };
     case 'qualification':
       return { label: 'Verify a qualification', href: '/verification', icon: 'qualification' };
     default:
@@ -126,6 +127,8 @@ function JobDetailView({
   const applicationId = mark.applicationId ?? (viewer.applied ? viewer.applicationId : null);
   const cta = !applied && !viewer.canApply ? blockerCta(viewer) : null;
   const closed = viewer.blocker === 'closed';
+  // A salon's account reads ads but never applies or saves (D-61): no Save, no apply panel.
+  const salonAccount = user.kind === 'salon' || viewer.blocker === 'salon_account';
   const posted = [
     job.publishedAt ? timeAgo(job.publishedAt) : null,
     !ad.closed && job.expiresAt ? `closes ${formatDate(job.expiresAt)}` : null,
@@ -163,14 +166,16 @@ function JobDetailView({
 
   return (
     <View style={styles.flex}>
-      <Stack.Toolbar placement="right">
-        <Stack.Toolbar.Button
-          icon={viewer.saved ? savedFillIcon : savedIcon}
-          accessibilityLabel={viewer.saved ? 'Unsave' : 'Save'}
-          disabled={saving}
-          onPress={toggleSave}
-        />
-      </Stack.Toolbar>
+      {salonAccount ? null : (
+        <Stack.Toolbar placement="right">
+          <Stack.Toolbar.Button
+            icon={viewer.saved ? savedFillIcon : savedIcon}
+            accessibilityLabel={viewer.saved ? 'Unsave' : 'Save'}
+            disabled={saving}
+            onPress={toggleSave}
+          />
+        </Stack.Toolbar>
+      )}
       <CoverScrollView cover={job.salon.heroUrl} statusBar contentContainerStyle={styles.scroll}>
         <SalonCover
           cover={job.salon.heroUrl}
@@ -258,56 +263,58 @@ function JobDetailView({
         </View>
       </CoverScrollView>
 
-      <View
-        style={[
-          styles.bar,
-          {
-            backgroundColor: theme.surface,
-            borderTopColor: theme.border,
-            paddingBottom: insets.bottom + Spacing.three,
-          },
-        ]}>
-        {!applied && !viewer.canApply && !closed ? (
-          <View style={styles.blocker}>
-            <Icon name="shield" size={18} color={theme.warning} />
-            <Text variant="small" color="textSecondary" style={styles.flex}>
-              {viewer.reason ?? 'You can’t apply for this job yet.'}
-            </Text>
-          </View>
-        ) : null}
-        {applied ? (
-          <Button
-            title="Applied · view application"
-            icon="done"
-            variant="secondary"
-            onPress={() =>
-              applicationId
-                ? router.push({ pathname: '/applications/[id]', params: { id: applicationId } })
-                : router.navigate('/applications')
-            }
-          />
-        ) : viewer.canApply ? (
-          <Button
-            title="Apply now"
-            onPress={() =>
-              router.push({
-                pathname: '/apply/[id]',
-                params: {
-                  id: job.id,
-                  title: job.title,
-                  salon: job.salon.name,
-                  cover: job.salon.heroUrl ?? undefined,
-                  logo: job.salon.logoUrl ?? undefined,
-                },
-              })
-            }
-          />
-        ) : cta ? (
-          <Button title={cta.label} icon={cta.icon} onPress={() => router.push(cta.href)} />
-        ) : (
-          <Button title={closed ? 'Closed' : 'Apply now'} disabled />
-        )}
-      </View>
+      {salonAccount ? null : (
+        <View
+          style={[
+            styles.bar,
+            {
+              backgroundColor: theme.surface,
+              borderTopColor: theme.border,
+              paddingBottom: insets.bottom + Spacing.three,
+            },
+          ]}>
+          {!applied && !viewer.canApply && !closed ? (
+            <View style={styles.blocker}>
+              <Icon name="shield" size={18} color={theme.warning} />
+              <Text variant="small" color="textSecondary" style={styles.flex}>
+                {viewer.reason ?? 'You can’t apply for this job yet.'}
+              </Text>
+            </View>
+          ) : null}
+          {applied ? (
+            <Button
+              title="Applied · view application"
+              icon="done"
+              variant="secondary"
+              onPress={() =>
+                applicationId
+                  ? router.push({ pathname: '/applications/[id]', params: { id: applicationId } })
+                  : router.navigate('/applications')
+              }
+            />
+          ) : viewer.canApply ? (
+            <Button
+              title="Apply now"
+              onPress={() =>
+                router.push({
+                  pathname: '/apply/[id]',
+                  params: {
+                    id: job.id,
+                    title: job.title,
+                    salon: job.salon.name,
+                    cover: job.salon.heroUrl ?? undefined,
+                    logo: job.salon.logoUrl ?? undefined,
+                  },
+                })
+              }
+            />
+          ) : cta ? (
+            <Button title={cta.label} icon={cta.icon} onPress={() => router.push(cta.href)} />
+          ) : (
+            <Button title={closed ? 'Closed' : 'Apply now'} disabled />
+          )}
+        </View>
+      )}
     </View>
   );
 }

@@ -225,6 +225,13 @@
       "when": 1797049747798,
       "tag": "0031_share_page_style",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797068625156,
+      "tag": "0032_account-kinds",
+      "breakpoints": true
     }
   ]
 }

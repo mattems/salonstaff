@@ -6,6 +6,7 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { signSessionToken } from "@salonstaff/auth";
 import type { AdminFlag, AdminUser, BackOffice, FilesToDelete } from "@salonstaff/db";
 import {
+  ACCOUNT_KINDS,
   ApiError,
   encodeId,
   jobPath,
@@ -38,10 +39,9 @@ import {
   realEmail,
 } from "./admin";
 
-const SIDES = ["seeker", "salon"] as const;
-const Sides = z.object({ seeker: z.boolean(), salon: z.boolean() }).openapi({
+const Kind = z.enum(ACCOUNT_KINDS).openapi({
   description:
-    "Job seeker (a verified mobile, or a profile from before mobiles were required) and salon (on a salon's team); one person can have both (D-41).",
+    "A job seeker's account (signs in by mobile) or a salon's (email code, Google or Apple), fixed when it's made (D-61). Someone who is both has two accounts.",
 });
 const LIST = "/admin/v1/users";
 
@@ -53,11 +53,14 @@ const User = z
       .string()
       .nullable()
       .openapi({ description: "Null for a mobile sign-up with no email yet." }),
-    phone: z.string().nullable(),
-    sides: Sides,
+    phone: z.string().nullable().openapi({
+      description:
+        "A job seeker's verified mobile, or a salon account's contact phone (unverified).",
+    }),
+    kind: Kind,
     app_review: z.boolean().openapi({
       description:
-        "App Review's account (D-28, `APP_REVIEW_EMAIL`): a job seeker without a mobile, since the reviewer can't receive an SMS.",
+        "One of App Review's accounts (D-28, D-61): the salon account `APP_REVIEW_EMAIL` or the job seeker `APP_REVIEW_MOBILE`, which sign in with a fixed code.",
     }),
     banned_at: z.string().nullable(),
     banned_reason: z.string().nullable(),
@@ -225,7 +228,6 @@ type SearchRow = Awaited<ReturnType<BackOffice["users"]["search"]>>[number];
 
 function userJson(row: {
   user: AdminUser;
-  sides: { seeker: boolean; salon: boolean };
   appReview: boolean;
   firstName: string | null;
   lastName: string | null;
@@ -238,8 +240,8 @@ function userJson(row: {
     id: encodeId("user", user.id),
     name: profileName || user.name,
     email: realEmail(user.email),
-    phone: user.phoneNumber,
-    sides: row.sides,
+    phone: user.kind === "salon" ? user.contactPhone : user.phoneNumber,
+    kind: user.kind,
     app_review: row.appReview,
     banned_at: iso(user.suspendedAt),
     banned_reason: user.suspendedReason,
@@ -266,7 +268,6 @@ async function userRow(data: BackOffice, user: AdminUser) {
   const detail = await data.users.detail(user.id);
   return userJson({
     user,
-    sides: detail?.sides ?? { seeker: false, salon: false },
     appReview: detail?.appReview ?? false,
     firstName: detail?.profile?.firstName ?? null,
     lastName: detail?.profile?.lastName ?? null,
@@ -301,7 +302,7 @@ admin.openapi(
     request: {
       query: PaginationQuery.extend({
         q: z.string().trim().max(200).optional(),
-        side: z.enum(SIDES).optional().openapi({ description: "Only people with this side." }),
+        kind: Kind.optional().openapi({ description: "Only accounts of this kind." }),
         banned: QueryBoolean.optional(),
         flagged: QueryBoolean.optional(),
       }),
@@ -310,12 +311,12 @@ admin.openapi(
   }),
   async (c) => {
     const { data } = await requireStaff(c, "users:read");
-    const { limit, cursor, q, side, banned, flagged } = c.req.valid("query");
+    const { limit, cursor, q, kind, banned, flagged } = c.req.valid("query");
     const rows = await data.users.search({
       limit: limit + 1,
       before: decodeCursor(cursor),
       q,
-      side,
+      kind,
       banned,
       flagged,
     });
@@ -346,7 +347,6 @@ admin.openapi(
       {
         user: userJson({
           user: d.user,
-          sides: d.sides,
           appReview: d.appReview,
           firstName: d.profile?.firstName ?? null,
           lastName: d.profile?.lastName ?? null,

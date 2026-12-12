@@ -107,8 +107,11 @@ async function identify(c: Context<AppEnv>): Promise<StaffContext> {
     });
   }
 
-  // App Review's account counts as a job seeker, as it does in the API (D-28).
-  const data = backOffice(await c.get("db")(), { reviewEmail: reviewAccount(c.env)?.email });
+  // App Review's two accounts (D-28, D-61) are marked on staff's lists.
+  const data = backOffice(await c.get("db")(), {
+    reviewEmail: reviewAccount(c.env)?.email,
+    reviewMobile: reviewAccount(c.env)?.mobile,
+  });
   const staff = await data.staff.findActive(email);
   if (!staff) {
     throw new ApiError("forbidden", {

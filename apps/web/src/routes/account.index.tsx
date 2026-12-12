@@ -45,15 +45,15 @@ function Basics() {
   const refresh = useRefresh();
   const action = useAction();
   const e = action.errors;
-  // Job seekers need a verified mobile before they make a profile (D-41).
-  if (!me.sides.seeker) {
+  // After "Lost your number?" (D-41), nothing opens until they verify a mobile again.
+  if (!me.phoneNumber) {
     return (
-      <Notice title="Add your mobile to look for work">
+      <Notice title="Add your mobile to keep looking for work">
         Job seekers on Salon Staff have a verified Australian or NZ mobile.{" "}
         <AppLink href="/account/security" className="underline">
-          Add yours
+          Add your new one
         </AppLink>
-        , then come back here to make your profile.
+        , then come back here.
       </Notice>
     );
   }

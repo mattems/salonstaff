@@ -3,6 +3,7 @@
  * accounts connected to theirs. Everything here is scoped to `userId`. Better Auth creates these
  * rows; this scope lists them, ends sessions, disconnects providers and audits it.
  */
+import type { AccountKind } from "@salonstaff/shared";
 import { and, desc, eq, gt, inArray, ne } from "drizzle-orm";
 import { type Actor, recordAudit } from "./audit";
 import type { Db } from "./index";
@@ -121,28 +122,38 @@ export function signIns(db: Db, userId: string) {
       });
     },
 
-    /** Whether another account has this email (each address is on one account). */
-    async emailTakenByOther(email: string): Promise<boolean> {
+    /**
+     * Whether another account of this kind has this email (each address is on one account of each
+     * kind, D-61).
+     */
+    async emailTakenByOther(email: string, kind: AccountKind): Promise<boolean> {
       const [row] = await db
         .select({ id: users.id })
         .from(users)
-        .where(and(eq(users.email, email.toLowerCase()), ne(users.id, userId)));
-      return Boolean(row);
-    },
-
-    /** Whether another account signs in with this mobile (each number is on one account, D-08). */
-    async mobileTakenByOther(phoneNumber: string): Promise<boolean> {
-      const [row] = await db
-        .select({ id: users.id })
-        .from(users)
-        .where(and(eq(users.phoneNumber, phoneNumber), ne(users.id, userId)));
+        .where(
+          and(eq(users.email, email.toLowerCase()), eq(users.kind, kind), ne(users.id, userId)),
+        );
       return Boolean(row);
     },
 
     /**
-     * "Lost your number?" (D-41): takes the mobile off the account and signs it out everywhere,
-     * once a code to its email is proven. The job seeker side stays closed until they verify a
-     * mobile again. Returns the number taken off, or null when there was none.
+     * Whether another job seeker signs in with this mobile (each number is on one job seeker's
+     * account, D-08; salon accounts never sign in by mobile, D-61).
+     */
+    async mobileTakenByOther(phoneNumber: string): Promise<boolean> {
+      const [row] = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(
+          and(eq(users.phoneNumber, phoneNumber), eq(users.kind, "seeker"), ne(users.id, userId)),
+        );
+      return Boolean(row);
+    },
+
+    /**
+     * "Lost your number?" (D-41): takes the mobile off a job seeker's account and signs it out
+     * everywhere, once a code to its email is proven. Nothing a job seeker does opens until they
+     * verify a mobile again. Returns the number taken off, or null when there was none.
      */
     async loseMobile(actor: Actor): Promise<string | null> {
       return db.transaction(async (tx) => {

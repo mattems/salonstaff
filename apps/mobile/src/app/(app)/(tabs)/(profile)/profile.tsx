@@ -40,7 +40,6 @@ import { useTheme } from '@/hooks/use-theme';
 import { api, type MyProfile } from '@/lib/api';
 import { useAuth, useUser } from '@/lib/auth';
 import { formatAuMobile } from '@/lib/format';
-import { sidesOf, useMode } from '@/lib/mode';
 import { strengthOfMyProfile } from '@/lib/profile-strength';
 import { shareProfile, shareUrlOf } from '@/lib/share-profile';
 
@@ -58,7 +57,6 @@ export default function ProfileScreen() {
   const router = useRouter();
   const user = useUser();
   const { refresh, signOut } = useAuth();
-  const { canUseSalon, setMode } = useMode();
   const { height: windowHeight } = useWindowDimensions();
   // iOS's tab bar floats over the screen; Android's sits below it.
   const insets = useSafeAreaInsets();
@@ -228,20 +226,6 @@ export default function ProfileScreen() {
               boxShadow: dark ? undefined : '0 -6px 24px rgba(28, 25, 23, 0.06)',
             },
           ]}>
-          {/* On a salon's team: back to the salon side (D-20). */}
-          {canUseSalon ? (
-            <MenuGroup>
-              <MenuRow
-                icon="swap"
-                title="Your salons"
-                onPress={async () => {
-                  await setMode('salon');
-                  router.replace('/hiring');
-                }}
-              />
-            </MenuGroup>
-          ) : null}
-
           <StaleBanner message={stale} onRetry={onRefresh} />
           {profileFailed && full.error ? <ErrorView message={full.error} onRetry={onRefresh} /> : null}
 
@@ -314,15 +298,15 @@ export default function ProfileScreen() {
                 }
               />
             </View>
-          ) : profile ? null : !sidesOf(user).seeker ? (
-            // Job seekers have a verified mobile (D-41): someone who signed in another way adds one first.
+          ) : profile ? null : !user.phoneNumber ? (
+            // Job seekers have a verified mobile (D-61): after "Lost your number?", add one first.
             <Card>
               <Text variant="subheading">Add your mobile to look for work</Text>
               <Text variant="small" color="textSecondary">
-                Job seekers on Salon Staff have a verified Australian or NZ mobile. Add yours, then
-                set up your profile.
+                Job seekers on Salon Staff sign in with a verified Australian or NZ mobile. Add
+                yours, then set up your profile.
               </Text>
-              <Button title="Add your mobile" onPress={() => router.push('/profile/security')} />
+              <Button title="Add your mobile" onPress={() => router.push('/add-mobile')} />
             </Card>
           ) : (
             <Card>

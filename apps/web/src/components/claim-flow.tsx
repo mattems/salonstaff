@@ -32,7 +32,6 @@ import { toast } from "sonner";
 import { api, errorMessage, orNull, type Schemas, unwrap } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { forgetMe, type Me } from "@/lib/session";
-import { localMobile } from "./account-security";
 import { FormError, FormMessage, formText, SubmitButton, TextField, useAction } from "./form";
 import { Notice } from "./page";
 
@@ -241,7 +240,7 @@ function StartClaim({
         const body: StartBody = {
           ...(values.abn ? { abn: values.abn } : {}),
           ...(name ? {} : { contactName: values.contactName ?? "" }),
-          ...(me.phoneNumber ? {} : { phone: values.phone ?? "" }),
+          ...(me.contactPhone ? {} : { phone: values.phone ?? "" }),
           ...(method === "email" ? { email: values.email ?? "" } : {}),
           ...(method === "phone" || method === "call"
             ? { listingPhone: values.listingPhone ?? "" }
@@ -269,11 +268,10 @@ function StartClaim({
       {name && (
         <p className="text-muted-foreground text-sm">
           Claiming as <strong className="font-medium text-foreground">{name}</strong>
-          {me.phoneNumber && <>, {localMobile(me.phoneNumber)}</>}. The business is told it was you
-          who asked.
+          {me.contactPhone && <>, {me.contactPhone}</>}. The business is told it was you who asked.
         </p>
       )}
-      {(!name || !me.phoneNumber) && (
+      {(!name || !me.contactPhone) && (
         <div className="grid gap-4 sm:grid-cols-2">
           {!name && (
             <TextField
@@ -285,7 +283,7 @@ function StartClaim({
               error={action.errors.contactName}
             />
           )}
-          {!me.phoneNumber && (
+          {!me.contactPhone && (
             <TextField
               label="Your phone"
               name="phone"

@@ -15,7 +15,7 @@ import { Spacing } from '@/constants/theme';
 import { useDebounced } from '@/hooks/use-debounced';
 import { useRequest } from '@/hooks/use-request';
 import { api } from '@/lib/api';
-import { useMode } from '@/lib/mode';
+import { useSalons } from '@/lib/salons';
 
 /** Needs action (D-40), everyone, or one stage. */
 type Filter = 'todo' | 'all' | SalonApplicationStatus;
@@ -42,7 +42,7 @@ const SHOWN: Record<string, Filter> = { new: 'submitted', todo: 'todo', all: 'al
 export default function ApplicantsScreen() {
   const router = useRouter();
   const { show, salon } = useLocalSearchParams<{ show?: string; salon?: string }>();
-  const { salons } = useMode();
+  const { salons } = useSalons();
   const [salonId, setSalonId] = useState<string | undefined>(salon);
   const [filter, setFilter] = useState<Filter>(() => (show && SHOWN[show]) || 'todo');
   const [search, setSearch] = useState('');

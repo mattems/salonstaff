@@ -1,3 +1,4 @@
+import type { AccountKind } from '@salonstaff/shared';
 import { createContext, type PropsWithChildren, use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking } from 'react-native';
 
@@ -32,7 +33,7 @@ type AuthContextValue = {
   /** Native Google / Apple sign-in: the provider's ID token becomes a session. */
   signInWithOAuth: (provider: OAuthProvider, idToken: string, name?: string) => Promise<Me>;
   /** Local development only: the demo job seeker (or salon owner), without a code. */
-  devLogin: (role?: 'seeker' | 'employer', email?: string) => Promise<Me>;
+  devLogin: (kind?: AccountKind, email?: string) => Promise<Me>;
   /** Re-fetch `/v1/me` (e.g. after a profile update or verification). */
   refresh: () => Promise<Me | null>;
   /** Ends the session. Pass `{ revoke: false }` when the token is already invalid. */
@@ -184,8 +185,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
   );
 
   const devLogin = useCallback(
-    async (role: 'seeker' | 'employer' = 'seeker', email?: string) =>
-      startSession(await api.devLogin(role, email)),
+    async (kind: AccountKind = 'seeker', email?: string) =>
+      startSession(await api.devLogin(kind, email)),
     [startSession],
   );
 

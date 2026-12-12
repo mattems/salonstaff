@@ -6,10 +6,11 @@ import {
   legacySeeker,
   postJob,
   profileInput,
+  randomMobile,
   readySeeker,
   salonOwner,
 } from "./fixtures";
-import { createTestApp } from "./helpers";
+import { APP_ORIGIN, createTestApp } from "./helpers";
 
 interface JobAd {
   kind: "job";
@@ -106,22 +107,18 @@ describe("applying for a job", () => {
     ]);
   });
 
-  it("refuses your own salon's jobs but not others' (D-41), and jobs that need a verified qualification", async () => {
+  it("refuses a salon's account (D-61), and jobs that need a verified qualification", async () => {
     const app = createTestApp();
     const { owner } = await salonOwner(app);
     const job = await postJob(owner, { requireQualification: true });
-    // A manager elsewhere who is also looking for work.
+    // Salon accounts never apply, to their own salon's jobs or anyone's.
     const { owner: other } = await salonOwner(app);
-    const theirs = await postJob(other);
-    await addMobile(app, other);
-    expect((await other.api("PUT", "/v1/me/profile", profileInput())).status).toBe(200);
-    const own = await other.api<JobAd>("GET", `/v1/jobs/by-path?path=${theirs.path}`);
-    expect(own.body.viewer).toMatchObject({ canApply: false, blocker: "own_salon" });
-    expect(
-      (await other.api<{ code: string }>("POST", `/v1/jobs/${theirs.id}/apply`, APPLY)).body.code,
-    ).toBe("forbidden");
-    const elsewhere = await postJob(owner);
-    expect((await other.api("POST", `/v1/jobs/${elsewhere.id}/apply`, APPLY)).status).toBe(201);
+    const ad = await other.api<JobAd>("GET", `/v1/jobs/by-path?path=${job.path}`);
+    expect(ad.body.viewer).toMatchObject({ canApply: false, blocker: "salon_account" });
+    const tried = await other.api<{ code: string }>("POST", `/v1/jobs/${job.id}/apply`, APPLY);
+    expect(tried.status).toBe(403);
+    expect(tried.body.code).toBe("forbidden");
+    expect((await other.api("POST", `/v1/jobs/${job.id}/save`)).status).toBe(403);
 
     const seeker = await readySeeker(app);
     const refused = await seeker.api<{ code: string; detail: string }>(
@@ -161,25 +158,81 @@ describe("applying for a job", () => {
   });
 });
 
-describe("App Review's account (D-28)", () => {
-  it("can apply without a mobile, as the reviewer can't receive an SMS", async () => {
+describe("App Review's accounts (D-28, D-61)", () => {
+  const post = (app: ReturnType<typeof createTestApp>, path: string, body: unknown) =>
+    app.call(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: APP_ORIGIN },
+      body: JSON.stringify(body),
+    });
+  const cookieOf = (response: Response) =>
+    response.headers
+      .getSetCookie()
+      .map((c) => c.split(";")[0])
+      .join("; ");
+
+  it("signs the reviewer in to a salon's account by email and a job seeker's by mobile, with the fixed code", async () => {
     const reviewEmail = `review-${crypto.randomUUID().slice(0, 8)}@example.test`;
-    const review = { APP_REVIEW_EMAIL: reviewEmail, APP_REVIEW_CODE: "246810" };
-    const app = createTestApp({ env: review });
+    const reviewMobile = randomMobile();
+    const code = "246810";
+    const app = createTestApp({
+      env: {
+        APP_REVIEW_EMAIL: reviewEmail,
+        APP_REVIEW_MOBILE: reviewMobile,
+        APP_REVIEW_CODE: code,
+      },
+    });
     const { owner } = await salonOwner(app);
     const job = await postJob(owner);
 
-    // Signed in by email, with no mobile: it still has the job seeker side (D-41).
-    const reviewer = await app.person("Reviewer", { email: reviewEmail, role: "employer" });
-    expect((await reviewer.api("PUT", "/v1/me/profile", profileInput())).status).toBe(200);
-    const ad = await reviewer.api<JobAd>("GET", `/v1/jobs/by-path?path=${job.path}`);
-    expect(ad.body.viewer).toMatchObject({ canApply: true, blocker: null });
-    expect((await reviewer.api("POST", `/v1/jobs/${job.id}/apply`, APPLY)).status).toBe(201);
+    // The salon's account: an email code that's never sent.
+    const sent = app.sent.length;
+    expect(
+      (
+        await post(app, "/v1/auth/email-otp/send-verification-otp", {
+          email: reviewEmail,
+          type: "sign-in",
+        })
+      ).status,
+    ).toBe(200);
+    const salonIn = await post(app, "/v1/auth/sign-in/email-otp", {
+      email: reviewEmail,
+      otp: code,
+    });
+    expect(salonIn.status).toBe(200);
+    const salonMe = await app.call("/v1/me", { headers: { Cookie: cookieOf(salonIn) } });
+    expect(await salonMe.json()).toMatchObject({ kind: "salon" });
 
-    // Anyone else still needs a mobile.
-    const other = await legacySeeker(app, "NotReview");
-    const theirs = await other.api<JobAd>("GET", `/v1/jobs/by-path?path=${job.path}`);
-    expect(theirs.body.viewer).toMatchObject({ canApply: false, blocker: "mobile" });
+    // The job seeker's account: a mobile code that's never texted. It can apply.
+    expect(
+      (await post(app, "/v1/auth/phone-number/send-otp", { phoneNumber: reviewMobile })).status,
+    ).toBe(200);
+    const seekerIn = await post(app, "/v1/auth/phone-number/verify", {
+      phoneNumber: reviewMobile,
+      code,
+    });
+    expect(seekerIn.status).toBe(200);
+    expect(app.sent.slice(sent)).toEqual([]);
+    const cookie = cookieOf(seekerIn);
+    const as = (method: string, path: string, body?: unknown) =>
+      app.call(path, {
+        method,
+        headers: { Cookie: cookie, Origin: APP_ORIGIN, "Content-Type": "application/json" },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+    expect(await (await as("GET", "/v1/me")).json()).toMatchObject({
+      kind: "seeker",
+      phoneNumber: reviewMobile,
+    });
+    expect((await as("PUT", "/v1/me/profile", profileInput())).status).toBe(200);
+    expect((await as("POST", `/v1/jobs/${job.id}/apply`, APPLY)).status).toBe(201);
+
+    // Anyone else's code is still their own.
+    const other = randomMobile();
+    await post(app, "/v1/auth/phone-number/send-otp", { phoneNumber: other });
+    expect(
+      (await post(app, "/v1/auth/phone-number/verify", { phoneNumber: other, code })).status,
+    ).toBe(400);
   });
 });
 

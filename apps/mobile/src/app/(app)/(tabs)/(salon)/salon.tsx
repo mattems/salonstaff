@@ -13,21 +13,22 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth, useUser } from '@/lib/auth';
 import { siteUrl } from '@/lib/config';
-import { formatAuMobile, splitName } from '@/lib/format';
-import { useMode } from '@/lib/mode';
+import { splitName } from '@/lib/format';
+import { useSalons } from '@/lib/salons';
 
 /**
- * You and your salons, on the salon side (D-20). Each salon opens in the app: its photos,
- * details, directory listing and team. Billing is on the website.
+ * A salon account's Account tab (D-61): you and your salons. Each salon opens in the app: its
+ * photos, details, directory listing and team. Another is added (found and claimed, or added) as
+ * the first was. Billing is on the website.
  */
 export default function SalonAccountScreen() {
   const theme = useTheme();
   const router = useRouter();
   const user = useUser();
   const { refresh, signOut } = useAuth();
-  const { salons, refreshSalons, setMode } = useMode();
+  const { salons, refreshSalons } = useSalons();
   const [refreshing, setRefreshing] = useState(false);
-  const signedInAs = user.email ?? (user.phoneNumber ? formatAuMobile(user.phoneNumber) : '');
+  const signedInAs = user.email ?? '';
 
   useFocusEffect(
     useCallback(() => {
@@ -46,11 +47,6 @@ export default function SalonAccountScreen() {
       { text: 'Cancel', style: 'cancel' },
       { text: 'Sign out', style: 'destructive', onPress: () => void signOut() },
     ]);
-  }
-
-  async function toSeeker() {
-    await setMode('seeker');
-    router.replace('/');
   }
 
   return (
@@ -83,23 +79,46 @@ export default function SalonAccountScreen() {
         </View>
       </View>
 
-      <MenuGroup label={salons.length === 1 ? 'Your salon' : 'Your salons'}>
-        {salons.map((salon) => (
-          <SalonRow
-            key={salon.id}
-            name={salon.name}
-            logoUrl={salon.logoUrl}
-            subtitle={`${salon.suburb} ${salon.state} · ${salon.role === 'owner' ? 'Owner' : 'Manager'}`}
-            status={salon.status}
-            onPress={() =>
-              router.push({ pathname: '/hire/salon/[salonId]', params: { salonId: salon.id } })
-            }
+      {user.salons.length ? null : (
+        // Setting up was put off: it's here until there's a salon.
+        <MenuGroup label="Your salon">
+          <MenuRow
+            icon="store"
+            title="Add your salon"
+            subtitle="Find it and claim it, or add it"
+            todo
+            onPress={() => router.push('/salon-setup')}
           />
-        ))}
-      </MenuGroup>
+        </MenuGroup>
+      )}
+
+      {salons.length ? (
+        <MenuGroup label={salons.length === 1 ? 'Your salon' : 'Your salons'}>
+          {salons.map((salon) => (
+            <SalonRow
+              key={salon.id}
+              name={salon.name}
+              logoUrl={salon.logoUrl}
+              subtitle={`${salon.suburb} ${salon.state} · ${salon.role === 'owner' ? 'Owner' : 'Manager'}`}
+              status={salon.status}
+              onPress={() =>
+                router.push({ pathname: '/hire/salon/[salonId]', params: { salonId: salon.id } })
+              }
+            />
+          ))}
+        </MenuGroup>
+      ) : null}
 
       <MenuGroup>
         <MenuRow icon="add" title="Post a job" onPress={() => router.push('/hire/new-job')} />
+        {user.salons.length ? (
+          <MenuRow
+            icon="store"
+            title="Add a salon"
+            subtitle="Another location, or a business you’ve taken on"
+            onPress={() => router.push('/salon-setup')}
+          />
+        ) : null}
         <MenuRow
           icon="web"
           title="Your salon area on the website"
@@ -110,6 +129,12 @@ export default function SalonAccountScreen() {
 
       <MenuGroup label="You">
         <MenuRow
+          icon="edit"
+          title="Name and phone"
+          subtitle={[user.name, user.contactPhone].filter(Boolean).join(' · ') || 'Add them'}
+          onPress={() => router.push('/account-details')}
+        />
+        <MenuRow
           icon="camera"
           title="Photo"
           subtitle={user.photoUrl ? 'By your name and your messages' : 'Add one for your teams'}
@@ -118,7 +143,7 @@ export default function SalonAccountScreen() {
         <MenuRow
           icon="lock"
           title="Sign-in and security"
-          subtitle="Email, mobile, Google, Apple, devices"
+          subtitle="Email, Google, Apple, devices"
           onPress={() => router.push('/profile/security')}
         />
         <MenuRow
@@ -126,12 +151,6 @@ export default function SalonAccountScreen() {
           title="Settings"
           subtitle="Notifications, Face ID, appearance, about the app"
           onPress={() => router.push('/settings')}
-        />
-        <MenuRow
-          icon="swap"
-          title="Look for work instead"
-          subtitle="The job seeker’s side of the app"
-          onPress={toSeeker}
         />
       </MenuGroup>
 
