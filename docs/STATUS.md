@@ -8,6 +8,15 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- Dependencies updated 2026-12-12. Monorepo: everything to its latest, including **Hono 5** (no code
+  changes: we used none of what it removed, and its type changes didn't touch us), better-auth
+  1.7.30 (still pinned exactly; bug fixes only), TanStack Router 1.171, Vite 8.4.2, the Cloudflare
+  plugins and `cf` 1.1. Vitest stays on 4.1: tried 5.1.2 again with `@cloudflare/vitest-plugin`
+  1.11.3 and 24 of the API's 44 test files still crash ("Worker exited unexpectedly"). App: Expo
+  58.1.3 and the versions SDK 58 asks for (React Native 0.88.2, expo-router 58.1, react-native-screens
+  4.31, @expo/ui 58.1.2…); needs a new development build. @expo/ui 58.1 opens Android's bottom
+  sheet (`SelectSheet`) at its content height rather than part way: check it on the emulator.
+  Not yet deployed.
 - Checking a salon, and a private directory (D-62, 2026-12-12): a salon is **checked** once whoever
   runs it proves it (a first claim by a code to the listing's own email, mobile or landline, or
   staff). An unchecked salon posts at once and reads and messages its applicants, but sees no
