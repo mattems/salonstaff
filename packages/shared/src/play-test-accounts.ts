@@ -3,17 +3,21 @@
  * testing track sets Google's robot loose on the app on its own test phones: it signs in with
  * Google (a made-up Gmail address), never adds a mobile, and so stays "Not set up".
  *
- * What gives it away is where it connects from: the phones are Firebase Test Lab's, whose
- * addresses Google publishes. A real job seeker connects from their own internet or phone
- * company, so one address outside those blocks is enough to rule an account out.
+ * What gives it away is where it connects from: Google's own networks (Firebase Test Lab's
+ * phones, its fetchers and crawlers), whose addresses Google publishes. A real job seeker
+ * connects from their own internet or phone company, so one address outside those blocks is
+ * enough to rule an account out.
  */
 
 /**
- * Where Google's test phones connect from. Firebase Test Lab's published blocks, physical and
+ * Where Google's own machines connect from. Firebase Test Lab's published blocks, physical and
  * virtual devices (https://firebase.google.com/docs/test-lab/android/get-started, "IP address
  * blocks", or `gcloud beta firebase test ip-blocks list`), checked 2026-12-12; Google says the
- * list changes about once a year. And Google's crawlers (66.249.64.0/19), where the first
- * robot accounts were seen connecting from in December 2026.
+ * list changes about once a year. Google's fetchers for its own products
+ * (https://developers.google.com/static/crawling/ipranges/user-triggered-fetchers-google.json),
+ * where most of the robots actually came from. And Google's crawlers (66.249.64.0/19), where
+ * the first robot accounts were seen connecting from in December 2026. None of these is where
+ * a person's phone or computer connects from.
  */
 export const PLAY_TEST_IP_BLOCKS = [
   // Test Lab: Android and iOS physical devices, Arm virtual devices.
@@ -65,6 +69,96 @@ export const PLAY_TEST_IP_BLOCKS = [
   "199.192.115.0/30",
   "199.192.115.8/30",
   "199.192.115.16/29",
+  // Google's fetchers for its own products (user-triggered-fetchers-google.json, created
+  // 2026-12-11; its 504 prefixes merged where they touch, nothing added). Where the
+  // pre-launch robots connected from in December 2026: 74.125.209-214.x and 192.178.15.x.
+  "64.233.172.0/23",
+  "66.102.6.0/23",
+  "66.102.8.0/23",
+  "66.249.80.0/22",
+  "66.249.84.0/24",
+  "66.249.85.0/25",
+  "66.249.85.128/26",
+  "66.249.88.0/24",
+  "66.249.93.0/24",
+  "74.125.208.0/24",
+  "74.125.209.0/25",
+  "74.125.209.128/26",
+  "74.125.209.192/27",
+  "74.125.210.0/24",
+  "74.125.211.0/25",
+  "74.125.212.0/24",
+  "74.125.213.0/25",
+  "74.125.214.0/23",
+  "142.250.32.0/24",
+  "142.250.33.0/25",
+  "142.250.33.128/27",
+  "172.253.180.0/26",
+  "172.253.180.64/27",
+  "172.253.181.0/24",
+  "172.253.182.0/25",
+  "172.253.182.128/27",
+  "172.253.183.0/24",
+  "192.178.8.0/25",
+  "192.178.8.128/27",
+  "192.178.9.0/24",
+  "192.178.10.0/25",
+  "192.178.10.128/27",
+  "192.178.11.0/24",
+  "192.178.12.0/25",
+  "192.178.12.128/26",
+  "192.178.12.192/27",
+  "192.178.13.0/24",
+  "192.178.14.0/27",
+  "192.178.15.0/24",
+  "2001:4860:4801:4004::/64",
+  "2001:4860:4801:4008::/63",
+  "2001:4860:4801:400f::/64",
+  "2001:4860:4801:4010::/64",
+  "2001:4860:4801:4015::/64",
+  "2001:4860:4801:4016::/63",
+  "2001:4860:4801:4018::/64",
+  "2001:4860:4801:401a::/63",
+  "2001:4860:4801:401c::/64",
+  "2001:4860:4801:4020::/61",
+  "2001:4860:4801:4028::/62",
+  "2001:4860:4801:4030::/60",
+  "2001:4860:4801:4040::/59",
+  "2001:4860:4801:4060::/61",
+  "2001:4860:4801:4068::/62",
+  "2001:4860:4801:406c::/63",
+  "2001:4860:4801:406e::/64",
+  "2001:4860:4801:4070::/60",
+  "2001:4860:4801:4080::/61",
+  "2001:4860:4801:4088::/62",
+  "2001:4860:4801:4090::/62",
+  "2001:4860:4801:4094::/63",
+  "2001:4860:4801:4096::/64",
+  "2001:4860:4801:40a0::/62",
+  "2001:4860:4801:40a4::/64",
+  "2001:4860:4801:40b0::/61",
+  "2001:4860:4801:40b8::/63",
+  "2001:4860:4801:40ba::/64",
+  "2001:4860:4801:40c0::/62",
+  "2001:4860:4801:40c4::/63",
+  "2001:4860:4801:40c6::/64",
+  "2001:4860:4801:40d0::/60",
+  "2001:4860:4801:40e0::/62",
+  "2001:4860:4801:40f0::/60",
+  "2001:4860:4801:4100::/61",
+  "2001:4860:4801:4110::/62",
+  "2001:4860:4801:4114::/64",
+  "2001:4860:4801:4120::/60",
+  "2001:4860:4801:4130::/62",
+  "2001:4860:4801:4134::/63",
+  "2001:4860:4801:4136::/64",
+  "2001:4860:4801:4140::/61",
+  "2001:4860:4801:4150::/61",
+  "2001:4860:4801:4158::/62",
+  "2001:4860:4801:415c::/63",
+  "2001:4860:4801:415e::/64",
+  "2001:4860:4801:4160::/61",
+  "2001:4860:4801:4168::/62",
   // Google's crawlers.
   "66.249.64.0/19",
 ] as const;
@@ -130,7 +224,7 @@ const BLOCKS = PLAY_TEST_IP_BLOCKS.map((block) => {
   return { ...address, shift: BigInt((address.version === 4 ? 32 : 128) - Number(bits)) };
 });
 
-/** Whether an address is one Google's test phones connect from. */
+/** Whether an address is in a block Google publishes for its own machines. */
 export function isPlayTestAddress(ip: string | null | undefined): boolean {
   const address = ip ? parseAddress(ip) : null;
   if (!address) return false;
@@ -167,7 +261,7 @@ export type PlayTestVerdict = { robot: true } | { robot: false; because: string 
  * Whether an account is one Google Play's pre-launch robot made (D-59), and if not, why not.
  * Every sign must be there: Google sign-in with a Gmail address, still "Not set up" with
  * nothing applied for or checked, every session from the Android app, and every address on
- * record from Google's test phones.
+ * record in a block Google publishes for its own machines.
  */
 export function playTestAccountOf(input: PlayTestAccountInput): PlayTestVerdict {
   const no = (because: string): PlayTestVerdict => ({ robot: false, because });
@@ -185,6 +279,6 @@ export function playTestAccountOf(input: PlayTestAccountInput): PlayTestVerdict 
   );
   if (!addresses.length) return no("There's no record of where they connected from.");
   if (!addresses.every(isPlayTestAddress))
-    return no("They've connected from an address that isn't one of Google's test phones.");
+    return no("They've connected from an address that isn't one of Google's own machines.");
   return { robot: true };
 }

@@ -1581,7 +1581,7 @@ export interface paths {
     };
     /**
      * Accounts Google Play's test robot made
-     * @description Newest first. Google sign-in with a Gmail address, Not set up, nothing applied for or checked, every session from the Android app and every address on record from Google's test phones (D-59). The newest 500 accounts with the first signs are looked at.
+     * @description Newest first. Google sign-in with a Gmail address, Not set up, nothing applied for or checked, every session from the Android app and every address on record in a block Google publishes for its own machines (D-59). The newest 500 accounts with the first signs are looked at.
      */
     get: {
       parameters: {
@@ -5680,7 +5680,7 @@ export interface components {
          */
         device: string | null;
       } | null;
-      /** @description Every address on record for it: all of them Google's test phones. */
+      /** @description Every address on record for it: all of them Google's own machines. */
       addresses: string[];
     };
     AdminSalon: {

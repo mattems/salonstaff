@@ -17,6 +17,21 @@ describe("isPlayTestAddress", () => {
     // Virtual devices.
     ["34.68.194.70", true],
     ["34.68.194.72", false],
+    // Google's fetchers: where the robots that made accounts on 9-12 Dec 2026 connected from.
+    ["74.125.209.1", true],
+    ["74.125.209.2", true],
+    ["74.125.209.6", true],
+    ["74.125.209.8", true],
+    ["74.125.210.39", true],
+    ["74.125.214.100", true],
+    ["192.178.15.166", true],
+    // The fetchers' edges: only the published blocks, not the rest of Google's addresses.
+    ["74.125.209.223", true],
+    ["74.125.209.224", false],
+    ["74.125.211.128", false],
+    ["192.178.14.32", false],
+    ["2001:4860:4801:4004::1", true],
+    ["2001:4860:4801:4005::1", false],
     // Google's crawlers.
     ["66.249.66.1", true],
     ["66.249.96.1", false],

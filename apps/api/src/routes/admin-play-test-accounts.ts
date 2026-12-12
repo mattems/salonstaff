@@ -51,7 +51,7 @@ const PlayTestAccount = z
       })
       .nullable(),
     addresses: z.array(z.string()).openapi({
-      description: "Every address on record for it: all of them Google's test phones.",
+      description: "Every address on record for it: all of them Google's own machines.",
     }),
   })
   .openapi("AdminPlayTestAccount");
@@ -61,7 +61,7 @@ admin.openapi(
     method: "get",
     path: LIST,
     summary: "Accounts Google Play's test robot made",
-    description: `Newest first. Google sign-in with a Gmail address, Not set up, nothing applied for or checked, every session from the Android app and every address on record from Google's test phones (D-59). The newest ${PLAY_TEST_CANDIDATES} accounts with the first signs are looked at.`,
+    description: `Newest first. Google sign-in with a Gmail address, Not set up, nothing applied for or checked, every session from the Android app and every address on record in a block Google publishes for its own machines (D-59). The newest ${PLAY_TEST_CANDIDATES} accounts with the first signs are looked at.`,
     tags: ["Admin"],
     responses: {
       200: ok(z.object({ data: z.array(PlayTestAccount) }), "The accounts"),
