@@ -607,6 +607,14 @@ export const salons = pgTable(
     source: text("source").$type<"owner" | "directory">().notNull().default("owner"),
     claimedAt: ts("claimed_at"),
     /**
+     * When we knew whoever runs it really does (D-62): claimed by a code to the listing's own
+     * email, mobile or landline, or approved by staff. Until then its jobs go live but it can't see
+     * applicants' numbers or reach people who haven't applied. Null: not checked.
+     */
+    checkedAt: ts("checked_at"),
+    /** How it was checked: `email-code`, `email-link`, `sms-code`, `call-code`, or a staff ID. */
+    checkedBy: text("checked_by"),
+    /**
      * The suburb's centre (else the postcode's), for "near me" search. Set by the database from
      * `localities`/`postcodes` whenever the place changes (trigger `set_coordinates`); never written by code.
      */
@@ -672,9 +680,16 @@ export const salonInvites = pgTable(
 
 /**
  * `pending_email` waits for the claimant to prove control through the listing's own email or
- * mobile (`verify_via`); the name is older than the mobile.
+ * mobile (`verify_via`); the name is older than the mobile. `pending_owners`: a claim on a salon
+ * that already has owners waits for one of them to say yes (D-62); after `CLAIM_OWNER_DAYS` with
+ * no answer it goes to staff (`pending_review`).
  */
-export type ClaimStatus = "pending_email" | "pending_review" | "approved" | "rejected";
+export type ClaimStatus =
+  | "pending_email"
+  | "pending_owners"
+  | "pending_review"
+  | "approved"
+  | "rejected";
 /** `phone`: texted to the listing's mobile. `call`: read out in a call to its landline. */
 export type ClaimProof = "email" | "phone" | "call";
 
@@ -711,6 +726,8 @@ export const salonClaims = pgTable(
     codeService: text("code_service").$type<"twilio_verify">(),
     /** Wrong codes typed so far; the claim stops taking codes at `CLAIM_CODE_ATTEMPTS`. */
     codeAttempts: integer("code_attempts").notNull().default(0),
+    /** When the salon's owners were asked to approve it (`pending_owners`, D-62). */
+    ownersAskedAt: ts("owners_asked_at"),
     decidedBy: text("decided_by"),
     decisionNote: text("decision_note"),
     decidedAt: ts("decided_at"),

@@ -63,6 +63,7 @@ const BODIES: Record<string, unknown> = {
   "DELETE /admin/v1/salons/{id}": { reason: "Testing" },
   "POST /admin/v1/salons/{id}/status": { status: "suspended", reason: "Testing" },
   "POST /admin/v1/salons/{id}/abn": { status: "verified" },
+  "POST /admin/v1/salons/{id}/check": { checked: true },
   "POST /admin/v1/salons/{id}/free-period": { days: 30 },
   "POST /admin/v1/salons/{id}/credits": { delta: 1, reason: "Testing" },
   "POST /admin/v1/salons/{id}/unclaim": {},
@@ -387,7 +388,7 @@ describe("overview", () => {
     const queues = await admin<Body>(matt, "GET", "/queues");
     expect(Object.keys(queues.body).sort()).toEqual([
       "open_reports",
-      "pending_abn",
+      "pending_check",
       "pending_checks",
       "pending_claims",
     ]);

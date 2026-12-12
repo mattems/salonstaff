@@ -30,6 +30,7 @@ import {
 } from "@salonstaff/shared";
 import type { Context } from "hono";
 import type { AppEnv } from "../env";
+import { appUrl, notify } from "../lib/notify";
 import { problemResponse } from "../lib/openapi";
 import { decodeCursor, PaginationQuery } from "../lib/pagination";
 import { Confirmation, requireConfirmation } from "../lib/staff-confirmation";
@@ -74,6 +75,14 @@ const Salon = z
     }),
     source: z.enum(["owner", "directory"]),
     claimed_at: z.string().nullable(),
+    checked_at: z.string().nullable().openapi({
+      description:
+        "When we knew whoever runs it really does (D-62): claimed by a code to its own details, or checked by staff. Null: not checked; it can't see applicants' numbers or reach people who haven't applied.",
+    }),
+    checked_by: z.string().nullable().openapi({
+      description:
+        "How: `email-code`, `email-link`, `sms-code`, `call-code`, `claim` (claimed before D-62), or the staff member who checked it (`stf_…`).",
+    }),
     live_jobs: z.number().int(),
     created_at: z.string(),
   })
@@ -209,6 +218,11 @@ const ImportReport = z
 
 type SearchRow = Awaited<ReturnType<BackOffice["salons"]["search"]>>[number];
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** A staff member's ID as the portal knows it; a code or link as it is. */
+const checkedByJson = (by: string | null) => (by && UUID_RE.test(by) ? encodeId("staff", by) : by);
+
 function salonJson(row: {
   salon: AdminSalon;
   owner: { id: string | null; name: string | null; email: string | null } | null;
@@ -232,6 +246,8 @@ function salonJson(row: {
     listed: salon.listed,
     source: salon.source,
     claimed_at: iso(salon.claimedAt),
+    checked_at: iso(salon.checkedAt),
+    checked_by: checkedByJson(salon.checkedBy),
     live_jobs: Number(row.liveJobs),
     created_at: salon.createdAt.toISOString(),
   };
@@ -254,7 +270,7 @@ admin.openapi(
     path: LIST,
     summary: "Search salons",
     description:
-      "Newest first: salons that signed up and directory listings. `q` matches the name, suburb, ABN or the owner's email.",
+      "Newest first: salons that signed up and directory listings. `q` matches the name, suburb, ABN or the owner's email. `to_check=true`: salons to check (D-62), on Salon Staff, not checked yet, with a job posted.",
     tags: ["Admin"],
     request: {
       query: PaginationQuery.extend({
@@ -262,13 +278,14 @@ admin.openapi(
         abn_status: z.enum(VERIFICATION_STATUSES).optional(),
         claimed: z.enum(["claimed", "unclaimed"]).optional(),
         status: z.enum(STATUSES).optional(),
+        to_check: z.enum(["true"]).optional(),
       }),
     },
     responses: { 200: ok(Page(Salon), "A page of salons"), ...errors },
   }),
   async (c) => {
     const { data } = await requireStaff(c, "salons:read");
-    const { limit, cursor, q, abn_status, claimed, status } = c.req.valid("query");
+    const { limit, cursor, q, abn_status, claimed, status, to_check } = c.req.valid("query");
     const rows = await data.salons.search({
       limit: limit + 1,
       before: decodeCursor(cursor),
@@ -276,6 +293,7 @@ admin.openapi(
       abnStatus: abn_status,
       claimed: claimed === undefined ? undefined : claimed === "claimed",
       status,
+      toCheck: to_check === "true",
     });
     return c.json(
       page(rows, limit, (row: SearchRow) => row.salon.id, salonJson),
@@ -382,7 +400,7 @@ admin.openapi(
     path: `${LIST}/{id}/status`,
     summary: "Suspend, remove or reinstate a salon",
     description:
-      "`suspended`: its jobs are hidden and it can't post. `removed`: also gone from the directory. `active` puts it back. Suspending and removing need a reason (the owner sees it) and your passkey (action `salon.suspend` or `salon.remove`, target its ID).",
+      "`suspended`: its jobs are hidden and it can't post. `removed`: also gone from the directory. `active` puts it back. Suspending and removing need a reason (the owner sees it) and your passkey (action `salon.suspend` or `salon.remove`, target its ID). Whoever applied to its live jobs is told they were taken down (D-62).",
     tags: ["Admin"],
     request: {
       params: IdParams,
@@ -423,10 +441,23 @@ admin.openapi(
         200,
       );
     }
-    return c.json(
-      await salonRow(ctx.data, await ctx.data.salons.setStatus(salon, status, reason, actor)),
-      200,
-    );
+    // Its live jobs come down with it: whoever applied is told (D-62). Read before, while live.
+    const applicants =
+      status !== "active" && salon.status === "active"
+        ? await ctx.data.salons.applicantsOfLiveJobs(salon.id)
+        : [];
+    const updated = await ctx.data.salons.setStatus(salon, status, reason, actor);
+    for (const applicant of applicants) {
+      notify(c, applicant, {
+        subject: `${applicant.jobTitle} has been taken down`,
+        title: `${applicant.jobTitle} has been taken down`,
+        body: `Salon Staff took down ${applicant.jobTitle} at ${salon.name}, so your application won't go any further.`,
+        action: "See your applications",
+        url: appUrl(c, "/applications"),
+        topic: "applications",
+      });
+    }
+    return c.json(await salonRow(ctx.data, updated), 200);
   },
 );
 
@@ -468,10 +499,57 @@ admin.openapi(
 admin.openapi(
   createRoute({
     method: "post",
+    path: `${LIST}/{id}/check`,
+    summary: "Mark a salon checked, or take that away",
+    description:
+      "After D-62's checklist: the business is real (ABN, website, Instagram or Google listing), the person runs it (a call to a number you found yourself, a code word in its Instagram bio or on its website, or a recent bill or lease emailed to support), and its jobs look real. `checked: true` lets it see applicants' numbers and reach people who haven't applied, and shows it as a verified business. Confirmed with a passkey (action `salon.check`, target `confirmationTargets.salonCheck`: the salon's ID and the answer). Turning a salon down is suspending it (POST …/status).",
+    tags: ["Admin"],
+    request: {
+      params: IdParams,
+      body: body(z.object({ checked: z.boolean(), confirmation: Confirmation })),
+    },
+    responses: {
+      200: ok(Salon, "The salon"),
+      ...errors,
+      ...notFound,
+      409: problemResponse("Nobody runs it yet"),
+    },
+  }),
+  async (c) => {
+    const ctx = await requireStaff(c, "salons:moderate");
+    const { data } = ctx;
+    const salon = await findSalon(c, data);
+    const { checked, confirmation } = c.req.valid("json");
+    const actor = await requireConfirmation(
+      c,
+      ctx,
+      "salon.check",
+      confirmationTargets.salonCheck(encodeId("salon", salon.id), checked),
+      confirmation,
+    );
+    if (!isClaimed(salon)) {
+      throw new ApiError("conflict", {
+        detail: "Nobody runs this listing yet",
+        hint: "A listing is checked when it's claimed. Check the claim in Listing claims instead.",
+      });
+    }
+    if (c.get("dryRun")) {
+      return c.json(
+        await salonRow(data, { ...salon, checkedAt: checked ? new Date() : null }),
+        200,
+      );
+    }
+    return c.json(await salonRow(data, await data.salons.setChecked(salon, checked, actor)), 200);
+  },
+);
+
+admin.openapi(
+  createRoute({
+    method: "post",
     path: `${LIST}/{id}/abn`,
     summary: "Mark a salon's ABN checked",
     description:
-      "After looking it up on the ABR: `verified` or `failed`. A verified ABN shows the salon as verified to job seekers, so it's confirmed with a passkey (action `salon.verify_abn`, target `confirmationTargets.abnStatus`: the salon's ID and the status).",
+      "After looking it up on the ABR: `verified` or `failed`. Information for staff and the salon's team: whether the salon shows as verified is whether it's checked (D-62, POST …/check). Confirmed with a passkey (action `salon.verify_abn`, target `confirmationTargets.abnStatus`: the salon's ID and the status).",
     tags: ["Admin"],
     request: {
       params: IdParams,

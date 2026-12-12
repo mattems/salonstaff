@@ -144,6 +144,8 @@ export interface MySalon {
   listingCredits: number;
   role: "owner" | "manager";
   entitlement: { ok: boolean; via: string | null; reason: string | null };
+  /** We've checked that its owners run it (D-62). */
+  checked: boolean;
 }
 
 export const salonInput = (overrides: Record<string, unknown> = {}) => ({
@@ -176,10 +178,18 @@ export async function salonOwner(app: App, overrides: Record<string, unknown> = 
   return { owner: asSalon(person, created.body.id), salon: created.body };
 }
 
-/** An employer with their own salon, its ABN verified: it can reach people who haven't applied. */
+/** Marks a salon checked (D-62), as staff would: it sees numbers and can reach anyone. */
+export async function checkSalon(salonId: string) {
+  await query(
+    sql`update salons set checked_at = now(), checked_by = 'test' where id = ${decodeId("salon", salonId)}`,
+  );
+}
+
+/** An employer with their own salon, checked (D-62): it can reach people who haven't applied. */
 export async function verifiedSalonOwner(app: App, overrides: Record<string, unknown> = {}) {
   const made = await salonOwner(app, overrides);
   await verifyAbn(made.salon.id);
+  await checkSalon(made.salon.id);
   return made;
 }
 

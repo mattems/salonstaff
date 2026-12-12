@@ -3,7 +3,7 @@ import { CONTACT_LIMITS, decodeId, encodeId, uuidv7 } from "@salonstaff/shared";
 import { sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { asSalon, postJob, randomAbn, salonOwner, testSuburb, uid } from "./fixtures";
-import { APP_ORIGIN, createTestApp, query, withDb } from "./helpers";
+import { APP_ORIGIN, codeFor, createTestApp, query, withDb } from "./helpers";
 
 async function listing(options: { email?: string; abn?: string | null } = {}) {
   return withDb((db) =>
@@ -443,5 +443,149 @@ describe("claims hardened in the 2026-12-11 audit", () => {
     expect((await start(from, encodeId("salon", salon.id), byEmail(email), ip)).status).toBe(429);
     // Another address is fine.
     expect((await start(from, encodeId("salon", salon.id), byEmail(email))).status).toBe(201);
+  });
+});
+
+describe("claims on a salon that already has owners (D-62)", () => {
+  /** A listing with an email, claimed by its first owner with the code sent there. */
+  async function ownedListing(app: ReturnType<typeof createTestApp>) {
+    const email = `owned-${uid()}@listed.test`;
+    const salon = await listing({ email });
+    const salonId = encodeId("salon", salon.id);
+    const first = await app.person("First", { kind: "salon" });
+    const started = await first.api<Claim>(
+      "POST",
+      `/v1/salons/${salonId}/claims`,
+      claimBody(salon.abn as string, "email", email),
+    );
+    const done = await first.api<{ claim: Claim; salon: { checked: boolean } }>(
+      "POST",
+      `/v1/claims/${started.body.id}/code`,
+      { code: codeFor(app.sent, email) },
+    );
+    expect(done.body.claim.status).toBe("approved");
+    // Proven by a code to its own email: the salon counts as checked.
+    expect(done.body.salon.checked).toBe(true);
+    return { salon, salonId, email, first };
+  }
+
+  it("takes a proven claim to the owners, and one of them says yes", async () => {
+    const app = createTestApp();
+    const { salon, salonId, email, first } = await ownedListing(app);
+
+    const successor = await app.person("Successor", { kind: "salon" });
+    const started = await successor.api<Claim>(
+      "POST",
+      `/v1/salons/${salonId}/claims`,
+      claimBody(salon.abn as string, "email", email),
+    );
+    expect(started.status).toBe(201);
+    const proven = await successor.api<{ claim: Claim; salon: unknown }>(
+      "POST",
+      `/v1/claims/${started.body.id}/code`,
+      { code: codeFor(app.sent, email) },
+    );
+    expect(proven.status).toBe(200);
+    expect(proven.body).toMatchObject({ claim: { status: "pending_owners" }, salon: null });
+    expect(app.sent.filter((m) => m.to === first.email).map((m) => m.subject)).toContainEqual(
+      expect.stringContaining("asked to be an owner of"),
+    );
+    const me = await successor.api<{ salons: unknown[]; pendingClaims: { status: string }[] }>(
+      "GET",
+      "/v1/me",
+    );
+    expect(me.body.salons).toEqual([]);
+    expect(me.body.pendingClaims).toEqual([expect.objectContaining({ status: "pending_owners" })]);
+
+    // Only the salon's owners see it and answer it.
+    const team = await first.api<{ claims: { id: string; name: string }[] }>(
+      "GET",
+      `/v1/employer/salons/${salonId}/team`,
+    );
+    expect(team.body.claims).toEqual([
+      expect.objectContaining({ id: started.body.id, name: "Clare Claimant" }),
+    ]);
+    const answer = (who: typeof first, to: "approve" | "decline", query = "") =>
+      who.api(
+        "POST",
+        `/v1/employer/salons/${salonId}/team/claims/${started.body.id}/${to}${query}`,
+      );
+    expect((await answer(successor, "approve")).status).toBe(404);
+    expect((await answer(first, "approve", "?dry_run=true")).status).toBe(200);
+    expect(
+      (await first.api<{ claims: unknown[] }>("GET", `/v1/employer/salons/${salonId}/team`)).body
+        .claims,
+    ).toHaveLength(1);
+
+    expect((await answer(first, "approve")).status).toBe(200);
+    const after = await successor.api<{ salons: { id: string; role: string }[] }>("GET", "/v1/me");
+    expect(after.body.salons).toEqual([expect.objectContaining({ id: salonId, role: "owner" })]);
+    expect(app.sent.filter((m) => m.to === successor.email).map((m) => m.subject)).toContainEqual(
+      expect.stringContaining("You're now an owner of"),
+    );
+    // Answered once only.
+    expect((await answer(first, "decline")).status).toBe(404);
+    const [decided] = await query<{ decided_by: string }>(
+      sql`select decided_by from salon_claims where id = ${decodeId("claim", started.body.id)}`,
+    );
+    expect(decided?.decided_by).toMatch(/^owner:/);
+  });
+
+  it("refuses the claim when an owner says no, and hands it to staff after a week", async () => {
+    const app = createTestApp();
+    const { salon, salonId, first } = await ownedListing(app);
+
+    // Asking for a staff check goes to the owners first too.
+    const declined = await app.person("Declined", { kind: "salon" });
+    const asked = await declined.api<Claim>(
+      "POST",
+      `/v1/salons/${salonId}/claims`,
+      claimBody(salon.abn as string, "review"),
+    );
+    expect(asked.body.status).toBe("pending_owners");
+    expect(
+      (
+        await first.api(
+          "POST",
+          `/v1/employer/salons/${salonId}/team/claims/${asked.body.id}/decline`,
+        )
+      ).status,
+    ).toBe(200);
+    const mine = await declined.api<Claim & { decisionNote: string }>(
+      "GET",
+      `/v1/salons/${salonId}/claims/mine`,
+    );
+    expect(mine.body).toMatchObject({
+      status: "rejected",
+      decisionNote: "One of the salon's owners said no.",
+    });
+    expect(app.sent.filter((m) => m.to === declined.email).map((m) => m.subject)).toContainEqual(
+      expect.stringContaining("wasn't approved"),
+    );
+
+    // Nobody answers this one for a week: staff decide.
+    const waiting = await app.person("Waiting", { kind: "salon" });
+    const unanswered = await waiting.api<Claim>(
+      "POST",
+      `/v1/salons/${salonId}/claims`,
+      claimBody(salon.abn as string, "review"),
+    );
+    expect(unanswered.body.status).toBe("pending_owners");
+    const claimId = decodeId("claim", unanswered.body.id) as string;
+    await withDb((db) => claims(db).ownersDidntAnswer());
+    expect((await waiting.api<Claim>("GET", `/v1/salons/${salonId}/claims/mine`)).body.status).toBe(
+      "pending_owners",
+    );
+    await query(
+      sql`update salon_claims set owners_asked_at = now() - interval '8 days' where id = ${claimId}`,
+    );
+    await withDb((db) => claims(db).ownersDidntAnswer());
+    expect((await waiting.api<Claim>("GET", `/v1/salons/${salonId}/claims/mine`)).body.status).toBe(
+      "pending_review",
+    );
+    expect(
+      (await first.api<{ claims: unknown[] }>("GET", `/v1/employer/salons/${salonId}/team`)).body
+        .claims,
+    ).toEqual([]);
   });
 });

@@ -8,6 +8,23 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- Checking a salon, and a private directory (D-62, 2026-12-12): a salon is **checked** once whoever
+  runs it proves it (a first claim by a code to the listing's own email, mobile or landline, or
+  staff). An unchecked salon posts at once and reads and messages its applicants, but sees no
+  numbers (`contact.phoneAfterCheck`, "Numbers show once we've checked your salon") and can't reach
+  people who haven't applied (`needsCheck`). Checked, not "ABN verified", decides that and the
+  Verified business badge. Admin: "Salons to check" (claimed, unchecked, with a published job;
+  `to_check` on the salons list) and a passkey-confirmed Checked / Take away on the salon page
+  (`POST /admin/v1/salons/{id}/check`, `salon.check`). A claim on a salon that already has owners
+  waits for one of them (`pending_owners`): they approve or decline on the team page (website and
+  app, `POST …/team/claims/{id}/approve|decline`); after 7 days with no answer, housekeeping hands
+  it to staff. Suspending or removing a salon tells whoever applied to its live jobs. Unclaimed
+  listings have no page, search or sitemap entry (`listedSalon()` needs a claimed salon); they're
+  found only when adding a salon (`claimableSalon()`, `/v1/salons/matches`), and the 409 for a
+  listed ABN names the listing's ID (website and app read it). Migration 0033 (listings claimed
+  earlier count as checked). Closes S-13. Not built yet: D-62's warnings about a close name or a
+  shared ABN, and linking a salon added as new to its listing. Not tried on a device. Not yet
+  deployed.
 - Two kinds of account (D-61, 2026-12-12): every account is a job seeker's or a salon's, fixed when
   it's made, replacing D-41's two sides on one account. A mobile code makes or signs in to a job
   seeker's account; an email code, Google or Apple a salon's. Email and mobile are unique per kind,

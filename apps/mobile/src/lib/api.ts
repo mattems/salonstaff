@@ -94,6 +94,7 @@ export type SalonChanges = NonNullable<
 export type Team = Schemas['Team'];
 export type TeamMember = Schemas['TeamMember'];
 export type TeamInvite = Schemas['TeamInvite'];
+export type OwnerClaim = Schemas['OwnerClaim'];
 export type SalonRole = Schemas['SalonRole'];
 export type SignInMethods = Schemas['SignInMethods'];
 export type AccountChanges = Schemas['AccountChanges'];
@@ -681,6 +682,13 @@ export const api = {
         await client.POST('/v1/employer/salons/{salonId}/team/invites', {
           params: { path: { salonId } },
           body,
+        }),
+      ),
+    /** Owners only (D-62): someone asking to be an owner, approved or declined. */
+    answerClaim: async (salonId: string, claimId: string, answer: 'approve' | 'decline') =>
+      unwrap(
+        await client.POST(`/v1/employer/salons/{salonId}/team/claims/{claimId}/${answer}`, {
+          params: { path: { salonId, claimId } },
         }),
       ),
     cancelInvite: async (salonId: string, inviteId: string) =>

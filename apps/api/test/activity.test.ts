@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { APPLY, postJob, readySeeker, salonOwner, seekerWithProfile } from "./fixtures";
+import {
+  APPLY,
+  postJob,
+  readySeeker,
+  salonOwner,
+  seekerWithProfile,
+  verifiedSalonOwner,
+} from "./fixtures";
 import { createTestApp } from "./helpers";
 
 interface Activity {
@@ -125,7 +132,8 @@ describe("share link visitors (D-49)", () => {
 describe("active applications and replies waiting (D-50)", () => {
   it("counts applications still in play, and conversations where the salon wrote last", async () => {
     const app = createTestApp();
-    const { owner, salon } = await salonOwner(app);
+    // Checked (D-62), so it can see their number.
+    const { owner, salon } = await verifiedSalonOwner(app);
     const kept = await postJob(owner);
     const left = await postJob(owner);
     const turnedDown = await postJob(owner);

@@ -226,7 +226,7 @@ export interface Account {
 
 export interface PendingClaim {
   id: string;
-  status: "pending_email" | "pending_review";
+  status: "pending_email" | "pending_owners" | "pending_review";
   salon: { id: string; name: string };
   createdAt: Date;
 }
@@ -334,7 +334,11 @@ export function seeker(db: Db, userId: string) {
                 .where(
                   and(
                     eq(salonClaims.userId, userId),
-                    inArray(salonClaims.status, ["pending_email", "pending_review"]),
+                    inArray(salonClaims.status, [
+                      "pending_email",
+                      "pending_owners",
+                      "pending_review",
+                    ]),
                   ),
                 )
                 .orderBy(desc(salonClaims.createdAt))
@@ -350,7 +354,10 @@ export function seeker(db: Db, userId: string) {
         applicationUpdates: updates?.n ?? 0,
         pendingClaims: claimRows.map((row) => ({
           ...row,
-          status: row.status === "pending_review" ? "pending_review" : "pending_email",
+          status:
+            row.status === "pending_review" || row.status === "pending_owners"
+              ? row.status
+              : "pending_email",
         })),
         features,
       };

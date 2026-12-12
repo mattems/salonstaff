@@ -1,6 +1,7 @@
 # D-09 Where the directory's salons come from
 
-**Status:** Accepted (2026-11-25)
+**Status:** Accepted (2026-11-25). Since D-62 the listings are private data: used to find and claim
+a salon, not shown as public pages until someone claims them.
 
 **Decision.** The directory is filled by a script kept apart from the app (`tools/directory`). It builds CSVs
 that staff upload through the admin portal's directory import (D-04), so the app's duplicate, slug and

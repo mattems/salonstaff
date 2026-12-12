@@ -4,6 +4,7 @@
  */
 import { lt } from "drizzle-orm";
 import { checks } from "./checks";
+import { claims } from "./claims";
 import { codeLimits } from "./code-limits";
 import type { Db } from "./index";
 import {
@@ -24,6 +25,9 @@ export function housekeeping(db: Db) {
   return {
     /** Closes checks nobody reviewed in time. Returns the PRIVATE bucket keys to delete. */
     purgeStaleEvidence: (days = EVIDENCE_RETENTION_DAYS) => checks(db).purgeStale(days),
+
+    /** Claims a salon's owners didn't answer in time go to staff (D-62). */
+    claimsOwnersDidntAnswer: () => claims(db).ownersDidntAnswer(),
 
     /** Counts of sign-in codes sent, once they're too old to matter. */
     dropOldCodeRequests: () => codeLimits(db).dropOld(),

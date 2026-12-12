@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { APPLY, postJob, readySeeker, salonOwner, verifyAbn } from "./fixtures";
+import { APPLY, checkSalon, postJob, readySeeker, salonOwner } from "./fixtures";
 import { createTestApp } from "./helpers";
 
 type App = ReturnType<typeof createTestApp>;
@@ -129,15 +129,15 @@ describe("withdrawing an application (D-27)", () => {
     });
     expect((await owner.api("GET", owner.at(`/candidates/${seekerId}`))).status).toBe(200);
     await seeker.api("POST", `/v1/me/applications/${applicationId}/withdraw`);
-    // A salon whose ABN isn't verified reaches only the people who applied (S-03).
-    const unverified = await owner.api<{ detail: string }>(
+    // A salon we haven't checked reaches only the people who applied (S-03, D-62).
+    const unchecked = await owner.api<{ detail: string }>(
       "GET",
       owner.at(`/candidates/${seekerId}`),
     );
-    expect(unverified.status).toBe(403);
-    expect(unverified.body.detail).toBe("Verify your ABN to contact people who haven't applied");
-    // Verified, their hidden profile is still shut to it.
-    await verifyAbn(salon.id);
+    expect(unchecked.status).toBe(403);
+    expect(unchecked.body.detail).toBe("We're still checking your salon");
+    // Checked, their hidden profile is still shut to it.
+    await checkSalon(salon.id);
     expect((await owner.api("GET", owner.at(`/candidates/${seekerId}`))).status).toBe(404);
   });
 
@@ -154,7 +154,7 @@ describe("withdrawing an application (D-27)", () => {
   it("makes them someone the salon writes to cold again (T-03)", async () => {
     const app = createTestApp();
     const { owner, salon, seeker, applicationId, seekerId } = await applied(app);
-    await verifyAbn(salon.id);
+    await checkSalon(salon.id);
     const write = (body: string) =>
       owner.api("POST", owner.at(`/candidates/${seekerId}/messages`), { body });
     await seeker.api("POST", `/v1/me/applications/${applicationId}/withdraw`);

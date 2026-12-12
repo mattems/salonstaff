@@ -20,6 +20,7 @@ import type { Db } from "./index";
 import { contains } from "./like";
 import { jobs, localities, postcodes, salons, slugRedirects } from "./schema";
 import {
+  claimableSalon,
   isClaimed as isClaimedSalon,
   isLive,
   type JobWithSalon,
@@ -342,7 +343,8 @@ export function publicSite(db: Db) {
     /**
      * Listed salons that may be the one someone is adding (D-22): a name like theirs, near the
      * place they gave (its postcode, or within `MATCH_KM` of it), best first. Without a place,
-     * anywhere. Every listed salon counts, claimed or not (an unlisted one, D-38, isn't offered).
+     * anywhere. Every listed salon counts, claimed or not: this is where unclaimed listings are
+     * found, as they have no pages (D-62). An unlisted one (D-38) isn't offered.
      */
     async salonMatches(input: {
       name: string;
@@ -363,7 +365,7 @@ export function publicSite(db: Db) {
         .from(salons)
         .where(
           and(
-            listedSalon(),
+            claimableSalon(),
             place.length > 0 ? or(...place) : undefined,
             // A word of theirs at the start of a word of the listing's ("bella" finds "Bellas").
             or(...words.map((w) => sql`${salons.name} ~* ${`(^|[^a-z0-9])${escapeRegex(w)}`}`)),
@@ -410,12 +412,15 @@ export function publicSite(db: Db) {
       return { salon, jobs: live };
     },
 
-    /** A salon anyone can see, by ID (claims start from one). Not an unlisted one (D-38). */
-    async salon(salonId: string): Promise<Salon | null> {
+    /**
+     * A salon someone can claim, by ID: a listed one, claimed or not (D-62). Not an unlisted one
+     * (D-38).
+     */
+    async claimable(salonId: string): Promise<Salon | null> {
       const [row] = await db
         .select()
         .from(salons)
-        .where(and(eq(salons.id, salonId), listedSalon()));
+        .where(and(eq(salons.id, salonId), claimableSalon()));
       return row ?? null;
     },
 

@@ -166,6 +166,7 @@ export const myEndorsementJson = (e: Endorsement) => ({
 export const contactOptionsJson = (access: SalonAccess) => ({
   message: access.message,
   phone: access.phone,
+  phoneAfterCheck: access.phoneAfterCheck,
 });
 
 export const experienceJson = (row: Experience) => ({
@@ -260,9 +261,11 @@ export const salonSummaryJson = (env: Env, salon: Salon) => ({
   state: salon.state,
   logoUrl: mediaUrl(env, salon.logoKey),
   heroUrl: mediaUrl(env, salon.heroKey),
-  verified: isClaimed(salon) && salon.abnStatus === "verified",
+  // Checked by us (D-62): claimed by a code to its own details, or checked by staff.
+  verified: salon.checkedAt !== null,
   claimed: isClaimed(salon),
-  listed: salon.listed,
+  // Has a page: its owners left it in the directory (D-38), and it's on Salon Staff (D-62).
+  listed: salon.listed && isClaimed(salon),
 });
 
 /** A job's pay as its salon set it, whether or not it's hidden. */
@@ -375,6 +378,7 @@ export const mySalonJson = (env: Env, freeListings: boolean, salon: Salon, role:
   status: salon.status,
   statusReason: salon.statusReason,
   listed: salon.listed,
+  checked: salon.checkedAt !== null,
   source: salon.source,
   freeUntil: iso(salon.freeUntil),
   listingCredits: salon.listingCredits,

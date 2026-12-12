@@ -35,9 +35,17 @@ export const visibleSalon = (): SQL =>
 
 /**
  * A visible salon that shows its own page (D-38): in the directory, the sitemap, and links to it.
- * Its jobs still show when it's unlisted (`liveJob` doesn't ask).
+ * Its jobs still show when it's unlisted (`liveJob` doesn't ask). Only a salon on Salon Staff has
+ * a page: an unclaimed directory listing is private data (D-62), found only by `claimableSalon`.
  */
-export const listedSalon = (): SQL => and(visibleSalon(), eq(salons.listed, true)) as SQL;
+export const listedSalon = (): SQL =>
+  and(visibleSalon(), eq(salons.listed, true), claimed()) as SQL;
+
+/**
+ * A salon someone can claim, or find when adding theirs (D-22): any visible salon its owners
+ * haven't taken out of the directory, an unclaimed listing included (D-62).
+ */
+export const claimableSalon = (): SQL => and(visibleSalon(), eq(salons.listed, true)) as SQL;
 
 /** Published, not expired, not taken down, at a visible salon. Needs `jobs` joined to `salons`. */
 export const liveJob = (): SQL =>

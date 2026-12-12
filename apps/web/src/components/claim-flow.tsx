@@ -2,8 +2,8 @@
  * Claiming a listed salon (D-04, D-22): the ABN must match, then the claimant types a code sent
  * to the listing's own email or mobile, or staff check it. Codes only ever go to details already
  * on the listing, shown masked; the claimant types the email or number in full (D-36). The business
- * is told who asked by the account's own name. Used by the add-a-salon wizard and the listing's
- * claim page.
+ * is told who asked by the account's own name. On a salon that already has owners, one of them
+ * says yes (D-62). Used by the add-a-salon wizard and a claimed salon's claim page.
  */
 import { Button } from "@salonstaff/ui/components/button";
 import { Checkbox } from "@salonstaff/ui/components/checkbox";
@@ -107,11 +107,14 @@ export function ClaimFlow({
       </Notice>
     );
   }
+  if (claim?.status === "pending_owners") {
+    return <OwnersAsked salonName={salonName} />;
+  }
   if (claim?.status === "pending_review") {
     return (
       <Notice title="We're checking your claim">
-        We're checking the ABN and that you run {salonName}, and may phone the business. We'll email
-        you when it's decided.
+        We're checking that you run {salonName}, usually within a working day, and may phone the
+        business. We'll email you when it's decided.
       </Notice>
     );
   }
@@ -140,6 +143,7 @@ export function ClaimFlow({
           );
           setClaim(reviewed);
         }}
+        onOwnersAsked={setClaim}
         onClaimed={onClaimed}
       />
     );
@@ -153,8 +157,8 @@ export function ClaimFlow({
       )}
       {options.claimed && (
         <Notice title={`${salonName} is already managed on Salon Staff`}>
-          Taken over the business? Claim it and you'll become an owner too; we'll email the others.
-          To join its team instead, ask an owner to invite you.
+          Taken over the business? Claim it and its owners are asked to say yes. To join its team
+          instead, ask an owner to invite you.
         </Notice>
       )}
       <StartClaim
@@ -169,6 +173,16 @@ export function ClaimFlow({
         }}
       />
     </div>
+  );
+}
+
+/** A claim proven, waiting for one of the salon's owners to say yes (D-62). */
+function OwnersAsked({ salonName }: { salonName: string }) {
+  return (
+    <Notice title={`We've asked ${salonName}'s owners`}>
+      {salonName} is already managed on Salon Staff, so one of its owners needs to say yes. We'll
+      email you when they do. If none answers in a week, Salon Staff decide.
+    </Notice>
   );
 }
 
@@ -197,7 +211,7 @@ const METHOD_TEXT: Record<Method, { title: string; detail: (sentTo: string | nul
   review: {
     title: "Have Salon Staff check",
     detail: () =>
-      "If you can't get to the listing's email or phone. We check the ABN and may phone the business, so it takes longer.",
+      "If you can't get to the listing's email or phone. It takes longer: we check that you run it, and may phone the business.",
   },
 };
 
@@ -261,7 +275,9 @@ function StartClaim({
         hint={
           method === "review"
             ? `Salon Staff checks it${options.abnOnFile ? " against the one we have for this business" : " on the Australian Business Register"}.`
-            : `Once it's checked, your salon shows as a verified business${options.abnOnFile ? ". It must match the one we have for this business" : ""}. You can add it later under Salon details.`
+            : options.abnOnFile
+              ? "It must match the one we have for this business."
+              : "You can add it later under Salon details."
         }
         error={action.errors.abn}
       />
@@ -423,8 +439,8 @@ function ClaimTerms({
         <ul className="list-disc space-y-2 pl-5 text-sm">
           <li>You own or manage this business, or its owner has asked you to act for it.</li>
           <li>
-            The business is told it was you who asked. If it already has owners on Salon Staff, we
-            email them once you're one too.
+            The business is told it was you who asked. If it already has owners on Salon Staff, one
+            of them has to say yes.
           </li>
           <li>
             You're responsible for its page, its jobs and its team here, and for keeping its details
@@ -472,6 +488,7 @@ function EnterCode({
   onResend,
   onStartAgain,
   onReview,
+  onOwnersAsked,
   onClaimed,
 }: {
   claim: Claim;
@@ -481,6 +498,8 @@ function EnterCode({
   onResend: () => Promise<void>;
   onStartAgain: () => void;
   onReview: () => Promise<void>;
+  /** The code was right, and the salon's owners are asked to say yes (D-62). */
+  onOwnersAsked: (claim: Claim) => void;
   onClaimed: (salon: ClaimedSalon) => void;
 }) {
   const router = useRouter();
@@ -526,6 +545,10 @@ function EnterCode({
               body: { code },
             }),
           );
+          if (!done.salon) {
+            onOwnersAsked(done.claim);
+            return;
+          }
           forgetMe();
           toast.success(`${done.salon.name} is yours`);
           await router.invalidate();

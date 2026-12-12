@@ -1,8 +1,8 @@
 # Salon Staff
 
 An Australian hair & beauty jobs marketplace: salons post jobs, job seekers with a verified Australian or NZ mobile and
-declared work rights apply (D-08), and a
-public directory lists every salon (owners claim theirs). Owner: Matt. Domain: salonstaff.com.au.
+declared work rights apply (D-08), and salons on Salon Staff have public pages; the directory of every
+salon is private data for finding and claiming yours (D-62). Owner: Matt. Domain: salonstaff.com.au.
 
 **Read first:** `docs/STATUS.md` (where things stand), then `docs/README.md`. Before changing an area,
 read its section of `docs/conventions.md`.

@@ -148,6 +148,16 @@ export default function SalonScreen() {
         </View>
       </View>
 
+      {active && !salon.checked ? (
+        <Card style={styles.notice}>
+          <Text variant="bodyStrong">We’re checking your salon</Text>
+          <Text variant="small" color="textSecondary">
+            Your jobs go live as soon as you post them. Until we’ve checked that you run the salon,
+            usually within a working day of your first job, you won’t see applicants’ numbers or be
+            able to contact people who haven’t applied.
+          </Text>
+        </Card>
+      ) : null}
       {active ? null : (
         <Card style={[styles.notice, { borderColor: theme.danger }]}>
           <Text variant="bodyStrong" color="danger">

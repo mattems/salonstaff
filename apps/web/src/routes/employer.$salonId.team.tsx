@@ -35,7 +35,10 @@ import { layoutData } from "@/lib/salon-area";
 import { privatePage } from "@/lib/seo";
 import { forgetMe } from "@/lib/session";
 
-/** A salon's team (D-11): owners and managers, and invites. Owners change it; anyone can leave. */
+/**
+ * A salon's team (D-11): owners and managers, invites, and people asking to be owners (D-62),
+ * whom an owner approves or declines. Owners change it; anyone can leave.
+ */
 export const Route = createFileRoute("/employer/$salonId/team")({
   loader: async ({ params, parentMatchPromise }) => {
     const [salon, team] = await Promise.all([
@@ -65,6 +68,7 @@ function Team() {
         title="Team"
         description="Managers handle jobs and applicants. Owners also run details, billing and the team."
       />
+      {team.claims.length > 0 && <ClaimsCard claims={team.claims} />}
       <Card>
         <CardHeader>
           <CardTitle>People</CardTitle>
@@ -200,6 +204,70 @@ function MemberRow({ member, canManage }: { member: Schemas["TeamMember"]; canMa
             </Button>
           )}
         </div>
+      </TableCell>
+    </TableRow>
+  );
+}
+
+/** People who proved they can reach the business, asking to be owners (D-62). */
+function ClaimsCard({ claims }: { claims: Schemas["OwnerClaim"][] }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Asking to be owners</CardTitle>
+        <CardDescription>
+          They asked to manage this salon as an owner. Approve them only if they run it with you. If
+          nobody answers in a week, Salon Staff decide.
+        </CardDescription>
+      </CardHeader>
+      <CardTable>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Name</TableHead>
+              <TableHead>Email and phone</TableHead>
+              <TableHead>Asked</TableHead>
+              <TableHead />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {claims.map((claim) => (
+              <ClaimRow key={claim.id} claim={claim} />
+            ))}
+          </TableBody>
+        </Table>
+      </CardTable>
+    </Card>
+  );
+}
+
+function ClaimRow({ claim }: { claim: Schemas["OwnerClaim"] }) {
+  const { salonId } = Route.useParams();
+  const { pending, run } = useChange();
+  const answer = (to: "approve" | "decline") =>
+    run(
+      async () =>
+        unwrap(
+          await api.POST(`/v1/employer/salons/{salonId}/team/claims/{claimId}/${to}`, {
+            params: { path: { salonId, claimId: claim.id } },
+          }),
+        ),
+      to === "approve" ? `${claim.name} is now an owner` : "Declined",
+    );
+  return (
+    <TableRow>
+      <TableCell className="font-medium">{claim.name}</TableCell>
+      <TableCell className="text-muted-foreground">
+        {[claim.email, claim.phone].filter(Boolean).join(", ")}
+      </TableCell>
+      <TableCell>{formatDate(claim.createdAt)}</TableCell>
+      <TableCell className="space-x-2 text-right">
+        <Button size="sm" disabled={pending} onClick={() => answer("approve")}>
+          Approve
+        </Button>
+        <Button size="sm" variant="ghost" disabled={pending} onClick={() => answer("decline")}>
+          Decline
+        </Button>
       </TableCell>
     </TableRow>
   );

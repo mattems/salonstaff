@@ -30,8 +30,9 @@ import { openSitePage } from '@/lib/site-page';
 
 /**
  * Claiming a listed salon (D-22, D-36), as the website does it: a code to the listing's own email
- * or number (shown masked, typed in full), or Salon Staff checks the ABN. The business is told who
- * asked, by the account's name and phone. Once the code is in, the salon is theirs.
+ * or number (shown masked, typed in full), or Salon Staff checks. The business is told who asked,
+ * by the account's name and phone. Once the code is in, the salon is theirs, or, when it already
+ * has owners, one of them is asked to say yes (D-62).
  */
 export default function ClaimSalonScreen() {
   const router = useRouter();
@@ -82,13 +83,24 @@ function ClaimFlow({ listing }: { listing: Listing }) {
       />
     );
   }
+  if (current?.status === 'pending_owners') {
+    return (
+      <SetupFrame
+        progress={step}
+        back
+        title={`We’ve asked ${listing.name}’s owners`}
+        subtitle="It’s already managed on Salon Staff, so one of its owners needs to say yes. We’ll email you when they do. If none answers in a week, Salon Staff decide."
+        footer={<Button title="Done" onPress={() => void finish()} />}
+      />
+    );
+  }
   if (current?.status === 'pending_review') {
     return (
       <SetupFrame
         progress={step}
         back
         title="We’re checking your claim"
-        subtitle={`We’re checking the ABN and that you run ${listing.name}, and may phone the business. We’ll email you when it’s decided.`}
+        subtitle={`We’re checking that you run ${listing.name}, usually within a working day, and may phone the business. We’ll email you when it’s decided.`}
         footer={<Button title="Done" onPress={() => void finish()} />}
       />
     );
@@ -106,6 +118,7 @@ function ClaimFlow({ listing }: { listing: Listing }) {
         }
         onStartAgain={() => setStartingAgain(true)}
         onReview={async () => setClaim(await api.salon.reviewClaim(current.id))}
+        onOwnersAsked={setClaim}
         onClaimed={(salonId) =>
           router.replace({ pathname: '/salon-setup/pictures', params: { salonId } })
         }
@@ -154,7 +167,7 @@ const METHODS: Record<
     icon: 'people',
     title: 'Have Salon Staff check',
     detail: () =>
-      'If you can’t get to the listing’s email or phone. We check the ABN and may phone the business, so it takes longer.',
+      'If you can’t get to the listing’s email or phone. It takes longer: we check that you run it, and may phone the business.',
   },
 };
 
@@ -262,8 +275,8 @@ function StartClaimForm({
         <Card>
           <Text variant="bodyStrong">{listing.name} is already managed on Salon Staff</Text>
           <Text variant="small" color="textSecondary">
-            Taken over the business? Claim it and you’ll become an owner too; we’ll email the others.
-            To join its team instead, ask an owner to invite you.
+            Taken over the business? Claim it and its owners are asked to say yes. To join its team
+            instead, ask an owner to invite you.
           </Text>
         </Card>
       ) : null}
@@ -322,7 +335,9 @@ function StartClaimForm({
         hint={
           review
             ? `Salon Staff checks it${options.abnOnFile ? ' against the one we have for this business' : ' on the Australian Business Register'}.`
-            : `Once it’s checked, your salon shows as a verified business${options.abnOnFile ? '. It must match the one we have for this business' : ''}.`
+            : options.abnOnFile
+              ? 'It must match the one we have for this business.'
+              : 'You can add it later under Salon details.'
         }
         error={errors.abn}
       />
@@ -407,6 +422,7 @@ function EnterCode({
   onResend,
   onStartAgain,
   onReview,
+  onOwnersAsked,
   onClaimed,
 }: {
   claim: Claim;
@@ -416,6 +432,8 @@ function EnterCode({
   onResend?: () => Promise<void>;
   onStartAgain: () => void;
   onReview: () => Promise<void>;
+  /** The code was right, and the salon's owners are asked to say yes (D-62). */
+  onOwnersAsked: (claim: Claim) => void;
   onClaimed: (salonId: string) => void;
 }) {
   const { progress } = useSalonSetup();
@@ -456,7 +474,8 @@ function EnterCode({
     setBusy('code');
     try {
       const done = await api.salon.confirmClaim(claim.id, entered);
-      onClaimed(done.salon.id);
+      if (done.salon) onClaimed(done.salon.id);
+      else onOwnersAsked(done.claim);
     } catch (err) {
       const message =
         err instanceof ApiProblem

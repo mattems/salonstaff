@@ -42,7 +42,12 @@ function ConfirmClaim() {
             <Notice tone="destructive">
               This link is missing its code. Open the link from the email again.
             </Notice>
-          ) : done ? (
+          ) : done && !done.salon ? (
+            <Notice title="We've asked the salon's owners">
+              It's already managed on Salon Staff, so one of its owners needs to say yes. We'll
+              email you when they do. If none answers in a week, Salon Staff decide.
+            </Notice>
+          ) : done?.salon ? (
             <>
               <Notice title={`${done.salon.name} is yours`}>You can post jobs now.</Notice>
               <Button asChild>

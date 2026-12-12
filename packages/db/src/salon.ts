@@ -110,20 +110,27 @@ export const notFoundCandidate = () =>
     hint: "Open a job's applicants, or a profile shared with you, and use its `candidateId`.",
   });
 
-/** A salon whose ABN isn't verified reaches only the people who applied to it (S-03). */
-export const unverifiedSalon = () =>
+/** A salon we haven't checked yet reaches only the people who applied to it (D-62). */
+export const uncheckedSalon = () =>
   new ApiError("forbidden", {
-    detail: "Verify your ABN to contact people who haven't applied",
-    hint: "Until your salon's ABN is verified you can see and write to the people who applied to your jobs. Check the ABN on your salon's settings matches your business, or contact support to have it checked.",
+    detail: "We're still checking your salon",
+    hint: "Until we've checked your salon (usually within a working day) you can see and write to the people who applied to your jobs, but not anyone else.",
+  });
+
+/** A salon we haven't checked yet sees no numbers (D-62). */
+export const numberAfterCheck = () =>
+  new ApiError("forbidden", {
+    detail: "Numbers show once we've checked your salon",
+    hint: "We check every new salon, usually within a working day. Until then, message them here.",
   });
 
 /**
- * The person, if the salon may see them; otherwise why not: an unverified salon is told to verify
- * its ABN, and anything else is not found.
+ * The person, if the salon may see them; otherwise why not: an unchecked salon is told we're
+ * checking it, and anything else is not found.
  */
 export function visibleOrThrow<T extends { access: SalonAccess }>(found: T | null): T {
   if (found?.access.view) return found;
-  if (found?.access.needsVerifiedAbn) throw unverifiedSalon();
+  if (found?.access.needsCheck) throw uncheckedSalon();
   throw notFoundCandidate();
 }
 
@@ -155,7 +162,7 @@ export async function salonAccessOf(
     .where(eq(users.id, userId));
   if (!person || person.suspendedAt) return null;
   const [salon] = await tx
-    .select({ abnStatus: salons.abnStatus })
+    .select({ checkedAt: salons.checkedAt })
     .from(salons)
     .where(eq(salons.id, salonId));
   const [applied] = await tx
@@ -177,7 +184,7 @@ export async function salonAccessOf(
     blockedSalon: person.blockedAt !== null,
     contactBy: person.contactBy,
     hasMobile: Boolean(person.phoneNumber),
-    salonVerified: salon?.abnStatus === "verified",
+    salonChecked: Boolean(salon?.checkedAt),
   });
   return {
     access,
@@ -1015,7 +1022,7 @@ export function salonScope(db: Db, salonId: string) {
     async candidate(userId: string): Promise<Candidate | null> {
       const found = await accessOf(userId);
       if (!found?.access.view) {
-        if (found?.access.needsVerifiedAbn) throw unverifiedSalon();
+        if (found?.access.needsCheck) throw uncheckedSalon();
         return null;
       }
       // A profile view for them to see (D-43): one a day per salon. A read, so no audit line.
@@ -1067,6 +1074,7 @@ export function salonScope(db: Db, salonId: string) {
           });
         }
         const found = visibleOrThrow(await accessOf(userId, tx));
+        if (found.access.phoneAfterCheck) throw numberAfterCheck();
         if (!found.access.phone) {
           throw new ApiError("conflict", {
             detail: "This person doesn't share their number",

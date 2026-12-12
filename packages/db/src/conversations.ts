@@ -279,7 +279,8 @@ export interface SalonThread {
    * How the team can reach them: write, or see their mobile. Here so the inbox needn't load the
    * full profile, which counts as a profile view (D-43).
    */
-  contact: { message: boolean; phone: boolean };
+  /** What the salon may do: write, see their number, or see it once we've checked it (D-62). */
+  contact: { message: boolean; phone: boolean; phoneAfterCheck: boolean };
 }
 
 /** A catch-up of a conversation written with AI, as someone on the salon's team sees it (D-30). */
@@ -526,7 +527,7 @@ async function conversationsOf(db: Db, salonIds: string[]): Promise<SalonConvers
     .select({
       conversation: conversations,
       salonName: salons.name,
-      salonAbnStatus: salons.abnStatus,
+      salonCheckedAt: salons.checkedAt,
       firstName: seekerProfiles.firstName,
       lastName: seekerProfiles.lastName,
       photoKey: seekerProfiles.photoKey,
@@ -585,7 +586,7 @@ async function conversationsOf(db: Db, salonIds: string[]): Promise<SalonConvers
           blockedSalon: r.blockedAt !== null,
           contactBy: r.contactBy,
           hasMobile: false,
-          salonVerified: r.salonAbnStatus === "verified",
+          salonChecked: r.salonCheckedAt !== null,
         }).view,
     );
     const lastMessage = last.get(r.conversation.id) ?? null;
@@ -907,7 +908,11 @@ export function salonConversations(db: Db, salonId: string) {
           salonHasWritten: true,
           takesMessages: person.access.message,
         }),
-        contact: { message: person.access.message, phone: person.access.phone },
+        contact: {
+          message: person.access.message,
+          phone: person.access.phone,
+          phoneAfterCheck: person.access.phoneAfterCheck,
+        },
       };
     },
 

@@ -37,7 +37,9 @@ export function validateSalonsSearch(search: Record<string, unknown>): SalonFilt
   const abn = one(search.abn_status, ABN_STATUSES);
   const claimed = one(search.claimed, ["claimed", "unclaimed"] as const);
   const status = one(search.status, STATUSES);
+  const toCheck = one(search.to_check, ["true"] as const);
   return {
+    ...(toCheck ? { to_check: toCheck } : {}),
     ...(typeof search.q === "string" && search.q ? { q: search.q } : {}),
     ...(abn ? { abn_status: abn } : {}),
     ...(claimed ? { claimed } : {}),
@@ -107,10 +109,10 @@ export function SalonsPage() {
   return (
     <>
       <PageHeader
-        title={filters.abn_status === "pending" ? "ABNs to check" : "Salons"}
+        title={filters.to_check ? "Salons to check" : "Salons"}
         description={
-          filters.abn_status === "pending"
-            ? "Look each ABN up on the ABR, then mark it checked on the salon's page."
+          filters.to_check
+            ? "New salons with a job posted (D-62). Check the business is real and the person runs it, then mark it checked on its page. Aim for within a working day."
             : "Salons that signed up, and directory listings, newest first."
         }
       >
@@ -210,6 +212,9 @@ export function SalonsPage() {
                       ) : null}
                       {salon.source === "directory" ? (
                         <Badge variant="outline">Directory</Badge>
+                      ) : null}
+                      {salon.owner && !salon.checked_at ? (
+                        <Badge variant="outline">Not checked</Badge>
                       ) : null}
                     </div>
                   </TableCell>

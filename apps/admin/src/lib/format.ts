@@ -68,7 +68,8 @@ export const CHECK_KINDS: Record<string, string> = {
 };
 
 export const CLAIM_STATUSES: Record<string, string> = {
-  pending_email: "Waiting for the email link",
+  pending_email: "Waiting for the code",
+  pending_owners: "Waiting for the salon's owners",
   pending_review: "Waiting for review",
   approved: "Approved",
   rejected: "Rejected",

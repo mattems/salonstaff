@@ -95,7 +95,7 @@ export async function requireSalon(
   const session = await requireSalonAccount(c);
   const db = await c.get("db")();
   const hint =
-    "List your salons with GET /v1/employer/salons and use an `id` from there. Create one with POST /v1/employer/salons, or claim your business's listing from its page in the directory.";
+    "List your salons with GET /v1/employer/salons and use an `id` from there. Create one with POST /v1/employer/salons, or find and claim your business's listing with GET /v1/salons/matches.";
   const salonId = idFrom("salon", salonParam, "salon you manage", hint);
   const membership = await salonsFor(db).membership(session.user.id, salonId);
   if (!membership) {

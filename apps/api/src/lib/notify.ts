@@ -9,6 +9,7 @@ import {
 import { noticeEmail } from "@salonstaff/email";
 import {
   BRAND,
+  CLAIM_OWNER_DAYS,
   CONTACT_LIMITS,
   encodeId,
   JOB_ROLES,
@@ -346,6 +347,27 @@ function logFailure(c: Context<AppEnv>, error: unknown) {
 /** A link into the website. */
 export const appUrl = (c: Context<AppEnv>, path: string) => `${c.env.APP_ORIGIN}${path}`;
 
+/**
+ * Asks a salon's owners to answer a claim on it (D-62): someone proved control with a code to the
+ * listing's details, or asked for a check, and only an owner's yes adds them.
+ */
+export function askOwnersAboutClaim(
+  c: Context<AppEnv>,
+  owners: Contact[],
+  salon: { id: string; name: string },
+  claimant: string,
+) {
+  for (const owner of owners) {
+    notify(c, owner, {
+      subject: `${claimant} asked to be an owner of ${salon.name}`,
+      title: `${claimant} wants to manage ${salon.name}`,
+      body: `${claimant} asked to manage ${salon.name} on ${BRAND.name} as one of its owners. If they should be, approve it on your team page. If you don't know them, decline. If no owner answers in ${CLAIM_OWNER_DAYS} days, ${BRAND.name} decides.`,
+      action: "Answer on your team page",
+      url: appUrl(c, `/employer/${encodeId("salon", salon.id)}/team`),
+    });
+  }
+}
+
 /** Tells a claimed salon's other owners that someone else became an owner too (D-11). */
 export function tellOwnersAboutClaim(
   c: Context<AppEnv>,
@@ -357,7 +379,7 @@ export function tellOwnersAboutClaim(
     notify(c, owner, {
       subject: `${claimant} is now an owner of ${salon.name}`,
       title: `${salon.name} has a new owner`,
-      body: `${claimant} claimed ${salon.name} on ${BRAND.name} and proved they run the business, so they're now one of its owners. If that's wrong, take them off the team and contact support@salonstaff.com.au.`,
+      body: `${claimant} is now one of the owners of ${salon.name} on ${BRAND.name}. If that's wrong, take them off the team and contact support@salonstaff.com.au.`,
       action: "See the team",
       url: appUrl(c, `/employer/${encodeId("salon", salon.id)}/team`),
     });

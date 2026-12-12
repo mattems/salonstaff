@@ -408,7 +408,8 @@
           },
           "status": {
             "type": "string",
-            "enum": ["pending_email", "pending_review"]
+            "enum": ["pending_email", "pending_owners", "pending_review"],
+            "description": "`pending_owners`: the salon's owners are asked to say yes (D-62). `pending_review`: Salon Staff are checking it."
           },
           "salon": {
             "type": "object",
@@ -993,7 +994,7 @@
           },
           "verified": {
             "type": "boolean",
-            "description": "Claimed, with its ABN checked on the ABR."
+            "description": "Checked by Salon Staff (D-62): whoever runs it proved it with a code to its listing's own details, or we checked. Shown as \"Verified business\"."
           },
           "claimed": {
             "type": "boolean"
@@ -2156,6 +2157,10 @@
             "type": "boolean",
             "description": "Whether the salon has a page in the directory (D-38). Owners turn it off with PATCH; its jobs still show, with its name and no link."
           },
+          "checked": {
+            "type": "boolean",
+            "description": "We've checked that you run the salon (D-62): claimed by a code to its listing's own details, or checked by Salon Staff, usually within a working day of its first job. Until then its jobs go live, but you can't see applicants' numbers or contact people who haven't applied."
+          },
           "source": {
             "type": "string",
             "enum": ["owner", "directory"]
@@ -2211,6 +2216,7 @@
           "status",
           "statusReason",
           "listed",
+          "checked",
           "source",
           "freeUntil",
           "listingCredits",
@@ -2969,9 +2975,13 @@
           "phone": {
             "type": "boolean",
             "description": "You can see their mobile (POST …/candidates/{userId}/phone)."
+          },
+          "phoneAfterCheck": {
+            "type": "boolean",
+            "description": "They share their number, but your salon isn't checked yet (D-62): it shows once we've checked it. Say so where Show number would be."
           }
         },
-        "required": ["message", "phone"]
+        "required": ["message", "phone", "phoneAfterCheck"]
       },
       "CandidatePhone": {
         "type": "object",
@@ -3641,9 +3651,16 @@
               "$ref": "#/components/schemas/TeamInvite"
             },
             "description": "Sent and not yet accepted."
+          },
+          "claims": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OwnerClaim"
+            },
+            "description": "People asking to be owners (D-62), for an owner to approve or decline with POST …/team/claims/{claimId}/approve or /decline. After 7 days with no answer, Salon Staff decide. Empty for managers."
           }
         },
-        "required": ["members", "invites"]
+        "required": ["members", "invites", "claims"]
       },
       "TeamMember": {
         "type": "object",
@@ -3705,6 +3722,32 @@
           }
         },
         "required": ["id", "email", "role", "expiresAt", "createdAt"]
+      },
+      "OwnerClaim": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "clm_01k6q2x8h4f7tbn3m9vz5cdr0e"
+          },
+          "name": {
+            "type": "string",
+            "description": "Who asked, by the name the business is told."
+          },
+          "email": {
+            "type": ["string", "null"]
+          },
+          "phone": {
+            "type": "string",
+            "description": "The phone they gave, as typed (unverified)."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-11-25T03:00:00.000Z"
+          }
+        },
+        "required": ["id", "name", "email", "phone", "createdAt"]
       },
       "NewInvite": {
         "type": "object",
@@ -3913,7 +3956,7 @@
           },
           "claimable": {
             "type": "boolean",
-            "description": "Unclaimed: its owner can claim it."
+            "description": "Unclaimed: its owner can claim it. Always false now that unclaimed listings have no page (D-62); kept for older apps."
           },
           "breadcrumbs": {
             "type": "array",
@@ -4011,9 +4054,26 @@
           "salonId": {
             "type": "string"
           },
+          "salon": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DirectorySalon"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "postcode": {
+                    "type": "string"
+                  }
+                },
+                "required": ["postcode"]
+              }
+            ],
+            "description": "The listing, to show while claiming it: unclaimed listings have no page of their own (D-62)."
+          },
           "claimed": {
             "type": "boolean",
-            "description": "It has owners already: they're emailed if your claim is approved."
+            "description": "It has owners already: once you've proved it, they're asked to say yes (D-62)."
           },
           "abnOnFile": {
             "type": "boolean",
@@ -4045,7 +4105,7 @@
             "description": "Wrong codes a claim takes."
           }
         },
-        "required": ["salonId", "claimed", "abnOnFile", "methods", "codeAttempts"]
+        "required": ["salonId", "salon", "claimed", "abnOnFile", "methods", "codeAttempts"]
       },
       "Claim": {
         "type": "object",
@@ -4059,8 +4119,8 @@
           },
           "status": {
             "type": "string",
-            "enum": ["pending_email", "pending_review", "approved", "rejected"],
-            "description": "`pending_email`: waiting for the code (or link) sent to the listing's own email or mobile (`via`). `pending_review`: staff are checking it."
+            "enum": ["pending_email", "pending_owners", "pending_review", "approved", "rejected"],
+            "description": "`pending_email`: waiting for the code (or link) sent to the listing's own email or mobile (`via`). `pending_owners`: the salon already has owners, and they're asked to say yes (D-62); after 7 days with no answer, staff decide. `pending_review`: staff are checking it."
           },
           "via": {
             "type": ["string", "null"],
@@ -4145,7 +4205,14 @@
             "$ref": "#/components/schemas/Claim"
           },
           "salon": {
-            "$ref": "#/components/schemas/MySalon"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MySalon"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": ["claim", "salon"]
@@ -8824,7 +8891,7 @@
     "/v1/employer/salons": {
       "post": {
         "summary": "Add a salon",
-        "description": "You become its owner; an account can have any number of salons (a group's locations). The ABN is checksum-checked, then looked up on the Australian Business Register. If the business is already in the directory (an unclaimed listing with that ABN), claim it instead: the 409's `hint` names its claim page. Needs a salon's account (D-61).",
+        "description": "You become its owner; an account can have any number of salons (a group's locations). The ABN is checksum-checked, then looked up on the Australian Business Register. If the business is already in the directory (an unclaimed listing with that ABN), claim it instead: the 409's `hint` names the listing's ID (`sln_…`); GET /v1/salons/{id}/claim-options shows it. A new salon isn't checked yet (D-62): its jobs go live, but it can't see applicants' numbers or reach people who haven't applied until Salon Staff check it, usually within a working day of its first job. Needs a salon's account (D-61).",
         "tags": ["Salon"],
         "requestBody": {
           "required": true,
@@ -9927,7 +9994,7 @@
             }
           },
           "403": {
-            "description": "Your salon is suspended, or its ABN isn't verified yet",
+            "description": "Your salon is suspended, or we haven't checked it yet",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10033,7 +10100,7 @@
             }
           },
           "403": {
-            "description": "Your salon is suspended, or its ABN isn't verified yet",
+            "description": "Your salon is suspended, or we haven't checked it yet",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10179,7 +10246,7 @@
             }
           },
           "403": {
-            "description": "Your salon is suspended, or its ABN isn't verified yet",
+            "description": "Your salon is suspended, or we haven't checked it yet",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10204,7 +10271,7 @@
     "/v1/employer/salons/{salonId}/candidates/{userId}/phone": {
       "post": {
         "summary": "See a candidate's mobile",
-        "description": "Their verified mobile, only if their `contact.phone` is true. Each look is recorded and shown in your conversation with them (D-19), so they know who looked. Your salon can look at 50 numbers a day; looking at the same one again that day doesn't count. With `dry_run` the answer says a look is allowed but `phone` is empty.",
+        "description": "Their verified mobile, only if their `contact.phone` is true. A salon we haven't checked yet sees no numbers (D-62, `contact.phoneAfterCheck`: a 403). Each look is recorded and shown in your conversation with them (D-19), so they know who looked. Your salon can look at 50 numbers a day; looking at the same one again that day doesn't count. With `dry_run` the answer says a look is allowed but `phone` is empty.",
         "tags": ["Salon"],
         "parameters": [
           {
@@ -10248,7 +10315,7 @@
             }
           },
           "403": {
-            "description": "Your salon can't contact job seekers now, or its ABN isn't verified for people who haven't applied",
+            "description": "Your salon can't contact job seekers now, or we haven't checked it yet (D-62): numbers show once we have",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11972,7 +12039,7 @@
     "/v1/employer/salons/{salonId}/team": {
       "get": {
         "summary": "A salon's team",
-        "description": "Its owners and managers, and invites not yet accepted. Owners change the salon's details, billing and team; managers handle jobs and applicants.",
+        "description": "Its owners and managers, invites not yet accepted, and (for owners) people asking to be owners (D-62). Owners change the salon's details, billing and team; managers handle jobs and applicants.",
         "tags": ["Salon"],
         "parameters": [
           {
@@ -12008,6 +12075,164 @@
           },
           "404": {
             "description": "Not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/employer/salons/{salonId}/team/claims/{claimId}/approve": {
+      "post": {
+        "summary": "Approve someone asking to be an owner",
+        "description": "Owners only (D-62). They become an owner of the salon, and are told, as are its other owners.",
+        "tags": ["Salon"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "sln_01k6q2x8h4f7tbn3m9vz5cdr0e"
+            },
+            "required": true,
+            "name": "salonId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "clm_01k6q2x8h4f7tbn3m9vz5cdr0e"
+            },
+            "required": true,
+            "name": "claimId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The claim, answered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerClaim"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only owners answer claims",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It isn't waiting for an answer any more",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/employer/salons/{salonId}/team/claims/{claimId}/decline": {
+      "post": {
+        "summary": "Decline a claim",
+        "description": "Owners only (D-62). They're told one of the salon's owners said no.",
+        "tags": ["Salon"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "sln_01k6q2x8h4f7tbn3m9vz5cdr0e"
+            },
+            "required": true,
+            "name": "salonId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "clm_01k6q2x8h4f7tbn3m9vz5cdr0e"
+            },
+            "required": true,
+            "name": "claimId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The claim, answered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerClaim"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only owners answer claims",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It isn't waiting for an answer any more",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12447,7 +12672,7 @@
     "/v1/salons": {
       "get": {
         "summary": "Search the salon directory",
-        "description": "Salons with live jobs first, then the nearest (when searching near a point), then by name, 30 a page. Includes unclaimed listings. `q` matches the name, suburb and postcode; `suburb` is a suburb's slug; `hiring=true` keeps only salons with a live job. Near me: `lat` and `lng` (or `near` with a postcode) and `km`; salons are placed at their suburb's centre.",
+        "description": "Salons with live jobs first, then the nearest (when searching near a point), then by name, 30 a page. Only salons on Salon Staff: unclaimed listings have no pages (D-62) and are found only when adding a salon (GET /v1/salons/matches). `q` matches the name, suburb and postcode; `suburb` is a suburb's slug; `hiring=true` keeps only salons with a live job. Near me: `lat` and `lng` (or `near` with a postcode) and `km`; salons are placed at their suburb's centre.",
         "tags": ["Directory"],
         "parameters": [
           {
@@ -12643,7 +12868,7 @@
     "/v1/salons/matches": {
       "get": {
         "summary": "Listed salons that may be yours",
-        "description": "For adding a salon (D-22): listed salons with a name like `name`, in `postcode` or within 15km of it, best match first (up to 8). Claimed ones are included (`claimed`), and ones you're on the team of (`yourRole`). Claim a match with POST /v1/salons/{id}/claims; with none, add it with POST /v1/employer/salons.",
+        "description": "For adding a salon (D-22): listed salons with a name like `name`, in `postcode` or within 15km of it, best match first (up to 8). Unclaimed listings are found only here: they have no pages (D-62, `listed` is false). Claimed ones are included (`claimed`), and ones you're on the team of (`yourRole`). Claim a match with POST /v1/salons/{id}/claims; with none, add it with POST /v1/employer/salons.",
         "tags": ["Directory"],
         "parameters": [
           {
@@ -12833,7 +13058,7 @@
     "/v1/claims/verify/{token}": {
       "post": {
         "summary": "Confirm a claim from its emailed link",
-        "description": "Sign in as the person who started the claim first. Completes the claim: you become an owner of the listing.",
+        "description": "Sign in as the person who started the claim first. Completes the claim: you become an owner of the listing. On a salon that already has owners, they're asked to say yes first (D-62): `salon` is null and the claim is `pending_owners`.",
         "tags": ["Directory"],
         "parameters": [
           {
@@ -12903,7 +13128,7 @@
     "/v1/claims/{id}/code": {
       "post": {
         "summary": "Confirm a claim with its code",
-        "description": "The six-digit code sent to the listing's email or mobile (D-22). Only the account that started the claim can use it, and only 5 wrong codes are taken (then start again, or ask staff to check). Completes the claim: you become an owner of the listing.",
+        "description": "The six-digit code sent to the listing's email or mobile (D-22). Only the account that started the claim can use it, and only 5 wrong codes are taken (then start again, or ask staff to check). Completes the claim: you become an owner of the listing, and the salon counts as checked (D-62). On a salon that already has owners, they're asked to say yes first: `salon` is null and the claim is `pending_owners`.",
         "tags": ["Directory"],
         "parameters": [
           {
@@ -12993,7 +13218,7 @@
     "/v1/claims/{id}/review": {
       "post": {
         "summary": "Ask staff to check a claim instead",
-        "description": "For when the listing's email can't be reached. The emailed link stops working. Staff have only the ABN to go on, so a claim started without one is refused: start again with it.",
+        "description": "For when the listing's email can't be reached. The emailed link stops working. A claim started without an ABN is refused: start again with it. On a salon that already has owners, they're asked first (`pending_owners`, D-62).",
         "tags": ["Directory"],
         "parameters": [
           {
