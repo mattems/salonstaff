@@ -8,6 +8,10 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- Play test accounts know Google's fetchers (D-59, 2026-12-12): once deployed, the screen missed
+  ten robot accounts from 9–12 Dec, all from addresses in Google's published list of its fetchers
+  for its own products (74.125.209–214.x, 192.178.15.x), not Test Lab's. Those blocks are now part
+  of the rule (exactly as published, merged where they touch). Not yet deployed.
 - Play test accounts (D-59, 2026-12-12): a new admin screen lists the accounts Google Play's
   pre-launch report leaves behind when it tests an Android upload, and deletes the ones staff tick in
   one go (owners only; the dialog lists every account that will go, then asks for a passkey bound
@@ -15,8 +19,7 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   An account is listed only when every sign agrees: Gmail with Google sign-in alone, Not set up with
   nothing applied for or checked, every session from the Android app, and every address on record
   (sessions and the audit log) from Firebase Test Lab's published blocks or Google's crawlers. Delete
-  checks each one again and deletes nothing if any doesn't fit. Not yet deployed; tried locally with
-  seeded robot-like accounts only, so the first real ones are worth a look before deleting.
+  checks each one again and deletes nothing if any doesn't fit. Deployed 2026-12-12.
 - Website pages change in one step (D-57, 2026-12-12): deployed, moving between pages (most of all
   the salon area's Jobs, Applicants and Messages) came in stages, because the frame followed the
   address while the old page waited for the new one's data, layouts read their data before the

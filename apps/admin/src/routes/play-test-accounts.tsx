@@ -45,7 +45,7 @@ export function PlayTestAccountsPage() {
     <>
       <PageHeader
         title="Play test accounts"
-        description="Made by Google Play's pre-launch report when it tests an Android upload: Google sign-in with a Gmail address, Not set up, and only ever from Google's test phones (D-59)."
+        description="Made by Google Play's pre-launch report when it tests an Android upload: Google sign-in with a Gmail address, Not set up, and only ever from Google's own networks (D-59)."
       >
         {canDelete ? (
           <ActionDialog

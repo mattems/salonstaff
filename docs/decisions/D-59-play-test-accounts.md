@@ -22,9 +22,11 @@ accounts keep coming. Staff deleted them one at a time from each person's page.
   - Not set up: no verified mobile (so it can't apply, D-08), not on a salon's team, no
     applications, no verification checks;
   - every session still on record from the Android app (`okhttp/…`);
-  - at least one address on record, and every one of them Google's test phones: Firebase Test Lab's
-    published blocks (pre-launch reports run on Test Lab) and Google's crawlers (66.249.64.0/19,
-    where the first ones came from). Addresses come from the sessions and from the audit log, which
+  - at least one address on record, and every one of them in a block Google publishes for its own
+    machines: Firebase Test Lab's (pre-launch reports run on Test Lab), Google's fetchers for its
+    own products (`user-triggered-fetchers-google.json`) and Google's crawlers (66.249.64.0/19).
+    Once deployed, the first version knew only Test Lab and the crawlers, and missed ten robots
+    from 9–12 Dec 2026 that came from the fetchers' blocks (74.125.209–214.x, 192.178.15.x). Addresses come from the sessions and from the audit log, which
     keeps the address of everything someone does for good (sessions go 60 days after they end).
 - **The address is what decides.** `okhttp` is every Android user, and Gmail with Google sign-in is
   most people. A real job seeker connects from their own internet or phone company, so a single
@@ -39,5 +41,7 @@ accounts keep coming. Staff deleted them one at a time from each person's page.
 
 Matt wanted staff to clear them without the risk of catching a real person. Missing a robot costs
 nothing (delete it from its page, as before); deleting a real job seeker is what must never happen,
-so every sign has to agree. Test Lab's addresses are published and change about once a year: when
-Google adds blocks, update `PLAY_TEST_IP_BLOCKS` (the list says where it came from).
+so every sign has to agree. The blocks are only the ones Google publishes for its own machines,
+never all of Google's addresses: a Pixel's VPN by Google or a Googler's office could be a real
+person. The lists change: when a robot isn't listed, compare its addresses (its page's Sign-in and
+History) with Google's lists and update `PLAY_TEST_IP_BLOCKS` (the list says where each came from).
