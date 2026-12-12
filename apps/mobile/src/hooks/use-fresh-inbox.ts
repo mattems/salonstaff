@@ -12,7 +12,7 @@ const TABS = new Set([
   '/applications',
   '/inbox',
   '/profile',
-  // The salon side's (D-20).
+  // A salon account's (D-61).
   '/hiring',
   '/applicants',
   '/messages',
@@ -29,15 +29,15 @@ const POLL_MS = 15_000;
  * (turned off in Settings or on the phone, or the API can't send them, as locally), it also
  * re-checks every 15 seconds while the app is open.
  *
- * `pushReachesPhone` is what registering this phone for pushes said, or null before it has. `side`
- * says which switch covers messages: the job seeker's "messages", or the salon side's "replies".
+ * `pushReachesPhone` is what registering this phone for pushes said, or null before it has. `kind`
+ * (of account) says which switch covers messages: a job seeker's "messages", or a salon's "replies".
  *
  * Returns whether pushes about messages reach this phone (false until that's known).
  */
 export function useFreshInbox(
   refresh: () => Promise<unknown>,
   pushReachesPhone: boolean | null,
-  side: 'seeker' | 'salon',
+  kind: 'seeker' | 'salon',
 ): boolean {
   const pathname = usePathname();
   const [active, setActive] = useState(AppState.currentState === 'active');
@@ -55,8 +55,8 @@ export function useFreshInbox(
 
   // Do message pushes reach this phone? Their setting (in the app) and the phone's permission.
   const readSettings = useCallback(() => {
-    void messagePushesOn(side).then(setMessagePushes);
-  }, [side]);
+    void messagePushesOn(kind).then(setMessagePushes);
+  }, [kind]);
 
   // Back in the app: re-check, and read the settings again (they may have changed in the phone's settings).
   useEffect(() => {
@@ -94,10 +94,10 @@ export function useFreshInbox(
   return pushes;
 }
 
-async function messagePushesOn(side: 'seeker' | 'salon'): Promise<boolean> {
+async function messagePushesOn(kind: 'seeker' | 'salon'): Promise<boolean> {
   try {
     const [prefs, allowed] = await Promise.all([api.notificationPreferences(), pushesAllowed()]);
-    return (side === 'salon' ? prefs.replies : prefs.messages).push && allowed;
+    return (kind === 'salon' ? prefs.replies : prefs.messages).push && allowed;
   } catch {
     return false;
   }

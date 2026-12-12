@@ -35,6 +35,8 @@ export const Route = createFileRoute("/")({
 
 function Home() {
   const { jobs, features } = Route.useLoaderData();
+  // A job seeker's account doesn't see what's for salons (D-61).
+  const seeker = Route.useRouteContext().me?.kind === "seeker";
   return (
     <Page width="wide" className="space-y-10">
       <section className="space-y-4">
@@ -60,25 +62,27 @@ function Home() {
         </Button>
       </Section>
 
-      <Section
-        title="Hiring?"
-        description={
-          features.freeListings
-            ? `Salons post jobs free for now. Later it's $${PRICING.singleListingCents / 100} a listing.`
-            : `$${PRICING.singleListingCents / 100} a listing for ${PRICING.listingDurationDays} days. Busy salons and groups can ask us about volume pricing.`
-        }
-      >
-        <div className="flex flex-wrap gap-2">
-          <Button asChild>
-            <Link to="/sign-in" search={{ as: "employer", next: "/employer" }}>
-              Post a job
-            </Link>
-          </Button>
-          <Button asChild variant="outline">
-            <Link to="/for-salons">How it works</Link>
-          </Button>
-        </div>
-      </Section>
+      {!seeker && (
+        <Section
+          title="Hiring?"
+          description={
+            features.freeListings
+              ? `Salons post jobs free for now. Later it's $${PRICING.singleListingCents / 100} a listing.`
+              : `$${PRICING.singleListingCents / 100} a listing for ${PRICING.listingDurationDays} days. Busy salons and groups can ask us about volume pricing.`
+          }
+        >
+          <div className="flex flex-wrap gap-2">
+            <Button asChild>
+              <Link to="/sign-in" search={{ as: "employer", next: "/employer" }}>
+                Post a job
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link to="/for-salons">How it works</Link>
+            </Button>
+          </div>
+        </Section>
+      )}
     </Page>
   );
 }

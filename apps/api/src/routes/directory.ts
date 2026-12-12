@@ -45,7 +45,7 @@ import {
   RedirectSchema,
   SalonListSchema,
 } from "../lib/schemas";
-import { idFrom, jobMarksFor, requireUser } from "../lib/session";
+import { idFrom, jobMarksFor, requireSalonAccount } from "../lib/session";
 import { mayReach, VERIFY_CODE_MINUTES } from "../lib/verify";
 import {
   claimJson,
@@ -289,7 +289,7 @@ directoryRoutes.openapi(
     },
   }),
   async (c) => {
-    const session = await requireUser(c);
+    const session = await requireSalonAccount(c);
     const query = c.req.valid("query");
     const db = await c.get("db")();
     const site = publicSite(db);
@@ -376,11 +376,11 @@ const StartClaimBody = z
  * typed when their account has none.
  */
 function claimant(
-  user: { name: string; phoneNumber: string | null },
+  user: { name: string; contactPhone: string | null },
   input: { contactName?: string | null | undefined; phone?: string | null | undefined },
 ): { contactName: string; phone: string } {
   const contactName = user.name.trim() || input.contactName?.trim() || "";
-  const phone = user.phoneNumber || input.phone?.trim() || "";
+  const phone = user.contactPhone || input.phone?.trim() || "";
   const errors = [
     ...(contactName ? [] : [{ path: "contactName", message: "Required" }]),
     ...(phone.replace(/\D/g, "").length >= 8 ? [] : [{ path: "phone", message: "Required" }]),
@@ -436,7 +436,7 @@ directoryRoutes.openapi(
     },
   }),
   async (c) => {
-    await requireUser(c);
+    await requireSalonAccount(c);
     const salon = await visibleSalonFrom(c, c.req.valid("param").id);
     return c.json(
       {
@@ -480,7 +480,7 @@ directoryRoutes.openapi(
     },
   }),
   async (c) => {
-    const session = await requireUser(c);
+    const session = await requireSalonAccount(c);
     const input = c.req.valid("json");
     const { contactName, phone } = claimant(session.user, input);
     const salon = await visibleSalonFrom(c, c.req.valid("param").id);
@@ -578,7 +578,7 @@ directoryRoutes.openapi(
     path: "/v1/claims/verify/{token}",
     summary: "Confirm a claim from its emailed link",
     description:
-      "Sign in as the person who started the claim first. Completes the claim: you become an owner of the listing and your account an employer account.",
+      "Sign in as the person who started the claim first. Completes the claim: you become an owner of the listing.",
     tags: TAGS,
     request: { params: z.object({ token: pathParam("token", "q2f…") }) },
     responses: {
@@ -590,7 +590,7 @@ directoryRoutes.openapi(
     },
   }),
   async (c) => {
-    const session = await requireUser(c);
+    const session = await requireSalonAccount(c);
     const { token } = c.req.valid("param");
     if (c.get("dryRun")) {
       throw new ApiError("validation_failed", {
@@ -644,7 +644,7 @@ directoryRoutes.openapi(
     },
   }),
   async (c) => {
-    const session = await requireUser(c);
+    const session = await requireSalonAccount(c);
     const id = idFrom(
       "claim",
       c.req.valid("param").id,
@@ -694,7 +694,7 @@ directoryRoutes.openapi(
     },
   }),
   async (c) => {
-    const session = await requireUser(c);
+    const session = await requireSalonAccount(c);
     const id = idFrom(
       "claim",
       c.req.valid("param").id,
@@ -739,7 +739,7 @@ directoryRoutes.openapi(
     },
   }),
   async (c) => {
-    const session = await requireUser(c);
+    const session = await requireSalonAccount(c);
     const salon = await visibleSalonFrom(c, c.req.valid("param").id);
     const claim = await claims(await c.get("db")()).mine(salon.id, session.user.id);
     if (!claim) {

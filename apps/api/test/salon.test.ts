@@ -21,9 +21,9 @@ import {
 import { createTestApp, query, withDb } from "./helpers";
 
 describe("salon onboarding", () => {
-  it("checks the ABN, makes the person an employer and starts the free period", async () => {
+  it("checks the ABN, makes the salon account its owner and starts listing it", async () => {
     const app = createTestApp();
-    const person = await app.person("Founder");
+    const person = await app.person("Founder", { kind: "salon" });
     const badAbn = await person.api<{ errors: { path: string }[] }>(
       "POST",
       "/v1/employer/salons",
@@ -53,11 +53,11 @@ describe("salon onboarding", () => {
     expect(created.body.entitlement).toEqual({ ok: true, via: "free", reason: null });
     expect(created.body.freeUntil).toBeNull();
 
-    const me = await person.api<{ role: string; salons: { id: string; role: string }[] }>(
+    const me = await person.api<{ kind: string; salons: { id: string; role: string }[] }>(
       "GET",
       "/v1/me",
     );
-    expect(me.body.role).toBe("employer");
+    expect(me.body.kind).toBe("salon");
     expect(me.body.salons).toEqual([
       expect.objectContaining({ id: created.body.id, role: "owner" }),
     ]);
@@ -100,7 +100,7 @@ describe("salon onboarding", () => {
         { type: "system" },
       ),
     );
-    const person = await app.person("Lister");
+    const person = await app.person("Lister", { kind: "salon" });
     const refused = await person.api<{ code: string; hint: string }>(
       "POST",
       "/v1/employer/salons",
@@ -267,9 +267,12 @@ describe("posting and publishing", () => {
     ).toBe(404);
     expect((await b.owner.api("POST", b.owner.at(`/jobs/${job.id}/close`))).status).toBe(404);
     expect((await b.owner.api("GET", b.owner.at(`/jobs/${job.id}/applicants`))).status).toBe(404);
-    const seeker = await app.person("NoSalon");
-    expect((await seeker.api("GET", `/v1/employer/salons/${a.salon.id}/jobs`)).status).toBe(404);
-    expect((await seeker.api("GET", "/v1/employer/salons/sln_nonsense")).status).toBe(404);
+    const noSalon = await app.person("NoSalon", { kind: "salon" });
+    expect((await noSalon.api("GET", `/v1/employer/salons/${a.salon.id}/jobs`)).status).toBe(404);
+    expect((await noSalon.api("GET", "/v1/employer/salons/sln_nonsense")).status).toBe(404);
+    // A job seeker's account has no salon routes at all (D-61).
+    const seeker = await app.person("Looking");
+    expect((await seeker.api("GET", `/v1/employer/salons/${a.salon.id}/jobs`)).status).toBe(403);
   });
 
   it("changes a job, moving its address", async () => {

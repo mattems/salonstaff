@@ -3,7 +3,13 @@
  * writes `./api/schema.d.ts`). The app signs in with Better Auth (`/v1/auth/*`, not in the
  * description) and sends the session token as `Authorization: Bearer`.
  */
-import type { AboutStyle, ApplyInput, LiveSocket, SalonApplicationStatus } from '@salonstaff/shared';
+import type {
+  AboutStyle,
+  AccountKind,
+  ApplyInput,
+  LiveSocket,
+  SalonApplicationStatus,
+} from '@salonstaff/shared';
 import { File, UploadType } from 'expo-file-system';
 import createClient from 'openapi-fetch';
 import { Platform } from 'react-native';
@@ -90,6 +96,17 @@ export type TeamMember = Schemas['TeamMember'];
 export type TeamInvite = Schemas['TeamInvite'];
 export type SalonRole = Schemas['SalonRole'];
 export type SignInMethods = Schemas['SignInMethods'];
+export type AccountChanges = Schemas['AccountChanges'];
+// Adding a salon (D-22, D-61)
+export type SalonMatch = Schemas['SalonMatch'];
+export type ClaimOptions = Schemas['ClaimOptions'];
+export type ClaimMethod = ClaimOptions['methods'][number]['method'];
+export type Claim = Schemas['Claim'];
+export type StartClaim = Schemas['StartClaim'];
+export type NewSalon = NonNullable<
+  paths['/v1/employer/salons']['post']['requestBody']
+>['content']['application/json'];
+export type InvitePreview = Schemas['InvitePreview'];
 /** A picked file, ready for a multipart upload. `uri` is the file on the phone, to show it. */
 export type UploadFile = { blob: Blob; name: string; uri?: string };
 
@@ -282,10 +299,10 @@ async function upload<T>(method: 'POST', path: string, form: FormData): Promise<
 
 // ---------- Sign-in (Better Auth, /v1/auth/*) ----------
 
-/** Where a one-time sign-in code is sent. `phone` is E.164 (+614…). */
 /**
- * Where a sign-in code goes. `recover`: "Lost your number?" (D-41), a code to the account's email
- * that takes the lost mobile off it (POST /v1/auth/recover).
+ * Where a sign-in code goes (D-61): a mobile (E.164, +614…) signs in to a job seeker's account, an
+ * email to a salon's. `recover`: "Lost your number?" (D-41), a code to a job seeker's email that
+ * takes the lost mobile off their account (POST /v1/auth/recover).
  */
 export type CodeTarget = { email: string; recover?: boolean } | { phone: string };
 
@@ -325,7 +342,10 @@ export const api = {
       await authCall('email-otp/send-verification-otp', { email: target.email, type: 'sign-in' });
     else await authCall('phone-number/send-otp', { phoneNumber: target.phone });
   },
-  /** Returns the session token. Signs up on first use (as a job seeker). */
+  /**
+   * Returns the session token. A first sign-in makes the account: a mobile's is a job seeker's, an
+   * email's a salon's (D-61).
+   */
   verifyCode: async (target: CodeTarget, code: string) =>
     sessionToken(
       'email' in target
@@ -335,7 +355,10 @@ export const api = {
           })
         : await authCall('phone-number/verify', { phoneNumber: target.phone, code }),
     ),
-  /** Native Google / Apple: the provider's ID token. Apple sends the name on the first sign-in only. */
+  /**
+   * Native Google / Apple (a salon's account, D-61): the provider's ID token. Apple sends the name
+   * on the first sign-in only.
+   */
   signInWithIdToken: async (provider: OAuthProvider, idToken: string, name?: string) => {
     const [firstName, ...rest] = (name ?? '').trim().split(/\s+/);
     const user = firstName ? { name: { firstName, lastName: rest.join(' ') } } : undefined;
@@ -344,11 +367,11 @@ export const api = {
     );
   },
   /**
-   * Local development only (404 anywhere else): a demo account, without a code. With `email`, that
-   * account instead, made on the spot if it's new (a fresh job seeker to walk the setup with).
+   * Local development only (404 anywhere else): a demo account of that kind, without a code. With
+   * `email`, that account instead, made on the spot if it's new (to walk a setup with).
    */
-  devLogin: async (role: 'seeker' | 'employer' = 'seeker', email?: string) => {
-    const response = await authCall('dev-login', email ? { role, email } : { role });
+  devLogin: async (kind: AccountKind = 'seeker', email?: string) => {
+    const response = await authCall('dev-login', email ? { kind, email } : { kind });
     return sessionToken(response);
   },
   signOut: async () => {
@@ -359,6 +382,8 @@ export const api = {
   me: async (token?: string) =>
     unwrap(await client.GET('/v1/me', token ? { headers: headersFor(token) } : {})),
   deleteAccount: async () => unwrap(await client.DELETE('/v1/me')),
+  /** A salon account's name and phone (D-61): only what's sent changes; a blank phone clears it. */
+  updateAccount: async (body: AccountChanges) => unwrap(await client.PATCH('/v1/me', { body })),
   myApplications: async () => unwrap(await client.GET('/v1/me/applications')),
   /** Clears the Applications tab's badge (D-43). */
   applicationsSeen: async () => {
@@ -584,11 +609,39 @@ export const api = {
   },
 
   /**
-   * The salon side (D-20): jobs, applicants and conversations across every salon you're on, and
+   * A salon's account (D-61): jobs, applicants and conversations across every salon you're on, and
    * acting on one through its salon (`salonId` from the item).
    */
   salon: {
     salons: async () => unwrap(await client.GET('/v1/employer/salons')),
+    /** Adds a salon (D-22): you become its owner. A 409 whose hint names a listing: claim that. */
+    createSalon: async (body: NewSalon) => unwrap(await client.POST('/v1/employer/salons', { body })),
+    /** Listed salons with a name like `name` near `postcode`, best first (D-22). */
+    matches: async (name: string, postcode: string) =>
+      unwrap(await client.GET('/v1/salons/matches', { params: { query: { name, postcode } } })),
+    /** How a listing can be claimed: codes go only to its own email or number, shown masked. */
+    claimOptions: async (salonId: string) =>
+      unwrap(await client.GET('/v1/salons/{id}/claim-options', { params: path(salonId) })),
+    /** Your latest claim on a listing, or null if you've made none. */
+    myClaim: async (salonId: string): Promise<Claim | null> => {
+      const result = await client.GET('/v1/salons/{id}/claims/mine', { params: path(salonId) });
+      if (result.response.status === 404) return null;
+      return unwrap(result);
+    },
+    /** Starts a claim (D-22, D-36): a code to the listing's email or number, or a staff check. */
+    startClaim: async (salonId: string, body: StartClaim) =>
+      unwrap(await client.POST('/v1/salons/{id}/claims', { params: path(salonId), body })),
+    /** The six-digit code: the listing is yours. */
+    confirmClaim: async (claimId: string, code: string) =>
+      unwrap(await client.POST('/v1/claims/{id}/code', { params: path(claimId), body: { code } })),
+    /** Staff check it instead (the claim needs an ABN). */
+    reviewClaim: async (claimId: string) =>
+      unwrap(await client.POST('/v1/claims/{id}/review', { params: path(claimId) })),
+    /** What a team invite is for (D-11), from the token in its link. */
+    invitePreview: async (token: string) =>
+      unwrap(await client.GET('/v1/invites/{token}', { params: { path: { token } } })),
+    acceptInvite: async (token: string) =>
+      unwrap(await client.POST('/v1/invites/{token}/accept', { params: { path: { token } } })),
     /** One salon: its details, listings and your role there. */
     salon: async (salonId: string) =>
       unwrap(

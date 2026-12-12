@@ -20,7 +20,6 @@ import {
   salonInvites,
   salonMembers,
   salons,
-  seekerHiddenSalons,
   seekerProfiles,
   users,
 } from "./schema";
@@ -45,9 +44,8 @@ export interface TeamMember {
 }
 
 /**
- * Makes someone a member (or changes their role), recording it. Joining also hides their job seeker
- * profile from that salon (D-41), so the people they work with don't see them looking; they can
- * show it again, and leaving keeps it hidden.
+ * Makes someone a member (or changes their role), recording it. Only a salon's account can be on a
+ * team (D-61); the API checks that first, and this is the last word on it.
  */
 export async function addMember(
   tx: Executor,
@@ -61,6 +59,10 @@ export async function addMember(
     .from(salonMembers)
     .where(and(eq(salonMembers.salonId, salonId), eq(salonMembers.userId, userId)));
   if (before?.role === role) return;
+  if (!before) {
+    const [person] = await tx.select({ kind: users.kind }).from(users).where(eq(users.id, userId));
+    if (person?.kind !== "salon") throw new Error("Only a salon's account can join a salon's team");
+  }
   await tx
     .insert(salonMembers)
     .values({ salonId, userId, role })
@@ -72,20 +74,6 @@ export async function addMember(
     before: before ? { userId, role: before.role } : undefined,
     after: { userId, role },
   });
-  if (before) return;
-  const hidden = await tx
-    .insert(seekerHiddenSalons)
-    .values({ userId, salonId })
-    .onConflictDoNothing()
-    .returning({ salonId: seekerHiddenSalons.salonId });
-  if (hidden.length > 0) {
-    await recordAudit(tx, actor, {
-      action: "profile.hidden_from_salon",
-      targetType: "salon",
-      targetId: salonId,
-      reason: "Joined its team",
-    });
-  }
 }
 
 /** The salon's owners' contact details (not banned), e.g. to tell them someone else joined. */
@@ -442,9 +430,8 @@ export function invites(db: Db) {
     },
 
     /**
-     * Accepts an invite as the signed-in person: they join the team (an existing manager invited as
-     * an owner becomes one), and their profile is hidden from it (D-41). The link is used up. Any
-     * account may accept (the link is what was sent); when its email isn't the one invited, the
+     * Accepts an invite as the signed-in salon account: they join the team (an existing manager
+     * invited as an owner becomes one). The link is used up. Any salon account may accept (the link is what was sent); when its email isn't the one invited, the
      * audit says both and `otherEmail` gives the owners to tell (E-5).
      */
     async accept(

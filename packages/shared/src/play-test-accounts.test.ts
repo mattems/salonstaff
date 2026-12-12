@@ -63,7 +63,7 @@ describe("playTestAccountOf", () => {
   const robot: PlayTestAccountInput = {
     email: "bessiepratt.48213@gmail.com",
     providers: ["google"],
-    hasMobile: false,
+    kind: "salon",
     salons: 0,
     applications: 0,
     checks: 0,
@@ -81,7 +81,7 @@ describe("playTestAccountOf", () => {
     ["another email", { email: "bessie@outlook.com" }, "Gmail"],
     ["an email code", { providers: [] }, "Google alone"],
     ["Apple too", { providers: ["google", "apple"] }, "Google alone"],
-    ["a verified mobile", { hasMobile: true }, "mobile"],
+    ["a job seeker's account", { kind: "seeker" }, "job seeker"],
     ["a salon's team", { salons: 1 }, "salon"],
     ["an application", { applications: 1 }, "applied"],
     ["a check", { checks: 1 }, "check"],

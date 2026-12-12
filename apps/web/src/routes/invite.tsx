@@ -4,6 +4,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { AppLink } from "@/components/app-link";
 import { FormMessage, useAction } from "@/components/form";
 import { Notice, Page } from "@/components/page";
+import { WrongKind } from "@/components/wrong-kind";
 import { api, unwrap } from "@/lib/api";
 import { privatePage } from "@/lib/seo";
 import { forgetMe, signInPath } from "@/lib/session";
@@ -60,13 +61,11 @@ function AcceptInvite() {
                 <Button asChild>
                   <AppLink href={signInPath(here, "employer")}>Sign in to accept</AppLink>
                 </Button>
+              ) : me.kind !== "salon" ? (
+                <WrongKind me={me} what="Joining a salon's team" here={here} />
               ) : (
                 <>
-                  <p className="text-muted-foreground text-sm">
-                    You're signed in as {me.email ?? me.phoneNumber}.
-                    {me.sides.seeker &&
-                      " You can still look for work from this account; your profile is hidden from this salon."}
-                  </p>
+                  <p className="text-muted-foreground text-sm">You're signed in as {me.email}.</p>
                   <FormMessage message={action.message} />
                   <Button
                     disabled={action.pending}

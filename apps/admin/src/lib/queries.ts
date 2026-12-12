@@ -70,7 +70,7 @@ const present = <T extends object>(filters: T) =>
 
 export interface UserFilters {
   q?: string | undefined;
-  side?: "seeker" | "salon" | undefined;
+  kind?: "seeker" | "salon" | undefined;
   banned?: "true" | undefined;
   flagged?: "true" | undefined;
 }

@@ -15,6 +15,7 @@ import {
   type StaffWithAdder,
 } from "@salonstaff/db";
 import {
+  ACCOUNT_KINDS,
   ApiError,
   decodeId,
   encodeId,
@@ -191,7 +192,7 @@ const Overview = z
     employers: z
       .number()
       .int()
-      .openapi({ description: "People on at least one salon's team (D-41)." }),
+      .openapi({ description: "Salon accounts (D-61), with a salon or not yet." }),
     salons: z.object({
       total: z.number().int(),
       claimed: z.number().int(),
@@ -211,7 +212,7 @@ const Overview = z
         id: z.string(),
         name: z.string(),
         email: z.string().nullable(),
-        sides: z.object({ seeker: z.boolean(), salon: z.boolean() }),
+        kind: z.enum(ACCOUNT_KINDS),
         created_at: z.string(),
       }),
     ),
@@ -261,7 +262,7 @@ admin.openapi(
           id: encodeId("user", u.id),
           name: u.name,
           email: realEmail(u.email),
-          sides: u.sides,
+          kind: u.kind,
           created_at: u.createdAt.toISOString(),
         })),
       },

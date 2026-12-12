@@ -656,9 +656,9 @@ export async function employerDesk(db: Db, userId: string) {
 }
 
 /**
- * The number on the app's icon: what its two message badges add up to, so one icon covers both
- * sides (D-20). The job seeker's unread messages from salons, plus for each salon they're on the
- * team of, its conversations with a message the team hasn't read.
+ * The number on the app's icon: the account's unread messages. For a job seeker's account, from
+ * salons; for a salon's, each of its salons' conversations with a message the team hasn't read
+ * (D-20). An account is only one kind (D-61), so one of the two is always nothing.
  */
 export async function unreadOnAppIcon(db: Db, userId: string): Promise<number> {
   const [seeker, desk] = await Promise.all([

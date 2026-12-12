@@ -15,7 +15,7 @@ import { useDiscardPrompt } from '@/hooks/use-discard-prompt';
 import { useRequest } from '@/hooks/use-request';
 import { ApiProblem, api, errorMessage, type MySalonDetail } from '@/lib/api';
 import { type FieldErrors, issuesOf } from '@/lib/form-errors';
-import { useMode } from '@/lib/mode';
+import { useSalons } from '@/lib/salons';
 
 const STATE_OPTIONS = AU_STATES.map((s) => ({ value: s.value, label: s.value }));
 
@@ -63,7 +63,7 @@ export default function SalonDetailsScreen() {
 
 function DetailsForm({ salon }: { salon: MySalonDetail }) {
   const router = useRouter();
-  const { refreshSalons } = useMode();
+  const { refreshSalons } = useSalons();
   const [initial] = useState(() => draftOf(salon));
   const [draft, setDraft] = useState(initial);
   const [errors, setErrors] = useState<FieldErrors>({});

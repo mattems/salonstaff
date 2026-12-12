@@ -121,8 +121,8 @@ export interface paths {
     options?: never;
     head?: never;
     /**
-     * Change your name
-     * @description The name a salon's team and the people you invite see. A job seeker's name follows their profile: change it with PUT /v1/me/profile instead.
+     * Change your name or phone
+     * @description The name a salon's team and the people you invite see. A job seeker's name follows their profile: change it with PUT /v1/me/profile instead. `contactPhone` is a salon account's phone (D-61): optional and unverified, told to a business when you claim its listing (D-36); blank or `null` clears it. A field left out stays as it is.
      */
     patch: {
       parameters: {
@@ -164,7 +164,7 @@ export interface paths {
             "application/problem+json": components["schemas"]["Problem"];
           };
         };
-        /** @description Your name comes from your job seeker profile */
+        /** @description Your name comes from your job seeker profile, or a job seeker has a mobile instead */
         409: {
           headers: {
             [name: string]: unknown;
@@ -2670,7 +2670,7 @@ export interface paths {
     put?: never;
     /**
      * Change your email: send a code
-     * @description Sends a 6-digit code to the new address; it lasts 10 minutes. Confirm the change with POST /v1/me/email/confirm. For an account made with a mobile number, this adds its first email. If the address already belongs to another account, no code is sent: that address is told how to sign in to its account and add a mobile there instead (D-41), and the answer is the same, so nobody can find out who has an account. Shares the sign-in codes' rate limit, and one account may ask for 5 codes an hour and 10 a day here and on POST /v1/me/mobile together.
+     * @description Sends a 6-digit code to the new address; it lasts 10 minutes. Confirm the change with POST /v1/me/email/confirm. For an account made with a mobile number, this adds its first email. An address may be on one job seeker's account and one salon's (D-61); if it's already on another account of your kind, no code is sent: that address is told, and the answer is the same, so nobody can find out who has an account. Shares the sign-in codes' rate limit, and one account may ask for 5 codes an hour and 10 a day here and on POST /v1/me/mobile together.
      */
     post: {
       parameters: {
@@ -2835,7 +2835,7 @@ export interface paths {
     put?: never;
     /**
      * Change your mobile: send a code
-     * @description Sends a 6-digit code by SMS to the new number (an Australian mobile, in any usual format); it lasts 10 minutes. Confirm with POST /v1/me/mobile/confirm. Adds a first mobile to an account that has none. It's the number salons see and SMS codes go to. If another account has the number, nothing is sent (the answer is the same). Shares the sign-in codes' rate limit, and one account may ask for 5 codes an hour and 10 a day here and on POST /v1/me/email together.
+     * @description For a job seeker's account (D-61): sends a 6-digit code by SMS to the new number (an Australian mobile, in any usual format); it lasts 10 minutes. Confirm with POST /v1/me/mobile/confirm. Adds a mobile back after "Lost your number?". It's the number salons see and how you sign in. If another job seeker has the number, nothing is sent (the answer is the same). A salon's account has a contact phone instead (PATCH /v1/me). Shares the sign-in codes' rate limit, and one account may ask for 5 codes an hour and 10 a day here and on POST /v1/me/email together.
      */
     post: {
       parameters: {
@@ -4287,7 +4287,7 @@ export interface paths {
     put?: never;
     /**
      * Add a salon
-     * @description You become its owner; an account can have any number of salons (a group's locations). The ABN is checksum-checked, then looked up on the Australian Business Register. If the business is already in the directory (an unclaimed listing with that ABN), claim it instead: the 409's `hint` names its claim page. Your account becomes an employer account.
+     * @description You become its owner; an account can have any number of salons (a group's locations). The ABN is checksum-checked, then looked up on the Australian Business Register. If the business is already in the directory (an unclaimed listing with that ABN), claim it instead: the 409's `hint` names its claim page. Needs a salon's account (D-61).
      */
     post: {
       parameters: {
@@ -7529,7 +7529,7 @@ export interface paths {
     put?: never;
     /**
      * Accept an invite
-     * @description Sign in first, with any account. You join the salon's team (a manager invited as an owner becomes one) and your account becomes an employer account. The link is then used up.
+     * @description Sign in first, with a salon's account (D-61): a job seeker's account is refused, as job seekers have their own. You join the salon's team (a manager invited as an owner becomes one). The link is then used up.
      */
     post: {
       parameters: {
@@ -7912,7 +7912,7 @@ export interface paths {
     put?: never;
     /**
      * Confirm a claim from its emailed link
-     * @description Sign in as the person who started the claim first. Completes the claim: you become an owner of the listing and your account an employer account.
+     * @description Sign in as the person who started the claim first. Completes the claim: you become an owner of the listing.
      */
     post: {
       parameters: {
@@ -8975,24 +8975,18 @@ export interface components {
     Me: {
       /** @example usr_01k6q2x8h4f7tbn3m9vz5cdr0e */
       id: string;
+      /**
+       * @description A job seeker's account or a salon's (D-61), fixed when it's made. A job seeker's signs in with a code to their mobile and has a profile, applications and conversations with salons; a salon's signs in with an email code, Google or Apple and runs its salons (`salons`). Someone who is both has two accounts.
+       * @enum {string}
+       */
+      kind: "seeker" | "salon";
       name: string;
       /** @description Null for an account made with a mobile number and no email yet. */
       email: string | null;
-      /** @description Your verified mobile. Null until you've added one. */
+      /** @description A job seeker's verified mobile: how they sign in. Null after "Lost your number?" until they add one, and always for a salon's account. */
       phoneNumber: string | null;
-      /** @description Which sides of Salon Staff you have (D-41). One account can have both: a manager can also be looking for work. */
-      sides: {
-        /** @description Looking for work: a profile, applications and conversations with salons. Needs a verified mobile (or a profile made before mobiles were required). */
-        seeker: boolean;
-        /** @description On a salon's team (`salons`). */
-        salon: boolean;
-      };
-      /**
-       * @deprecated
-       * @description Use `sides`. `employer` when you're on a salon's team, else `seeker`.
-       * @enum {string}
-       */
-      role: "seeker" | "employer";
+      /** @description A salon account's phone (D-61), as typed: optional, unverified and never a way in. Always null for a job seeker, who has `phoneNumber`. */
+      contactPhone: string | null;
       /** @description Your picture (D-31): your job seeker profile's photo if you have a profile, otherwise your account's. Null: show your initials. Set it with POST /v1/me/photo. */
       photoUrl: string | null;
       /**
@@ -9008,6 +9002,8 @@ export interface components {
       unreadMessages: number;
       /** @description Your applications a salon has moved on (opened, shortlisted, interview, hired or not progressing) since you last opened them (POST /v1/me/applications/seen). For a badge (D-43). */
       applicationUpdates: number;
+      /** @description A salon account's claims still waiting for the code (`pending_email`) or for staff (`pending_review`), newest first (D-22, D-61): an account with one isn't simply new. See each with GET /v1/salons/{id}/claims/mine. Always empty for a job seeker's account. */
+      pendingClaims: components["schemas"]["PendingClaim"][];
       features: components["schemas"]["Features"];
     };
     SeekerProfile: {
@@ -9143,6 +9139,17 @@ export interface components {
        */
       onAccountDeletion: "deleted" | "unclaimed" | "kept";
     };
+    PendingClaim: {
+      /** @example clm_01k6q2x8h4f7tbn3m9vz5cdr0e */
+      id: string;
+      /** @enum {string} */
+      status: "pending_email" | "pending_review";
+      salon: {
+        id: string;
+        name: string;
+      };
+      createdAt: string;
+    };
     Features: {
       /** @description Whether the optional ID check (Vericheck, D-25) is offered. When false, don't show it or ask for it. */
       idCheck: boolean;
@@ -9167,7 +9174,9 @@ export interface components {
     };
     AccountChanges: {
       /** @example Olive Owner */
-      name: string;
+      name?: string;
+      /** @example 0412 345 678 */
+      contactPhone?: string | null;
     };
     MyProfile: components["schemas"]["FullProfile"] & {
       settings: components["schemas"]["ProfileSettings"];
@@ -9513,7 +9522,7 @@ export interface components {
       email: string | null;
       /** @description Codes by SMS go here. */
       phoneNumber: string | null;
-      /** @description You sign in with a code to your mobile only: a job seeker who isn't on a salon's team (D-41). Google, Apple and email codes are refused, and Google and Apple can't be connected. */
+      /** @description A job seeker's account, which signs in with a code to its mobile only (D-61): Google and Apple can't be connected. False for a salon's account, which signs in with an email code, Google or Apple. */
       mobileOnly: boolean;
       providers: {
         /** @enum {string} */
@@ -9828,7 +9837,7 @@ export interface components {
        */
       blocker:
         | "login"
-        | "own_salon"
+        | "salon_account"
         | "applied"
         | "profile"
         | "mobile"

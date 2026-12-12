@@ -27,16 +27,6 @@ const PlayTestAccount = z
     name: z.string().openapi({ description: "The name Google gave the account." }),
     email: z.string().nullable(),
     created_at: z.string(),
-    profile: z
-      .object({
-        name: z.string(),
-        place: z.string().openapi({ example: "Melbourne VIC 3000" }),
-      })
-      .nullable()
-      .openapi({
-        description:
-          "A job seeker profile it started, if any. It never has a verified mobile, so it is always Not set up.",
-      }),
     last_sign_in: z
       .object({
         at: z.string(),
@@ -61,7 +51,7 @@ admin.openapi(
     method: "get",
     path: LIST,
     summary: "Accounts Google Play's test robot made",
-    description: `Newest first. Google sign-in with a Gmail address, Not set up, nothing applied for or checked, every session from the Android app and every address on record in a block Google publishes for its own machines (D-59). The newest ${PLAY_TEST_CANDIDATES} accounts with the first signs are looked at.`,
+    description: `Newest first. Google sign-in with a Gmail address (a salon's account, D-61) with no salon, every session from the Android app and every address on record in a block Google publishes for its own machines (D-59). The newest ${PLAY_TEST_CANDIDATES} accounts with the first signs are looked at.`,
     tags: ["Admin"],
     responses: {
       200: ok(z.object({ data: z.array(PlayTestAccount) }), "The accounts"),
@@ -78,7 +68,6 @@ admin.openapi(
           name: row.user.name,
           email: realEmail(row.user.email),
           created_at: row.user.createdAt.toISOString(),
-          profile: row.profile,
           last_sign_in: row.lastSignIn
             ? {
                 at: row.lastSignIn.at.toISOString(),

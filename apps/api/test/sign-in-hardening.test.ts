@@ -7,7 +7,7 @@ import { sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "../src/env";
 import { phoneVerifyFromEnv } from "../src/lib/verify";
-import { type Person, seekerWithProfile, smsTo } from "./fixtures";
+import { legacySeeker, type Person, seekerWithProfile, smsTo } from "./fixtures";
 import { APP_ORIGIN, codeFor, createTestApp, query } from "./helpers";
 
 const randomIp = () => `10.${Array.from(crypto.getRandomValues(new Uint8Array(3))).join(".")}`;
@@ -118,7 +118,7 @@ describe("T-17: a code asked for without an Origin is logged", () => {
 describe("T-18: a Google or Apple ID token is taken once, to connect as well as to sign in", () => {
   it("refuses the same token on /link-social the second time", async () => {
     const app = createTestApp();
-    const person = await app.person("Linker", { role: "employer" });
+    const person = await app.person("Linker", { kind: "salon" });
     const body = { provider: "google", idToken: { token: `id-${crypto.randomUUID()}` } };
     await person.api("POST", "/v1/auth/link-social", body);
     const again = await person.api<{ code: string }>("POST", "/v1/auth/link-social", body);
@@ -132,7 +132,8 @@ describe("T-19: adding a mobile doesn't tell you whether it's on an account", ()
     const app = createTestApp();
     const owner = await seekerWithProfile(app, "Taken");
     const taken = await mobileOf(owner);
-    const prober = await app.person("Prober", { role: "employer" });
+    // A job seeker whose own mobile came off ("Lost your number?"), adding one again.
+    const prober = await legacySeeker(app, "Prober");
     for (let i = 0; i < LIMITS.otpMobilePerHour; i++) {
       expect((await prober.api("POST", "/v1/me/mobile", { phoneNumber: taken })).status).toBe(200);
     }

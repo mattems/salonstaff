@@ -84,8 +84,8 @@ export async function seekerWithProfile(app: App, name = "Seeker") {
 }
 
 /**
- * A job seeker from before mobiles were required (D-41): a profile and no mobile. New job seekers
- * always have one, so this takes it away after the profile is made.
+ * A job seeker with a profile and no mobile: what "Lost your number?" leaves (D-41) until they
+ * verify one again. Job seekers sign up by mobile, so this takes it away after the profile is made.
  */
 export async function legacySeeker(app: App, name = "Legacy") {
   const person = await seekerWithProfile(app, name);

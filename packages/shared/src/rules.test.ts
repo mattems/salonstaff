@@ -21,6 +21,7 @@ import {
   formatDistance,
   hourIn,
   isValidAbn,
+  kindOfSignIn,
   lineTypeAllowed,
   maskEmail,
   maskPhone,
@@ -48,7 +49,6 @@ import {
   samePhone,
   shareLinkVisitor,
   shareLinkWorks,
-  sidesOf,
   signInAllowed,
   spokenCode,
   statusChangeTold,
@@ -100,53 +100,38 @@ describe("entitlementOf", () => {
   );
 });
 
-describe("sidesOf", () => {
+describe("kindOfSignIn", () => {
   it.each([
-    // A mobile sign-up, before setting up.
-    [
-      { hasMobile: true, salons: 0 },
-      { seeker: true, salon: false },
-    ],
-    // Signed up by Google, Apple or email to set up a salon; or a job seeker from before mobiles
-    // were required, or one who lost their number (D-41: they add a mobile first).
-    [
-      { hasMobile: false, salons: 0 },
-      { seeker: false, salon: false },
-    ],
-    [
-      { hasMobile: false, salons: 2 },
-      { seeker: false, salon: true },
-    ],
-    // A manager who's also looking for work.
-    [
-      { hasMobile: true, salons: 1 },
-      { seeker: true, salon: true },
-    ],
-  ])("%o", (input, sides) => expect(sidesOf(input)).toEqual(sides));
+    ["mobile" as const, "seeker"],
+    ["email" as const, "salon"],
+    ["google" as const, "salon"],
+    ["apple" as const, "salon"],
+  ])("%s → %s", (method, kind) => expect(kindOfSignIn(method)).toBe(kind));
 });
 
 describe("signInAllowed", () => {
-  const seeker = { hasMobile: true, salons: 0 };
   it.each([
     // A job seeker: their mobile only.
-    [{ ...seeker, method: "mobile" as const }, true],
-    [{ ...seeker, method: "email" as const }, false],
-    [{ ...seeker, method: "google" as const }, false],
-    [{ ...seeker, method: "apple" as const }, false],
-    // On a salon's team: any way, mobile or not.
-    [{ ...seeker, salons: 1, method: "google" as const }, true],
-    [{ hasMobile: false, salons: 2, method: "email" as const }, true],
-    // No mobile yet: setting up a salon, or a job seeker from before mobiles were required.
-    [{ hasMobile: false, salons: 0, method: "apple" as const }, true],
-    // App Review's account signs in by email with a fixed code (D-28).
-    [{ ...seeker, review: true, method: "email" as const }, true],
+    [{ kind: "seeker" as const, method: "mobile" as const }, true],
+    [{ kind: "seeker" as const, method: "email" as const }, false],
+    [{ kind: "seeker" as const, method: "google" as const }, false],
+    [{ kind: "seeker" as const, method: "apple" as const }, false],
+    // "Lost your number?": an email code, for a job seeker only.
+    [{ kind: "seeker" as const, method: "email" as const, recovering: true }, true],
+    [{ kind: "seeker" as const, method: "google" as const, recovering: true }, false],
+    // A salon account: email, Google or Apple, never a mobile code.
+    [{ kind: "salon" as const, method: "email" as const }, true],
+    [{ kind: "salon" as const, method: "google" as const }, true],
+    [{ kind: "salon" as const, method: "apple" as const }, true],
+    [{ kind: "salon" as const, method: "mobile" as const }, false],
+    [{ kind: "salon" as const, method: "mobile" as const, recovering: true }, false],
   ])("%o → %s", (input, allowed) => expect(signInAllowed(input)).toBe(allowed));
 });
 
 describe("eligibilityOf", () => {
   const ready = {
     signedIn: true,
-    ownSalon: false,
+    salonAccount: false,
     hasProfile: true,
     hasMobile: true,
     qualification: "not_started" as const,
@@ -155,7 +140,7 @@ describe("eligibilityOf", () => {
   };
   it.each([
     [{ ...ready, signedIn: false }, "login"],
-    [{ ...ready, ownSalon: true }, "own_salon"],
+    [{ ...ready, salonAccount: true }, "salon_account"],
     [{ ...ready, alreadyApplied: true }, "applied"],
     [{ ...ready, hasProfile: false }, "profile"],
     [{ ...ready, hasMobile: false }, "mobile"],

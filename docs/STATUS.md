@@ -8,6 +8,25 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- Two kinds of account (D-61, 2026-12-12): every account is a job seeker's or a salon's, fixed when
+  it's made, replacing D-41's two sides on one account. A mobile code makes or signs in to a job
+  seeker's account; an email code, Google or Apple a salon's. Email and mobile are unique per kind,
+  so the same person may have one of each. The API checks the kind on every route; a salon account
+  never applies or saves, a job seeker never joins a team or claims. Gone: `sides`, the "own salon"
+  apply blocker, hiding your profile from a salon whose team you join. A salon account has an
+  optional `contactPhone` (told to a business when claiming, D-36). Website: the salon sign-in has
+  no mobile code; landing, header, footer, home and share page go by kind; invite and claim pages
+  opened as the wrong kind explain and offer to sign out. App: no side switch; the front door asks
+  "Looking for work" (mobile sign-up) or "Hiring for a salon" (email, Google or Apple), and salons
+  sign up and find and claim, or add, their salon in the app (`salon-setup/`), with no prices. A
+  job seeker whose mobile came off adds one first (`add-mobile`). `GET /v1/me` has `pendingClaims`,
+  so a claim with staff shows as waiting (app's Hiring tab, website's Add your salon) instead of
+  setup starting again. Not tried on a device yet. Admin lists and filters people by kind;
+  Play test accounts look for salon accounts with no salon (no profile column). App Review has a
+  second account, `APP_REVIEW_MOBILE` (a job seeker's). Migration 0032. **Before deploying:**
+  delete production's accounts in the admin portal, then `bun run deploy` (runs the migration),
+  then make the reviewer accounts again and set `APP_REVIEW_MOBILE`. Locally: `bun db:seed` again.
+  Not yet deployed.
 - Share pages have a design (D-60, 2026-12-12): `/p/<code>` is now a landing page in its own frame
   (no site header or footer; a Dashboard link for anyone signed in; a footer inviting people to make
   their own profile or list a job), in one of three styles the job seeker picks in Visibility and
@@ -264,7 +283,7 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   with "Salon sign in" on the welcome screen. Sign-in and security (website and app) leaves out Google and Apple when `mobileOnly`, except a connection made before D-41, to disconnect it. Tested in
   `rules.test.ts` and `auth.test.ts`; the website's sign-in page checked locally. Not tried: the app,
   and a refused Google or Apple sign-in (needs keys; the error is mapped on both).
-- Two sides on one account (D-41 step 1, 2026-12-08): the seeker/employer role is gone. The job
+- Two sides on one account (D-41 step 1, 2026-12-08; replaced by D-61): the seeker/employer role is gone. The job
   seeker side needs a verified mobile, the salon side a place on a team,
   and one account can have both, so a job seeker who joins a team keeps their profile, hidden from
   that salon, and can still apply elsewhere (not to their own salon). `GET /v1/me` has `sides`;
@@ -508,14 +527,13 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   - **Posting a job:** "Post a job" (`/employer/jobs/new`) starts by choosing the salon.
   - **Old links:** `/employer/{salon}/applicants`, `/messages` and `/jobs/new` redirect to the new pages.
     The reply email now links to `/employer/messages?salon=…&with=…`.
-- The app's salon side (D-20): someone on a salon's team starts on it. Switching is from Account (salon side)
-  or Profile (job seeker's), kept on the phone (`lib/mode.tsx`).
+- The app's salon side (D-20): a salon's account sees only these tabs; there's no switching since D-61.
   - **Tabs:** Jobs (live, drafts, ended), Applicants (by status, and by salon when there are several),
     Messages (unread badge) and Account.
   - **Screens:** a job (close or relist, its applicants), an application (status, message, show number), a
     full profile, and the conversation (live, with quick replies).
   - **Website only:** billing (D-55 moved posting and editing jobs, details, photos and the team into the app).
-  - **Notices:** a salon's notices open the job or conversation and switch to the salon side.
+  - **Notices:** a salon's notices open the job or conversation (one for the other kind of account does nothing).
   - **Fixes:** salon owners are no longer sent to set up a job seeker profile when they sign in to the app.
   - **Local:** a "Demo salon owner" sign-in, and the demo seed now makes owner1 an owner of owner2's salon
     too (two salons to try).

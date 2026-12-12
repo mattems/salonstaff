@@ -9,18 +9,18 @@ import { useShownPathname } from "@/lib/shown-page";
 
 /**
  * A job seeker's profile and account: the sections on the left, the one chosen on the right. Their
- * inbox and jobs are pages of their own (`/inbox`, `/applications`). Someone only on a salon's team
- * has the salon area instead (D-41). The profile is loaded once here for every section.
+ * inbox and jobs are pages of their own (`/inbox`, `/applications`). A salon's account has the
+ * salon area instead (D-61). The profile is loaded once here for every section.
  */
 export const Route = createFileRoute("/account")({
   beforeLoad: ({ context, location }) => {
     const me = requireSignedIn(context.me, location.href);
-    if (!me.sides.seeker && me.sides.salon) throw redirect({ to: "/employer" });
+    if (me.kind !== "seeker") throw redirect({ to: "/employer/account" });
     return { me };
   },
-  // Without the job seeker side there's no profile yet: Basics asks for a mobile first.
+  // Without a verified mobile ("Lost your number?") nothing opens: Basics asks for one first.
   loader: async ({ context }) => ({
-    profile: context.me.sides.seeker ? orNull(await api.GET("/v1/me/profile")) : null,
+    profile: context.me.phoneNumber ? orNull(await api.GET("/v1/me/profile")) : null,
   }),
   component: AccountLayout,
 });

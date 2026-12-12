@@ -10,7 +10,6 @@ type Account = {
   id: string;
   email: string | null;
   created_at: string;
-  profile: { name: string; place: string } | null;
   last_sign_in: {
     at: string;
     ip: string | null;
@@ -36,8 +35,10 @@ async function signedUpWithGoogle(options: {
   userAgent?: string;
   /** No session left, as 60 days after it ended: only the audit log says where it was. */
   noSession?: boolean;
-  mobile?: boolean;
-  profile?: boolean;
+  /** A job seeker's account (signed up by mobile, then added Google's email) instead. */
+  seeker?: boolean;
+  /** On a salon's team. */
+  salon?: boolean;
 }) {
   const id = uuidv7();
   const tag = crypto.randomUUID().slice(0, 8);
@@ -48,7 +49,9 @@ async function signedUpWithGoogle(options: {
       name: `Bessie Pratt ${tag}`,
       email,
       emailVerified: true,
-      ...(options.mobile
+      // Google sign-in makes a salon's account (D-61).
+      kind: options.seeker ? "seeker" : "salon",
+      ...(options.seeker
         ? {
             phoneNumber: `+6141${String(Math.floor(Math.random() * 1e7)).padStart(7, "0")}`,
             phoneNumberVerified: true,
@@ -79,16 +82,18 @@ async function signedUpWithGoogle(options: {
         ip: options.ip,
       });
     }
-    if (options.profile) {
-      await db.insert(schema.seekerProfiles).values({
-        userId: id,
-        firstName: "Bessie",
-        lastName: "Pratt",
+    if (options.salon) {
+      const salonId = uuidv7();
+      await db.insert(schema.salons).values({
+        id: salonId,
+        name: `Bessie's ${tag}`,
+        slug: `bessies-${tag}`,
         suburb: "Melbourne",
+        suburbSlug: "melbourne",
         state: "VIC",
         postcode: "3000",
-        rightToWork: "citizen",
       });
+      await db.insert(schema.salonMembers).values({ salonId, userId: id, role: "owner" });
     }
   });
   return { uuid: id, id: encodeId("user", id), email };
@@ -107,11 +112,15 @@ const list = async (who: { email: string }) => {
 describe("Play test accounts (D-59)", () => {
   it("lists the robot's accounts and leaves out real people", async () => {
     const readonly = await staffMember("readonly");
-    const robot = await signedUpWithGoogle({ ip: TEST_LAB, profile: true });
+    const robot = await signedUpWithGoogle({ ip: TEST_LAB });
     // Its session gone: the audit log still has the addresses, over IPv6 this time.
     const older = await signedUpWithGoogle({ ip: "2001:4860:1008::5", noSession: true });
-    // A real Gmail sign-up who set up their profile: verified mobile, from Telstra, same app.
-    const real = await signedUpWithGoogle({ ip: TELSTRA, mobile: true, profile: true });
+    // A real Gmail sign-up who added their salon, from Telstra, same app.
+    const real = await signedUpWithGoogle({ ip: TELSTRA, salon: true });
+    // Google's address, but a job seeker's account: the robot never has a mobile.
+    const seeker = await signedUpWithGoogle({ ip: TEST_LAB, seeker: true });
+    // Google's address, but they added a salon.
+    const hiring = await signedUpWithGoogle({ ip: TEST_LAB, salon: true });
     // A real one who hasn't set up yet: Not set up, but from an Australian address.
     const unfinished = await signedUpWithGoogle({ ip: TELSTRA });
     // The robot's address, but signed in on the website.
@@ -123,15 +132,15 @@ describe("Play test accounts (D-59)", () => {
     const rows = await list(readonly);
     const ids = rows.map((row) => row.id);
     expect(ids).toEqual(expect.arrayContaining([robot.id, older.id]));
-    for (const person of [real, unfinished, browser]) expect(ids).not.toContain(person.id);
+    for (const person of [real, seeker, hiring, unfinished, browser]) {
+      expect(ids).not.toContain(person.id);
+    }
     expect(rows.find((row) => row.id === robot.id)).toMatchObject({
       email: robot.email,
-      profile: { name: "Bessie Pratt", place: "Melbourne VIC 3000" },
       last_sign_in: { ip: TEST_LAB, user_agent: ANDROID, device: "Salon Staff app on Android" },
       addresses: [TEST_LAB],
     });
     expect(rows.find((row) => row.id === older.id)).toMatchObject({
-      profile: null,
       last_sign_in: { ip: "2001:4860:1008::5", user_agent: null, device: null },
     });
   });
@@ -139,7 +148,7 @@ describe("Play test accounts (D-59)", () => {
   it("refuses to delete an account that isn't the robot's, and deletes nothing", async () => {
     const owner = await staffMember("owner");
     const robot = await signedUpWithGoogle({ ip: TEST_LAB });
-    const real = await signedUpWithGoogle({ ip: TELSTRA, mobile: true, profile: true });
+    const real = await signedUpWithGoogle({ ip: TELSTRA, salon: true });
 
     const refused = await admin<Body>(owner, "DELETE", "/play-test-accounts", {
       ids: [robot.id, real.id],
@@ -170,7 +179,7 @@ describe("Play test accounts (D-59)", () => {
     const owner = await staffMember("owner");
     const support = await staffMember("support");
     const robots = [
-      await signedUpWithGoogle({ ip: TEST_LAB, profile: true }),
+      await signedUpWithGoogle({ ip: TEST_LAB }),
       await signedUpWithGoogle({ ip: "66.249.66.1" }),
     ];
     const ids = robots.map((robot) => robot.id);

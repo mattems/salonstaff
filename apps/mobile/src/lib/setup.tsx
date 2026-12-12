@@ -29,6 +29,7 @@ import {
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useBiometricLock } from '@/lib/biometric-lock';
+import { givenName } from '@/lib/format';
 import { pushAvailable } from '@/lib/push-notifications';
 import { clearSetupDraft, loadSetupDraft, saveSetupDraft } from '@/lib/setup-draft';
 
@@ -89,15 +90,6 @@ type SetupContextValue = {
   /** Saves the profile from the draft (and how far they'd travel). Throws what the API says. */
   saveProfile: () => Promise<void>;
 };
-
-/**
- * The account's name when it's a person's (Apple and Google give one), not the email or number an
- * account made by code may carry instead.
- */
-function givenName(name: string | undefined): string {
-  const n = name?.trim() ?? '';
-  return /[@\d]/.test(n) ? '' : n;
-}
 
 /** What `setup-draft.ts` kept, read back with care: only answers of the right shape. */
 function savedAnswers(saved: Partial<Record<keyof SetupDraft, unknown>>): Partial<SetupDraft> {

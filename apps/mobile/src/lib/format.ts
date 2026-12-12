@@ -66,6 +66,15 @@ export const VERIFICATION_STATUS_LABELS: Record<VerificationStatus, string> = {
   expired: 'Verify again',
 };
 
+/**
+ * The account's name when it's a person's (Apple and Google give one), not the email or number an
+ * account made by code may carry instead.
+ */
+export function givenName(name: string | null | undefined): string {
+  const n = name?.trim() ?? '';
+  return /[@\d]/.test(n) ? '' : n;
+}
+
 /** "Jane Mary Citizen" → first "Jane", last "Citizen": for initials from a whole name. */
 export function splitName(name: string): { firstName: string; lastName: string } {
   const parts = name.trim().split(/\s+/).filter(Boolean);

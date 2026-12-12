@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { LinkLine } from '@/components/auth-links';
 import { Button } from '@/components/button';
 import { ErrorBanner } from '@/components/state-views';
 import { Text } from '@/components/text';
@@ -14,9 +15,9 @@ import { errorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 
 /**
- * "Lost your number?" (D-41). A job seeker signs in with a code to the email on their account; the
- * lost mobile comes off it and every other device is signed out. Their Profile tab then asks for a
- * mobile before they can look for work again.
+ * "Lost your number?" (D-41), for job seekers' accounts only (D-61). A job seeker signs in with a
+ * code to the email on their account; the lost mobile comes off it and every other device is
+ * signed out. The app then asks for a mobile before anything else (`add-mobile`).
  */
 export default function LostNumberScreen() {
   const theme = useTheme();
@@ -82,6 +83,11 @@ export default function LostNumberScreen() {
           />
           <ErrorBanner message={error} />
           <Button title="Email me a code" onPress={emailCode} loading={sending} />
+          <LinkLine
+            lead="A salon account?"
+            link="Salon sign in"
+            onPress={() => router.replace({ pathname: '/for-salons', params: { intent: 'signin' } })}
+          />
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

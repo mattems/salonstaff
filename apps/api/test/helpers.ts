@@ -101,17 +101,22 @@ export function createTestApp(
     return response;
   }
 
-  /** A signed-in person (made on first use). `api` sends requests as them, with their cookie. */
+  /**
+   * A signed-in person (made on first use): a job seeker's account, or with `kind: "salon"` a
+   * salon's (D-61; `role: "employer"` says the same). `api` sends requests as them, with their
+   * cookie.
+   */
   async function person(
     name: string,
-    options: { role?: "seeker" | "employer"; email?: string } = {},
+    options: { kind?: "seeker" | "salon"; role?: "seeker" | "employer"; email?: string } = {},
   ) {
     const email =
       options.email ?? `${name.toLowerCase()}-${crypto.randomUUID().slice(0, 8)}@example.test`;
+    const kind = options.kind ?? (options.role === "employer" ? "salon" : "seeker");
     const login = await call("/v1/auth/dev-login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, role: options.role ?? "seeker" }),
+      body: JSON.stringify({ email, kind }),
     });
     const cookie = login.headers
       .getSetCookie()

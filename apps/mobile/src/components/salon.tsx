@@ -1,6 +1,6 @@
 /**
- * Pieces of the salon side (D-20): statuses, the salon filter when you're on several, and the rows
- * of its lists (in a card, with a `RowDivider` between them, like the job seeker's lists).
+ * Pieces of a salon account's screens (D-20, D-61): statuses, the salon filter when you're on
+ * several, and the rows of its lists (in a card, with a `RowDivider` between them, like the job seeker's lists).
  */
 import {
   APPLICATION_STATUSES,

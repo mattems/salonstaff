@@ -19,7 +19,7 @@ import { DetailList, EmptyList, FormError, PageHeader, Section } from "@/compone
 import { ProfileSheet, SignIns } from "@/components/seeker-profile";
 import { api, errorMessage, unwrap } from "@/lib/api";
 import { confirmWithPasskey } from "@/lib/confirm";
-import { CHECK_KINDS, formatDate, formatRelative, humanize, sidesLabel } from "@/lib/format";
+import { CHECK_KINDS, formatDate, formatRelative, humanize, kindLabel } from "@/lib/format";
 import {
   can,
   localStaffQuery,
@@ -313,7 +313,7 @@ export function UserPage() {
           .filter(Boolean)
           .join(" · ")}
       >
-        <Badge variant="outline">{sidesLabel(user.sides)}</Badge>
+        <Badge variant="outline">{kindLabel(user.kind)}</Badge>
         {user.app_review ? (
           <Badge
             variant="outline"
@@ -329,9 +329,9 @@ export function UserPage() {
           <AlertTitle>Banned {formatDate(user.banned_at)}</AlertTitle>
           <AlertDescription>
             {user.banned_reason ? `${user.banned_reason}. ` : ""}They can't sign in
-            {user.sides.salon && " and their salons' jobs are hidden"}
-            {user.sides.seeker &&
-              `${user.sides.salon ? "," : ""} and salons no longer see their applications`}
+            {user.kind === "salon"
+              ? " and their salons' jobs are hidden"
+              : " and salons no longer see their applications"}
             .
           </AlertDescription>
         </Alert>

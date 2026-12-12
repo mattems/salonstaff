@@ -8,10 +8,10 @@ import { Radius, Spacing, type ThemeColor } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
- * After "Get started": who they are, as two soft tiles with no heading (the style guide's rose and
- * sage). Job seekers go on to sign up with their mobile; salons are told hiring is set up on the
- * website, and can sign in if they're already on a salon's team. Signing in doesn't ask this: the
- * account already knows which side it's on.
+ * After "Get started": what brings them, as two soft tiles with no heading (the style guide's rose
+ * and sage). Each kind of account has its own way in (D-61): job seekers sign up with their mobile;
+ * salons with an email code, Google or Apple, then find and claim their salon, or add it. "Already
+ * have an account?" opens the job seeker's sign-in, which links to the salon's.
  */
 export default function WhoScreen() {
   const router = useRouter();
@@ -24,16 +24,16 @@ export default function WhoScreen() {
           <Choice
             tone="tileRose"
             icon="scissors"
-            title="I’m looking for work"
+            title="Looking for work"
             body="Find salon jobs near you and apply in a tap."
             onPress={() => router.push({ pathname: '/sign-in', params: { intent: 'signup' } })}
           />
           <Choice
             tone="tileSage"
             icon="store"
-            title="I’m hiring for a salon"
+            title="Hiring for a salon"
             body="Post jobs and meet stylists, barbers and therapists."
-            onPress={() => router.push('/for-salons')}
+            onPress={() => router.push({ pathname: '/for-salons', params: { intent: 'signup' } })}
           />
         </View>
       </ScrollView>

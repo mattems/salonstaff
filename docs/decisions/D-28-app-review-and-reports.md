@@ -1,6 +1,7 @@
 # D-28 App Review's sign-in, and reporting and blocking salons
 
-**Status:** Accepted (2026-12-03).
+**Status:** Accepted (2026-12-03). App Review now has two accounts, one of each kind: the review
+email (a salon's) and `APP_REVIEW_MOBILE` (a job seeker's), with the same fixed code (D-61).
 
 **Decision.**
 - **App Review's account:** Apple's reviewer can't receive a sign-in code, so one address may sign

@@ -95,13 +95,14 @@ function Privacy() {
         <Section title="What we collect, and why">
           <p>
             <strong>Your account.</strong> Your name, email address and mobile number, and how you
-            sign in. If you sign in with Apple or Google, they give us your name and email (Apple
-            may give a private relay address instead). We send codes to your email or mobile to
-            prove they're yours; we don't use passwords. To apply for jobs you need a verified
-            Australian or New Zealand mobile, which helps keep out fake and overseas applications.
-            Salons see your mobile only if your contact settings allow. If you're on a salon's team,
-            you can add a photo: your salons' teams see it next to your name, and job seekers see it
-            by the messages you write to them.
+            sign in. There are two kinds of account. A job seeker's is signed in to with a code to a
+            verified Australian or New Zealand mobile, which helps keep out fake and overseas
+            applications; salons see that mobile only if your contact settings allow. A salon's is
+            signed in to with a code to your email, or with Apple or Google, which give us your name
+            and email (Apple may give a private relay address instead). We don't use passwords. A
+            salon account can add a phone number, which we pass on to a business when you claim its
+            listing, and a photo: your salons' teams see it next to your name, and job seekers see
+            it by the messages you write to them.
           </p>
           <p>
             <strong>Your profile</strong> (if you're looking for work): your name, photo, suburb,
@@ -309,7 +310,7 @@ function Privacy() {
               <strong>In the app:</strong> Profile, then Delete account.
             </li>
             <li>
-              <strong>On the website:</strong> sign in (with the same email or mobile), then{" "}
+              <strong>On the website:</strong> sign in (job seekers with their mobile), then{" "}
               <Link to="/account/security" className="underline">
                 Account, then Security
               </Link>

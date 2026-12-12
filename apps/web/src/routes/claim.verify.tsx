@@ -4,6 +4,7 @@ import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { FormMessage, useAction } from "@/components/form";
 import { Notice, Page } from "@/components/page";
+import { WrongKind } from "@/components/wrong-kind";
 import { api, type Schemas, unwrap } from "@/lib/api";
 import { privatePage } from "@/lib/seo";
 import { forgetMe, requireSignedIn } from "@/lib/session";
@@ -50,11 +51,17 @@ function ConfirmClaim() {
                 </Link>
               </Button>
             </>
+          ) : me.kind !== "salon" ? (
+            <WrongKind
+              me={me}
+              what="Claiming a listing"
+              here={`/claim/verify?token=${encodeURIComponent(token)}`}
+            />
           ) : (
             <>
               <p className="text-sm">
-                You're signed in as {me.email ?? me.phoneNumber}. Confirm to finish claiming the
-                listing. This must be the account that started the claim.
+                You're signed in as {me.email}. Confirm to finish claiming the listing. This must be
+                the account that started the claim.
               </p>
               <FormMessage message={action.message} />
               <Button

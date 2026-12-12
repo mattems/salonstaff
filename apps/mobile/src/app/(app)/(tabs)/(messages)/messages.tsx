@@ -18,7 +18,7 @@ import { useRequest } from '@/hooks/use-request';
 import { useTheme } from '@/hooks/use-theme';
 import { api, type SalonConversation } from '@/lib/api';
 import { splitName, timeAgo } from '@/lib/format';
-import { useMode } from '@/lib/mode';
+import { useSalons } from '@/lib/salons';
 
 /** Everyone, those with messages the team hasn't read, or those closed. */
 type Filter = 'all' | 'unread' | 'closed';
@@ -29,7 +29,7 @@ type Filter = 'all' | 'unread' | 'closed';
  */
 export default function MessagesScreen() {
   const router = useRouter();
-  const { salons, refreshSalons } = useMode();
+  const { salons, refreshSalons } = useSalons();
   const [salonId, setSalonId] = useState<string>();
   const [filter, setFilter] = useState<Filter>('all');
   const [search, setSearch] = useState('');

@@ -1,4 +1,4 @@
-import { parseJobsPath } from '@salonstaff/shared';
+import { type AccountKind, parseJobsPath } from '@salonstaff/shared';
 import * as Application from 'expo-application';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Device from 'expo-device';
@@ -184,7 +184,7 @@ export function jobScreenOf(
   return { pathname: '/jobs/[id]', params: { id: route.slug, path: `/jobs/${segments.join('/')}` } };
 }
 
-/** The website pages notices link to, and the app's screen for each. */
+/** The website pages notices link to, and the app's screen for each: all a job seeker's. */
 const SCREENS: Record<string, Href> = {
   '/applications': '/applications',
   '/inbox': '/inbox',
@@ -200,7 +200,11 @@ export function destinationOf(response: Notifications.NotificationResponse): Des
   return destinationOfNotice(response.notification);
 }
 
-export type Destination = { screen: Href; side?: 'salon' } | { web: string };
+/**
+ * A screen in the app, or a page on the website. `kind`: the kind of account the screen is for
+ * (D-61); left out when either may open it (a job ad).
+ */
+export type Destination = { screen: Href; kind?: AccountKind } | { web: string };
 
 /** A conversation's screen (D-19), with its path, when the push is about a new message. */
 export function conversationOf(
@@ -229,19 +233,22 @@ function destinationOfNotice(notification: Notifications.Notification): Destinat
     // A conversation with a salon (D-19): /inbox?c=cnv_….
     const conversation = searchParams.get('c');
     if (pathname === '/inbox' && conversation?.startsWith('cnv_')) {
-      return { screen: { pathname: '/inbox/[id]', params: { id: conversation } } };
+      return { kind: 'seeker', screen: { pathname: '/inbox/[id]', params: { id: conversation } } };
     }
     // One application (and its conversation).
     const application = pathname.match(/^\/applications\/(app_[a-z0-9]+)$/);
     if (application?.[1]) {
-      return { screen: { pathname: '/applications/[id]', params: { id: application[1] } } };
+      return {
+        kind: 'seeker',
+        screen: { pathname: '/applications/[id]', params: { id: application[1] } },
+      };
     }
-    // The salon side (D-20): a reply in a conversation, and a job's new applicants.
+    // A salon's account (D-61): a reply in a conversation, and a job's new applicants.
     const salon = searchParams.get('salon');
     const withWho = searchParams.get('with');
     if (pathname === '/employer/messages' && salon?.startsWith('sln_') && withWho?.startsWith('usr_')) {
       return {
-        side: 'salon',
+        kind: 'salon',
         screen: {
           pathname: '/hire/conversation/[salonId]/[userId]',
           params: { salonId: salon, userId: withWho },
@@ -251,7 +258,7 @@ function destinationOfNotice(notification: Notifications.Notification): Destinat
     const job = pathname.match(/^\/employer\/(sln_[a-z0-9]+)\/jobs\/(job_[a-z0-9]+)$/);
     if (job?.[1] && job[2]) {
       return {
-        side: 'salon',
+        kind: 'salon',
         screen: { pathname: '/hire/job/[salonId]/[id]', params: { salonId: job[1], id: job[2] } },
       };
     }
@@ -259,7 +266,7 @@ function destinationOfNotice(notification: Notifications.Notification): Destinat
     const jobAd = jobScreenOf(pathname);
     if (jobAd) return { screen: jobAd };
     const screen = SCREENS[pathname.replace(/\/+$/, '') || '/'];
-    if (screen) return { screen };
+    if (screen) return { kind: 'seeker', screen };
     // "//host/…" would resolve to another site: only ever a page on ours.
     const web = new URL(pathname.replace(/^\/+/, '/') + search, SITE_URL);
     const site = SITE_URL.replace(/\/+$/, '');

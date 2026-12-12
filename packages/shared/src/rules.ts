@@ -216,60 +216,49 @@ export function nameChangeExpiresIdentity(
   );
 }
 
-// ---------- Sides (D-41) ----------
-
-export interface Sides {
-  /** Looking for work: a profile, applications and conversations with salons. */
-  seeker: boolean;
-  /** On a salon's team: its jobs, applicants and messages. */
-  salon: boolean;
-}
+// ---------- Kinds of account (D-61) ----------
 
 /**
- * Which sides of Salon Staff an account has (D-41). One account can have both: a manager can also
- * be looking for work. The job seeker side needs a verified Australian or NZ mobile (an account from
- * before mobiles were required, or one that lost its number, adds one first); the salon side, a
- * place on a salon's team.
+ * Every account is one kind, fixed when it's made (D-61): a job seeker's, or a salon's (owners and
+ * managers). Someone who is both has two accounts, which may share an email and a mobile.
  */
-export function sidesOf(input: {
-  /** A code-verified mobile on the account (App Review's account counts, D-28). */
-  hasMobile: boolean;
-  /** Salons the account is on the team of. */
-  salons: number;
-}): Sides {
-  return { seeker: input.hasMobile, salon: input.salons > 0 };
-}
+export const ACCOUNT_KINDS = ["seeker", "salon"] as const;
+export type AccountKind = (typeof ACCOUNT_KINDS)[number];
 
 export type SignInMethod = "mobile" | "email" | "google" | "apple";
 
 /**
- * Whether an account may sign in this way (D-41). Job seekers sign in by a code to their mobile
- * only; Google, Apple and email are for salon teams, and for someone setting up a salon before they
- * have one. An account with no verified mobile (a salon sign-up, or a job seeker from before
- * mobiles were required) signs in the way it always has, and is asked for a mobile.
+ * The kind of account a way of signing in reaches (D-61): a code to a mobile is a job seeker's
+ * account; an email code, Google or Apple a salon's. A first sign-in makes an account of that kind.
+ */
+export function kindOfSignIn(method: SignInMethod): AccountKind {
+  return method === "mobile" ? "seeker" : "salon";
+}
+
+/**
+ * Whether an account may sign in (or connect) this way (D-61): only the way its kind uses. The one
+ * exception is "Lost your number?" (`recovering`), where a job seeker signs in by a code to their
+ * email and then has to verify a mobile before anything else.
  */
 export function signInAllowed(input: {
   method: SignInMethod;
-  /** A code-verified mobile on the account. */
-  hasMobile: boolean;
-  /** Salons the account is on the team of. */
-  salons: number;
-  /** App Review's account (D-28), which signs in by email with a fixed code. */
-  review?: boolean;
+  kind: AccountKind;
+  /** "Lost your number?": an email code for a job seeker's account. */
+  recovering?: boolean;
 }): boolean {
-  if (input.method === "mobile" || input.review) return true;
-  return input.salons > 0 || !input.hasMobile;
+  if (kindOfSignIn(input.method) === input.kind) return true;
+  return input.recovering === true && input.method === "email" && input.kind === "seeker";
 }
 
-/** What a job seeker refused another way is told (D-41). */
+/** What a job seeker refused another way (connecting Google or Apple) is told (D-61). */
 export const MOBILE_ONLY_MESSAGE =
-  "Job seekers sign in with a code to their mobile. Use your mobile number, or sign in as a salon if you're on a salon's team.";
+  "Job seekers sign in with a code to their mobile. Google, Apple and email codes are for salon accounts.";
 
 // ---------- Applying ----------
 
 export type ApplyBlocker =
   | "login"
-  | "own_salon"
+  | "salon_account"
   | "applied"
   | "profile"
   | "mobile"
@@ -277,8 +266,8 @@ export type ApplyBlocker =
 
 export interface EligibilityInput {
   signedIn: boolean;
-  /** The job is at a salon whose team they're on (D-41). */
-  ownSalon: boolean;
+  /** Signed in with a salon's account, which never applies (D-61). */
+  salonAccount: boolean;
   hasProfile: boolean;
   /** A verified Australian or New Zealand mobile on the account (D-08). */
   hasMobile: boolean;
@@ -289,7 +278,7 @@ export interface EligibilityInput {
 
 const BLOCKER_REASONS: Record<ApplyBlocker, string> = {
   login: "Sign in to apply",
-  own_salon: "You're on this salon's team",
+  salon_account: "Job seekers apply with their own account",
   applied: "You've already applied",
   profile: "Complete your profile first",
   mobile: "Add your mobile number before applying",
@@ -310,7 +299,7 @@ export function eligibilityOf(
     reason: BLOCKER_REASONS[blocker],
   });
   if (!input.signedIn) return no("login");
-  if (input.ownSalon) return no("own_salon");
+  if (input.salonAccount) return no("salon_account");
   if (input.alreadyApplied) return no("applied");
   if (!input.hasProfile) return no("profile");
   if (!input.hasMobile) return no("mobile");

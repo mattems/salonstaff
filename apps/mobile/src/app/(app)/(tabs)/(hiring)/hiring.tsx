@@ -14,7 +14,8 @@ import { RowDivider } from '@/components/swipe-row';
 import { Spacing } from '@/constants/theme';
 import { useRequest } from '@/hooks/use-request';
 import { api, type SalonJob } from '@/lib/api';
-import { useMode } from '@/lib/mode';
+import { useUser } from '@/lib/auth';
+import { useSalons } from '@/lib/salons';
 
 type Show = 'live' | 'drafts' | 'ended';
 
@@ -39,12 +40,13 @@ const EMPTY: Record<Show, { title: string; body: string }> = {
 /**
  * Every job at every salon you're on (D-20): new applicants, unread replies and live jobs at the
  * top, then the jobs: live, drafts and ended. Jobs are posted here (+ in the header) and changed
- * from their own screen.
+ * from their own screen. A salon account with no salon yet is asked to add it (D-61).
  */
 export default function HiringScreen() {
   const router = useRouter();
+  const user = useUser();
   const addIcon = useToolbarIcon('add');
-  const { salons, salonUnread } = useMode();
+  const { salons, salonUnread } = useSalons();
   // Opened on one salon from its screen.
   const { salon } = useLocalSearchParams<{ salon?: string }>();
   const [salonId, setSalonId] = useState<string | undefined>(salon);
@@ -59,6 +61,27 @@ export default function HiringScreen() {
     refetchOnFocus: true,
   });
 
+  if (!user.salons.length) {
+    // A claim with staff (D-22): nothing to run until it's decided.
+    const waiting = user.pendingClaims.find((claim) => claim.status === 'pending_review');
+    return waiting ? (
+      <EmptyView
+        icon="store"
+        title={`We’re checking your claim to ${waiting.salon.name}`}
+        body="We’ll email you once it’s decided, then you can post its jobs here."
+        actionLabel="Add another salon"
+        onAction={() => router.push('/salon-setup')}
+      />
+    ) : (
+      <EmptyView
+        icon="store"
+        title="Add your salon"
+        body="Find it in the directory and claim it, or add it. Then post its jobs here."
+        actionLabel="Add your salon"
+        onAction={() => router.push('/salon-setup')}
+      />
+    );
+  }
   if (loading && !data) return <LoadingView />;
   if (error && !data) return <ErrorView message={error} onRetry={reload} />;
 

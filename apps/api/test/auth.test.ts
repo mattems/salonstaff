@@ -1,7 +1,7 @@
 import { LIMITS } from "@salonstaff/shared";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { addMobile, legacySeeker, type Person, salonOwner, seekerWithProfile } from "./fixtures";
+import { addMobile, type Person, profileInput, salonOwner, seekerWithProfile } from "./fixtures";
 import { APP_ORIGIN, codeFor, createTestApp, query } from "./helpers";
 
 const json = (body: unknown) => ({
@@ -51,51 +51,83 @@ describe("sign in with an email code", () => {
     const session = await call("/v1/auth/get-session", { headers: { Cookie: cookie } });
     const body = (await session.json()) as { user: { email: string } };
     expect(body.user.email).toBe(email);
-    // No mobile and no salon yet: neither side (D-41).
+    // An email code makes a salon's account (D-61), with no salon yet.
     const me = await call("/v1/me", { headers: { Cookie: cookie } });
-    expect(((await me.json()) as { sides: unknown }).sides).toEqual({
-      seeker: false,
-      salon: false,
-    });
+    expect(await me.json()).toMatchObject({ kind: "salon", salons: [], phoneNumber: null });
   });
 });
 
-describe("job seekers sign in by mobile only (D-41)", () => {
+describe("two kinds of account (D-61)", () => {
   type App = ReturnType<typeof createTestApp>;
   async function emailSignIn(app: App, email: string) {
     await app.call("/v1/auth/email-otp/send-verification-otp", json({ email, type: "sign-in" }));
     return app.call("/v1/auth/sign-in/email-otp", json({ email, otp: codeFor(app.sent, email) }));
   }
+  const cookieOf = (response: Response) =>
+    response.headers
+      .getSetCookie()
+      .map((c) => c.split(";")[0])
+      .join("; ");
 
-  it("refuses an email code for a job seeker, until they're on a salon's team", async () => {
+  it("signs a job seeker's email in to a salon's account of its own, never theirs", async () => {
     const app = createTestApp();
-    const seeker = await app.person("MobileOnly");
-    const refused = await emailSignIn(app, seeker.email);
-    expect(refused.status).toBe(403);
-    expect(((await refused.json()) as { code: string }).code).toBe("MOBILE_ONLY");
-    const before = await seeker.api<{ mobileOnly: boolean }>("GET", "/v1/me/sign-in-methods");
-    expect(before.body.mobileOnly).toBe(true);
-
-    // A manager who's also a job seeker signs in any way.
-    const { owner } = await salonOwner(app);
-    await owner.api("POST", owner.at("/team/invites"), { email: seeker.email, role: "manager" });
-    const invite = [...app.sent].reverse().find((m) => m.to === seeker.email);
-    const token = new URL(invite?.text.match(/https?:\/\/\S+/)?.[0] as string).searchParams.get(
-      "token",
+    const seeker = await seekerWithProfile(app, "Both");
+    const signedIn = await emailSignIn(app, seeker.email);
+    expect(signedIn.status).toBe(200);
+    const salonMe = await app.call("/v1/me", { headers: { Cookie: cookieOf(signedIn) } });
+    const salonSide = (await salonMe.json()) as { id: string; kind: string; profile: unknown };
+    const seekerSide = await seeker.api<{ id: string; kind: string }>("GET", "/v1/me");
+    // Two accounts with one email, that know nothing of each other.
+    expect(salonSide).toMatchObject({ kind: "salon", profile: null });
+    expect(seekerSide.body.kind).toBe("seeker");
+    expect(salonSide.id).not.toBe(seekerSide.body.id);
+    const rows = await query<{ kind: string }>(
+      sql`select kind from users where email = ${seeker.email.toLowerCase()} order by kind`,
     );
-    expect((await seeker.api("POST", `/v1/invites/${token}/accept`)).status).toBe(200);
-    expect((await emailSignIn(app, seeker.email)).status).toBe(200);
-    const after = await seeker.api<{ mobileOnly: boolean }>("GET", "/v1/me/sign-in-methods");
-    expect(after.body.mobileOnly).toBe(false);
+    expect(rows.map((r) => r.kind)).toEqual(["salon", "seeker"]);
+    // Signing in again finds the same salon account.
+    const again = await emailSignIn(app, seeker.email);
+    const againMe = await app.call("/v1/me", { headers: { Cookie: cookieOf(again) } });
+    expect(((await againMe.json()) as { id: string }).id).toBe(salonSide.id);
   });
 
-  it("lets an account with no mobile sign in the way it always has", async () => {
+  it("keeps each kind to its own ways in, and its own routes", async () => {
     const app = createTestApp();
-    // A job seeker from before mobiles were required, and someone setting up a salon.
-    const legacy = await legacySeeker(app);
-    expect((await emailSignIn(app, legacy.email)).status).toBe(200);
-    const salon = await app.person("Newsalon", { role: "employer" });
-    expect((await emailSignIn(app, salon.email)).status).toBe(200);
+    const seeker = await app.person("Mobileonly");
+    const { owner } = await salonOwner(app);
+    const methods = (who: Person) =>
+      who.api<{ mobileOnly: boolean }>("GET", "/v1/me/sign-in-methods");
+    expect((await methods(seeker)).body.mobileOnly).toBe(true);
+    expect((await methods(owner)).body.mobileOnly).toBe(false);
+    // A salon's account has no mobile to add, and no job seeker's routes.
+    expect((await owner.api("POST", "/v1/me/mobile", { phoneNumber: "+61412000111" })).status).toBe(
+      403,
+    );
+    expect((await owner.api("GET", "/v1/me/applications")).status).toBe(403);
+    expect((await owner.api("PUT", "/v1/me/profile", profileInput())).status).toBe(403);
+    // A job seeker's account has no salon routes.
+    expect((await seeker.api("GET", "/v1/employer/salons")).status).toBe(403);
+    expect((await seeker.api("GET", "/v1/salons/matches?name=Hair&postcode=2000")).status).toBe(
+      403,
+    );
+  });
+
+  it("gives a salon account an optional contact phone, and a job seeker none", async () => {
+    const app = createTestApp();
+    const { owner } = await salonOwner(app);
+    const set = await owner.api<{ contactPhone: string | null }>("PATCH", "/v1/me", {
+      contactPhone: "0412 345 678",
+    });
+    expect(set.status).toBe(200);
+    expect(set.body.contactPhone).toBe("0412 345 678");
+    const cleared = await owner.api<{ contactPhone: string | null }>("PATCH", "/v1/me", {
+      contactPhone: "",
+    });
+    expect(cleared.body.contactPhone).toBeNull();
+    const seeker = await app.person("Nophone");
+    expect((await seeker.api("PATCH", "/v1/me", { contactPhone: "0412 345 678" })).status).toBe(
+      409,
+    );
   });
 });
 
@@ -130,7 +162,7 @@ describe("Lost your number? (D-41)", () => {
     }
     return { ...person, cookie, api };
   }
-  type Me = { phoneNumber: string | null; sides: { seeker: boolean }; profile: unknown };
+  type Me = { phoneNumber: string | null; kind: string; profile: unknown };
 
   it("takes the mobile off, signs out everywhere else and tells the email", async () => {
     const app = createTestApp();
@@ -143,8 +175,7 @@ describe("Lost your number? (D-41)", () => {
     expect((await seeker.api("GET", "/v1/me")).status).toBe(401);
     const back = signedInBy(app, seeker, recovered);
     const me = await back.api<Me>("GET", "/v1/me");
-    expect(me.body.phoneNumber).toBeNull();
-    expect(me.body.sides.seeker).toBe(false);
+    expect(me.body).toMatchObject({ kind: "seeker", phoneNumber: null });
     expect(me.body.profile).not.toBeNull();
     expect((await back.api("GET", "/v1/me/profile")).status).toBe(403);
 
@@ -156,10 +187,9 @@ describe("Lost your number? (D-41)", () => {
     );
     expect(audit?.action).toBe("user.mobile_removed");
 
-    // Verifying a mobile again (a new one or the same) opens the job seeker side.
+    // Verifying a mobile again (a new one or the same) opens everything again.
     await addMobile(app, back);
-    const again = await back.api<Me>("GET", "/v1/me");
-    expect(again.body.sides.seeker).toBe(true);
+    expect((await back.api("GET", "/v1/me/profile")).status).toBe(200);
   });
 
   it("makes no account for an address that has none", async () => {
@@ -184,20 +214,18 @@ describe("Lost your number? (D-41)", () => {
     expect(refused.status).toBe(400);
     const me = await seeker.api<Me>("GET", "/v1/me");
     expect(me.status).toBe(200);
-    expect(me.body.sides.seeker).toBe(true);
+    expect(me.body.phoneNumber).not.toBeNull();
   });
 
-  it("just signs in someone on a salon's team, keeping their mobile", async () => {
+  it("is only for job seekers: a salon account's email makes no session (D-61)", async () => {
     const app = createTestApp();
     const { owner } = await salonOwner(app);
-    await addMobile(app, owner);
-    const recovered = await recover(app, owner.email);
-    expect(recovered.status).toBe(200);
-    const me = await signedInBy(app, owner, recovered).api<Me>("GET", "/v1/me");
-    expect(me.body.phoneNumber).not.toBeNull();
-    expect(app.sent.some((m) => m.to === owner.email && m.subject.includes("taken off"))).toBe(
-      false,
+    const refused = await recover(app, owner.email);
+    expect(refused.status).toBe(400);
+    const rows = await query<{ kind: string }>(
+      sql`select kind from users where email = ${owner.email.toLowerCase()}`,
     );
+    expect(rows.map((r) => r.kind)).toEqual(["salon"]);
   });
 });
 

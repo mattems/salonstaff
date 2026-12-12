@@ -14,7 +14,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { api } from '@/lib/api';
 import { splitName } from '@/lib/format';
 import { loadMessageTone, playMessageTone } from '@/lib/message-tone';
-import { useMode } from '@/lib/mode';
+import { useSalons } from '@/lib/salons';
 import { conversationOf, type Destination, pushAvailable } from '@/lib/push-notifications';
 
 /** How long a notice stays before it slides away. */
@@ -36,7 +36,7 @@ type Pictures = {
   person: { name: string; photoUrl: string | null } | null;
 };
 
-/** Your salons' logos, by salon ID (the salon side's conversations name the salon, not its logo). */
+/** Your salons' logos, by salon ID (a salon's conversations name the salon, not its logo). */
 type LogoOf = (salonId: string) => string | null;
 
 /** A push and the inbox check can both find the same message: one notice is enough. */
@@ -55,13 +55,13 @@ const SAME_NOTICE_WITHIN_MS = 60_000;
  */
 export function MessageNotice({
   onOpen,
-  side,
+  kind: side,
   unread,
   pushes,
 }: {
   onOpen(destination: Destination): void;
-  /** Whose messages: the job seeker's inbox, or the salon side's. */
-  side: 'seeker' | 'salon';
+  /** Whose messages: a job seeker's inbox, or a salon account's (D-61). */
+  kind: 'seeker' | 'salon';
   /** Their unread messages now (the Inbox or Messages badge). */
   unread: number;
   /** Whether pushes about messages reach this phone, and so bring the notice themselves. */
@@ -74,7 +74,7 @@ export function MessageNotice({
   const lastShown = useRef<{ path: string; at: number } | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [shown] = useState(() => new Animated.Value(0));
-  const { salons } = useMode();
+  const { salons } = useSalons();
   const logos = useRef<LogoOf>(() => null);
 
   useEffect(() => {
@@ -126,7 +126,7 @@ export function MessageNotice({
   }, [show]);
 
   // Without pushes: more unread than last time means a new message. Not on the first count, or
-  // after switching sides (a different count altogether).
+  // after someone else signs in (a different count altogether).
   const counted = useRef<{ side: string; unread: number } | null>(null);
   useEffect(() => {
     const before = counted.current;
@@ -238,7 +238,7 @@ async function findNotice(
       title: senderName ? `${senderName} from ${found.salon.name}` : found.salon.name,
       body: found.lastMessage.body,
       path: `/inbox/${found.id}`,
-      destination: { screen: { pathname: '/inbox/[id]', params: { id: found.id } } },
+      destination: { kind: 'seeker', screen: { pathname: '/inbox/[id]', params: { id: found.id } } },
       pictures: {
         side,
         salon: found.salon,
@@ -259,7 +259,7 @@ async function findNotice(
     body: found.lastMessage.body,
     path: `/hire/conversation/${params.salonId}/${params.userId}`,
     destination: {
-      side: 'salon',
+      kind: 'salon',
       screen: { pathname: '/hire/conversation/[salonId]/[userId]', params },
     },
     pictures: {

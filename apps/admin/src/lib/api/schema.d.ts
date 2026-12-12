@@ -975,8 +975,8 @@ export interface paths {
           /** @description The `next_cursor` from the previous page. Omit for the first page. */
           cursor?: string;
           q?: string;
-          /** @description Only people with this side. */
-          side?: "seeker" | "salon";
+          /** @description Only accounts of this kind. */
+          kind?: "seeker" | "salon";
           banned?: "true" | "false";
           flagged?: "true" | "false";
         };
@@ -1581,7 +1581,7 @@ export interface paths {
     };
     /**
      * Accounts Google Play's test robot made
-     * @description Newest first. Google sign-in with a Gmail address, Not set up, nothing applied for or checked, every session from the Android app and every address on record in a block Google publishes for its own machines (D-59). The newest 500 accounts with the first signs are looked at.
+     * @description Newest first. Google sign-in with a Gmail address (a salon's account, D-61) with no salon, every session from the Android app and every address on record in a block Google publishes for its own machines (D-59). The newest 500 accounts with the first signs are looked at.
      */
     get: {
       parameters: {
@@ -3456,24 +3456,18 @@ export interface components {
     Me: {
       /** @example usr_01k6q2x8h4f7tbn3m9vz5cdr0e */
       id: string;
+      /**
+       * @description A job seeker's account or a salon's (D-61), fixed when it's made. A job seeker's signs in with a code to their mobile and has a profile, applications and conversations with salons; a salon's signs in with an email code, Google or Apple and runs its salons (`salons`). Someone who is both has two accounts.
+       * @enum {string}
+       */
+      kind: "seeker" | "salon";
       name: string;
       /** @description Null for an account made with a mobile number and no email yet. */
       email: string | null;
-      /** @description Your verified mobile. Null until you've added one. */
+      /** @description A job seeker's verified mobile: how they sign in. Null after "Lost your number?" until they add one, and always for a salon's account. */
       phoneNumber: string | null;
-      /** @description Which sides of Salon Staff you have (D-41). One account can have both: a manager can also be looking for work. */
-      sides: {
-        /** @description Looking for work: a profile, applications and conversations with salons. Needs a verified mobile (or a profile made before mobiles were required). */
-        seeker: boolean;
-        /** @description On a salon's team (`salons`). */
-        salon: boolean;
-      };
-      /**
-       * @deprecated
-       * @description Use `sides`. `employer` when you're on a salon's team, else `seeker`.
-       * @enum {string}
-       */
-      role: "seeker" | "employer";
+      /** @description A salon account's phone (D-61), as typed: optional, unverified and never a way in. Always null for a job seeker, who has `phoneNumber`. */
+      contactPhone: string | null;
       /** @description Your picture (D-31): your job seeker profile's photo if you have a profile, otherwise your account's. Null: show your initials. Set it with POST /v1/me/photo. */
       photoUrl: string | null;
       /**
@@ -3489,6 +3483,8 @@ export interface components {
       unreadMessages: number;
       /** @description Your applications a salon has moved on (opened, shortlisted, interview, hired or not progressing) since you last opened them (POST /v1/me/applications/seen). For a badge (D-43). */
       applicationUpdates: number;
+      /** @description A salon account's claims still waiting for the code (`pending_email`) or for staff (`pending_review`), newest first (D-22, D-61): an account with one isn't simply new. See each with GET /v1/salons/{id}/claims/mine. Always empty for a job seeker's account. */
+      pendingClaims: components["schemas"]["PendingClaim"][];
       features: components["schemas"]["Features"];
     };
     SeekerProfile: {
@@ -3624,6 +3620,17 @@ export interface components {
        */
       onAccountDeletion: "deleted" | "unclaimed" | "kept";
     };
+    PendingClaim: {
+      /** @example clm_01k6q2x8h4f7tbn3m9vz5cdr0e */
+      id: string;
+      /** @enum {string} */
+      status: "pending_email" | "pending_review";
+      salon: {
+        id: string;
+        name: string;
+      };
+      createdAt: string;
+    };
     Features: {
       /** @description Whether the optional ID check (Vericheck, D-25) is offered. When false, don't show it or ask for it. */
       idCheck: boolean;
@@ -3648,7 +3655,9 @@ export interface components {
     };
     AccountChanges: {
       /** @example Olive Owner */
-      name: string;
+      name?: string;
+      /** @example 0412 345 678 */
+      contactPhone?: string | null;
     };
     MyProfile: components["schemas"]["FullProfile"] & {
       settings: components["schemas"]["ProfileSettings"];
@@ -3994,7 +4003,7 @@ export interface components {
       email: string | null;
       /** @description Codes by SMS go here. */
       phoneNumber: string | null;
-      /** @description You sign in with a code to your mobile only: a job seeker who isn't on a salon's team (D-41). Google, Apple and email codes are refused, and Google and Apple can't be connected. */
+      /** @description A job seeker's account, which signs in with a code to its mobile only (D-61): Google and Apple can't be connected. False for a salon's account, which signs in with an email code, Google or Apple. */
       mobileOnly: boolean;
       providers: {
         /** @enum {string} */
@@ -4309,7 +4318,7 @@ export interface components {
        */
       blocker:
         | "login"
-        | "own_salon"
+        | "salon_account"
         | "applied"
         | "profile"
         | "mobile"
@@ -5411,7 +5420,7 @@ export interface components {
     AdminOverview: {
       seekers: number;
       id_verified_seekers: number;
-      /** @description People on at least one salon's team (D-41). */
+      /** @description Salon accounts (D-61), with a salon or not yet. */
       employers: number;
       salons: {
         total: number;
@@ -5433,10 +5442,8 @@ export interface components {
         id: string;
         name: string;
         email: string | null;
-        sides: {
-          seeker: boolean;
-          salon: boolean;
-        };
+        /** @enum {string} */
+        kind: "seeker" | "salon";
         created_at: string;
       }[];
     };
@@ -5496,13 +5503,14 @@ export interface components {
       name: string;
       /** @description Null for a mobile sign-up with no email yet. */
       email: string | null;
+      /** @description A job seeker's verified mobile, or a salon account's contact phone (unverified). */
       phone: string | null;
-      /** @description Job seeker (a verified mobile, or a profile from before mobiles were required) and salon (on a salon's team); one person can have both (D-41). */
-      sides: {
-        seeker: boolean;
-        salon: boolean;
-      };
-      /** @description App Review's account (D-28, `APP_REVIEW_EMAIL`): a job seeker without a mobile, since the reviewer can't receive an SMS. */
+      /**
+       * @description A job seeker's account (signs in by mobile) or a salon's (email code, Google or Apple), fixed when it's made (D-61). Someone who is both has two accounts.
+       * @enum {string}
+       */
+      kind: "seeker" | "salon";
+      /** @description One of App Review's accounts (D-28, D-61): the salon account `APP_REVIEW_EMAIL` or the job seeker `APP_REVIEW_MOBILE`, which sign in with a fixed code. */
       app_review: boolean;
       banned_at: string | null;
       banned_reason: string | null;
@@ -5673,12 +5681,6 @@ export interface components {
       name: string;
       email: string | null;
       created_at: string;
-      /** @description A job seeker profile it started, if any. It never has a verified mobile, so it is always Not set up. */
-      profile: {
-        name: string;
-        /** @example Melbourne VIC 3000 */
-        place: string;
-      } | null;
       last_sign_in: {
         at: string;
         ip: string | null;

@@ -278,8 +278,10 @@ describe("catching up on a conversation with AI", () => {
       `/v1/employer/salons/${salonId}/candidates/${candidateId}/summary`;
     // Another salon may see their profile, but has no conversation with them: nothing to read.
     expect((await other.owner.api("POST", path(other.salon.id))).status).toBe(409);
-    // Someone not on a salon's team can't ask at all.
-    expect((await seeker.api("POST", path(other.salon.id))).status).toBe(404);
+    // A job seeker's account can't ask at all (D-61), nor a salon account not on its team.
+    expect((await seeker.api("POST", path(other.salon.id))).status).toBe(403);
+    const stranger = await app.person("Stranger", { kind: "salon" });
+    expect((await stranger.api("POST", path(other.salon.id))).status).toBe(404);
     expect(fake.requests).toHaveLength(0);
   });
 });
@@ -287,7 +289,7 @@ describe("catching up on a conversation with AI", () => {
 describe("catch-ups kept for the salon's team", () => {
   /** Someone the owner invited onto the salon's team, who accepted. */
   async function teammate(app: App, owner: Awaited<ReturnType<typeof setup>>["owner"]) {
-    const person = await app.person("Mate");
+    const person = await app.person("Mate", { kind: "salon" });
     await owner.api("POST", owner.at("/team/invites"), { email: person.email, role: "manager" });
     const mail = [...app.sent].reverse().find((m) => m.to === person.email);
     const token = new URL(mail?.text.match(/https?:\/\/\S+/)?.[0] as string).searchParams.get(

@@ -137,7 +137,7 @@ function RootLayout() {
       <main className="flex-1">
         <Outlet />
       </main>
-      <SiteFooter />
+      <SiteFooter me={me} />
       <Toaster />
       <EnvironmentBadge />
       <PreviewBadge />

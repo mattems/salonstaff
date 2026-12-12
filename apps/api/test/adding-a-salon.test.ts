@@ -76,7 +76,7 @@ describe("finding a listed salon", () => {
     await listing({ name: `${word} Hair`, postcode: "6000" });
     // Nor one sharing only the common words.
     await listing({ name: "Hair Studio", postcode: "4005" });
-    const person = await app.person("Adder");
+    const person = await app.person("Adder", { kind: "salon" });
 
     const found = await person.api<{ items: Match[] }>(
       "GET",
@@ -110,7 +110,7 @@ describe("claiming with a code", () => {
     const app = createTestApp();
     const mobile = testMobile();
     const salon = await listing({ email: `hello-${uid()}@listed.test`, phone: mobile });
-    const person = await app.person("Asker");
+    const person = await app.person("Asker", { kind: "salon" });
     const options = await person.api<{
       abnOnFile: boolean;
       methods: { method: string; sentTo: string | null }[];
@@ -151,7 +151,7 @@ describe("claiming with a code", () => {
     const mobile = testMobile();
     const salon = await listing({ phone: mobile });
     const salonId = encodeId("salon", salon.id);
-    const claimant = await app.person("Texter");
+    const claimant = await app.person("Texter", { kind: "salon" });
     // The number is only shown masked: the claimant types it in full (D-36).
     const missing = await claimant.api<{ errors: { path: string }[] }>(
       "POST",
@@ -197,7 +197,7 @@ describe("claiming with a code", () => {
     expect(row?.code_hash).not.toContain(code);
 
     // Someone else can't use it.
-    const stranger = await app.person("Stranger");
+    const stranger = await app.person("Stranger", { kind: "salon" });
     expect(
       (await stranger.api("POST", `/v1/claims/${started.body.id}/code`, { code })).status,
     ).toBe(404);
@@ -224,7 +224,7 @@ describe("claiming with a code", () => {
     const app = createTestApp();
     const email = `hello-${uid()}@listed.test`;
     const salon = await listing({ email });
-    const claimant = await app.person("Emailer");
+    const claimant = await app.person("Emailer", { kind: "salon" });
     const started = await claimant.api<Claim>(
       "POST",
       `/v1/salons/${encodeId("salon", salon.id)}/claims`,
@@ -247,7 +247,7 @@ describe("claiming with a code", () => {
     const mobile = testMobile();
     const salon = await listing({ phone: mobile });
     const salonId = encodeId("salon", salon.id);
-    const claimant = await app.person("Guesser");
+    const claimant = await app.person("Guesser", { kind: "salon" });
     const started = await claimant.api<Claim>(
       "POST",
       `/v1/salons/${salonId}/claims`,
@@ -312,7 +312,7 @@ describe("claiming with a code", () => {
     const mobile = testMobile();
     const salon = await listing({ phone: mobile });
     const salonId = encodeId("salon", salon.id);
-    const claimant = await app.person("NoAbn");
+    const claimant = await app.person("NoAbn", { kind: "salon" });
     const { abn: _abn, ...withoutAbn } = claimBody(salon, "phone");
 
     // A staff check has only the ABN to go on.
@@ -354,7 +354,7 @@ describe("claiming with a code", () => {
     const mobile = testMobile();
     const salon = await listing({ phone: mobile });
     const salonId = encodeId("salon", salon.id);
-    const original = await app.person("Original");
+    const original = await app.person("Original", { kind: "salon" });
     const first = await original.api<Claim>(
       "POST",
       `/v1/salons/${salonId}/claims`,
@@ -362,7 +362,7 @@ describe("claiming with a code", () => {
     );
     await withDb((db) => claims(db).approve(decodeId("claim", first.body.id) as string, uuidv7()));
 
-    const successor = await app.person("Successor");
+    const successor = await app.person("Successor", { kind: "salon" });
     const started = await successor.api<Claim>(
       "POST",
       `/v1/salons/${salonId}/claims`,
@@ -395,7 +395,7 @@ describe("claiming with a call to the listing's landline", () => {
     const landline = testLandline();
     const salon = await listing({ phone: landline });
     const salonId = encodeId("salon", salon.id);
-    const claimant = await app.person("Caller");
+    const claimant = await app.person("Caller", { kind: "salon" });
 
     // Midnight in Brisbane: no calls.
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -492,7 +492,7 @@ describe("the salon's pictures", () => {
     expect((await owner.api("POST", at("/hero"), text)).status).toBe(415);
 
     // A manager can't.
-    const manager = await app.person("Manager");
+    const manager = await app.person("Manager", { kind: "salon" });
     await query(
       sql`insert into salon_members (salon_id, user_id, role) values (${decodeId("salon", salon.id)}, (select id from users where email = ${manager.email}), 'manager')`,
     );

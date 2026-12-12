@@ -1,7 +1,7 @@
 import { type AuthConfig, appleClientSecret, createAuth } from "@salonstaff/auth";
-import { codeLimits, type Db, recordAudit, salonsFor } from "@salonstaff/db";
+import { codeLimits, type Db, recordAudit } from "@salonstaff/db";
 import { createEmailSender, type EmailSender, signInCodeEmail } from "@salonstaff/email";
-import { ApiError, BRAND, LIMITS } from "@salonstaff/shared";
+import { type AccountKind, ApiError, BRAND, isAccountMobile, LIMITS } from "@salonstaff/shared";
 import type { Context } from "hono";
 import type { AppEnv, Env } from "../env";
 import { isLocal } from "./local";
@@ -65,27 +65,51 @@ async function apple(env: Env) {
   };
 }
 
-/** App Review's fixed-code account (D-28), when both secrets are set. */
-export function reviewAccount(env: Env): { email: string; code: string } | undefined {
-  if (!env.APP_REVIEW_EMAIL && !env.APP_REVIEW_CODE) return undefined;
-  const email = env.APP_REVIEW_EMAIL?.trim().toLowerCase() ?? "";
+/**
+ * App Review's fixed-code accounts (D-28, D-61), when set: a salon's (`email`) and a job seeker's
+ * (`mobile`), sharing one code.
+ */
+export function reviewAccount(
+  env: Env,
+): { email?: string | undefined; mobile?: string | undefined; code: string } | undefined {
+  if (!env.APP_REVIEW_EMAIL && !env.APP_REVIEW_MOBILE && !env.APP_REVIEW_CODE) return undefined;
+  const email = env.APP_REVIEW_EMAIL?.trim().toLowerCase() || undefined;
+  const mobile = env.APP_REVIEW_MOBILE?.replace(/\s/g, "") || undefined;
   const code = env.APP_REVIEW_CODE?.trim() ?? "";
-  if (!/^[^\s@]+@[^\s@]+$/.test(email) || !/^\d{6}$/.test(code))
+  if (
+    !/^\d{6}$/.test(code) ||
+    (!email && !mobile) ||
+    (email && !/^[^\s@]+@[^\s@]+$/.test(email)) ||
+    (mobile && !isAccountMobile(mobile))
+  )
     throw new ConfigurationError(
-      "APP_REVIEW_EMAIL and APP_REVIEW_CODE go together: an email address and a six-digit code.",
+      "APP_REVIEW_CODE (six digits) goes with APP_REVIEW_EMAIL (an email address), APP_REVIEW_MOBILE (an Australian or NZ mobile, +61…), or both.",
     );
-  return { email, code };
+  return { email, mobile, code };
+}
+
+/** Whether this is App Review's salon account (D-28), which signs in by email with a fixed code. */
+export function isReviewAccount(env: Env, email: string | null): boolean {
+  const review = reviewAccount(env)?.email;
+  return email !== null && review !== undefined && review === email.trim().toLowerCase();
+}
+
+/** Whether this is App Review's job seeker mobile (D-61), which never gets a real text. */
+export function isReviewMobile(env: Env, phoneNumber: string): boolean {
+  const review = reviewAccount(env)?.mobile;
+  return review !== undefined && review === phoneNumber.replace(/\s/g, "");
 }
 
 /**
- * Whether this is App Review's account (D-28). It counts as having a verified mobile, so the
- * reviewer can apply for a job: they can't receive an SMS code to add one.
+ * The settings for an auth instance (see packages/auth). `kind` is the kind of account it signs in
+ * to and makes (D-61): `seeker` for mobile codes, `salon` for email codes, Google and Apple; left
+ * out for reading a session or signing out.
  */
-export function isReviewAccount(env: Env, email: string | null): boolean {
-  return email !== null && reviewAccount(env)?.email === email.trim().toLowerCase();
-}
-
-export async function authConfig(c: Context<AppEnv>, db: Db): Promise<AuthConfig> {
+export async function authConfig(
+  c: Context<AppEnv>,
+  db: Db,
+  kind?: AccountKind,
+): Promise<AuthConfig> {
   const env = c.env;
   if (!env.AUTH_SECRET)
     throw new ConfigurationError("The AUTH_SECRET secret is not set on this Worker.");
@@ -103,6 +127,7 @@ export async function authConfig(c: Context<AppEnv>, db: Db): Promise<AuthConfig
   const verify = c.get("phoneVerify")();
   return {
     db,
+    kind,
     secret: env.AUTH_SECRET,
     baseUrl: `${env.APP_ORIGIN}/api/v1/auth`,
     trustedOrigins: appOrigins(env),
@@ -161,10 +186,10 @@ export async function authConfig(c: Context<AppEnv>, db: Db): Promise<AuthConfig
     onSignUp: ({ userId }) => audit(userId, "auth.signed_up"),
     onSignIn: ({ userId }) => audit(userId, "auth.signed_in"),
     onLink: ({ userId, provider }) => audit(userId, "auth.provider_connected", { provider }),
-    salonCount: async (userId) => (await salonsFor(db).ofUser(userId)).length,
   };
 }
 
-export async function authFor(c: Context<AppEnv>) {
-  return createAuth(await authConfig(c, await c.get("db")()));
+/** An auth instance for this request, for one kind of account (`authConfig`). */
+export async function authFor(c: Context<AppEnv>, kind?: AccountKind) {
+  return createAuth(await authConfig(c, await c.get("db")(), kind));
 }

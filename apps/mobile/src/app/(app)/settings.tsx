@@ -45,7 +45,6 @@ import {
 import { useAuth, useUser } from '@/lib/auth';
 import { API_URL, SITE_URL } from '@/lib/config';
 import { useBiometricLock } from '@/lib/biometric-lock';
-import { sidesOf, useMode } from '@/lib/mode';
 import {
   PHONE_SETTINGS,
   type PushStatus,
@@ -85,7 +84,7 @@ const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreCl
  * API forget this phone, whatever the phone allows.
  */
 function PushCard({ status, check }: { status: PushStatus | null; check: () => void }) {
-  const { mode } = useMode();
+  const { kind } = useUser();
   const [busy, setBusy] = useState(false);
   if (!status || status === 'unavailable') return null;
 
@@ -103,7 +102,7 @@ function PushCard({ status, check }: { status: PushStatus | null; check: () => v
   }
 
   const why =
-    mode === 'salon'
+    kind === 'salon'
       ? 'Turn them on to hear the moment someone applies or writes back to your salon.'
       : 'Turn them on to hear the moment a salon writes to you.';
   // The main switch wins: the topics' Push switches only work while it's on.
@@ -128,16 +127,16 @@ function PushCard({ status, check }: { status: PushStatus | null; check: () => v
   );
 }
 
-/** The topics of the side of the app that's showing (D-20): a job seeker's, or a salon team's. */
+/** The topics of your kind of account (D-61): a job seeker's, or a salon's. */
 function NotificationsCard({ push }: { push: PushStatus | null }) {
   const theme = useTheme();
-  const { mode } = useMode();
-  const topics = NOTIFICATION_TOPICS.filter((topic) => topic.side === mode);
+  const user = useUser();
+  const topics = NOTIFICATION_TOPICS.filter((topic) => topic.side === user.kind);
   const { data, error, loading, reload, setData } = useRequest(api.notificationPreferences);
   const [saving, setSaving] = useState(false);
   const router = useRouter();
   // An account made with a mobile has no email: nothing for the email switches to send to (D-24).
-  const hasEmail = !!useUser().email;
+  const hasEmail = !!user.email;
 
   async function change(topic: NotificationTopic, channel: 'push' | 'email', on: boolean) {
     if (!data) return;
@@ -242,7 +241,7 @@ function NotificationsCard({ push }: { push: PushStatus | null }) {
         </View>
       ) : null}
       <Text variant="caption" color="textMuted">
-        {mode === 'salon'
+        {user.kind === 'salon'
           ? 'Team and claim notices, sign-in codes and security emails always come. Each job chooses who hears about its applicants.'
           : 'Sign-in codes and security emails always come.'}
       </Text>
@@ -377,7 +376,7 @@ function HelpCard() {
         <LinkRow label="Help and contact" onPress={() => openSitePage(HELP_PATH)} />
         <RowDivider />
         <LinkRow label="Email support" detail={BRAND.supportEmail} onPress={emailSupport} />
-        {user.sides.seeker ? (
+        {user.kind === 'seeker' ? (
           <>
             <RowDivider />
             <LinkRow label="How we verify documents" onPress={() => router.push('/how-we-verify')} />
@@ -471,7 +470,7 @@ function DeveloperCard() {
       `${Device.modelName ?? 'Unknown'} · ${Platform.OS === 'ios' ? 'iOS' : 'Android'} ${Platform.Version}`,
     ],
     ['Push', push ?? '?'],
-    ['User', `${user.id} (${Object.entries(sidesOf(user)).filter(([, has]) => has).map(([side]) => side).join(', ') || 'no sides'})`],
+    ['User', `${user.id} (${user.kind === 'salon' ? 'salon account' : 'job seeker'})`],
   ];
   const text = details.map(([label, value]) => `${label}: ${value}`).join('\n');
   return (
@@ -529,9 +528,13 @@ function DeleteAccountCard() {
 
   function confirmDelete() {
     const salons = salonsOnDeletion(user.salons);
+    const what =
+      user.kind === 'salon'
+        ? 'Your account and photo are deleted for good'
+        : 'Your account, profile, photos, verification records, applications, messages and saved jobs are deleted for good';
     Alert.alert(
       'Delete your account?',
-      `Your account, profile, photos, verification records, applications, messages and saved jobs are deleted for good, and you’re signed out everywhere.${salons ? ` ${salons}` : ''} This can’t be undone.`,
+      `${what}, and you’re signed out everywhere.${salons ? ` ${salons}` : ''} This can’t be undone.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {

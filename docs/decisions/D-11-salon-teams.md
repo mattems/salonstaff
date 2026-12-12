@@ -2,7 +2,8 @@
 
 **Status:** Accepted (2026-11-25). The website's per-salon area with a switcher is replaced by one
 salon area for all your salons (D-20); teams, roles and per-salon billing stay as here. Joining a
-team no longer makes an account an employer: accounts have two sides instead of a role (D-41).
+team no longer makes an account an employer. Only a salon's account can join a team; a job seeker
+who also works on a salon's team has a second, salon account (D-61, replacing D-41's two sides).
 
 **Decision.** An account can manage any number of salons (a group's locations, or several claimed
 listings), and a salon can have several people: **owners** and **managers**.

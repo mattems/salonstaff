@@ -39,6 +39,12 @@ async function seeker(name = "Sid") {
   return { ...who, uuid: await userIdOf(who.email) };
 }
 
+/** A salon's account (D-61): only one can claim a listing. */
+async function salonAccount(name = "Casey") {
+  const who = await person(name, { kind: "salon" });
+  return { ...who, uuid: await userIdOf(who.email) };
+}
+
 const checkRow = (id: string) =>
   withDb(
     async (db) =>
@@ -142,7 +148,7 @@ describe("the checks queue", () => {
 describe("claims", () => {
   it("lists open claims with the ABN given against the listing's", async () => {
     const support = await staffMember("support");
-    const claimant = await seeker("Casey");
+    const claimant = await salonAccount("Casey");
     const salon = await seedSalon({ source: "directory", abn: null });
     const claim = await seedClaim(salon.id, claimant.uuid);
     const open = await admin<Page<Claim>>(support, "GET", "/claims?limit=100");
@@ -156,7 +162,7 @@ describe("claims", () => {
 
   it("approves a claim: the claimant owns the listing", async () => {
     const support = await staffMember("support");
-    const claimant = await seeker("Casey");
+    const claimant = await salonAccount("Casey");
     const salon = await seedSalon({ source: "directory" });
     const claim = await seedClaim(salon.id, claimant.uuid);
     const approved = await admin<Claim>(
@@ -184,7 +190,7 @@ describe("claims", () => {
 
   it("rejects a claim only with a reason or a note", async () => {
     const support = await staffMember("support");
-    const claimant = await seeker("Casey");
+    const claimant = await salonAccount("Casey");
     const salon = await seedSalon({ source: "directory" });
     const claim = await seedClaim(salon.id, claimant.uuid);
     const path = `/claims/${encodeId("claim", claim.id)}/reject`;

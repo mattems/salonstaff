@@ -16,7 +16,7 @@ import {
   TeamInviteSchema,
   TeamSchema,
 } from "../lib/schemas";
-import { idFrom, requireSalon, requireUser } from "../lib/session";
+import { idFrom, requireSalon, requireSalonAccount } from "../lib/session";
 import { freeListingsOf, mySalonJson, teamInviteJson, teamMemberJson } from "../lib/views";
 
 /**
@@ -262,7 +262,7 @@ teamRoutes.openapi(
     path: "/v1/invites/{token}/accept",
     summary: "Accept an invite",
     description:
-      "Sign in first, with any account. You join the salon's team (a manager invited as an owner becomes one) and your account becomes an employer account. The link is then used up.",
+      "Sign in first, with a salon's account (D-61): a job seeker's account is refused, as job seekers have their own. You join the salon's team (a manager invited as an owner becomes one). The link is then used up.",
     tags: TAGS,
     request: { params: TokenParams },
     responses: {
@@ -272,7 +272,7 @@ teamRoutes.openapi(
     },
   }),
   async (c) => {
-    const session = await requireUser(c);
+    const session = await requireSalonAccount(c);
     if (c.get("dryRun")) {
       throw new ApiError("validation_failed", {
         detail: "An invite link can't be tried out",

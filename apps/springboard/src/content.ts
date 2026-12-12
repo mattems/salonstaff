@@ -51,7 +51,7 @@ export const COMMANDS: CommandGroup[] = [
     commands: [
       {
         command:
-          "curl -c cookies.txt -X POST http://localhost:8890/v1/auth/dev-login -H 'Content-Type: application/json' -d '{\"role\":\"seeker\"}'",
+          "curl -c cookies.txt -X POST http://localhost:8890/v1/auth/dev-login -H 'Content-Type: application/json' -d '{\"kind\":\"seeker\"}'",
         what: "Sign in as the demo seeker; then curl -b cookies.txt http://localhost:8890/v1/me",
       },
     ],
@@ -77,12 +77,12 @@ export interface AccountGroup {
 export const ACCOUNTS: AccountGroup[] = [
   {
     title: "Website",
-    note: "Sign in with an email or mobile code: both arrive in Mailpit locally. Or use Dev login (local only) on the sign-in screen. bun db:seed makes these accounts.",
+    note: "Two kinds of account (D-61): job seekers sign in with a mobile code, salons with an email code (or Google, Apple). Codes arrive in Mailpit locally. Or use Dev login (local only) on the sign-in screen. bun db:seed makes these accounts.",
     accounts: [
       {
         name: "Demo job seeker",
-        detail: "seeker@salonstaff.test",
-        how: "Dev login, or an email code.",
+        detail: "seeker@salonstaff.test (mobile 0400 000 001)",
+        how: "Dev login, or a mobile code.",
         url: "http://localhost:5300/sign-in",
       },
       {
@@ -93,7 +93,7 @@ export const ACCOUNTS: AccountGroup[] = [
       },
       {
         name: "Anyone new",
-        detail: "Any email or Australian mobile",
+        detail: "Any Australian mobile (a job seeker), or any email (a salon)",
         how: "A code signs you up on first use.",
         url: "http://localhost:5300/sign-in",
       },

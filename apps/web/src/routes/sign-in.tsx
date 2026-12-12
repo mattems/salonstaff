@@ -1,13 +1,13 @@
 /**
- * Sign in, or sign up on first use (D-02). Job seekers use a code to their mobile only (D-41);
- * `?as=employer` is the salon sign-in, with Google, Apple and codes by email or SMS. Locally, a
- * dev login for the demo accounts. `?next=` is where to go afterwards.
+ * Sign in, or sign up on first use (D-02). Two kinds of account (D-61): job seekers use a code to
+ * their mobile; `?as=employer` is the salon sign-in, with Google, Apple or a code by email. The
+ * way in decides the kind, and the same person may have one of each. Locally, a dev login for the
+ * demo accounts. `?next=` is where to go afterwards.
  */
 import { BRAND, MOBILE_HINT, MOBILE_ONLY_MESSAGE, normaliseMobile } from "@salonstaff/shared";
 import { Button } from "@salonstaff/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@salonstaff/ui/components/card";
 import { Separator } from "@salonstaff/ui/components/separator";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@salonstaff/ui/components/tabs";
 import { createFileRoute, Link, redirect, useNavigate, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
@@ -21,6 +21,7 @@ import {
 } from "@/components/form";
 import { useHumanCheck } from "@/components/human-check";
 import { Notice, Page } from "@/components/page";
+import { WrongKind } from "@/components/wrong-kind";
 import { ApiProblem, authCall, errorMessage } from "@/lib/api";
 import { isLocalApi } from "@/lib/environment";
 import { privatePage } from "@/lib/seo";
@@ -39,9 +40,11 @@ export const Route = createFileRoute("/sign-in")({
     as: search.as === "employer" ? "employer" : undefined,
     error: typeof search.error === "string" ? search.error.slice(0, 100) : undefined,
   }),
+  // Signed in already: on, unless this is the other kind's sign-in (which says so).
   beforeLoad: ({ context, search }) => {
-    if (context.me)
-      throw redirect({ href: landingAfterSignIn(context.me, search.next, search.as) });
+    const salonSignIn = search.as === "employer";
+    if (context.me && (context.me.kind === "salon") === salonSignIn)
+      throw redirect({ href: landingAfterSignIn(context.me, search.next) });
   },
   loader: async () => ({ local: await isLocalApi() }),
   head: () => privatePage("Sign in"),
@@ -54,19 +57,19 @@ function providerError(code: string): string {
   if (code === "ACCOUNT_SUSPENDED" || code.toLowerCase().includes("suspend")) {
     return `This account has been suspended. Contact ${BRAND.supportEmail} if you think this is a mistake.`;
   }
-  return "That sign-in didn't work. Try again, or use an email or mobile code.";
+  return "That sign-in didn't work. Try again, or use a code by email.";
 }
 
 /** Signs in and goes on: to `to` if given, otherwise where `landingAfterSignIn` says. */
 function useFinishSignIn() {
   const navigate = useNavigate();
   const router = useRouter();
-  const { next, as } = Route.useSearch();
+  const { next } = Route.useSearch();
   return async (to?: string) => {
     forgetMe();
     const me = await currentUser();
     if (!me) throw new FormError("Signed in, but the session didn't stick. Try again.");
-    await navigate({ href: to ?? landingAfterSignIn(me, next, as) });
+    await navigate({ href: to ?? landingAfterSignIn(me, next) });
     await router.invalidate();
   };
 }
@@ -74,6 +77,7 @@ function useFinishSignIn() {
 function SignIn() {
   const { as, next, error } = Route.useSearch();
   const { local } = Route.useLoaderData();
+  const { me } = Route.useRouteContext();
   const salon = as === "employer";
   // "Lost your number?" (D-41): a code to their email instead.
   const [lost, setLost] = useState(false);
@@ -94,26 +98,22 @@ function SignIn() {
         </CardHeader>
         <CardContent className="space-y-6">
           {error && <Notice tone="destructive">{providerError(error)}</Notice>}
-          {salon ? (
+          {me ? (
+            // Signed in as the other kind: the accounts are separate (D-61).
+            <WrongKind
+              me={me}
+              what={salon ? "Salon sign in" : "Looking for work"}
+              here={next ?? (salon ? "/employer" : "/jobs")}
+            />
+          ) : salon ? (
             <>
               <SocialButtons />
               <div className="flex items-center gap-3 text-muted-foreground text-xs">
                 <Separator className="flex-1" />
-                or get a code
+                or get a code by email
                 <Separator className="flex-1" />
               </div>
-              <Tabs defaultValue="email">
-                <TabsList className="w-full">
-                  <TabsTrigger value="email">Email</TabsTrigger>
-                  <TabsTrigger value="mobile">Mobile</TabsTrigger>
-                </TabsList>
-                <TabsContent value="email" className="pt-4">
-                  <CodeSignIn channel="email" />
-                </TabsContent>
-                <TabsContent value="mobile" className="pt-4">
-                  <CodeSignIn channel="mobile" />
-                </TabsContent>
-              </Tabs>
+              <CodeSignIn channel="email" />
             </>
           ) : lost ? (
             <>
@@ -198,7 +198,7 @@ function SocialButtons() {
       setPending(null);
       setMessage(
         error instanceof ApiProblem && (error.status === 404 || error.code === "PROVIDER_NOT_FOUND")
-          ? `${label} sign-in isn't set up yet. Use an email or mobile code.`
+          ? `${label} sign-in isn't set up yet. Use a code by email.`
           : errorMessage(error),
       );
     }
@@ -358,9 +358,9 @@ function CodeSignIn({ channel, recover }: { channel: "email" | "mobile"; recover
 function DevLogin() {
   const finish = useFinishSignIn();
   const action = useAction();
-  const login = (role: "seeker" | "employer") =>
+  const login = (kind: "seeker" | "salon") =>
     action.run(async () => {
-      await authCall("dev-login", { role });
+      await authCall("dev-login", { kind });
       await finish();
     });
   return (
@@ -379,7 +379,7 @@ function DevLogin() {
           size="sm"
           variant="secondary"
           disabled={action.pending}
-          onClick={() => login("employer")}
+          onClick={() => login("salon")}
         >
           Demo salon owner
         </Button>

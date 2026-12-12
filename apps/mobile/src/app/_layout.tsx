@@ -17,7 +17,7 @@ import { useStatusBarStyle, useTheme } from '@/hooks/use-theme';
 import { restoreAppearance } from '@/lib/appearance';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { BiometricLockProvider } from '@/lib/biometric-lock';
-import { ModeProvider, useMode } from '@/lib/mode';
+import { SalonsProvider } from '@/lib/salons';
 
 SplashScreen.preventAutoHideAsync();
 // Light or dark as chosen in Settings, while the splash screen is still up.
@@ -55,10 +55,10 @@ export default function RootLayout() {
       <ThemeProvider value={navigationTheme(dark)}>
         <AuthProvider>
           <BiometricLockProvider>
-            <ModeProvider>
+            <SalonsProvider>
               <StatusBar style={dark ? 'light' : 'dark'} />
               <RootNavigator />
-            </ModeProvider>
+            </SalonsProvider>
           </BiometricLockProvider>
         </AuthProvider>
       </ThemeProvider>
@@ -67,8 +67,7 @@ export default function RootLayout() {
 }
 
 function RootNavigator() {
-  const { status } = useAuth();
-  const { mode } = useMode();
+  const { status, user } = useAuth();
   const statusBarStyle = useStatusBarStyle();
   const [iconsDrawn, setIconsDrawn] = useState(false);
 
@@ -91,8 +90,8 @@ function RootNavigator() {
       <Stack.Protected guard={signedIn} redirectTo="/welcome">
         <Stack.Screen name="(app)" />
       </Stack.Protected>
-      {/* Signed in: the first tab of the side you're on (the job seeker's would be hidden, D-20). */}
-      <Stack.Protected guard={!signedIn} redirectTo={mode === 'salon' ? '/hiring' : '/'}>
+      {/* Signed in: the first tab of your kind of account (the other kind's are hidden, D-61). */}
+      <Stack.Protected guard={!signedIn} redirectTo={user?.kind === 'salon' ? '/hiring' : '/'}>
         <Stack.Screen name="(auth)" />
       </Stack.Protected>
     </Stack>

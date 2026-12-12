@@ -21,7 +21,7 @@ import { useRequest } from '@/hooks/use-request';
 import { useTheme } from '@/hooks/use-theme';
 import { api, type CandidateConversation, type CatchUp, errorMessage } from '@/lib/api';
 import { splitName } from '@/lib/format';
-import { useMode } from '@/lib/mode';
+import { useSalons } from '@/lib/salons';
 
 /**
  * Your salon's conversation with a job seeker (D-19), from an application or their profile: live
@@ -30,7 +30,7 @@ import { useMode } from '@/lib/mode';
  */
 export default function SalonConversationScreen() {
   const { salonId, userId } = useLocalSearchParams<{ salonId: string; userId: string }>();
-  const { salons, refreshSalons } = useMode();
+  const { salons, refreshSalons } = useSalons();
   const salon = salons.find((s) => s.id === salonId);
   const { data, error, loading, reload, setData } = useRequest(
     () => api.salon.conversation(salonId, userId),

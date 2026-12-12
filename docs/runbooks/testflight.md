@@ -92,24 +92,28 @@ App Store Connect → the app → **TestFlight**:
   use Apple's production push service.
 - The demo login and the other local stand-ins aren't in release builds.
 
-## App Review's sign-in (D-28)
-Apple's reviewer can't receive a code, so give them an address that signs in with a fixed one. Use an
-address of ours that nobody uses for anything else, e.g. `appreview@salonstaff.com.au`, and a
-six-digit code you make up:
+## App Review's sign-in (D-28, D-61)
+Apple's reviewer can't receive a code, so give them two accounts that sign in with a fixed code: a
+salon's (an email address) and a job seeker's (a mobile). Use an address of ours that nobody uses for
+anything else, e.g. `appreview@salonstaff.com.au`, a mobile in `+61…` form that isn't anyone's
+(it's never texted or looked up), and a six-digit code you make up:
 ```bash
 cd apps/api
 bunx cf workers secrets update APP_REVIEW_EMAIL --worker salonstaff-api
+bunx cf workers secrets update APP_REVIEW_MOBILE --worker salonstaff-api
 bunx cf workers secrets update APP_REVIEW_CODE --worker salonstaff-api
 ```
 In App Store Connect → the version → **App Review Information**, tick "Sign-in required" and give the
-address as the user name and the code as the password, with this note: "Tap Get started, then
-I'm looking for work. On the sign-in screen open Other ways to sign in, enter the address under
-Email and tap Email me a code. Enter the password as the code. No email is sent to this address."
+mobile as the user name and the code as the password, with this note: "The app has two kinds of
+account. To look for work: tap Get started, then Looking for work, enter this mobile and tap Send
+code, then enter the password as the code. To hire: sign out, tap Get started, then Hiring for a
+salon, enter <the email> and tap Email me a code, then enter the same code. No text or email is
+sent."
 
-Sign in with it once yourself and set up the profile, so the reviewer sees a full one. It can apply
-for jobs without a mobile (D-28), so leave that empty. Once the
-build is approved, delete both secrets (`bunx cf workers secrets delete <NAME> --worker salonstaff-api`); set them again, with a
-new code, for the next submission.
+Sign in with both once yourself: set up the job seeker's profile, and add or claim a salon on the
+salon account with a job, so the reviewer sees full ones. Once the build is approved, delete the
+three secrets (`bunx cf workers secrets delete <NAME> --worker salonstaff-api`); set them again,
+with a new code, for the next submission.
 
 ## If it fails
 - **No account / no team:** sign in to Xcode (Settings → Accounts) with an account on Studio 372's

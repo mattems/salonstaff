@@ -2,6 +2,7 @@
 
 **Status:** Accepted (2026-11-28). Being built in steps; see "Steps" below. D-41 changes the front door
 (a separate Salon sign in; job seekers by mobile only, enforced by the API) and adds an email step.
+D-61 makes the door a choice between two kinds of account, and salons sign up in the app.
 
 **Decision.** What someone sees in the app before they have an account. Job seekers come first; the
 salon side's own sign-up comes later.

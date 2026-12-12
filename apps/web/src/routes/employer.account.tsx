@@ -18,13 +18,13 @@ import { privatePage } from "@/lib/seo";
 import { forgetMe } from "@/lib/session";
 
 /**
- * An employer's own account: their name, email and other ways they sign in, where they're signed
- * in, their salons, deleting it.
+ * A salon's account (D-61): their name and phone, email and other ways they sign in, where they're
+ * signed in, their salons, deleting it.
  */
 export const Route = createFileRoute("/employer/account")({
   beforeLoad: ({ context }) => {
-    // Someone who isn't on a salon's team has their profile instead.
-    if (!context.me.sides.salon) throw redirect({ to: "/account" });
+    // A job seeker's account has their profile instead.
+    if (context.me.kind !== "salon") throw redirect({ to: "/account" });
   },
   loader: () => loadAccountSecurity(),
   head: () => privatePage("Your account"),
@@ -43,17 +43,18 @@ function Account() {
       <PageHeader title="Your account" />
       <Card>
         <CardHeader>
-          <CardTitle>Your name</CardTitle>
+          <CardTitle>Your details</CardTitle>
           <CardDescription>
-            Your team and job seekers see it on your messages and invites.
+            Your team and job seekers see your name on your messages and invites. When you claim a
+            listing, the business is told your name and phone.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <form
             className="space-y-4"
             onSubmit={action.submit(async (form) => {
-              const { name = "" } = formText(form);
-              unwrap(await api.PATCH("/v1/me", { body: { name } }));
+              const { name = "", contactPhone = "" } = formText(form);
+              unwrap(await api.PATCH("/v1/me", { body: { name, contactPhone } }));
               forgetMe();
               toast.success("Saved");
               await router.invalidate();
@@ -66,6 +67,16 @@ function Account() {
               maxLength={100}
               required
               error={action.errors.name}
+            />
+            <TextField
+              label="Phone (optional)"
+              name="contactPhone"
+              type="tel"
+              autoComplete="tel"
+              defaultValue={me.contactPhone ?? ""}
+              maxLength={20}
+              hint="Not a way to sign in: salon accounts sign in with email, Google or Apple."
+              error={action.errors.contactPhone}
             />
             <FormMessage message={action.message} />
             <SubmitButton pending={action.pending}>Save</SubmitButton>

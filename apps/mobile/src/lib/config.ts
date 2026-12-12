@@ -28,9 +28,12 @@ export const siteUrl = (path: string) => `${SITE_URL}${path.startsWith('/') ? ''
 
 /**
  * A website page to read in the app's in-app browser (the terms, the privacy policy): `?view=app`
- * leaves out the site's header and footer, so it's just the page's content.
+ * leaves out the site's header and footer, so it's just the page's content. A `#part` stays last.
  */
-export const sitePageInApp = (path: string) => `${siteUrl(path)}?view=app`;
+export const sitePageInApp = (path: string) => {
+  const [page = '', part] = path.split('#');
+  return `${siteUrl(page)}?view=app${part ? `#${part}` : ''}`;
+};
 
 /** Deep link the identity check sends people back to when it finishes. */
 export const VERIFY_RETURN_URL = 'salonstaff://verify-complete';

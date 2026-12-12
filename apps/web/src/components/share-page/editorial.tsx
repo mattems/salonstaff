@@ -326,7 +326,7 @@ export function Editorial({ shared, me }: StyleProps) {
         )}
       </main>
 
-      <ShareFooter shared={shared} />
+      <ShareFooter shared={shared} me={me} />
       <PhoneBar shared={shared} me={me} />
     </div>
   );

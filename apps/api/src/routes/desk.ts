@@ -13,7 +13,7 @@ import {
   SalonConversationSummarySchema,
   SalonJobSchema,
 } from "../lib/schemas";
-import { idFrom, requireUser } from "../lib/session";
+import { idFrom, requireSalonAccount } from "../lib/session";
 import { salonConversationSummaryJson, salonJobJson } from "../lib/views";
 import { ApplicantsQuery, applicantFilters, applicantsJson, listOf } from "./conversations";
 
@@ -35,7 +35,7 @@ const SalonFilter = z.object({
 
 /** Your salons, and the ones asked for (checked to be yours). */
 async function deskFor(c: Context<AppEnv>, salonParam: string | undefined) {
-  const session = await requireUser(c);
+  const session = await requireSalonAccount(c);
   const desk = await employerDesk(await c.get("db")(), session.user.id);
   const hint = "List your salons with GET /v1/employer/salons and use an `id` from there.";
   const salonIds = listOf(salonParam).map((id) => idFrom("salon", id, "salon you manage", hint));

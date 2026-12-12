@@ -23,9 +23,13 @@ import { useAuth } from '@/lib/auth';
 import { formatAuMobile, formatDate } from '@/lib/format';
 import { isAppleAvailable, isGoogleConfigured, signInWithApple, signInWithGoogle } from '@/lib/social-auth';
 
-/** Sign-in and security (D-12): the account's email and mobile, Google and Apple, and devices. */
+/**
+ * Sign-in and security (D-12): the account's email, a job seeker's mobile or a salon's Google and
+ * Apple (D-61), and devices.
+ */
 export default function SecurityScreen() {
-  const { refresh: refreshMe } = useAuth();
+  const { user, refresh: refreshMe } = useAuth();
+  const seeker = user?.kind === 'seeker';
   const { data, error, loading, refreshing, reload, refresh } = useRequest(
     async () => {
       const [methods, sessions] = await Promise.all([api.signInMethods(), api.sessions()]);
@@ -45,8 +49,10 @@ export default function SecurityScreen() {
     <Screen refreshing={refreshing} onRefresh={refresh}>
       <StaleBanner message={error} onRetry={reload} />
       <CodeChange kind="email" current={data.methods.email} onChanged={changed} />
-      <CodeChange kind="mobile" current={data.methods.phoneNumber} onChanged={changed} />
-      {/* D-41: job seekers sign in with their mobile only, so Google and Apple are for salon teams. */}
+      {/* A job seeker signs in with their mobile; a salon's account with its email, Google or Apple (D-61). */}
+      {seeker ? (
+        <CodeChange kind="mobile" current={data.methods.phoneNumber} onChanged={changed} />
+      ) : null}
       {!data.methods.mobileOnly || data.methods.providers.some((p) => p.connected) ? (
         <Providers methods={data.methods} onChange={reload} />
       ) : null}
@@ -74,7 +80,7 @@ const COPY = {
   mobile: {
     title: 'Mobile',
     label: (has: boolean) => (has ? 'New mobile' : 'Mobile'),
-    none: 'Add one to sign in by SMS.',
+    none: 'Job seekers sign in with a code to their mobile. Add yours to look for work.',
     current: (value: string) => formatAuMobile(value),
     caption: 'Salons see it only if you let them.',
     open: (has: boolean) => (has ? 'Change mobile' : 'Add mobile'),
@@ -352,7 +358,7 @@ function Providers({ methods, onChange }: { methods: SignInMethods; onChange: ()
     }
   }
 
-  // A job seeker sees only what they connected before D-41, to disconnect it.
+  // A job seeker sees only what they connected before D-41, to disconnect it (D-61: mobile only).
   const shown = methods.mobileOnly ? methods.providers.filter((p) => p.connected) : methods.providers;
 
   return (
@@ -400,7 +406,7 @@ function Providers({ methods, onChange }: { methods: SignInMethods; onChange: ()
         ))}
       </Card>
       {methods.mobileOnly ? (
-        // D-41: job seekers sign in with their mobile only.
+        // D-61: job seekers sign in with their mobile only.
         <Text variant="caption" color="textMuted">
           Job seekers sign in with a code to their mobile, so you can disconnect this.
         </Text>

@@ -377,7 +377,7 @@ function AccountMenu({ me }: { me: Me }) {
               </Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={signOut}>
+            <DropdownMenuItem onSelect={() => void signOut()}>
               <LogOut />
               Sign out
             </DropdownMenuItem>

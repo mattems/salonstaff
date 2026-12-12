@@ -25,7 +25,7 @@ type User = {
   email: string | null;
   banned_at: string | null;
   open_flags: number;
-  sides: { seeker: boolean; salon: boolean };
+  kind: "seeker" | "salon";
 };
 type Page<T> = { data: T[]; next_cursor: string | null };
 const { person, call, sent } = createTestApp();
@@ -88,17 +88,17 @@ describe("finding people", () => {
       expect(found.body.data.map((u) => u.id)).toEqual([bea.id]);
       expect(found.body.data[0]?.id_verified).toBe(true);
     }
-    // A job seeker, not on a salon's team (D-41).
+    // A job seeker's account (D-61).
     const seekers = await admin<Page<User>>(
       support,
       "GET",
-      `/users?q=${encodeURIComponent(bea.email)}&side=seeker`,
+      `/users?q=${encodeURIComponent(bea.email)}&kind=seeker`,
     );
-    expect(seekers.body.data.map((u) => u.sides)).toEqual([{ seeker: true, salon: false }]);
+    expect(seekers.body.data.map((u) => u.kind)).toEqual(["seeker"]);
     const salons = await admin<Page<User>>(
       support,
       "GET",
-      `/users?q=${encodeURIComponent(bea.email)}&side=salon`,
+      `/users?q=${encodeURIComponent(bea.email)}&kind=salon`,
     );
     expect(salons.body.data).toEqual([]);
     const paged = await admin<Page<User>>(support, "GET", "/users?limit=1");
@@ -201,47 +201,44 @@ describe("finding people", () => {
   });
 });
 
-describe("App Review's account (D-28)", () => {
-  it("counts as a job seeker without a mobile, as it does in the API", async () => {
+describe("App Review's accounts (D-28, D-61)", () => {
+  it("are marked: the salon account by its email, the job seeker's by its mobile", async () => {
     const support = await staffMember("support");
     const reviewEmail = `review-${crypto.randomUUID().slice(0, 8)}@example.test`;
-    const review = { APP_REVIEW_EMAIL: reviewEmail, APP_REVIEW_CODE: "246810" };
-    await person("Jane", { email: reviewEmail, role: "employer" });
-    const id = encodeId("user", await userIdOf(reviewEmail));
+    const salonSide = await person("Jane", { email: reviewEmail, kind: "salon" });
+    const seekerSide = await person("Jane", { email: reviewEmail, kind: "seeker" });
+    const mobile = (await seekerSide.api<{ phoneNumber: string }>("GET", "/v1/me")).body
+      .phoneNumber;
+    const review = {
+      APP_REVIEW_EMAIL: reviewEmail,
+      APP_REVIEW_MOBILE: mobile,
+      APP_REVIEW_CODE: "246810",
+    };
+    const idOf = async (who: typeof salonSide) =>
+      (await who.api<{ id: string }>("GET", "/v1/me")).body.id;
+    const [salonId, seekerId] = [await idOf(salonSide), await idOf(seekerSide)];
 
-    const page = await admin<Body & { user: User & { app_review: boolean } }>(
-      support,
-      "GET",
-      `/users/${id}`,
-      undefined,
-      review,
-    );
-    expect(page.body.user).toMatchObject({
-      phone: null,
-      app_review: true,
-      sides: { seeker: true, salon: false },
-    });
     const found = await admin<Page<User & { app_review: boolean }>>(
       support,
       "GET",
-      `/users?q=${encodeURIComponent(reviewEmail)}&side=seeker`,
+      `/users?q=${encodeURIComponent(reviewEmail)}`,
       undefined,
       review,
     );
-    expect(found.body.data).toEqual([
-      expect.objectContaining({ id, app_review: true, sides: { seeker: true, salon: false } }),
-    ]);
+    expect(found.body.data).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: salonId, kind: "salon", app_review: true }),
+        expect.objectContaining({ id: seekerId, kind: "seeker", app_review: true }),
+      ]),
+    );
 
-    // Anyone else, or with no review account set, still needs a verified mobile.
+    // With no review accounts set, neither is one.
     const without = await admin<Body & { user: User & { app_review: boolean } }>(
       support,
       "GET",
-      `/users/${id}`,
+      `/users/${salonId}`,
     );
-    expect(without.body.user).toMatchObject({
-      app_review: false,
-      sides: { seeker: false, salon: false },
-    });
+    expect(without.body.user).toMatchObject({ kind: "salon", app_review: false });
   });
 });
 

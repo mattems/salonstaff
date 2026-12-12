@@ -177,7 +177,7 @@ describe("claiming with a Verify code", () => {
     const salon = await listing(mobile);
     const fake = fakeVerify();
     const app = createTestApp({ phoneVerify: fake.verify, env: { TWILIO_LOCAL_ALLOW: mobile } });
-    const claimant = await app.person("Verified");
+    const claimant = await app.person("Verified", { kind: "salon" });
     const started = await claimant.api<Claim>(
       "POST",
       `/v1/salons/${encodeId("salon", salon.id)}/claims`,
@@ -211,7 +211,7 @@ describe("claiming with a Verify code", () => {
     const salon = await listing(landline);
     const fake = fakeVerify();
     const app = createTestApp({ phoneVerify: fake.verify, env: { TWILIO_LOCAL_ALLOW: landline } });
-    const claimant = await app.person("Rung");
+    const claimant = await app.person("Rung", { kind: "salon" });
     // Midday in Brisbane.
     const noon = new Date();
     noon.setUTCHours(2, 0, 0, 0);
@@ -237,7 +237,7 @@ describe("claiming with a Verify code", () => {
     const salon = await listing(mobile);
     const fake = fakeVerify();
     const app = createTestApp({ phoneVerify: fake.verify, env: { TWILIO_LOCAL_ALLOW: mobile } });
-    const claimant = await app.person("RungMobile");
+    const claimant = await app.person("RungMobile", { kind: "salon" });
     const noon = new Date();
     noon.setUTCHours(2, 0, 0, 0);
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -264,7 +264,7 @@ describe("claiming with a Verify code", () => {
     const fake = fakeVerify();
     // Verify is set up, but this number isn't yours.
     const app = createTestApp({ phoneVerify: fake.verify });
-    const claimant = await app.person("Careful");
+    const claimant = await app.person("Careful", { kind: "salon" });
     const started = await claimant.api<Claim>(
       "POST",
       `/v1/salons/${encodeId("salon", salon.id)}/claims`,
@@ -293,7 +293,7 @@ describe("claiming with a Verify code", () => {
     const failing = fakeVerify(twilio);
     const env = { TWILIO_LOCAL_ALLOW: mobile };
     const app = createTestApp({ phoneVerify: failing.verify, env });
-    const claimant = await app.person("Unlucky");
+    const claimant = await app.person("Unlucky", { kind: "salon" });
     const path = `/v1/salons/${encodeId("salon", salon.id)}/claims`;
     const refused = await claimant.api<{ detail: string }>(
       "POST",

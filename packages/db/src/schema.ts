@@ -1,4 +1,5 @@
 import {
+  type AccountKind,
   type ApplicationStatus,
   type AuState,
   type ContactBy,
@@ -108,42 +109,61 @@ export const idempotencyKeys = pgTable(
 // (property names must match its field names); see packages/auth.
 // ---------------------------------------------------------------------------
 
+/** No longer read or written (D-41, D-61); the column goes in a later migration. */
 export type UserRole = "seeker" | "employer";
 
-export const users = pgTable("users", {
-  id: uuid("id").primaryKey(),
-  name: text("name").notNull(),
-  /**
-   * Always set: someone who signs up by mobile gets a stand-in address
-   * (`…@phone.salonstaff.invalid`, see packages/auth) until they add a real one.
-   */
-  email: text("email").notNull().unique(),
-  emailVerified: boolean("email_verified").notNull().default(false),
-  image: text("image"),
-  /**
-   * The picture of someone without a job seeker profile (a salon's team), in the public media
-   * bucket. A job seeker's picture is their profile's `photo_key` instead, as their name is (D-31).
-   */
-  photoKey: text("photo_key"),
-  /** E.164, e.g. +61412345678. Kept by the phone-number sign-in plugin. */
-  phoneNumber: text("phone_number").unique(),
-  phoneNumberVerified: boolean("phone_number_verified").notNull().default(false),
-  /**
-   * No longer read or written: an account's sides come from its mobile, profile and salons (D-41,
-   * `sidesOf`). Kept until the deployed code stops writing it; a later migration drops it.
-   */
-  role: text("role").$type<UserRole>().notNull().default("seeker"),
-  /** Set by staff (a ban). A banned person can't sign in; salons stop seeing their applications. */
-  suspendedAt: ts("suspended_at"),
-  suspendedReason: text("suspended_reason"),
-  /**
-   * When they last opened their applications (D-43): salons' status changes after it show as a
-   * badge on the Applications tab.
-   */
-  applicationsSeenAt: ts("applications_seen_at"),
-  createdAt: createdAt(),
-  updatedAt: updatedAt(),
-});
+export const users = pgTable(
+  "users",
+  {
+    id: uuid("id").primaryKey(),
+    /**
+     * A job seeker's or a salon's account (D-61), set when it's made and never changed. The default
+     * is only for code deployed before it; every account made since names its kind.
+     */
+    kind: text("kind").$type<AccountKind>().notNull().default("seeker"),
+    name: text("name").notNull(),
+    /**
+     * Always set: someone who signs up by mobile gets a stand-in address
+     * (`…@phone.salonstaff.invalid`, see packages/auth) until they add a real one. Unique per kind:
+     * a job seeker's account and a salon's may share one (D-61).
+     */
+    email: text("email").notNull(),
+    emailVerified: boolean("email_verified").notNull().default(false),
+    image: text("image"),
+    /**
+     * The picture of someone without a job seeker profile (a salon's team), in the public media
+     * bucket. A job seeker's picture is their profile's `photo_key` instead, as their name is (D-31).
+     */
+    photoKey: text("photo_key"),
+    /**
+     * A job seeker's mobile, E.164 (e.g. +61412345678), kept by the phone-number sign-in plugin.
+     * Unique per kind; salon accounts never have one (D-61): theirs is `contact_phone`.
+     */
+    phoneNumber: text("phone_number"),
+    phoneNumberVerified: boolean("phone_number_verified").notNull().default(false),
+    /**
+     * A salon account's phone, as they typed it (D-61): optional, unverified, never a way in. The
+     * business is told it when they claim a listing (D-36).
+     */
+    contactPhone: text("contact_phone"),
+    /** No longer read or written (D-41, D-61). Kept until a later migration drops it. */
+    role: text("role").$type<UserRole>().notNull().default("seeker"),
+    /** Set by staff (a ban). A banned person can't sign in; salons stop seeing their applications. */
+    suspendedAt: ts("suspended_at"),
+    suspendedReason: text("suspended_reason"),
+    /**
+     * When they last opened their applications (D-43): salons' status changes after it show as a
+     * badge on the Applications tab.
+     */
+    applicationsSeenAt: ts("applications_seen_at"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    uniqueIndex("users_kind_email_unique").on(table.kind, table.email),
+    uniqueIndex("users_kind_phone_number_unique").on(table.kind, table.phoneNumber),
+  ],
+);
 
 export const sessions = pgTable(
   "sessions",
