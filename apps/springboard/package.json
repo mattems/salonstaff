@@ -7,7 +7,7 @@
     "dev": "bun --watch src/main.ts"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@salonstaff/config": "workspace:*"
   }
 }

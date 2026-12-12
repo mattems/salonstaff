@@ -36,8 +36,8 @@
     "api:types": "bun apps/api/scripts/openapi.ts apps/web/src/lib/api/openapi.json apps/admin/src/lib/api/openapi.json && bunx openapi-typescript apps/web/src/lib/api/openapi.json -o apps/web/src/lib/api/schema.d.ts && bunx openapi-typescript apps/admin/src/lib/api/openapi.json -o apps/admin/src/lib/api/schema.d.ts && bunx openapi-typescript apps/web/src/lib/api/openapi.json -o apps/mobile/src/lib/api/schema.d.ts && biome format --write apps/web/src/lib/api apps/admin/src/lib/api"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.9",
-    "turbo": "^2.11.13",
+    "@biomejs/biome": "^2.6.10",
+    "turbo": "^2.11.14",
     "typescript": "^7.0.2"
   },
   "overrides": {
