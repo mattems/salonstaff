@@ -1,6 +1,14 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { billing, isLive, type PaymentKind } from "@salonstaff/db";
-import { ApiError, BRAND, encodeId, PRICING, randomBase62 } from "@salonstaff/shared";
+import { billing, isLive, type Payment, type PaymentKind } from "@salonstaff/db";
+import {
+  ApiError,
+  BRAND,
+  dayIn,
+  encodeId,
+  isValidAbn,
+  PRICING,
+  randomBase62,
+} from "@salonstaff/shared";
 import type { Context } from "hono";
 import type { AppEnv } from "../env";
 import { isLocal } from "../lib/auth-config";
@@ -12,6 +20,7 @@ import {
   errors,
   json,
   jsonBody,
+  pathParam,
   SalonParams,
   UrlResponse,
 } from "../lib/schemas";
@@ -22,10 +31,12 @@ import {
   createCheckout,
   createCustomer,
   expireCheckout,
+  invoiceLinks,
+  isMissingCustomer,
   type StripeEvent,
   verifiedEvent,
 } from "../lib/stripe";
-import { entitlementJson, freeListingsOf } from "../lib/views";
+import { entitlementJson, freeListingsOf, pricesOf, realEmail } from "../lib/views";
 
 /**
  * Buying listings and featuring jobs (D-32; Stripe, or a mock checkout locally), and Stripe's
@@ -66,6 +77,10 @@ const BillingSchema = z
           .openapi({ description: "The job a `featured` payment features." }),
         amountCents: z.number().int(),
         status: z.enum(["pending", "paid", "failed"]),
+        invoice: z.boolean().openapi({
+          description:
+            "Paid through Stripe, so it may have an invoice: GET /v1/employer/salons/{salonId}/billing/payments/{paymentId}/invoice.",
+        }),
         createdAt: z.string(),
       }),
     ),
@@ -73,6 +88,18 @@ const BillingSchema = z
   .openapi("Billing");
 
 const mockAllowed = (c: Context<AppEnv>) => isLocal(c.env) && !billingOn(c.env);
+
+const InvoiceLinksSchema = z
+  .object({
+    url: z.string().openapi({
+      description: "Stripe's page for the invoice, where it and its receipt can be downloaded.",
+    }),
+    pdfUrl: z.string().openapi({ description: "The invoice as a PDF." }),
+  })
+  .openapi("InvoiceLinks");
+
+/** Only a payment Stripe took can have Stripe's invoice; a mock checkout's has none. */
+const hasInvoice = (p: Payment) => p.provider === "stripe" && p.status === "paid";
 
 const billingOff = () =>
   new ApiError("billing_off", {
@@ -100,6 +127,7 @@ billingRoutes.openapi(
     const { salon, scope } = await requireSalon(c, c.req.valid("param").salonId, "owner");
     const payments = await scope.payments(10);
     const freeListings = await freeListingsOf(c);
+    const prices = await pricesOf(c);
     return c.json(
       {
         billingOn: billingOn(c.env) || mockAllowed(c),
@@ -108,8 +136,8 @@ billingRoutes.openapi(
         freeUntil: salon.freeUntil?.toISOString() ?? null,
         listingCredits: salon.listingCredits,
         prices: {
-          singleListingCents: PRICING.singleListingCents,
-          featuredCents: PRICING.featuredCents,
+          singleListingCents: prices.listingPriceCents,
+          featuredCents: prices.featuredPriceCents,
           listingDays: PRICING.listingDurationDays,
         },
         payments: payments.map((p) => ({
@@ -118,6 +146,7 @@ billingRoutes.openapi(
           jobId: p.jobId ? encodeId("job", p.jobId) : null,
           amountCents: p.amountCents,
           status: p.status,
+          invoice: hasInvoice(p),
           createdAt: p.createdAt.toISOString(),
         })),
       },
@@ -141,7 +170,7 @@ billingRoutes.openapi(
     method: "post",
     path: "/v1/employer/salons/{salonId}/billing/checkout",
     summary: "Buy a listing or feature a job",
-    description: `Owners only. Returns a checkout \`url\` (Stripe Checkout; locally a mock page). A listing ($${PRICING.singleListingCents / 100}, GST included) adds one credit that publishes a job for ${PRICING.listingDurationDays} days. Featured ($${PRICING.featuredCents / 100}, GST included, \`jobId\` needed) shows a live job first for the rest of its listing; relisting it starts it unfeatured. What you bought arrives once the payment is confirmed.`,
+    description: `Owners only. Returns a checkout \`url\` (Stripe Checkout; locally a mock page), at the prices in \`prices\` on GET /v1/employer/salons/{salonId}/billing (GST included). A listing adds one credit that publishes a job for ${PRICING.listingDurationDays} days. Featured (\`jobId\` needed) shows a live job first for the rest of its listing; relisting it starts it unfeatured. What you bought arrives once the payment is confirmed.`,
     tags: TAGS,
     request: { params: SalonParams, ...jsonBody(CheckoutBody) },
     responses: {
@@ -155,7 +184,7 @@ billingRoutes.openapi(
   }),
   async (c) => {
     const { salonId } = c.req.valid("param");
-    const { salon, scope, actor } = await requireSalon(c, salonId, "owner");
+    const { salon, scope, actor, session: signedIn } = await requireSalon(c, salonId, "owner");
     const { kind, jobId } = c.req.valid("json");
     if (!billingOn(c.env) && !mockAllowed(c)) throw billingOff();
     let job: Awaited<ReturnType<typeof scope.job>> | null = null;
@@ -183,7 +212,9 @@ billingRoutes.openapi(
       }
     }
     const paymentKind: PaymentKind = kind;
-    const amountCents = kind === "featured" ? PRICING.featuredCents : PRICING.singleListingCents;
+    // Today's price (D-65): the payment keeps it, and the webhook checks Stripe took the same.
+    const prices = await pricesOf(c);
+    const amountCents = kind === "featured" ? prices.featuredPriceCents : prices.listingPriceCents;
     const back = appUrl(c, `/employer/${salonId}/billing`);
     if (c.get("dryRun")) return c.json({ url: back }, 200);
 
@@ -208,15 +239,26 @@ billingRoutes.openapi(
       return c.json({ url: appUrl(c, `/dev/mock-checkout?ref=${ref}&salon=${salonId}`) }, 200);
     }
 
-    let customerId = salon.stripeCustomerId;
-    if (!customerId) {
-      customerId = await createCustomer(c.env, {
+    // Made by the owner buying first: Checkout fills in their email and the receipts go there. The
+    // salon's owners can change it in the billing portal.
+    const newCustomer = async () => {
+      const id = await createCustomer(c.env, {
         name: salon.name,
-        salonId: salon.id,
-        abn: salon.abn,
+        email: realEmail(signedIn.user.email),
+        phone: salon.phone,
+        address: {
+          line1: salon.address,
+          suburb: salon.suburb,
+          state: salon.state,
+          postcode: salon.postcode,
+        },
+        abn: salon.abn && isValidAbn(salon.abn) ? salon.abn.replace(/\s+/g, "") : null,
+        salonId: encodeId("salon", salon.id),
       });
-      await scope.setStripeCustomer(customerId, actor);
-    }
+      await scope.setStripeCustomer(id, actor);
+      return id;
+    };
+    const customerId = salon.stripeCustomerId ?? (await newCustomer());
     // One open checkout to feature a job at a time: two finished side by side would charge twice.
     if (job) {
       for (const open of await scope.openFeaturedCheckouts(job.id)) {
@@ -235,15 +277,32 @@ billingRoutes.openapi(
       { kind: paymentKind, amountCents, provider: "stripe", ...(job ? { jobId: job.id } : {}) },
       actor,
     );
-    const session = await createCheckout(c.env, {
-      customerId,
-      amountCents,
-      productName: job
-        ? `${BRAND.name} featured job: ${job.title}`
-        : `${BRAND.name} job listing (${PRICING.listingDurationDays} days)`,
-      metadata: { paymentId: payment.id, salonId: salon.id, kind: paymentKind },
-      successUrl: `${back}?status=success`,
-      cancelUrl: `${back}?status=cancelled`,
+    // Featured from today to the end of the job's listing, as days in the salon's own time. A
+    // listing's days aren't known yet: they start when the credit publishes a job.
+    const featuredFor = job?.expiresAt
+      ? ` (${dayIn(salon.state, new Date())} – ${dayIn(salon.state, job.expiresAt)})`
+      : "";
+    const checkout = (customer: string) =>
+      createCheckout(c.env, {
+        customerId: customer,
+        amountCents,
+        productName: job
+          ? `${BRAND.name} featured job: ${job.title}${featuredFor}`
+          : `${BRAND.name} job listing (${PRICING.listingDurationDays} days)`,
+        // `paymentId` is ours as stored: the webhook matches it. The others as the site shows them.
+        metadata: {
+          paymentId: payment.id,
+          kind: paymentKind,
+          salonId: encodeId("salon", salon.id),
+          ...(job ? { jobId: encodeId("job", job.id) } : {}),
+        },
+        successUrl: `${back}?status=success`,
+        cancelUrl: `${back}?status=cancelled`,
+      });
+    // A customer deleted in Stripe's dashboard would fail every checkout: start a new one instead.
+    const session = await checkout(customerId).catch(async (error: unknown) => {
+      if (!isMissingCustomer(error)) throw error;
+      return checkout(await newCustomer());
     });
     await scope.setCheckoutRef(payment.id, session.id);
     return c.json({ url: session.url }, 200);
@@ -281,8 +340,54 @@ billingRoutes.openapi(
       c.env,
       salon.stripeCustomerId,
       appUrl(c, `/employer/${c.req.valid("param").salonId}/billing`),
-    );
+    ).catch((error: unknown) => {
+      // Deleted in Stripe's dashboard, and its invoices with it. The next purchase starts a new one.
+      if (!isMissingCustomer(error)) throw error;
+      throw new ApiError("conflict", {
+        detail: "There's nothing to manage yet",
+        hint: "Buy a listing with POST /v1/employer/salons/{salonId}/billing/checkout first.",
+      });
+    });
     return c.json({ url }, 200);
+  },
+);
+
+billingRoutes.openapi(
+  createRoute({
+    method: "get",
+    path: "/v1/employer/salons/{salonId}/billing/payments/{paymentId}/invoice",
+    summary: "A payment's invoice",
+    description:
+      "Owners only. Links to a paid payment's invoice: Stripe's page for it, where it and its receipt can be downloaded, and the invoice as a PDF. Only payments with `invoice` in GET /v1/employer/salons/{salonId}/billing.",
+    tags: TAGS,
+    request: {
+      params: SalonParams.extend({
+        paymentId: pathParam("paymentId", "pay_01k6q2x8h4f7tbn3m9vz5cdr0e"),
+      }),
+    },
+    responses: {
+      200: json(InvoiceLinksSchema, "The invoice"),
+      401: errors[401],
+      403: problemResponse("Only owners see invoices"),
+      404: problemResponse("Not one of your salon's payments, or it has no invoice"),
+    },
+  }),
+  async (c) => {
+    const { salonId, paymentId } = c.req.valid("param");
+    const { scope } = await requireSalon(c, salonId, "owner");
+    const hint = "List your payments with GET /v1/employer/salons/{salonId}/billing.";
+    const payment = await scope.payment(
+      idFrom("payment", paymentId, "payment of your salon", hint),
+    );
+    const noInvoice = () =>
+      new ApiError("not_found", {
+        detail: "That payment has no invoice",
+        hint: "Only paid payments taken through Stripe have one, and those from before invoices were switched on have only Stripe's emailed receipt.",
+      });
+    if (!hasInvoice(payment) || !payment.checkoutRef) throw noInvoice();
+    const links = await invoiceLinks(c.env, payment.checkoutRef);
+    if (!links) throw noInvoice();
+    return c.json(links, 200);
   },
 );
 

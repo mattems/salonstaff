@@ -200,6 +200,31 @@ describe("featuring a job", () => {
     expect(relisted.body).toMatchObject({ status: "published", featured: false });
   });
 
+  it("has no invoice for a mock payment, and keeps a payment to its own salon", async () => {
+    const app = createTestApp();
+    const a = await salonOwner(app);
+    const b = await salonOwner(app);
+    const job = await postJob(a.owner);
+    const checkout = await a.owner.api<{ url: string }>("POST", a.owner.at("/billing/checkout"), {
+      kind: "featured",
+      jobId: job.id,
+    });
+    const ref = new URL(checkout.body.url).searchParams.get("ref") as string;
+    await a.owner.api("POST", `/v1/dev/checkout/${ref}`, { outcome: "paid" });
+    const billing = await a.owner.api<{
+      payments: { id: string; status: string; invoice: boolean }[];
+    }>("GET", a.owner.at("/billing"));
+    const paid = billing.body.payments[0];
+    expect(paid).toMatchObject({ status: "paid", invoice: false });
+
+    const invoice = (owner: typeof a.owner, id = paid?.id) =>
+      owner.api("GET", owner.at(`/billing/payments/${id}/invoice`));
+    // Stripe makes invoices; a mock checkout has none.
+    expect((await invoice(a.owner)).status).toBe(404);
+    expect((await invoice(b.owner)).status).toBe(404);
+    expect((await invoice(a.owner, "pay_nonsense")).status).toBe(404);
+  });
+
   it("doesn't feature another salon's job", async () => {
     const app = createTestApp();
     const a = await salonOwner(app);

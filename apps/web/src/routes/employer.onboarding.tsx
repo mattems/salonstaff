@@ -115,7 +115,7 @@ function Onboarding() {
           first
             ? me.features.freeListings
               ? "Posting jobs is free for now."
-              : `Jobs are ${dollars(PRICING.singleListingCents)} a listing for ${PRICING.listingDurationDays} days.`
+              : `Jobs are ${dollars(me.features.listingPriceCents)} a listing for ${PRICING.listingDurationDays} days.`
             : "Each location gets its own page."
         }
       />

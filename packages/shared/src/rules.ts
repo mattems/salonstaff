@@ -747,6 +747,16 @@ export function hourIn(state: AuState, now: Date): number {
   return Number(hour) % 24;
 }
 
+/** The day it is in a state's capital at `at`, as Australians write it: "13 Dec 2026". */
+export function dayIn(state: AuState, at: Date): string {
+  return new Intl.DateTimeFormat("en-AU", {
+    timeZone: STATE_TIME_ZONES[state],
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(at);
+}
+
 /** Whether a salon in `state` may be phoned with a claim code at `now` (8am to 8pm there). */
 export function withinCallingHours(state: AuState, now: Date): boolean {
   const hour = hourIn(state, now);

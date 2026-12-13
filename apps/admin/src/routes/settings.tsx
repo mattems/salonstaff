@@ -1,25 +1,37 @@
 /**
- * Site-wide switches (D-29). Owners only; each change is in the audit log as `settings.changed`.
+ * Site-wide switches (D-29) and prices (D-65). Owners only; each change is in the audit log as
+ * `settings.changed`.
  */
 
-import { confirmationTargets } from "@salonstaff/shared";
+import { confirmationTargets, PRICING } from "@salonstaff/shared";
 import { Alert, AlertDescription, AlertTitle } from "@salonstaff/ui/components/alert";
+import { Button } from "@salonstaff/ui/components/button";
+import { Input } from "@salonstaff/ui/components/input";
 import { Label } from "@salonstaff/ui/components/label";
 import { Switch } from "@salonstaff/ui/components/switch";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { PageHeader, Section } from "@/components/page";
 import { api, unwrap } from "@/lib/api";
 import { confirmErrorMessage, confirmWithPasskey } from "@/lib/confirm";
+import { formatMoney } from "@/lib/format";
 import { can, meQuery, queryClient, settingsQuery } from "@/lib/queries";
+
+interface Change {
+  id_check?: boolean;
+  free_listings?: boolean;
+  listing_price_cents?: number;
+  featured_price_cents?: number;
+}
 
 export function SettingsPage() {
   const me = useQuery(meQuery);
   const allowed = me.data ? can(me.data, "settings:manage") : false;
   const settings = useQuery({ ...settingsQuery, enabled: allowed });
   const change = useMutation({
-    mutationFn: async (body: { id_check?: boolean; free_listings?: boolean }) => {
-      // Switches for the whole site, free listings among them: confirmed with a passkey.
+    mutationFn: async (body: Change) => {
+      // Settings for the whole site, free listings and prices among them: confirmed with a passkey.
       const confirmation = await confirmWithPasskey(
         "settings.change",
         confirmationTargets.settings(body),
@@ -30,15 +42,19 @@ export function SettingsPage() {
       queryClient.setQueryData(settingsQuery.queryKey, after);
       if (body.id_check !== undefined) {
         toast.success(after.id_check ? "ID checks are on" : "ID checks are off");
-      } else {
+      } else if (body.free_listings !== undefined) {
         toast.success(after.free_listings ? "Job listings are free" : "Job listings are paid");
+      } else {
+        toast.success("Prices saved");
       }
     },
     onError: (error) => toast.error(confirmErrorMessage(error)),
   });
   if (!me.data) return null;
 
-  const header = <PageHeader title="Settings" description="Switches for the whole site." />;
+  const header = (
+    <PageHeader title="Settings" description="Switches and prices for the whole site." />
+  );
   if (!allowed) {
     return (
       <>
@@ -61,9 +77,9 @@ export function SettingsPage() {
           <div className="grid gap-1">
             <Label htmlFor="free-listings">Free job listings</Label>
             <p className="text-sm text-muted-foreground">
-              On: every salon publishes jobs free (D-32). Off: a job needs a listing credit ($49),
-              or a free period given to the salon. Featured ($29) is paid either way. Before turning
-              it off, tell salons and switch payments on (BILLING and Stripe's keys).
+              On: every salon publishes jobs free (D-32). Off: a job needs a listing credit, or a
+              free period given to the salon. Featuring a job is paid either way. Before turning it
+              off, tell salons and switch payments on (BILLING and Stripe's keys).
             </p>
           </div>
           <Switch
@@ -73,6 +89,12 @@ export function SettingsPage() {
             onCheckedChange={(on) => change.mutate({ free_listings: on })}
           />
         </div>
+        <Prices
+          listingCents={settings.data?.listing_price_cents}
+          featuredCents={settings.data?.featured_price_cents}
+          pending={change.isPending}
+          onSave={(prices) => change.mutate(prices)}
+        />
       </Section>
       <Section title="Verification">
         <div className="flex items-start justify-between gap-6 p-4">
@@ -94,5 +116,96 @@ export function SettingsPage() {
         </div>
       </Section>
     </>
+  );
+}
+
+/** Dollars as typed ("49", "49.50") in cents, or null when it isn't a price staff may set. */
+function centsOf(dollars: string): number | null {
+  const value = Number(dollars);
+  if (!dollars.trim() || !Number.isFinite(value)) return null;
+  const cents = Math.round(value * 100);
+  return cents >= PRICING.minCents && cents <= PRICING.maxCents ? cents : null;
+}
+
+const dollarsOf = (cents: number | undefined) => (cents === undefined ? "" : String(cents / 100));
+
+/** The listing and featured prices (D-65), in dollars, saved together. */
+function Prices(props: {
+  listingCents: number | undefined;
+  featuredCents: number | undefined;
+  pending: boolean;
+  onSave: (prices: { listing_price_cents: number; featured_price_cents: number }) => void;
+}) {
+  const [listing, setListing] = useState("");
+  const [featured, setFeatured] = useState("");
+  // Filled in once the settings load, and again after a save.
+  useEffect(() => setListing(dollarsOf(props.listingCents)), [props.listingCents]);
+  useEffect(() => setFeatured(dollarsOf(props.featuredCents)), [props.featuredCents]);
+  const listingCents = centsOf(listing);
+  const featuredCents = centsOf(featured);
+  const valid = listingCents !== null && featuredCents !== null;
+  const changed = listingCents !== props.listingCents || featuredCents !== props.featuredCents;
+  const loaded = props.listingCents !== undefined;
+  return (
+    <form
+      className="grid gap-4 border-t p-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (valid) {
+          props.onSave({ listing_price_cents: listingCents, featured_price_cents: featuredCents });
+        }
+      }}
+    >
+      <div className="grid gap-1">
+        <Label>Prices</Label>
+        <p className="text-sm text-muted-foreground">
+          In dollars, GST included, from {formatMoney(PRICING.minCents)} to{" "}
+          {formatMoney(PRICING.maxCents)}. A listing runs for {PRICING.listingDurationDays} days. A
+          new price shows on the website straight away and applies to checkouts started after it;
+          payments already made keep theirs.
+        </p>
+      </div>
+      <div className="flex flex-wrap items-end gap-4">
+        <PriceField id="listing-price" label="Job listing" value={listing} onChange={setListing} />
+        <PriceField
+          id="featured-price"
+          label="Featured job"
+          value={featured}
+          onChange={setFeatured}
+        />
+        <Button type="submit" disabled={!loaded || props.pending || !valid || !changed}>
+          Save prices
+        </Button>
+      </div>
+      {loaded && !valid && (
+        <p className="text-sm text-destructive">
+          {`Each price must be from ${formatMoney(PRICING.minCents)} to ${formatMoney(PRICING.maxCents)}.`}
+        </p>
+      )}
+    </form>
+  );
+}
+
+function PriceField(props: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={props.id}>{props.label}</Label>
+      <Input
+        id={props.id}
+        type="number"
+        inputMode="decimal"
+        min={PRICING.minCents / 100}
+        max={PRICING.maxCents / 100}
+        step="0.01"
+        value={props.value}
+        onChange={(event) => props.onChange(event.target.value)}
+        className="w-32"
+      />
+    </div>
   );
 }

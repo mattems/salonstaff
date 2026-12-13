@@ -1,4 +1,4 @@
-import { formatYearsWanted, PRICING } from "@salonstaff/shared";
+import { formatYearsWanted } from "@salonstaff/shared";
 import { Badge } from "@salonstaff/ui/components/badge";
 import { Button } from "@salonstaff/ui/components/button";
 import { createFileRoute, Link, notFound, useRouter } from "@tanstack/react-router";
@@ -13,6 +13,7 @@ import {
 } from "@/components/applicants";
 import { Notice, PageHeader, Section } from "@/components/page";
 import { ApiProblem, api, errorMessage, type Schemas, unwrap } from "@/lib/api";
+import { useFeatures } from "@/lib/features";
 import { dollars, employmentLabel, formatDate, roleLabel } from "@/lib/format";
 import { useSalon } from "@/lib/salon-area";
 import { privatePage } from "@/lib/seo";
@@ -99,6 +100,7 @@ function JobActions({ job }: { job: Schemas["SalonJob"] }) {
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<ApiProblem | null>(null);
   const salon = useSalon();
+  const { featuredPriceCents } = useFeatures();
   async function feature() {
     setPending(true);
     setProblem(null);
@@ -155,7 +157,7 @@ function JobActions({ job }: { job: Schemas["SalonJob"] }) {
         </Button>
         {live && !job.featured && salon.role === "owner" && (
           <Button variant="outline" disabled={pending} onClick={feature}>
-            Feature for {dollars(PRICING.featuredCents)}
+            Feature for {dollars(featuredPriceCents)}
           </Button>
         )}
         {job.status !== "draft" && (

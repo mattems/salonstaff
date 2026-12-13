@@ -347,6 +347,12 @@ export async function freeListingsOf(c: Context<AppEnv>): Promise<boolean> {
   return (await siteSettings(await c.get("db")()).get()).freeListings;
 }
 
+/** What a listing and featuring a job cost now (D-65), as staff set them in the admin portal. */
+export async function pricesOf(c: Context<AppEnv>) {
+  const { listingPriceCents, featuredPriceCents } = await siteSettings(await c.get("db")()).get();
+  return { listingPriceCents, featuredPriceCents };
+}
+
 export function entitlementJson(salon: Salon, freeListings: boolean) {
   const entitlement = entitlementOf(salon, freeListings);
   return entitlement.ok

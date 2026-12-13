@@ -13,6 +13,7 @@ import {
   claimMethods,
   claimRejectionMessage,
   contactLimitReached,
+  dayIn,
   distanceKm,
   distinctiveWords,
   eligibilityOf,
@@ -311,6 +312,13 @@ describe("calling hours, the salon's own time", () => {
   ] as const)("%s is at hour %i", (state, hour, ok) => {
     expect(hourIn(state, morning)).toBe(hour);
     expect(withinCallingHours(state, morning)).toBe(ok);
+  });
+
+  it("writes the day it is there", () => {
+    // 2026-12-12 14:30 UTC: already the 13th in Sydney (1:30am), still the 12th in Perth (10:30pm).
+    const lateUtc = new Date("2026-12-12T14:30:00Z");
+    expect(dayIn("NSW", lateUtc)).toBe("13 Dec 2026");
+    expect(dayIn("WA", lateUtc)).toBe("12 Dec 2026");
   });
 
   it("stops at 8pm, and follows daylight saving", () => {

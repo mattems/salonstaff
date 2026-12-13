@@ -324,6 +324,16 @@ export const FeaturesSchema = z
       description:
         "Whether every salon publishes jobs free right now (D-32). When false, a job needs a listing credit.",
     }),
+    listingPriceCents: z.number().int().openapi({
+      description:
+        "What a job listing costs, in Australian cents with GST included (D-65), once listings aren't free.",
+      example: 4900,
+    }),
+    featuredPriceCents: z.number().int().openapi({
+      description:
+        "What featuring a live job costs, in Australian cents with GST included (D-65). Paid even while listings are free.",
+      example: 2900,
+    }),
   })
   .openapi("Features");
 

@@ -3473,7 +3473,7 @@ export interface paths {
     head?: never;
     /**
      * Change site settings
-     * @description Changes the settings given and leaves the rest. Audited as `settings.changed`, with before and after. Takes effect straight away on the website, and in the app the next time it loads the account. Confirmed with a passkey (action `settings.change`, target `confirmationTargets.settings`: the switches given and their new values).
+     * @description Changes the settings given and leaves the rest. Audited as `settings.changed`, with before and after. Takes effect straight away on the website and for checkouts started after it, and in the app the next time it loads the account. Confirmed with a passkey (action `settings.change`, target `confirmationTargets.settings`: the settings given and their new values).
      */
     patch: {
       parameters: {
@@ -3487,8 +3487,12 @@ export interface paths {
           "application/json": {
             /** @description The optional ID check through Vericheck (D-25). Off: the website and app don't offer it, and the privacy policy leaves Vericheck out. */
             id_check?: boolean;
-            /** @description Every salon publishes jobs free (D-32). Off: a job needs a listing credit ($49), or a free period staff gave the salon. */
+            /** @description Every salon publishes jobs free (D-32). Off: a job needs a listing credit, or a free period staff gave the salon. */
             free_listings?: boolean;
+            /** @description A job listing, live for 30 days, in Australian cents with GST included (D-65). Checkouts started after a change use the new price. */
+            listing_price_cents?: number;
+            /** @description Featuring a live job for the rest of its listing, in Australian cents with GST included (D-65). */
+            featured_price_cents?: number;
             /** @description `id` and `response`: from `POST /admin/v1/confirmations` for this action and target, answered by your passkey. Not needed for a dry run. `skip: true` is accepted only in local development. */
             confirmation?: {
               id?: string;
@@ -3723,6 +3727,16 @@ export interface components {
       idCheck: boolean;
       /** @description Whether every salon publishes jobs free right now (D-32). When false, a job needs a listing credit. */
       freeListings: boolean;
+      /**
+       * @description What a job listing costs, in Australian cents with GST included (D-65), once listings aren't free.
+       * @example 4900
+       */
+      listingPriceCents: number;
+      /**
+       * @description What featuring a live job costs, in Australian cents with GST included (D-65). Paid even while listings are free.
+       * @example 2900
+       */
+      featuredPriceCents: number;
     };
     Problem: {
       type: string;
@@ -5487,6 +5501,8 @@ export interface components {
         amountCents: number;
         /** @enum {string} */
         status: "pending" | "paid" | "failed";
+        /** @description Paid through Stripe, so it may have an invoice: GET /v1/employer/salons/{salonId}/billing/payments/{paymentId}/invoice. */
+        invoice: boolean;
         createdAt: string;
       }[];
     };
@@ -5502,6 +5518,12 @@ export interface components {
        * @example job_01k6q2x8h4f7tbn3m9vz5cdr0e
        */
       jobId?: string;
+    };
+    InvoiceLinks: {
+      /** @description Stripe's page for the invoice, where it and its receipt can be downloaded. */
+      url: string;
+      /** @description The invoice as a PDF. */
+      pdfUrl: string;
     };
     WebhookReceived: {
       /** @enum {boolean} */
@@ -6101,8 +6123,12 @@ export interface components {
     AdminSettings: {
       /** @description The optional ID check through Vericheck (D-25). Off: the website and app don't offer it, and the privacy policy leaves Vericheck out. */
       id_check: boolean;
-      /** @description Every salon publishes jobs free (D-32). Off: a job needs a listing credit ($49), or a free period staff gave the salon. */
+      /** @description Every salon publishes jobs free (D-32). Off: a job needs a listing credit, or a free period staff gave the salon. */
       free_listings: boolean;
+      /** @description A job listing, live for 30 days, in Australian cents with GST included (D-65). Checkouts started after a change use the new price. */
+      listing_price_cents: number;
+      /** @description Featuring a live job for the rest of its listing, in Australian cents with GST included (D-65). */
+      featured_price_cents: number;
     };
   };
   responses: never;

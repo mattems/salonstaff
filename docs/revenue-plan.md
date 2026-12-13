@@ -7,7 +7,7 @@ Numbers marked _(assumption)_ are guesses to replace with real ones as soon as w
 
 ## The arithmetic
 
-Prices (D-32, `PRICING`, GST included): **$49 a job for 30 days**, **$29 to feature** a live job, and volume
+Prices (D-32, set in the admin portal's Settings since D-65, GST included): **$49 a job for 30 days**, **$29 to feature** a live job, and volume
 pricing for groups by arrangement. Posting is free until Matt turns the "Free job listings" switch off. SEEK's
 basic ad is about $400 plus GST, so we're about an eighth of the price.
 

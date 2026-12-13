@@ -83,6 +83,8 @@ const localVars = {
 
 const productionVars = {
   BILLING: bindings.text("off"),
+  // Stripe's live GST tax rate (10%, inclusive, Australia): invoices show the GST in each price.
+  STRIPE_GST_RATE: bindings.text("txr_1Um3bsPK7tMYFvzJJB33AgIf"),
   APP_ORIGIN: bindings.text("https://salonstaff.com.au"),
   ADMIN_ORIGIN: bindings.text("https://admin.salonstaff.com.au"),
   APP_ORIGINS: bindings.text("https://salonstaff.com.au,https://admin.salonstaff.com.au"),

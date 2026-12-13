@@ -6,7 +6,8 @@
 - **Free for now.** Every salon publishes jobs free while the site-wide switch "Free job listings"
   (`freeListings`, D-29's site settings) is on. It's on by default; Matt turns it off in the admin portal
   (Settings) when charging starts. No per-salon free period for new or claimed salons any more.
-- **Then $49 a job** (GST included) for a 30-day listing, bought as a listing credit.
+- **Then $49 a job** (GST included) for a 30-day listing, bought as a listing credit. (Both prices
+  are now set in the admin portal, starting at these: D-65.)
 - **Featured: $29** (GST included) on a live job, featured for the rest of that listing. Bought from
   the job's page, also while listings are free. Relisting a job starts it unfeatured.
 - **No Salon Plan and no founding pricing.** Bigger salons and chains contact us for volume pricing; staff

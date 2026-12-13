@@ -48,6 +48,12 @@ export interface Env {
   /** `on` turns billing on (Stripe Checkout). Off: locally a mock checkout, deployed no purchases. */
   BILLING?: string;
   /**
+   * Stripe's tax rate for GST (`txr_…`: 10%, inclusive, Australia), made once in the dashboard for
+   * each of the sandbox and live. Prices already include GST, so it doesn't change what's charged:
+   * invoices and receipts show the GST in it. Not a secret. Unset: no GST line.
+   */
+  STRIPE_GST_RATE?: string;
+  /**
    * Local only: `on` or `off` overrides the "Free job listings" site setting (D-32), so tests can
    * try paid publishing without changing the setting every other test shares. Ignored deployed.
    */

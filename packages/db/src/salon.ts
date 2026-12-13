@@ -1178,6 +1178,21 @@ export function salonScope(db: Db, salonId: string) {
         .limit(limit);
     },
 
+    /** One of the salon's payments; another salon's isn't found. */
+    async payment(paymentId: string): Promise<Payment> {
+      const [row] = await db
+        .select()
+        .from(payments)
+        .where(and(eq(payments.salonId, salonId), eq(payments.id, paymentId)));
+      if (!row) {
+        throw new ApiError("not_found", {
+          detail: "Your salon has no payment with that ID",
+          hint: "List your payments with GET /v1/employer/salons/{salonId}/billing and use an `id` from there.",
+        });
+      }
+      return row;
+    },
+
     async setStripeCustomer(customerId: string, actor: Actor): Promise<void> {
       await db.transaction(async (tx) => {
         await tx.update(salons).set({ stripeCustomerId: customerId }).where(eq(salons.id, salonId));

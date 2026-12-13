@@ -297,14 +297,15 @@ export const CLAIM_REJECT_REASON_VALUES: [ClaimRejectReason, ...ClaimRejectReaso
 ];
 
 /**
- * Pricing in Australian cents (GST inclusive), D-32: pay per job, nothing while `freeListings` is on.
- * Volume pricing is by arrangement (staff give listing credits).
+ * Pay per job (D-32), nothing while `freeListings` is on. The prices are site settings staff set in
+ * the admin portal (`listingPriceCents`, `featuredPriceCents`, D-65); how long a listing runs is
+ * fixed. Volume pricing is by arrangement (staff give listing credits).
  */
 export const PRICING = {
-  singleListingCents: 4900,
-  /** Featured for the rest of a live listing. */
-  featuredCents: 2900,
   listingDurationDays: 30,
+  /** What staff may set a price to, in Australian cents (GST included): $1 to $1,000. */
+  minCents: 100,
+  maxCents: 100_000,
 } as const;
 
 /** Anti-bot / anti-spam limits for job seekers. */
@@ -736,7 +737,19 @@ export interface SiteSettings {
    * listing credit (or a free period staff gave the salon).
    */
   freeListings: boolean;
+  /**
+   * A job listing (a credit that publishes a job for `PRICING.listingDurationDays`), in Australian
+   * cents, GST included (D-65). A change applies to checkouts started after it.
+   */
+  listingPriceCents: number;
+  /** Featuring a live job for the rest of its listing, in Australian cents, GST included (D-65). */
+  featuredPriceCents: number;
 }
 
-export const SITE_SETTING_DEFAULTS: SiteSettings = { idCheck: false, freeListings: true };
+export const SITE_SETTING_DEFAULTS: SiteSettings = {
+  idCheck: false,
+  freeListings: true,
+  listingPriceCents: 4900,
+  featuredPriceCents: 2900,
+};
 export const SITE_SETTING_KEYS = Object.keys(SITE_SETTING_DEFAULTS) as (keyof SiteSettings)[];

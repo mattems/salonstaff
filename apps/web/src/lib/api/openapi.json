@@ -439,9 +439,19 @@
           "freeListings": {
             "type": "boolean",
             "description": "Whether every salon publishes jobs free right now (D-32). When false, a job needs a listing credit."
+          },
+          "listingPriceCents": {
+            "type": "integer",
+            "description": "What a job listing costs, in Australian cents with GST included (D-65), once listings aren't free.",
+            "example": 4900
+          },
+          "featuredPriceCents": {
+            "type": "integer",
+            "description": "What featuring a live job costs, in Australian cents with GST included (D-65). Paid even while listings are free.",
+            "example": 2900
           }
         },
-        "required": ["idCheck", "freeListings"]
+        "required": ["idCheck", "freeListings", "listingPriceCents", "featuredPriceCents"]
       },
       "Problem": {
         "type": "object",
@@ -4617,11 +4627,15 @@
                   "type": "string",
                   "enum": ["pending", "paid", "failed"]
                 },
+                "invoice": {
+                  "type": "boolean",
+                  "description": "Paid through Stripe, so it may have an invoice: GET /v1/employer/salons/{salonId}/billing/payments/{paymentId}/invoice."
+                },
                 "createdAt": {
                   "type": "string"
                 }
               },
-              "required": ["id", "kind", "jobId", "amountCents", "status", "createdAt"]
+              "required": ["id", "kind", "jobId", "amountCents", "status", "invoice", "createdAt"]
             }
           }
         },
@@ -4659,6 +4673,20 @@
           }
         },
         "required": ["kind"]
+      },
+      "InvoiceLinks": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Stripe's page for the invoice, where it and its receipt can be downloaded."
+          },
+          "pdfUrl": {
+            "type": "string",
+            "description": "The invoice as a PDF."
+          }
+        },
+        "required": ["url", "pdfUrl"]
       },
       "WebhookReceived": {
         "type": "object",
@@ -13625,7 +13653,7 @@
     "/v1/employer/salons/{salonId}/billing/checkout": {
       "post": {
         "summary": "Buy a listing or feature a job",
-        "description": "Owners only. Returns a checkout `url` (Stripe Checkout; locally a mock page). A listing ($49, GST included) adds one credit that publishes a job for 30 days. Featured ($29, GST included, `jobId` needed) shows a live job first for the rest of its listing; relisting it starts it unfeatured. What you bought arrives once the payment is confirmed.",
+        "description": "Owners only. Returns a checkout `url` (Stripe Checkout; locally a mock page), at the prices in `prices` on GET /v1/employer/salons/{salonId}/billing (GST included). A listing adds one credit that publishes a job for 30 days. Featured (`jobId` needed) shows a live job first for the rest of its listing; relisting it starts it unfeatured. What you bought arrives once the payment is confirmed.",
         "tags": ["Billing"],
         "parameters": [
           {
@@ -13771,6 +13799,75 @@
           },
           "409": {
             "description": "Nothing bought yet",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/employer/salons/{salonId}/billing/payments/{paymentId}/invoice": {
+      "get": {
+        "summary": "A payment's invoice",
+        "description": "Owners only. Links to a paid payment's invoice: Stripe's page for it, where it and its receipt can be downloaded, and the invoice as a PDF. Only payments with `invoice` in GET /v1/employer/salons/{salonId}/billing.",
+        "tags": ["Billing"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "sln_01k6q2x8h4f7tbn3m9vz5cdr0e"
+            },
+            "required": true,
+            "name": "salonId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "pay_01k6q2x8h4f7tbn3m9vz5cdr0e"
+            },
+            "required": true,
+            "name": "paymentId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The invoice",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceLinks"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only owners see invoices",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not one of your salon's payments, or it has no invoice",
             "content": {
               "application/problem+json": {
                 "schema": {
