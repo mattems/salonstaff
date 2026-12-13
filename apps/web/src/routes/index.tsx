@@ -48,7 +48,7 @@ function Home() {
   const salon = me?.kind === "salon";
   const salonLine = features.freeListings
     ? "Salons post free for now."
-    : `$${PRICING.singleListingCents / 100} a listing for ${PRICING.listingDurationDays} days.`;
+    : `$${features.listingPriceCents / 100} a listing for ${PRICING.listingDurationDays} days.`;
   return (
     <>
       <section className={cn(FRAME, "pt-6 pb-2 sm:pt-14 sm:pb-6")}>

@@ -8,6 +8,13 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- Prices set in the admin portal (D-65, 2026-12-13): Settings → Pricing → Prices, "Job listing" and
+  "Featured job" in dollars (GST included, $1 to $1,000), saved together with a passkey and audited.
+  Stored as site settings (`listingPriceCents`, `featuredPriceCents`; defaults $49 and $29, no
+  migration). Checkout charges the price when it starts; the billing page, the home page, For
+  salons, onboarding and "Feature for …" read it (`features` now carries both prices). Prices are
+  gone from the OpenAPI and admin help text. 1 new API test (dry runs only: other files check what a
+  checkout charges). Not yet deployed.
 - The salon pages in the style guide (D-64, 2026-12-13): every `/salons…` listing and search, and a
   salon's page, now in the D-63 look and frame. Salon cards with a strip of the cover, the logo over
   it, two lines of About and "N jobs open"; state pills, Hiring now (now keeps the state or suburb:

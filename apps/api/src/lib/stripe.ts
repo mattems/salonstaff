@@ -20,13 +20,49 @@ function client(env: Env): Stripe {
 
 // ---------- Billing ----------
 
+/** Stripe refused because the customer isn't there any more: someone deleted it in the dashboard. */
+export function isMissingCustomer(error: unknown): boolean {
+  return (
+    error instanceof Stripe.errors.StripeInvalidRequestError &&
+    error.code === "resource_missing" &&
+    (error.param === "customer" || error.message.includes("No such customer"))
+  );
+}
+
+/**
+ * The salon's customer, with what we know of the business: its invoices and receipts show it, and
+ * its owners can change it in the billing portal. With an email Checkout fills it in and sends
+ * receipts there; without one Checkout asks, and keeps what's typed on the customer.
+ */
 export async function createCustomer(
   env: Env,
-  input: { name: string; salonId: string; abn: string | null },
+  input: {
+    name: string;
+    email: string | null;
+    phone: string | null;
+    /** The street line, if we have one; suburb, state and postcode always. */
+    address: { line1: string | null; suburb: string; state: string; postcode: string };
+    /** Only a valid ABN: Stripe refuses the customer over a malformed one. */
+    abn: string | null;
+    /** Prefixed (`sln_…`), so the salon can be found from Stripe. */
+    salonId: string;
+  },
 ): Promise<string> {
+  const { address } = input;
   const customer = await client(env).customers.create({
     name: input.name,
-    metadata: { salonId: input.salonId, ...(input.abn ? { abn: input.abn } : {}) },
+    business_name: input.name,
+    ...(input.email ? { email: input.email } : {}),
+    ...(input.phone ? { phone: input.phone } : {}),
+    address: {
+      ...(address.line1 ? { line1: address.line1 } : {}),
+      city: address.suburb,
+      state: address.state,
+      postal_code: address.postcode,
+      country: "AU",
+    },
+    ...(input.abn ? { tax_id_data: [{ type: "au_abn" as const, value: input.abn }] } : {}),
+    metadata: { salonId: input.salonId },
   });
   return customer.id;
 }
@@ -56,14 +92,41 @@ export async function createCheckout(
           tax_behavior: "inclusive",
           product_data: { name: input.productName },
         },
+        // GST, inside the price: the invoice and receipt show it.
+        ...(env.STRIPE_GST_RATE ? { tax_rates: [env.STRIPE_GST_RATE] } : {}),
       },
     ],
     metadata: input.metadata,
+    // The same on the payment itself, so a payment in the dashboard says what it was for.
+    payment_intent_data: { description: input.productName, metadata: input.metadata },
+    // A paid invoice for each purchase: emailed with the receipt, and listed in the billing portal,
+    // which shows only invoices. Stripe charges a fee for each one.
+    invoice_creation: {
+      enabled: true,
+      invoice_data: { description: input.productName, metadata: input.metadata },
+    },
     success_url: input.successUrl,
     cancel_url: input.cancelUrl,
   });
   if (!session.url) throw new Error("Stripe Checkout returned no URL for the session");
   return { id: session.id, url: session.url };
+}
+
+/**
+ * The invoice a checkout made: Stripe's page for it (where it and its receipt can be downloaded)
+ * and its PDF. Null for a checkout from before invoices were switched on.
+ */
+export async function invoiceLinks(
+  env: Env,
+  checkoutSessionId: string,
+): Promise<{ url: string; pdfUrl: string } | null> {
+  const session = await client(env).checkout.sessions.retrieve(checkoutSessionId, {
+    expand: ["invoice"],
+  });
+  const invoice = session.invoice;
+  if (!invoice || typeof invoice === "string") return null;
+  const { hosted_invoice_url: url, invoice_pdf: pdfUrl } = invoice;
+  return url && pdfUrl ? { url, pdfUrl } : null;
 }
 
 export async function billingPortalUrl(env: Env, customerId: string, returnUrl: string) {

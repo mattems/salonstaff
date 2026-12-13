@@ -7,7 +7,7 @@
    → signing secret → `STRIPE_WEBHOOK_SECRET`.
 3. Set `BILLING: bindings.text("on")` in `apps/api/cloudflare.config.ts` (`productionVars`) and deploy.
 4. Billing portal: Stripe → Settings → Billing → Customer portal → activate.
-Prices are inline (from `PRICING`), GST-inclusive, AUD; no products to create.
+Prices are inline (from the admin portal's Settings, D-65), GST-inclusive, AUD; no products to create.
 
 ## Identity checks
 ID checks moved to Vericheck (D-25): see [vericheck.md](vericheck.md).

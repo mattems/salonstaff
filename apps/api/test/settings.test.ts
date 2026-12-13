@@ -6,8 +6,24 @@ import { profileInput } from "./fixtures";
 import { APP_ORIGIN, createTestApp, withDb } from "./helpers";
 import { admin, SKIP, staffMember } from "./staff";
 
-type Settings = { id_check: boolean; free_listings: boolean };
-type Me = { features: { idCheck: boolean; freeListings: boolean } };
+type Settings = {
+  id_check: boolean;
+  free_listings: boolean;
+  listing_price_cents: number;
+  featured_price_cents: number;
+};
+type Me = {
+  features: {
+    idCheck: boolean;
+    freeListings: boolean;
+    listingPriceCents: number;
+    featuredPriceCents: number;
+  };
+};
+// The prices as they start (D-65). Like free listings, they're only changed here as a dry run: other
+// files check what a checkout charges.
+const prices = { listing_price_cents: 4900, featured_price_cents: 2900 };
+const featurePrices = { listingPriceCents: 4900, featuredPriceCents: 2900 };
 
 // The switch is one row for the whole site. Only this file changes it, and it's left off, as
 // it starts. "Free job listings" (D-32) is only ever tried as a dry run: every test that posts a
@@ -31,10 +47,10 @@ describe("site settings", () => {
       id_check: false,
       confirmation: SKIP,
     });
-    expect(off.body).toEqual({ id_check: false, free_listings: true });
+    expect(off.body).toEqual({ id_check: false, free_listings: true, ...prices });
     expect(await features()).toEqual({
-      me: { idCheck: false, freeListings: true },
-      site: { idCheck: false, freeListings: true },
+      me: { idCheck: false, freeListings: true, ...featurePrices },
+      site: { idCheck: false, freeListings: true, ...featurePrices },
     });
 
     const on = await admin<Settings>(owner, "PATCH", "/settings", {
@@ -42,14 +58,15 @@ describe("site settings", () => {
       confirmation: SKIP,
     });
     expect(on.status).toBe(200);
-    expect(on.body).toEqual({ id_check: true, free_listings: true });
+    expect(on.body).toEqual({ id_check: true, free_listings: true, ...prices });
     expect((await admin<Settings>(owner, "GET", "/settings")).body).toEqual({
       id_check: true,
       free_listings: true,
+      ...prices,
     });
     expect(await features()).toEqual({
-      me: { idCheck: true, freeListings: true },
-      site: { idCheck: true, freeListings: true },
+      me: { idCheck: true, freeListings: true, ...featurePrices },
+      site: { idCheck: true, freeListings: true, ...featurePrices },
     });
 
     const audited = await withDb((db) =>
@@ -63,29 +80,34 @@ describe("site settings", () => {
           ),
         ),
     );
-    expect(audited.map((row) => row.after)).toContainEqual({ idCheck: true, freeListings: true });
+    expect(audited.map((row) => row.after)).toContainEqual({
+      idCheck: true,
+      freeListings: true,
+      ...featurePrices,
+    });
 
     // A dry run changes nothing; an empty change changes nothing either.
     const dry = await admin<Settings>(owner, "PATCH", "/settings?dry_run=true", {
       id_check: false,
       confirmation: SKIP,
     });
-    expect(dry.body).toEqual({ id_check: false, free_listings: true });
+    expect(dry.body).toEqual({ id_check: false, free_listings: true, ...prices });
     expect(
       (await admin<Settings>(owner, "PATCH", "/settings", { confirmation: SKIP })).body,
     ).toEqual({
       id_check: true,
       free_listings: true,
+      ...prices,
     });
     const paid = await admin<Settings>(owner, "PATCH", "/settings?dry_run=true", {
       free_listings: false,
       confirmation: SKIP,
     });
-    expect(paid.body).toEqual({ id_check: true, free_listings: false });
+    expect(paid.body).toEqual({ id_check: true, free_listings: false, ...prices });
     expect((await features()).site.freeListings).toBe(true);
 
     await admin(owner, "PATCH", "/settings", { id_check: false, confirmation: SKIP });
-    expect((await features()).me).toEqual({ idCheck: false, freeListings: true });
+    expect((await features()).me).toEqual({ idCheck: false, freeListings: true, ...featurePrices });
   });
 
   it("refuses to start an ID check deployed while it's off, but not locally", async () => {
@@ -118,6 +140,34 @@ describe("site settings", () => {
     const local = await mo.api<{ url: string }>("POST", "/v1/me/checks/identity", {});
     expect(local.status).toBe(200);
     expect(local.body.url).toContain("/dev/mock-identity");
+  });
+
+  it("lets an owner set the prices, in whole cents from $1 to $1,000 (D-65)", async () => {
+    const owner = await staffMember("owner");
+    const changed = await admin<Settings>(owner, "PATCH", "/settings?dry_run=true", {
+      listing_price_cents: 5900,
+      featured_price_cents: 3450,
+      confirmation: SKIP,
+    });
+    expect(changed.status).toBe(200);
+    expect(changed.body).toMatchObject({ listing_price_cents: 5900, featured_price_cents: 3450 });
+    // A dry run: what checkouts charge is unchanged.
+    expect((await admin<Settings>(owner, "GET", "/settings")).body).toMatchObject(prices);
+
+    for (const listing_price_cents of [99, 100_001, 4900.5, -4900, "4900"]) {
+      const refused = await admin(owner, "PATCH", "/settings?dry_run=true", {
+        listing_price_cents,
+        confirmation: SKIP,
+      });
+      expect(refused.status, String(listing_price_cents)).toBe(400);
+    }
+    for (const featured_price_cents of [100, 100_000]) {
+      const edge = await admin(owner, "PATCH", "/settings?dry_run=true", {
+        featured_price_cents,
+        confirmation: SKIP,
+      });
+      expect(edge.status, String(featured_price_cents)).toBe(200);
+    }
   });
 
   it("is for owners only", async () => {

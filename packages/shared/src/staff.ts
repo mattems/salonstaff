@@ -116,9 +116,16 @@ export const confirmationTargets = {
   abnStatus: (salonId: string, status: "verified" | "failed") => `${salonId} ${status}`,
   salonCheck: (salonId: string, checked: boolean) =>
     `${salonId} ${checked ? "checked" : "not_checked"}`,
-  /** Site settings: the switches given, in a fixed order. */
-  settings(change: { id_check?: boolean | undefined; free_listings?: boolean | undefined }) {
-    const parts = (["id_check", "free_listings"] as const)
+  /** Site settings: the ones given, in a fixed order. */
+  settings(change: {
+    id_check?: boolean | undefined;
+    free_listings?: boolean | undefined;
+    listing_price_cents?: number | undefined;
+    featured_price_cents?: number | undefined;
+  }) {
+    const parts = (
+      ["id_check", "free_listings", "listing_price_cents", "featured_price_cents"] as const
+    )
       .filter((key) => change[key] !== undefined)
       .map((key) => `${key}=${change[key]}`);
     return parts.length ? parts.join(" ") : "nothing";

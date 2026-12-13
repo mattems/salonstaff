@@ -82,8 +82,16 @@ function Billing() {
         }),
       ),
     );
-  const portal = () =>
-    go(async () => unwrap(await api.POST("/v1/employer/salons/{salonId}/billing/portal", path)));
+  // Stripe's page for the invoice (where it and the receipt can be downloaded), or its PDF.
+  const invoice = (paymentId: string, as: "page" | "pdf") =>
+    go(async () => {
+      const links = unwrap(
+        await api.GET("/v1/employer/salons/{salonId}/billing/payments/{paymentId}/invoice", {
+          params: { path: { salonId, paymentId } },
+        }),
+      );
+      return { url: as === "pdf" ? links.pdfUrl : links.url };
+    });
 
   return (
     <div className="space-y-6">
@@ -160,18 +168,6 @@ function Billing() {
         <Card>
           <CardHeader>
             <CardTitle>Payments</CardTitle>
-            {billing.billingOn && (
-              <CardDescription>
-                <Button
-                  variant="link"
-                  className="h-auto p-0"
-                  disabled={action.pending}
-                  onClick={portal}
-                >
-                  Invoices and receipts
-                </Button>
-              </CardDescription>
-            )}
           </CardHeader>
           <CardTable>
             <Table>
@@ -181,6 +177,7 @@ function Billing() {
                   <TableHead>What</TableHead>
                   <TableHead>Amount</TableHead>
                   <TableHead>Status</TableHead>
+                  <TableHead>Invoice</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -190,6 +187,28 @@ function Billing() {
                     <TableCell>{KIND[payment.kind]}</TableCell>
                     <TableCell>{dollars(payment.amountCents)}</TableCell>
                     <TableCell>{PAYMENT[payment.status]}</TableCell>
+                    <TableCell>
+                      {payment.invoice && (
+                        <div className="flex gap-3">
+                          <Button
+                            variant="link"
+                            className="h-auto p-0"
+                            disabled={action.pending}
+                            onClick={() => invoice(payment.id, "page")}
+                          >
+                            View
+                          </Button>
+                          <Button
+                            variant="link"
+                            className="h-auto p-0"
+                            disabled={action.pending}
+                            onClick={() => invoice(payment.id, "pdf")}
+                          >
+                            Download
+                          </Button>
+                        </div>
+                      )}
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>

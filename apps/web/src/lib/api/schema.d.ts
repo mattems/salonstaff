@@ -8657,7 +8657,7 @@ export interface paths {
     put?: never;
     /**
      * Buy a listing or feature a job
-     * @description Owners only. Returns a checkout `url` (Stripe Checkout; locally a mock page). A listing ($49, GST included) adds one credit that publishes a job for 30 days. Featured ($29, GST included, `jobId` needed) shows a live job first for the rest of its listing; relisting it starts it unfeatured. What you bought arrives once the payment is confirmed.
+     * @description Owners only. Returns a checkout `url` (Stripe Checkout; locally a mock page), at the prices in `prices` on GET /v1/employer/salons/{salonId}/billing (GST included). A listing adds one credit that publishes a job for 30 days. Featured (`jobId` needed) shows a live job first for the rest of its listing; relisting it starts it unfeatured. What you bought arrives once the payment is confirmed.
      */
     post: {
       parameters: {
@@ -8807,6 +8807,75 @@ export interface paths {
         };
       };
     };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/employer/salons/{salonId}/billing/payments/{paymentId}/invoice": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * A payment's invoice
+     * @description Owners only. Links to a paid payment's invoice: Stripe's page for it, where it and its receipt can be downloaded, and the invoice as a PDF. Only payments with `invoice` in GET /v1/employer/salons/{salonId}/billing.
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          salonId: string;
+          paymentId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description The invoice */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["InvoiceLinks"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Only owners see invoices */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Not one of your salon's payments, or it has no invoice */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -9314,6 +9383,16 @@ export interface components {
       idCheck: boolean;
       /** @description Whether every salon publishes jobs free right now (D-32). When false, a job needs a listing credit. */
       freeListings: boolean;
+      /**
+       * @description What a job listing costs, in Australian cents with GST included (D-65), once listings aren't free.
+       * @example 4900
+       */
+      listingPriceCents: number;
+      /**
+       * @description What featuring a live job costs, in Australian cents with GST included (D-65). Paid even while listings are free.
+       * @example 2900
+       */
+      featuredPriceCents: number;
     };
     Problem: {
       type: string;
@@ -11078,6 +11157,8 @@ export interface components {
         amountCents: number;
         /** @enum {string} */
         status: "pending" | "paid" | "failed";
+        /** @description Paid through Stripe, so it may have an invoice: GET /v1/employer/salons/{salonId}/billing/payments/{paymentId}/invoice. */
+        invoice: boolean;
         createdAt: string;
       }[];
     };
@@ -11093,6 +11174,12 @@ export interface components {
        * @example job_01k6q2x8h4f7tbn3m9vz5cdr0e
        */
       jobId?: string;
+    };
+    InvoiceLinks: {
+      /** @description Stripe's page for the invoice, where it and its receipt can be downloaded. */
+      url: string;
+      /** @description The invoice as a PDF. */
+      pdfUrl: string;
     };
     WebhookReceived: {
       /** @enum {boolean} */

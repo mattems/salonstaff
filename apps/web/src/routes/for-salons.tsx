@@ -15,19 +15,24 @@ import { seo } from "@/lib/seo";
 
 export const Route = createFileRoute("/for-salons")({
   loader: async () => (await api.GET("/v1/site/features")).data ?? SITE_SETTING_DEFAULTS,
-  head: ({ loaderData }) =>
-    seo({
+  head: ({ loaderData }) => {
+    const { freeListings, listingPriceCents, featuredPriceCents } =
+      loaderData ?? SITE_SETTING_DEFAULTS;
+    const listing = dollars(listingPriceCents);
+    const featured = dollars(featuredPriceCents);
+    return seo({
       title: "For salons: post hair and beauty jobs",
-      description: loaderData?.freeListings
-        ? `Post hair and beauty jobs free. Later it's ${dollars(PRICING.singleListingCents)} a listing for ${PRICING.listingDurationDays} days, with featured jobs for ${dollars(PRICING.featuredCents)}.`
-        : `Post hair and beauty jobs for ${dollars(PRICING.singleListingCents)} a listing (${PRICING.listingDurationDays} days). Feature a job for ${dollars(PRICING.featuredCents)}.`,
+      description: freeListings
+        ? `Post hair and beauty jobs free. Later it's ${listing} a listing for ${PRICING.listingDurationDays} days, with featured jobs for ${featured}.`
+        : `Post hair and beauty jobs for ${listing} a listing (${PRICING.listingDurationDays} days). Feature a job for ${featured}.`,
       path: "/for-salons",
-    }),
+    });
+  },
   component: ForSalons,
 });
 
 function ForSalons() {
-  const { freeListings } = Route.useLoaderData();
+  const { freeListings, listingPriceCents, featuredPriceCents } = Route.useLoaderData();
   return (
     <Page className="space-y-10">
       <PageHeader
@@ -61,11 +66,11 @@ function ForSalons() {
             </CardHeader>
             <CardContent>
               <p className="font-semibold text-2xl">
-                {freeListings ? "Free" : dollars(PRICING.singleListingCents)}
+                {freeListings ? "Free" : dollars(listingPriceCents)}
               </p>
               <p className="text-muted-foreground">
                 Live for {PRICING.listingDurationDays} days.
-                {freeListings && ` Later ${dollars(PRICING.singleListingCents)} a listing.`}
+                {freeListings && ` Later ${dollars(listingPriceCents)} a listing.`}
               </p>
             </CardContent>
           </Card>
@@ -75,7 +80,7 @@ function ForSalons() {
               <CardDescription>Add to a live job</CardDescription>
             </CardHeader>
             <CardContent>
-              <p className="font-semibold text-2xl">{dollars(PRICING.featuredCents)}</p>
+              <p className="font-semibold text-2xl">{dollars(featuredPriceCents)}</p>
               <p className="text-muted-foreground">
                 Shown first in search for the rest of its listing
               </p>
