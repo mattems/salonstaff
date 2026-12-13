@@ -99,12 +99,9 @@ export async function createCheckout(
     metadata: input.metadata,
     // The same on the payment itself, so a payment in the dashboard says what it was for.
     payment_intent_data: { description: input.productName, metadata: input.metadata },
-    // A paid invoice for each purchase: emailed with the receipt, and listed in the billing portal,
-    // which shows only invoices. Stripe charges a fee for each one.
-    invoice_creation: {
-      enabled: true,
-      invoice_data: { description: input.productName, metadata: input.metadata },
-    },
+    // A paid invoice for each purchase: emailed with the receipt, and listed on the Billing page.
+    // Stripe charges a fee for each one. No memo: the line item already says what it was for.
+    invoice_creation: { enabled: true, invoice_data: { metadata: input.metadata } },
     success_url: input.successUrl,
     cancel_url: input.cancelUrl,
   });
