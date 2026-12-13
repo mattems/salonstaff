@@ -44,6 +44,7 @@ import {
 import { api, unwrap } from "@/lib/api";
 import type { Me } from "@/lib/session";
 import { humanHeaders } from "@/lib/turnstile";
+import { BRAND_INPUT } from "./brand/field";
 import { pill } from "./brand/pill";
 import {
   FormMessage,
@@ -370,8 +371,7 @@ function Fields({
     );
   }
 
-  const input =
-    "block h-12 w-full rounded-2xl border border-hairline bg-white px-4 text-base outline-none placeholder:text-stone-500 focus-visible:border-stone-400 focus-visible:ring-3 focus-visible:ring-teal/30 aria-invalid:border-red-700";
+  const input = BRAND_INPUT;
   const field = (
     name: string,
     label: string,

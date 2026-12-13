@@ -60,14 +60,17 @@ export function safeNext(next: unknown): string | undefined {
   return next;
 }
 
-export const signInPath = (next: string, as?: "employer") => {
+/** Which sign-in (D-61): a salon's, a job seeker's, or (none) the page that asks which. */
+export type SignInAs = "employer" | "seeker";
+
+export const signInPath = (next: string, as?: SignInAs) => {
   const params = new URLSearchParams({ next });
   if (as) params.set("as", as);
   return `/sign-in?${params}`;
 };
 
 /** For a page's `beforeLoad`: the signed-in person, or off to sign in and back. */
-export function requireSignedIn(me: Me | null, here: string, as?: "employer"): Me {
+export function requireSignedIn(me: Me | null, here: string, as?: SignInAs): Me {
   if (!me) throw redirect({ href: signInPath(here, as) });
   return me;
 }

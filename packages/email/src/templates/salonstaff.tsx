@@ -3,7 +3,9 @@ import { render } from "@react-email/render";
 import { BRAND } from "@salonstaff/shared";
 import type { EmailMessage } from "../sender";
 import { Layout } from "./layout";
-import { Message, text } from "./message";
+import { type Detail, Message, text, textParts } from "./message";
+
+export type { Detail } from "./message";
 
 const heading = { color: "#18181b", fontSize: "20px", fontWeight: 600, margin: "0 0 12px" };
 const code = {
@@ -47,17 +49,22 @@ export async function signInCodeEmail(props: {
   };
 }
 
-/** A notice with one button: applications, claims, status changes, checks. */
+/**
+ * A notice with one button: applications, claims, status changes, checks, messages. A message
+ * comes as `quote`, with `details` saying what it's about (the job, the salon).
+ */
 export async function noticeEmail(props: {
   to: string;
   subject: string;
   title: string;
   body: string;
+  quote?: string | undefined;
+  details?: Detail[] | undefined;
   action: string;
   url: string;
-  footer?: string;
+  footer?: string | undefined;
   /** Where replies go (D-13: a salon's message goes back to the person who sent it). */
-  replyTo?: string;
+  replyTo?: string | undefined;
 }): Promise<EmailMessage> {
   const footer = props.footer ?? `You received this because you have a ${BRAND.name} account.`;
   return {
@@ -66,15 +73,25 @@ export async function noticeEmail(props: {
     subject: props.subject,
     html: await render(
       <Message
-        preview={props.title}
+        preview={props.quote ? props.quote.slice(0, 120) : props.title}
         title={props.title}
         body={props.body}
+        quote={props.quote}
+        details={props.details}
         action={props.action}
         url={props.url}
         footer={footer}
       />,
     ),
-    text: text([props.title, "", props.body, "", props.url, "", footer]),
+    text: text([
+      props.title,
+      "",
+      ...(props.body ? [props.body, ""] : []),
+      ...textParts(props),
+      `${props.action}: ${props.url}`,
+      "",
+      footer,
+    ]),
   };
 }
 

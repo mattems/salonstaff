@@ -16,6 +16,7 @@ import {
 import type { AppEnv } from "../env";
 import { userActor } from "../lib/actor";
 import { connectLive, deliver, requireWebSocket } from "../lib/live";
+import { salonMessageNotice } from "../lib/message-notice";
 import { appUrl, notify, sendEmail } from "../lib/notify";
 import { problemResponse } from "../lib/openapi";
 import { createRouter } from "../lib/router";
@@ -343,20 +344,21 @@ conversationRoutes.openapi(
     );
     if (sent.reopened) await deliver(c, sent.room, sent.reopened);
     const { message, present } = await deliver(c, sent.room, sent.message);
-    const sender = sent.message.senderName ?? "Someone";
     // Someone with the conversation open has just seen it.
     if (!present.has(sent.contact.userId)) {
-      notify(c, sent.contact, {
-        topic: "messages",
-        subject: sent.message.aboutJob
-          ? `${salon.name} sent you a message about ${sent.message.aboutJob}`
-          : `${salon.name} sent you a message`,
-        title: `${sender} from ${salon.name}`,
-        body: input.body,
-        action: "Reply",
-        url: appUrl(c, `/inbox?c=${encodeId("conversation", sent.conversationId)}`),
-        footer: `Reply on Salon Staff, in your inbox. Replying to this email won't reach the salon. To stop ${salon.name} contacting you, hide your profile from them in your inbox.`,
-      });
+      notify(
+        c,
+        sent.contact,
+        salonMessageNotice({
+          salon: sent.salon,
+          sender: sent.message.senderName,
+          message: input.body,
+          applicationId: sent.message.applicationId,
+          applications: sent.applications,
+          url: appUrl(c, `/inbox?c=${encodeId("conversation", sent.conversationId)}`),
+          site: (path) => appUrl(c, path),
+        }),
+      );
     }
     return c.json(message, 201);
   },
@@ -750,6 +752,10 @@ conversationRoutes.openapi(
           `/employer/messages?salon=${encodeId("salon", sent.salon.id)}&with=${encodeId("user", session.user.id)}`,
         ),
         footer: `${sent.senderName} is talking to ${sent.salon.name} on Salon Staff. Reply there; replying to this email won't reach them.`,
+        email: {
+          body: `${sent.senderName} wrote to ${sent.salon.name}${about ? ` about ${about}` : ""}.`,
+          quote: input.body,
+        },
       });
     }
     return c.json(message, 201);

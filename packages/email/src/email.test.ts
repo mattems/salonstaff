@@ -33,6 +33,27 @@ describe("emails", () => {
     expect(mail.text).toContain("https://x.test/y");
   });
 
+  it("sets someone's message apart, with what it's about", async () => {
+    const mail = await noticeEmail({
+      to: "a@b.test",
+      subject: "S",
+      title: "Sam from Studio sent you a message",
+      body: "It's about your application for Senior Stylist.",
+      quote: "Can you do Saturday?\nOr Sunday?",
+      details: [
+        { label: "Salon", value: "Studio, Surry Hills NSW" },
+        { label: "Job", value: "Senior Stylist", url: "https://x.test/jobs/nsw/a/b" },
+      ],
+      action: "Reply",
+      url: "https://x.test/inbox",
+    });
+    expect(mail.text).toContain("> Can you do Saturday?\n> Or Sunday?");
+    expect(mail.text).toContain("Job: Senior Stylist (https://x.test/jobs/nsw/a/b)");
+    expect(mail.text).toContain("Reply: https://x.test/inbox");
+    expect(mail.html).toContain('href="https://x.test/jobs/nsw/a/b"');
+    expect(mail.html).toContain("Studio, Surry Hills NSW");
+  });
+
   it("addresses local SMS by number", () => {
     expect(smsAsEmail({ phoneNumber: "+61412345678", body: "hi" }).to).toBe(
       "sms+61412345678@local.test",

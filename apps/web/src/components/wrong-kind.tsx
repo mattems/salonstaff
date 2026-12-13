@@ -23,7 +23,7 @@ export function useWrongKind(me: Me, what: string, here: string) {
         : "needs a job seeker's account, which is separate: job seekers sign in with their mobile."
     }`,
     action: `Sign out and use ${salonNeeded ? "a salon account" : "your mobile"}`,
-    switchAccount: () => void signOut(signInPath(here, salonNeeded ? "employer" : undefined)),
+    switchAccount: () => void signOut(signInPath(here, salonNeeded ? "employer" : "seeker")),
   };
 }
 

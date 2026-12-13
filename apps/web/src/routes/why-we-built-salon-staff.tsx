@@ -159,7 +159,10 @@ function WhyWeBuilt() {
         <div className="flex flex-wrap gap-2">
           {me?.kind !== "salon" && (
             <Button asChild>
-              <Link to={me ? "/account" : "/sign-in"}>
+              <Link
+                to={me ? "/account" : "/sign-in"}
+                search={me ? undefined : { as: "seeker", next: "/account" }}
+              >
                 {me ? "Go to your profile" : "Make your profile"}
               </Link>
             </Button>

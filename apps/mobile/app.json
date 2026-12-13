@@ -16,7 +16,8 @@
       "config": {
         "usesNonExemptEncryption": false
       },
-      "usesAppleSignIn": true
+      "usesAppleSignIn": true,
+      "associatedDomains": ["applinks:salonstaff.com.au"]
     },
     "android": {
       "package": "au.com.salonstaff.app",
@@ -27,6 +28,29 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            { "scheme": "https", "host": "salonstaff.com.au", "path": "/inbox" },
+            { "scheme": "https", "host": "salonstaff.com.au", "path": "/applications" },
+            { "scheme": "https", "host": "salonstaff.com.au", "pathPrefix": "/applications/app_" },
+            { "scheme": "https", "host": "salonstaff.com.au", "path": "/account/endorsements" },
+            { "scheme": "https", "host": "salonstaff.com.au", "path": "/employer/messages" },
+            { "scheme": "https", "host": "salonstaff.com.au", "pathPattern": "/employer/sln_.*/jobs/job_.*" },
+            { "scheme": "https", "host": "salonstaff.com.au", "pathPattern": "/jobs/nsw/.*/.*" },
+            { "scheme": "https", "host": "salonstaff.com.au", "pathPattern": "/jobs/vic/.*/.*" },
+            { "scheme": "https", "host": "salonstaff.com.au", "pathPattern": "/jobs/qld/.*/.*" },
+            { "scheme": "https", "host": "salonstaff.com.au", "pathPattern": "/jobs/wa/.*/.*" },
+            { "scheme": "https", "host": "salonstaff.com.au", "pathPattern": "/jobs/sa/.*/.*" },
+            { "scheme": "https", "host": "salonstaff.com.au", "pathPattern": "/jobs/tas/.*/.*" },
+            { "scheme": "https", "host": "salonstaff.com.au", "pathPattern": "/jobs/act/.*/.*" },
+            { "scheme": "https", "host": "salonstaff.com.au", "pathPattern": "/jobs/nt/.*/.*" }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ],
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.WRITE_EXTERNAL_STORAGE",
