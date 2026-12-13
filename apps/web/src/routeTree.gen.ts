@@ -22,6 +22,7 @@ import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as WhyWeBuiltSalonStaffRouteImport } from './routes/why-we-built-salon-staff'
 import { Route as SeekerApplicationsRouteImport } from './routes/_seeker.applications'
 import { Route as SeekerInboxRouteImport } from './routes/_seeker.inbox'
 import { Route as AccountIndexRouteImport } from './routes/account.index'
@@ -132,6 +133,11 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WhyWeBuiltSalonStaffRoute = WhyWeBuiltSalonStaffRouteImport.update({
+  id: '/why-we-built-salon-staff',
+  path: '/why-we-built-salon-staff',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SeekerApplicationsRoute = SeekerApplicationsRouteImport.update({
@@ -388,6 +394,7 @@ export interface FileRoutesByFullPath {
   '/sign-in': typeof SignInRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
+  '/why-we-built-salon-staff': typeof WhyWeBuiltSalonStaffRoute
   '/applications': typeof SeekerApplicationsRouteWithChildren
   '/inbox': typeof SeekerInboxRoute
   '/account/availability': typeof AccountAvailabilityRoute
@@ -447,6 +454,7 @@ export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
+  '/why-we-built-salon-staff': typeof WhyWeBuiltSalonStaffRoute
   '/inbox': typeof SeekerInboxRoute
   '/account/availability': typeof AccountAvailabilityRoute
   '/account/contact': typeof AccountContactRoute
@@ -508,6 +516,7 @@ export interface FileRoutesById {
   '/sign-in': typeof SignInRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
+  '/why-we-built-salon-staff': typeof WhyWeBuiltSalonStaffRoute
   '/_seeker/applications': typeof SeekerApplicationsRouteWithChildren
   '/_seeker/inbox': typeof SeekerInboxRoute
   '/account/availability': typeof AccountAvailabilityRoute
@@ -571,6 +580,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/sitemap.xml'
     | '/terms'
+    | '/why-we-built-salon-staff'
     | '/applications'
     | '/inbox'
     | '/account/availability'
@@ -630,6 +640,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/sitemap.xml'
     | '/terms'
+    | '/why-we-built-salon-staff'
     | '/inbox'
     | '/account/availability'
     | '/account/contact'
@@ -690,6 +701,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/sitemap.xml'
     | '/terms'
+    | '/why-we-built-salon-staff'
     | '/_seeker/applications'
     | '/_seeker/inbox'
     | '/account/availability'
@@ -753,6 +765,7 @@ export interface RootRouteChildren {
   SignInRoute: typeof SignInRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
+  WhyWeBuiltSalonStaffRoute: typeof WhyWeBuiltSalonStaffRoute
   ApiSplatRoute: typeof ApiSplatRoute
   ClaimVerifyRoute: typeof ClaimVerifyRoute
   DevMockCheckoutRoute: typeof DevMockCheckoutRoute
@@ -857,6 +870,13 @@ declare module '@tanstack/react-router' {
       path: '/terms'
       fullPath: '/terms'
       preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/why-we-built-salon-staff': {
+      id: '/why-we-built-salon-staff'
+      path: '/why-we-built-salon-staff'
+      fullPath: '/why-we-built-salon-staff'
+      preLoaderRoute: typeof WhyWeBuiltSalonStaffRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_seeker/applications': {
@@ -1324,6 +1344,7 @@ const rootRouteChildren: RootRouteChildren = {
   SignInRoute: SignInRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
+  WhyWeBuiltSalonStaffRoute: WhyWeBuiltSalonStaffRoute,
   ApiSplatRoute: ApiSplatRoute,
   ClaimVerifyRoute: ClaimVerifyRoute,
   DevMockCheckoutRoute: DevMockCheckoutRoute,

@@ -146,6 +146,9 @@ export function SiteFooter({ me }: { me: Me | null }) {
           <Link to="/how-we-verify" className="hover:underline">
             How we verify
           </Link>
+          <Link to="/why-we-built-salon-staff" className="hover:underline">
+            Why {BRAND.name}
+          </Link>
           <Link to="/help" className="hover:underline">
             Help
           </Link>

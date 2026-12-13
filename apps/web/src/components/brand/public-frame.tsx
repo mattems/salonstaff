@@ -259,6 +259,7 @@ export function PublicFooter({ me }: { me: Me | null }) {
           <FooterLink to="/salons">Salons</FooterLink>
           {me?.kind !== "seeker" && <FooterLink to="/for-salons">For salons</FooterLink>}
           <FooterLink to="/how-we-verify">How we verify</FooterLink>
+          <FooterLink to="/why-we-built-salon-staff">Why {BRAND.name}</FooterLink>
           <FooterLink to="/help">Help</FooterLink>
           <FooterLink to="/terms">Terms</FooterLink>
           <FooterLink to="/privacy">Privacy</FooterLink>
