@@ -1,7 +1,6 @@
 # D-66 A contact form, for the website and the app
 
-**Status:** Accepted (2026-12-13). Website built; the app uses the same endpoint when its screen is
-built.
+**Status:** Accepted (2026-12-13). Built on the website and in the app.
 
 **Problem.** The only way to reach us was "email support@salonstaff.com.au": on Help, For salons'
 "Hiring a lot?", the billing page and a few others. Matt wants a form any page can open, and the
@@ -31,6 +30,13 @@ same thing in the app.
   page, plain shadcn everywhere else. Opened from a Contact link in both footers, Help, For salons'
   "Hiring a lot?" (volume pricing chosen), the billing page, How we verify and Why Salon Staff. The
   email address stays beside it, and on the privacy policy and terms.
+- **In the app, a sheet:** Settings → Help → Contact us, for job seekers and salons
+  (`app/(app)/contact.tsx`; `?subject=` chooses one, `?from=` names the screen, sent as
+  `page: app:<from>`). The same fields, validated with `contactMessageSchema`, prefilled from the
+  account, and "Message sent" with how we'll reply, as the Apply sheet. "Email support" stays
+  beside it. It collects nothing the app didn't already (name, email, phone), apart from the
+  message itself: Apple's privacy label lists it as Customer Support, Play's data safety form as a
+  message.
 
 **Why.** A form gets us what we need to answer (what it's about, how to reach them) and works in
 the app, where an email link opens a mail app people may not use. Keeping nothing means no new data
