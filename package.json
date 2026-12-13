@@ -17,6 +17,7 @@
     "dev": "bun scripts/dev-vars.ts && docker compose up -d --wait && bun run db:migrate && turbo run dev",
     "phone": "bun scripts/phone.ts",
     "ios:device": "bun scripts/phone.ts --device",
+    "stripe:listen": "bun scripts/stripe-listen.ts",
     "app:prebuild": "cd apps/mobile && LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 npx expo prebuild --clean",
     "ios:prebuild": "cd apps/mobile && LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 npx expo prebuild --platform ios --clean",
     "android:prebuild": "cd apps/mobile && npx expo prebuild --platform android --clean",

@@ -37,9 +37,11 @@ while the admin's "Free job listings" switch is on; featuring is paid either way
 ## Testing locally
 - In `apps/api/.dev.vars`: `BILLING=on`, and the sandbox's `STRIPE_SECRET_KEY` and
   `STRIPE_GST_RATE`.
-- Forward the webhook with the Stripe CLI (`stripe login --project-name salonstaff` once), and put
-  the `whsec_…` it prints in `STRIPE_WEBHOOK_SECRET`:
-  `stripe listen --project-name salonstaff --forward-to localhost:8890/v1/webhooks/stripe --events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed,checkout.session.expired`
+- Forward the webhook alongside `bun dev`: `bun run stripe:listen` (scripts/stripe-listen.ts).
+  It needs the Stripe CLI (`brew install stripe/stripe-cli/stripe`, then
+  `stripe login --project-name salonstaff` once). Put the `whsec_…` it prints in
+  `STRIPE_WEBHOOK_SECRET` (it stays the same; the script warns if `.dev.vars` has another, or if
+  `BILLING` is off). It forwards the four checkout events to `localhost:8890/v1/webhooks/stripe`.
 - With `BILLING` off locally, a mock checkout page stands in.
 
 ## Identity checks
