@@ -33,6 +33,15 @@ export const COMMANDS: CommandGroup[] = [
     ],
   },
   {
+    title: "Alongside bun dev",
+    commands: [
+      {
+        command: "bun run stripe:listen",
+        what: "Forward the Stripe sandbox's webhooks to the local API, for billing with BILLING=on. Needs the Stripe CLI, signed in once; warns if STRIPE_WEBHOOK_SECRET in apps/api/.dev.vars doesn't match (docs/runbooks/stripe.md)",
+      },
+    ],
+  },
+  {
     title: "Checks",
     commands: [
       { command: "bun run ci", what: "Every CI check, locally. Run before opening a PR" },
