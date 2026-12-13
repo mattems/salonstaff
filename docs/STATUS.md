@@ -8,6 +8,22 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- A contact form, For salons in the style guide, and salon buttons by account (D-66, 2026-12-13):
+  `POST /v1/contact` (website now, the app next) emails support@ with reply-to the sender: what
+  it's about (`CONTACT_SUBJECTS`), name, email and/or phone, how to reply, the message, the page,
+  and the account when signed in. Nothing stored; Turnstile for a browser signed out (D-56); 10 an
+  hour per IP, 3 an hour per sender. On the website it's a dialog any page opens
+  (`<ContactLink>`, `useContact()`, `?contact=billing`), prefilled when signed in, in the brand's
+  look on the redesigned pages and plain elsewhere: a Contact link in both footers, Help, For
+  salons' "Hiring a lot?" (volume pricing chosen), Billing, How we verify, Why Salon Staff. Privacy
+  policy has a "Writing to us" section and names Turnstile. For salons (`/for-salons`) joins
+  `publicFrame` (D-63's look); prices still from the site settings. "Post a job" and "Add your
+  salon" (For salons, the home and salon tiles, Why Salon Staff) go by who is signed in
+  (`lib/salon-cta.ts`): a salon's account straight to `/employer/jobs/new` (or onboarding with no
+  salon), signed out to the salon sign-in, a job seeker's gets none (For salons says it needs a
+  salon account). 9 API tests. No migration. Not yet deployed. **Next:** the app's contact screen
+  on the same endpoint, and then the App Store privacy label and Play data safety form (customer
+  support).
 - Why we built Salon Staff (2026-12-13): `/why-we-built-salon-staff`, plain shadcn like How we
   verify, linked as "Why Salon Staff" from both footers. In Matt's words: made for a creative
   industry, better than SEEK at a price salons can pay (no prices, ours or SEEK's), resumes against

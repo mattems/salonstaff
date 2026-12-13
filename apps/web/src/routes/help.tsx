@@ -1,5 +1,7 @@
 import { BRAND, HELP_PATH } from "@salonstaff/shared";
+import { Button } from "@salonstaff/ui/components/button";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { ContactLink } from "@/components/contact";
 import { Page, PageHeader } from "@/components/page";
 import { seo } from "@/lib/seo";
 
@@ -25,12 +27,18 @@ function Help() {
         <section className="space-y-3">
           <h2 className="font-semibold text-lg">Contact support</h2>
           <p>
-            Email{" "}
+            Send us a message, and tell us what you were doing and what happened. We'll reply by
+            email or phone, whichever you choose.
+          </p>
+          <Button asChild>
+            <ContactLink>Contact us</ContactLink>
+          </Button>
+          <p className="text-muted-foreground text-sm">
+            Or email{" "}
             <a href={`mailto:${BRAND.supportEmail}`} className="underline">
               {BRAND.supportEmail}
             </a>{" "}
-            from the address on your account if you can, and tell us what you were doing and what
-            happened.
+            from the address on your account.
           </p>
         </section>
 

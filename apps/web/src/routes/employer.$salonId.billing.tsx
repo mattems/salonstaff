@@ -17,6 +17,7 @@ import {
 } from "@salonstaff/ui/components/table";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { CardTable } from "@/components/card-table";
+import { ContactLink } from "@/components/contact";
 import { EntitlementSummary } from "@/components/employer";
 import { FormMessage, useAction } from "@/components/form";
 import { Notice, PageHeader } from "@/components/page";
@@ -112,7 +113,10 @@ function Billing() {
       {status === "cancelled" && <Notice title="Payment cancelled">Nothing was charged.</Notice>}
       {!billing.billingOn && (
         <Notice title="Payments aren't switched on yet">
-          Contact {BRAND.supportEmail} to buy listings or feature a job.
+          <ContactLink subject="billing" className="underline">
+            Contact us
+          </ContactLink>{" "}
+          to buy listings or feature a job.
         </Notice>
       )}
       <FormMessage message={action.message} />
@@ -156,10 +160,15 @@ function Billing() {
           <CardHeader>
             <CardTitle>Hiring a lot?</CardTitle>
             <CardDescription>
-              Groups and busy salons can ask us about volume pricing:{" "}
+              Groups and busy salons can{" "}
+              <ContactLink subject="volume_pricing" className="underline">
+                ask us about volume pricing
+              </ContactLink>
+              , or email{" "}
               <a href={`mailto:${BRAND.supportEmail}`} className="underline">
                 {BRAND.supportEmail}
               </a>
+              .
             </CardDescription>
           </CardHeader>
         </Card>

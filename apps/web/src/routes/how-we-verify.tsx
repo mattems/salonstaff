@@ -1,6 +1,7 @@
 import { BRAND, SITE_SETTING_DEFAULTS } from "@salonstaff/shared";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { ContactLink } from "@/components/contact";
 import { Page, PageHeader } from "@/components/page";
 import { api } from "@/lib/api";
 import { seo } from "@/lib/seo";
@@ -106,7 +107,11 @@ function HowWeVerify() {
               <Link to="/privacy" className="underline">
                 privacy policy
               </Link>
-              . Questions:{" "}
+              . Questions?{" "}
+              <ContactLink subject="job_seeker" className="underline">
+                Send us a message
+              </ContactLink>{" "}
+              or email{" "}
               <a href={`mailto:${BRAND.supportEmail}`} className="underline">
                 {BRAND.supportEmail}
               </a>

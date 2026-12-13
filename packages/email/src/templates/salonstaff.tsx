@@ -78,6 +78,67 @@ export async function noticeEmail(props: {
   };
 }
 
+const label = { color: "#71717a", fontSize: "12px", lineHeight: "18px", margin: "0" };
+const value = { color: "#18181b", fontSize: "14px", lineHeight: "20px", margin: "0 0 10px" };
+const message = { ...paragraph, margin: "16px 0 0", whiteSpace: "pre-wrap" as const };
+
+/**
+ * A message from the contact form (D-66), to our support inbox. Replies go to the email they gave,
+ * if they gave one. Everything in it is what they typed, apart from the account (when signed in),
+ * which the API adds.
+ */
+export async function contactEmail(props: {
+  to: string;
+  /** The subject they chose, as its label ("Billing and payments"). */
+  topic: string;
+  name: string;
+  email?: string | undefined;
+  phone?: string | undefined;
+  preferredContact: "email" | "phone";
+  message: string;
+  page?: string | undefined;
+  /** Who was signed in: "Salon account usr_… (sam@example.com)". */
+  account?: string | undefined;
+}): Promise<EmailMessage> {
+  const rows: [string, string][] = [
+    ["About", props.topic],
+    ["Name", props.name],
+    ...(props.email ? [["Email", props.email] as [string, string]] : []),
+    ...(props.phone ? [["Phone", props.phone] as [string, string]] : []),
+    ["Reply by", props.preferredContact === "phone" ? "Phone" : "Email"],
+    ["Account", props.account ?? "Not signed in"],
+    ...(props.page ? [["Sent from", props.page] as [string, string]] : []),
+  ];
+  const footer = `Sent with the contact form on ${BRAND.name}. Check who they are before acting on anything they ask.`;
+  const title = `${props.topic}: ${props.name}`;
+  return {
+    to: props.to,
+    ...(props.email ? { replyTo: props.email } : {}),
+    subject: `Contact form: ${title}`,
+    html: await render(
+      <Layout preview={props.message.slice(0, 120)} footer={footer}>
+        <Heading style={heading}>{title}</Heading>
+        {rows.map(([name, text]) => (
+          <div key={name}>
+            <Text style={label}>{name}</Text>
+            <Text style={value}>{text}</Text>
+          </div>
+        ))}
+        <Text style={message}>{props.message}</Text>
+      </Layout>,
+    ),
+    text: text([
+      title,
+      "",
+      ...rows.map(([name, text]) => `${name}: ${text}`),
+      "",
+      props.message,
+      "",
+      footer,
+    ]),
+  };
+}
+
 /**
  * Local development only: an SMS delivered to Mailpit as an email to `sms+<number>@local.test`,
  * so every code (email or SMS) is in one inbox.

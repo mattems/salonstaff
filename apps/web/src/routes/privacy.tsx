@@ -65,7 +65,7 @@ function Privacy() {
   );
   return (
     <Page width="narrow">
-      <PageHeader title="Privacy policy" description="Last updated 4 December 2026." />
+      <PageHeader title="Privacy policy" description="Last updated 13 December 2026." />
       <div className="space-y-8 leading-relaxed">
         <p>
           {BRAND.name} (salonstaff.com.au and the {BRAND.name} app for iPhone and Android) is run by
@@ -210,6 +210,24 @@ function Privacy() {
           </p>
         </Section>
 
+        <Section id="contact-form" title="Writing to us">
+          <p>
+            When you use our contact form, you give us what it's about, your name, your email or
+            phone (or both), how you'd like us to reply, and your message. With it we note the page
+            you sent it from and, if you're signed in, which account sent it. It's emailed to our
+            support inbox, with replies going to the email you gave, so we can answer you. We don't
+            save it in {BRAND.name} itself, send anything to the email or phone you give except our
+            reply, or use it for anything else. It stays in our support inbox while we need it to
+            help you and to keep a record of what we said.
+          </p>
+          <p>
+            So the form can't be used to flood us, the website first checks you're a person when you
+            aren't signed in (Cloudflare Turnstile), and we count the messages from each IP address
+            and each sender for two days. We keep those counts as scrambled codes, not the addresses
+            themselves.
+          </p>
+        </Section>
+
         <Section title="Who sees what">
           <ul className="list-disc space-y-2 pl-5">
             <li>
@@ -249,7 +267,8 @@ function Privacy() {
           </p>
           <ul className="list-disc space-y-2 pl-5">
             <li>
-              <strong>Cloudflare</strong> hosts the website, the app's server and uploaded files.
+              <strong>Cloudflare</strong> hosts the website, the app's server and uploaded files,
+              and checks it's a person, not a bot, signing in or writing to us (Turnstile).
             </li>
             <li>
               <strong>PlanetScale</strong> runs our database, in Sydney.

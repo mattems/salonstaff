@@ -3,6 +3,9 @@ import {
   ABOUT_STYLE_VALUES,
   AU_STATE_VALUES,
   CONTACT_BY_VALUES,
+  CONTACT_FORM_LIMITS,
+  CONTACT_PREFERENCE_VALUES,
+  CONTACT_SUBJECT_VALUES,
   EMPLOYMENT_TYPE_VALUES,
   ENDORSEMENT_RELATIONSHIP_VALUES,
   JOB_ROLE_VALUES,
@@ -252,6 +255,71 @@ export type EducationInput = z.infer<typeof educationSchema>;
  * Who sees the profile, how salons may contact them (D-13) and how their share page looks (D-60).
  * Send only what changes.
  */
+/**
+ * The contact form (D-66), from the website or the app, to our support inbox. An email or a phone
+ * (or both), and how they'd like us to reply, which must be one they gave. A phone is an
+ * Australian or NZ mobile or an Australian landline, made E.164.
+ */
+export const contactMessageSchema = z
+  .object({
+    subject: z.enum(CONTACT_SUBJECT_VALUES),
+    name: trimmed(100).min(1, "Required"),
+    email: z.preprocess(blankToUndefined, emailField.pipe(z.string().max(254)).optional()),
+    phone: z.preprocess(
+      blankToUndefined,
+      z
+        .string()
+        .trim()
+        .max(30)
+        .transform((v, ctx) => {
+          const n = normaliseMobile(v) ?? normaliseAuLandline(v);
+          if (!n) ctx.addIssue({ code: "custom", message: "Enter an Australian phone number" });
+          return n ?? v;
+        })
+        .optional(),
+    ),
+    preferredContact: z.enum(CONTACT_PREFERENCE_VALUES),
+    message: trimmed(CONTACT_FORM_LIMITS.messageMax).min(
+      10,
+      "Tell us a little more (at least 10 characters)",
+    ),
+    /** Where they wrote from: a page's path on the website, a screen in the app. */
+    page: optionalText(200),
+  })
+  .superRefine(
+    (v, ctx) => {
+      if (!v.email && !v.phone) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Enter an email or a phone number",
+          path: ["email"],
+        });
+      } else if (v.preferredContact === "email" && !v.email) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Enter your email, or choose phone",
+          path: ["email"],
+        });
+      } else if (v.preferredContact === "phone" && !v.phone) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Enter your phone number, or choose email",
+          path: ["phone"],
+        });
+      }
+    },
+    // Alongside the other fields' messages, as soon as these three are good themselves.
+    {
+      when: (payload) =>
+        typeof payload.value === "object" &&
+        payload.value !== null &&
+        !payload.issues.some((issue) =>
+          ["email", "phone", "preferredContact"].includes(String(issue.path?.[0])),
+        ),
+    },
+  );
+export type ContactMessageInput = z.infer<typeof contactMessageSchema>;
+
 export const profileSettingsSchema = z.object({
   visibility: z.enum(PROFILE_VISIBILITY_VALUES).optional(),
   contactBy: z.enum(CONTACT_BY_VALUES).optional(),

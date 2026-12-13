@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { formatYearsWanted } from "./constants";
-import { applySchema, isAccountMobile, jobInputSchema, normaliseMobile } from "./schemas";
+import {
+  applySchema,
+  contactMessageSchema,
+  isAccountMobile,
+  jobInputSchema,
+  normaliseMobile,
+} from "./schemas";
 
 describe("normaliseMobile", () => {
   it.each([
@@ -30,6 +36,56 @@ describe("applySchema", () => {
     expect(applySchema.safeParse({}).success).toBe(false);
     expect(applySchema.safeParse({ confirmsWorkRights: false }).success).toBe(false);
     expect(applySchema.safeParse({ confirmsWorkRights: true }).success).toBe(true);
+  });
+});
+
+describe("contactMessageSchema (D-66)", () => {
+  const base = {
+    subject: "billing",
+    name: "Sam Lee",
+    preferredContact: "email",
+    message: "How do I get an invoice for last month?",
+  };
+  const issue = (input: Record<string, unknown>) => {
+    const result = contactMessageSchema.safeParse({ ...base, ...input });
+    return result.success
+      ? null
+      : `${result.error.issues[0]?.path.join(".")}: ${result.error.issues[0]?.message}`;
+  };
+
+  it.each<[Record<string, unknown>, string | null]>([
+    [{ email: "sam@example.test" }, null],
+    [{ email: "", phone: "" }, "email: Enter an email or a phone number"],
+    [{ phone: "0412 345 678" }, "email: Enter your email, or choose phone"],
+    [{ phone: "0412 345 678", preferredContact: "phone" }, null],
+    [
+      { email: "sam@example.test", preferredContact: "phone" },
+      "phone: Enter your phone number, or choose email",
+    ],
+    [{ phone: "12345", preferredContact: "phone" }, "phone: Enter an Australian phone number"],
+    [{ email: "not an email" }, "email: Enter a valid email"],
+    [{ email: "sam@example.test", subject: "anything" }, "subject: Choose an option"],
+    [
+      { email: "sam@example.test", message: "Hi" },
+      "message: Tell us a little more (at least 10 characters)",
+    ],
+  ])("%j → %s", (input, expected) => {
+    expect(issue(input)).toBe(expected);
+  });
+
+  it("says to give an email or phone alongside the other fields' messages", () => {
+    const result = contactMessageSchema.safeParse({ preferredContact: "email" });
+    const paths = result.success ? [] : result.error.issues.map((issue) => issue.path.join("."));
+    expect(paths).toEqual(["subject", "name", "message", "email"]);
+    expect(contactMessageSchema.safeParse(null).success).toBe(false);
+  });
+
+  it("makes a phone E.164, a mobile or a landline", () => {
+    const parse = (phone: string) =>
+      contactMessageSchema.parse({ ...base, phone, preferredContact: "phone" }).phone;
+    expect(parse("0412 345 678")).toBe("+61412345678");
+    expect(parse("(03) 9876 5432")).toBe("+61398765432");
+    expect(parse("+64 21 123 456")).toBe("+6421123456");
   });
 });
 

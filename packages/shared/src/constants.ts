@@ -721,6 +721,49 @@ export type ReportOutcome = (typeof REPORT_OUTCOMES)[number];
 export const REPORTS_PER_DAY = 10;
 
 /**
+ * What someone writes to us about on the contact form (D-66), on the website and in the app. The
+ * website opens the form with one chosen from `?contact=<value>`.
+ */
+export const CONTACT_SUBJECTS = [
+  { value: "job_seeker", label: "Looking for work" },
+  { value: "salon", label: "Hiring for a salon" },
+  { value: "billing", label: "Billing and payments" },
+  { value: "volume_pricing", label: "Volume pricing" },
+  { value: "claiming", label: "Claiming a salon" },
+  { value: "problem", label: "Reporting a problem" },
+  { value: "other", label: "Other" },
+] as const;
+export type ContactSubject = (typeof CONTACT_SUBJECTS)[number]["value"];
+export const CONTACT_SUBJECT_VALUES = CONTACT_SUBJECTS.map((s) => s.value) as [
+  ContactSubject,
+  ...ContactSubject[],
+];
+
+/** How someone on the contact form would like us to get back to them (D-66). */
+export const CONTACT_PREFERENCES = [
+  { value: "email", label: "Email" },
+  { value: "phone", label: "Phone" },
+] as const;
+export type ContactPreference = (typeof CONTACT_PREFERENCES)[number]["value"];
+export const CONTACT_PREFERENCE_VALUES = CONTACT_PREFERENCES.map((p) => p.value) as [
+  ContactPreference,
+  ...ContactPreference[],
+];
+
+/**
+ * The contact form (D-66): messages from one IP address, and from one sender (a signed-in
+ * account, else the email or phone they give), an hour and a day. Each one emails our inbox.
+ */
+export const CONTACT_FORM_LIMITS = {
+  perIpPerHour: 10,
+  perIpPerDay: 30,
+  perSenderPerHour: 3,
+  perSenderPerDay: 10,
+  /** The longest message, in characters. */
+  messageMax: 3000,
+} as const;
+
+/**
  * Site-wide switches staff turn on and off in the admin portal (D-29), with what each is when
  * nobody has set it. Stored in `site_settings`; the API reports them as `features` on `GET /v1/me`
  * and at `GET /v1/site/features`.

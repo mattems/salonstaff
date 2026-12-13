@@ -57,12 +57,18 @@ Short rules per area. `CLAUDE.md` has the ones that apply everywhere.
 ## Website (`apps/web`)
 - Two looks. The redesigned public pages are in the app's brand (D-63): bone, ink pills, teal for
   links and badges, Instrument Serif (`font-display`) only for a page's one big moment and never
-  below 22px. They are the home page, `/jobs…` and `/salons…` but not its claim pages (D-64) (`publicFrame` in `__root.tsx`, with the header
-  and footer in `components/brand/public-frame.tsx`), and the job seeker's share page (`/p/<code>`,
-  D-60, its own frame). Build them from `components/brand/` (`pill()`, `JobCard`, `SalonCard`, `Overline`,
+  below 22px. They are the home page, `/jobs…`, `/salons…` but not its claim pages (D-64), and
+  `/for-salons` (`publicFrame` in `__root.tsx`, with the header and footer in
+  `components/brand/public-frame.tsx`), and the job seeker's share page (`/p/<code>`, D-60, its own
+  frame). Build them from `components/brand/` (`pill()`, `JobCard`, `SalonCard`, `Overline`,
   `RowBox`, `SoftTile`, `Facts`…) and the tokens in `styles.css`. Every other page, the account and
   salon areas included, is plain shadcn with the default theme and never uses the brand tokens,
   until Matt has it redesigned; a page that is joins `publicFrame`.
+- A salon's calls to action ("Post a job", "Add your salon") come from `lib/salon-cta.ts`, by who is
+  signed in: a salon's account goes straight there, never to sign in; signed out, the salon
+  sign-in; a job seeker's account gets none (D-61).
+- To let people reach us, open the contact form (D-66): `<ContactLink subject="billing">` or
+  `useContact()?.open()`, or link to `?contact=<subject>`. It takes the page's look by itself.
 - The salon area (`/employer`, D-20) has its own frame, `components/salon-shell.tsx`: shadcn's sidebar
   (Radix, like every component in `packages/ui`) instead of the site's header and footer. New salon pages
   go in its sidebar: across all salons under Hiring, or one salon's under its name.

@@ -17,6 +17,7 @@ import { cn } from "@salonstaff/ui/lib/utils";
 import { useNavigate, useRouteContext } from "@tanstack/react-router";
 import { BriefcaseBusiness, MapPin, Search, X } from "lucide-react";
 import type { FormEvent, ReactNode } from "react";
+import { addSalonCta } from "@/lib/salon-cta";
 import { AppLink } from "./app-link";
 import { Breadcrumbs, type Crumb, Overline, RowBox, RowLink, SoftTile } from "./brand/parts";
 import { pill } from "./brand/pill";
@@ -330,21 +331,17 @@ function BrowseSalons({ current }: { current?: AuState | undefined }) {
  */
 function WhatNext() {
   const { me } = useRouteContext({ from: "__root__" });
-  const seeker = me?.kind === "seeker";
   const salon = me?.kind === "salon";
   if (salon) return <div className="pb-14 sm:pb-16" />;
+  // Signed out, the salon sign-in; none for a job seeker's account.
+  const addSalon = addSalonCta(me);
   return (
     <section className={cn(FRAME, "flex flex-col gap-3 pt-10 pb-14 sm:flex-row sm:gap-4 sm:pb-16")}>
       <SoftTile tone="rose" title="Looking for work" action="See all jobs" href="/jobs">
         See the jobs these salons are hiring for, and apply with one profile.
       </SoftTile>
-      {!seeker && (
-        <SoftTile
-          tone="sage"
-          title="Run a salon?"
-          action="Add your salon"
-          href="/sign-in?as=employer&next=%2Femployer"
-        >
+      {addSalon && (
+        <SoftTile tone="sage" title="Run a salon?" action={addSalon.label} href={addSalon.href}>
           Add your salon to get a page like these, post jobs and see each applicant’s profile.
         </SoftTile>
       )}
