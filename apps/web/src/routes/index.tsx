@@ -1,10 +1,15 @@
-import { BRAND, PRICING, SITE_SETTING_DEFAULTS } from "@salonstaff/shared";
-import { Button } from "@salonstaff/ui/components/button";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { JobSearch } from "@/components/job-search";
-import { JobList } from "@/components/listing";
-import { EmptyState, Page, Section } from "@/components/page";
+import { BRAND, jobsLandingPath, PRICING, SITE_SETTING_DEFAULTS } from "@salonstaff/shared";
+import { cn } from "@salonstaff/ui/lib/utils";
+import { createFileRoute } from "@tanstack/react-router";
+import { ArrowRight } from "lucide-react";
+import { AppLink } from "@/components/app-link";
+import { JobGrid } from "@/components/brand/job-card";
+import { SoftTile } from "@/components/brand/parts";
+import { FRAME } from "@/components/brand/public-frame";
+import { HeroSearch, NearMeButton, POPULAR_ROLES } from "@/components/job-search";
+import { BrowseJobs } from "@/components/jobs-listing";
 import { api, unwrap } from "@/lib/api";
+import { roleLabel } from "@/lib/format";
 import { absolute, seo } from "@/lib/seo";
 
 export const Route = createFileRoute("/")({
@@ -33,56 +38,106 @@ export const Route = createFileRoute("/")({
   component: Home,
 });
 
+/** The home page (D-63): the search, the latest jobs, every role and state, and what next. */
 function Home() {
   const { jobs, features } = Route.useLoaderData();
-  // A job seeker's account doesn't see what's for salons (D-61).
-  const seeker = Route.useRouteContext().me?.kind === "seeker";
+  const { me } = Route.useRouteContext();
+  // Each account is one kind (D-61): a job seeker's doesn't see what's for salons, and a salon's
+  // doesn't see what's for job seekers.
+  const seeker = me?.kind === "seeker";
+  const salon = me?.kind === "salon";
+  const salonLine = features.freeListings
+    ? "Salons post free for now."
+    : `$${PRICING.singleListingCents / 100} a listing for ${PRICING.listingDurationDays} days.`;
   return (
-    <Page width="wide" className="space-y-10">
-      <section className="space-y-4">
-        <h1 className="font-semibold text-3xl tracking-tight">Hair and beauty jobs in Australia</h1>
-        <p className="max-w-2xl text-muted-foreground">
-          Jobs from salons across Australia, and a directory of the salons themselves. Make one
-          profile and apply in a few clicks.
+    <>
+      <section className={cn(FRAME, "pt-6 pb-2 sm:pt-14 sm:pb-6")}>
+        <h1 className="max-w-[860px] font-display text-[50px] leading-none tracking-[-1px] sm:text-[64px] lg:text-[76px] lg:tracking-[-1.5px]">
+          Hair and beauty jobs across Australia
+        </h1>
+        <p className="mt-4 max-w-[580px] text-[17px] text-stone-600 leading-normal sm:mt-5 sm:text-[19px]">
+          Stylists, colourists, barbers, beauty therapists, nail and lash techs. Make one profile
+          and apply in a few taps.
         </p>
-        <JobSearch />
-        <p className="text-muted-foreground text-sm">
-          {jobs.total} live job{jobs.total === 1 ? "" : "s"} right now
-        </p>
+        <HeroSearch className="mt-6 block sm:mt-9" />
+        <div className="mt-3 flex flex-col gap-2 sm:mt-4 sm:flex-row sm:flex-wrap sm:items-center">
+          <NearMeButton />
+          <span aria-hidden className="mx-1 hidden h-5 w-px bg-hairline sm:block" />
+          <nav
+            aria-label="Popular roles"
+            className="-mx-6 flex gap-2 overflow-x-auto px-6 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0"
+          >
+            {POPULAR_ROLES.map((role) => (
+              <AppLink
+                key={role}
+                preload
+                href={jobsLandingPath({ role })}
+                className="inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-full border border-hairline bg-white px-3.5 text-sm text-stone-900 transition-colors hover:border-stone-400"
+              >
+                {roleLabel(role)}
+              </AppLink>
+            ))}
+          </nav>
+        </div>
       </section>
 
-      <Section title="Latest jobs">
+      <section className={cn(FRAME, "pt-8 pb-12 sm:pt-10 sm:pb-16")}>
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 sm:mb-5">
+          <h2 className="font-bold text-[22px] leading-7 tracking-[-0.3px] sm:text-[26px] sm:leading-8">
+            Latest jobs
+          </h2>
+          {jobs.total > 0 && (
+            <AppLink
+              preload
+              href="/jobs"
+              className="inline-flex items-center gap-1.5 font-semibold text-[15px] text-teal hover:text-[#173c43]"
+            >
+              See all{" "}
+              <span className="font-display font-normal text-2xl leading-none">{jobs.total}</span>{" "}
+              {jobs.total === 1 ? "job" : "jobs"}
+              <ArrowRight className="size-4" aria-hidden />
+            </AppLink>
+          )}
+        </div>
         {jobs.items.length > 0 ? (
-          <JobList jobs={jobs.items.slice(0, 6)} />
+          <JobGrid jobs={jobs.items.slice(0, 6)} />
         ) : (
-          <EmptyState title="No jobs yet" description="New jobs appear here as salons post them." />
-        )}
-        <Button asChild variant="outline">
-          <Link to="/jobs">See all jobs</Link>
-        </Button>
-      </Section>
-
-      {!seeker && (
-        <Section
-          title="Hiring?"
-          description={
-            features.freeListings
-              ? `Salons post jobs free for now. Later it's $${PRICING.singleListingCents / 100} a listing.`
-              : `$${PRICING.singleListingCents / 100} a listing for ${PRICING.listingDurationDays} days. Busy salons and groups can ask us about volume pricing.`
-          }
-        >
-          <div className="flex flex-wrap gap-2">
-            <Button asChild>
-              <Link to="/sign-in" search={{ as: "employer", next: "/employer" }}>
-                Post a job
-              </Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link to="/for-salons">How it works</Link>
-            </Button>
+          <div className="rounded-2xl border border-hairline bg-white px-6 py-10 text-center">
+            <p className="font-semibold">No jobs yet</p>
+            <p className="mt-1 text-stone-600">New jobs show here as salons post them.</p>
           </div>
-        </Section>
-      )}
-    </Page>
+        )}
+      </section>
+
+      <div className="rounded-t-[28px] bg-white shadow-[0_-6px_24px_rgba(28,25,23,0.06)]">
+        <BrowseJobs className="pt-9 sm:pt-14" />
+
+        <section
+          className={cn(FRAME, "flex flex-col gap-3 pt-10 pb-14 sm:flex-row sm:gap-4 sm:pb-16")}
+        >
+          {!salon && (
+            <SoftTile
+              tone="rose"
+              title="Looking for work"
+              action={seeker ? "Go to your profile" : "Make your profile"}
+              href={seeker ? "/account" : "/sign-in?next=%2Faccount"}
+            >
+              Make your profile once, with your work, experience and checks. Every salon you apply
+              to sees it.
+            </SoftTile>
+          )}
+          {!seeker && (
+            <SoftTile
+              tone="sage"
+              title="Hiring for a salon"
+              action="Post a job"
+              href={salon ? "/employer" : "/sign-in?as=employer&next=%2Femployer"}
+            >
+              Post a job and see each applicant’s profile, portfolio and checks. {salonLine}
+            </SoftTile>
+          )}
+        </section>
+      </div>
+    </>
   );
 }

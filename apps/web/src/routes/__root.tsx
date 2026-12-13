@@ -14,6 +14,7 @@ import {
   useLocation,
 } from "@tanstack/react-router";
 import { type ReactNode, useEffect } from "react";
+import { PublicFooter, PublicHeader } from "@/components/brand/public-frame";
 import { NavigationProgress } from "@/components/navigation-progress";
 import { NotFound, PageError } from "@/components/page";
 import { PreviewBadge } from "@/components/preview-badge";
@@ -87,6 +88,17 @@ const ownFrame = (pathname: string) =>
   pathname === "/employer" || pathname.startsWith("/employer/") || pathname.startsWith("/p/");
 
 /**
+ * The redesigned public pages (D-63): the brand's header and footer on the bone ground. The rest
+ * keep the plain ones until they're redesigned; add each here as it is.
+ */
+const publicFrame = (pathname: string) =>
+  pathname === "/" ||
+  pathname === "/jobs" ||
+  pathname.startsWith("/jobs/") ||
+  // The salon pages (D-64), but not yet their claim pages.
+  ((pathname === "/salons" || pathname.startsWith("/salons/")) && !pathname.endsWith("/claim"));
+
+/**
  * `?view=app`: the app opened this page in its in-app browser (the terms, the privacy policy), so
  * it shows only the page's content, with no header or footer to wander off through.
  */
@@ -124,6 +136,23 @@ function RootLayout() {
       <TooltipProvider>
         <NavigationProgress />
         <Outlet />
+        <Toaster />
+        <EnvironmentBadge />
+        <PreviewBadge />
+      </TooltipProvider>
+    );
+  }
+  if (publicFrame(pathname)) {
+    return (
+      <TooltipProvider>
+        <NavigationProgress />
+        <div className="flex flex-1 flex-col bg-bone text-stone-900">
+          <PublicHeader me={me} />
+          <main className="flex-1">
+            <Outlet />
+          </main>
+          <PublicFooter me={me} />
+        </div>
         <Toaster />
         <EnvironmentBadge />
         <PreviewBadge />

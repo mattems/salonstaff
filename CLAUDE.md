@@ -14,8 +14,10 @@ When unsure how something is done, kaybee is the reference, but don't bring its 
 
 - **Matt commits.** Don't commit, push or open pull requests unless he asks.
 - **Never ask for, paste or enter secrets.** Matt sets them himself (`.dev.vars`, `cf workers secrets update`).
-- **The website has no design yet.** Use plain shadcn components with the default theme; don't
-  invent colours, fonts or layouts. The admin portal is always basic shadcn.
+- **Don't invent design.** The home page, `/jobs…`, `/salons…` (not the claim pages) and the share
+  page are in the app's style guide (D-60, D-63, D-64; built from `apps/web/src/components/brand/`). Every other page is plain shadcn with
+  the default theme until Matt has it redesigned: no new colours, fonts or layouts. The admin portal
+  is always basic shadcn.
 - Keep docs short and current: update `docs/STATUS.md` with every change of substance.
 - Decisions are recorded in `docs/decisions/` (one short file each).
 
