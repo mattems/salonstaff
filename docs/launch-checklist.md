@@ -138,8 +138,9 @@ Ordered by what most likely grows sign-ups:
       profile strength over 70%, public profiles. Daily counts on the admin Overview are enough; no
       tracking SDK.
 - [ ] **Send the website's visitors to the app**: the Smart App Banner (`apple-itunes-app` meta tag) and
-      "Get the app" on job, salon and home pages. Universal links (`apple-app-site-association`) so a shared
-      job or profile opens in the app.
+      "Get the app" on job, salon and home pages. Universal links and Android app links are built
+      (D-67: emails' links and shared jobs open in the app; the job seeker's sign-in offers the app);
+      **M:** the Android fingerprints in packages/shared/src/app-links.ts, then new builds.
 - [ ] **Profile reminders**: a push and email a day and a week after an unfinished setup, with the next
       thing to add (`profileStrength` already knows it). STATUS lists reminders as "later".
 - [ ] **The post image in the app** (Instagram and TikTok), as the website draws it. Every shared profile

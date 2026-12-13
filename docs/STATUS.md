@@ -8,6 +8,22 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- Message emails say more, website links open the app, and sign-in asks who you are (D-67,
+  2026-12-13). A salon's message email: "Matt from Salon Studio 372 sent you a message", which
+  application it's about, the message as a quote, then the salon and its suburb, the job (linked),
+  when they applied and the application's status (several applications: each with its status;
+  none: "found your profile"); no more "Someone from" (`salonMessageNotice`, `Notice.email`). The
+  salon's "replied" email quotes the message and names the salon and job. Universal links and
+  Android app links for the pages the app has a screen for (`APP_LINK_PATHS`): the website serves
+  `/.well-known/apple-app-site-association` and `assetlinks.json`; the app claims
+  salonstaff.com.au (app.json) and sends each link through a new `/open` screen to its screen, as a
+  push. `/sign-in` is in the style guide now (joins `publicFrame`): it asks with the home page's
+  rose and sage tiles; `?as=seeker` leads with the official App Store and Google Play badges
+  (`StoreBadges`, files in `apps/web/src/assets/badges/`) and a sheet to sign in here with a mobile; `?as=employer` is Salon sign in in the same look; brand fields shared
+  with the contact form (`components/brand/field.tsx`); job seekers' own links go straight there. Tests: API (email content), shared (which paths open the app), email template.
+  Not tried on a phone. No migration; no API change to routes. **M:** the Android signing keys'
+  SHA-256 fingerprints into packages/shared/src/app-links.ts (D-67; the App Store ID is in); new
+  app builds for the links; deploy the website. Not yet deployed.
 - A contact form, For salons in the style guide, and salon buttons by account (D-66, 2026-12-13):
   `POST /v1/contact` (website and app) emails support@ with reply-to the sender: what
   it's about (`CONTACT_SUBJECTS`), name, email and/or phone, how to reply, the message, the page,

@@ -227,7 +227,15 @@ export function conversationOf(
 
 function destinationOfNotice(notification: Notifications.Notification): Destination | null {
   const url = notification.request.content.data?.url;
-  if (typeof url !== 'string') return null;
+  return typeof url === 'string' ? destinationOfUrl(url) : null;
+}
+
+/**
+ * The app's screen for a link to the website: a push's, or one opened from an email or a message
+ * (D-67, `APP_LINK_PATHS` in @salonstaff/shared), or the website itself for anything the app
+ * doesn't have.
+ */
+export function destinationOfUrl(url: string): Destination | null {
   try {
     const { pathname, search, searchParams } = new URL(url);
     // A conversation with a salon (D-19): /inbox?c=cnv_….
@@ -255,6 +263,8 @@ function destinationOfNotice(notification: Notifications.Notification): Destinat
         },
       };
     }
+    // Android can't ask a link's query (D-67): a salon's messages without one.
+    if (pathname === '/employer/messages') return { kind: 'salon', screen: '/messages' };
     const job = pathname.match(/^\/employer\/(sln_[a-z0-9]+)\/jobs\/(job_[a-z0-9]+)$/);
     if (job?.[1] && job[2]) {
       return {

@@ -6,7 +6,7 @@ import {
   pushDevicesOf,
   unreadOnAppIcon,
 } from "@salonstaff/db";
-import { noticeEmail } from "@salonstaff/email";
+import { type Detail, noticeEmail } from "@salonstaff/email";
 import {
   BRAND,
   CLAIM_OWNER_DAYS,
@@ -37,6 +37,16 @@ export interface Notice {
    * sign-in, security, and salons' notices about their salon.
    */
   topic?: NotificationTopic;
+  /**
+   * The email's own words, where it says more than the push: `title` and `body` in place of the
+   * push's, someone's message as `quote`, and `details` (the job, the salon).
+   */
+  email?: {
+    title?: string | undefined;
+    body: string;
+    quote?: string | undefined;
+    details?: Detail[] | undefined;
+  };
 }
 
 /**
@@ -47,7 +57,18 @@ const tidy = (notice: Notice): Notice => ({
   ...notice,
   subject: plainLine(notice.subject),
   title: plainLine(notice.title),
+  ...(notice.email && {
+    email: {
+      ...notice.email,
+      title: notice.email.title && plainLine(notice.email.title),
+      details: notice.email.details?.map((d) => ({ ...d, value: plainLine(d.value) })),
+    },
+  }),
 });
+
+/** The email for a notice: its own words where it has them (`Notice.email`). */
+const emailOf = (to: string, { email, ...message }: Omit<Notice, "topic">) =>
+  noticeEmail({ to, ...message, ...email, title: email?.title || message.title });
 
 /** Which channels someone wants this topic by, in one read. No topic: both, always. */
 async function wantedBy(
@@ -104,7 +125,7 @@ export function notify(c: Context<AppEnv>, contact: Contact | null, notice: Noti
     if (email) {
       await c
         .get("email")()
-        .send(await noticeEmail({ to: email, ...message }));
+        .send(await emailOf(email, message));
     } else if (phone && !topic) {
       // Texts cost money each: one mobile gets only so many notices an hour and a day.
       const allowed = await codeLimits(await c.get("db")()).allow(`sms-notice:${phone}`, {
@@ -308,7 +329,7 @@ export function sendEmail(
     if (typeof to !== "string" && !(await wanted(c, to.userId, topic, "email"))) return;
     await c
       .get("email")()
-      .send(await noticeEmail({ to: address, ...message }));
+      .send(await emailOf(address, message));
   })().catch((error: unknown) => logFailure(c, error));
   c.get("background")(task);
 }

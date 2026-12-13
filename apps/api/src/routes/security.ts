@@ -143,7 +143,7 @@ securityRoutes.openapi(
             ? `Someone tried to add this address to another ${BRAND.name} job seeker's account, so we didn't send a code. If it was you, you already have one: sign in with your mobile, or with "Lost your number?" if you no longer have it. If it wasn't you, you can ignore this.`
             : `Someone tried to add this address to another ${BRAND.name} salon account, so we didn't send a code. If it was you, you already have one: sign in to it with this email (Salon sign in). If it wasn't you, you can ignore this.`,
         action: "Sign in",
-        url: appUrl(c, kind === "seeker" ? "/sign-in" : "/sign-in?as=employer"),
+        url: appUrl(c, kind === "seeker" ? "/sign-in?as=seeker" : "/sign-in?as=employer"),
         footer: `You received this because this address is on a ${BRAND.name} account.`,
       });
       return c.json({ sentTo: email }, 200);

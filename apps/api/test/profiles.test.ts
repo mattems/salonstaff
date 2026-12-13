@@ -220,6 +220,7 @@ describe("salons contacting a job seeker", () => {
     expect(mail?.replyTo).toBeUndefined();
     expect(mail?.text).toContain(message);
     expect(mail?.subject).toBe(`${salon.name} sent you a message`);
+    expect(mail?.text).toContain(`${salon.name} found your profile on Salon Staff.`);
     // Cold (not applied, not replied): once a day to the same person.
     expect((await write("Just checking you got that?")).status).toBe(429);
 

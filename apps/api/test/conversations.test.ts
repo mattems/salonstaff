@@ -169,8 +169,15 @@ describe("the conversation between a salon and a job seeker", () => {
     });
     const mail = app.sent.findLast((m) => m.to === seeker.email);
     expect(mail?.subject).toBe(`${salon.name} sent you a message about ${first.title}`);
-    expect(mail?.text).toContain(text);
+    expect(mail?.text).toContain(`> ${text}`);
     expect(mail?.replyTo).toBeUndefined();
+    // What it's about: the salon, the job (linked) and their application.
+    expect(mail?.text).toContain(`It's about your application for ${first.title}.`);
+    expect(mail?.text).toContain(`Salon: ${salon.name}, `);
+    expect(mail?.text).toMatch(new RegExp(`Job: ${first.title} \\(https?://[^)]+/jobs/`));
+    expect(mail?.text).toContain("You applied: ");
+    expect(mail?.text).toContain("Your application: ");
+    expect(mail?.html).toContain(first.title);
 
     const me = await seeker.api<{ unreadMessages: number }>("GET", "/v1/me");
     expect(me.body.unreadMessages).toBe(1);
@@ -275,10 +282,16 @@ describe("the conversation between a salon and a job seeker", () => {
 
   it("has no daily limit once they've applied, but won't send an empty message", async () => {
     const app = createTestApp();
-    const { write } = await setup(app);
+    const { write, salon, seeker, first, second } = await setup(app);
     // More than the 20 a day there used to be.
     for (let i = 0; i < 21; i++) expect((await write(`Message ${i}`)).status).toBe(201);
     expect((await write("  ")).status).toBe(400);
+    // Not saying which application: the email lists both.
+    const mail = app.sent.findLast((m) => m.to === seeker.email);
+    expect(mail?.subject).toBe(`${salon.name} sent you a message`);
+    expect(mail?.text).toContain(`You've applied to ${salon.name} for `);
+    expect(mail?.text).toMatch(new RegExp(`${first.title} \\((Submitted|Viewed)\\)`));
+    expect(mail?.text).toMatch(new RegExp(`${second.title} \\((Submitted|Viewed)\\)`));
   });
 });
 

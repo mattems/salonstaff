@@ -161,7 +161,8 @@ describe("pushes", () => {
     expect(sent.status).toBe(201);
     const pushes = pushesTo(app, seekerUserId);
     expect(pushes).toHaveLength(1);
-    expect(pushes[0]?.subject).toBe(`Push: Someone from ${salon.name}`);
+    // The owner's account has no name: just the salon's, not "Someone from".
+    expect(pushes[0]?.subject).toBe(`Push: ${salon.name}`);
     expect(pushes[0]?.text).toContain("Come in for a trial on Saturday?");
     expect(pushes[0]?.text).toContain("…");
     expect(pushes[0]?.text).toContain(`${APP_ORIGIN}/inbox`);

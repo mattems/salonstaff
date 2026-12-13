@@ -148,6 +148,8 @@ export default function AppLayout() {
           contentStyle: { backgroundColor: theme.background },
         }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        {/* A website link opened in the app (D-67): gone again as soon as it's read. */}
+        <Stack.Screen name="open" options={{ headerShown: false, animation: 'none' }} />
         <Stack.Screen name="jobs/[id]" options={{ title: '' }} />
         <Stack.Screen name="salons/[id]" options={{ title: '' }} />
         <Stack.Screen

@@ -33,7 +33,7 @@ type Viewer = Schemas["JobViewer"];
 function nextStep(blocker: string, jobPath: string): { label: string; href: string } | null {
   switch (blocker) {
     case "login":
-      return { label: "Sign in to apply", href: signInPath(jobPath) };
+      return { label: "Sign in to apply", href: signInPath(jobPath, "seeker") };
     case "salon_account":
       return null;
     case "profile":
@@ -153,7 +153,7 @@ export function ApplyCard({ state }: { state: ApplyState }) {
           </p>
           <Link
             to="/sign-in"
-            search={{ next: job.path }}
+            search={{ as: "seeker", next: job.path }}
             className={cn(pill("light", "solid", "lg"), "mt-5 w-full")}
           >
             Sign in to apply
@@ -284,7 +284,7 @@ export function ApplyBar({ state }: { state: ApplyState }) {
         {now === "signedOut" && (
           <Link
             to="/sign-in"
-            search={{ next: job.path }}
+            search={{ as: "seeker", next: job.path }}
             className={cn(pill("light", "solid", "lg"), "flex-1")}
           >
             Sign in to apply

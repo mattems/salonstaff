@@ -8,7 +8,7 @@ import { requireSignedIn } from "@/lib/session";
  */
 export const Route = createFileRoute("/_seeker")({
   beforeLoad: ({ context, location }) => {
-    const me = requireSignedIn(context.me, location.href);
+    const me = requireSignedIn(context.me, location.href, "seeker");
     if (me.kind !== "seeker") throw redirect({ to: "/employer" });
     // Their mobile came off ("Lost your number?"): their account asks for one first.
     if (!me.phoneNumber) throw redirect({ to: "/account" });

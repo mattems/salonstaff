@@ -140,6 +140,64 @@ async function applicationsBetween(
     .orderBy(desc(applications.createdAt));
 }
 
+/**
+ * One of the job seeker's applications to the salon, with where its job is: what a salon's
+ * message to them is about, for the email telling them of it.
+ */
+export interface MessageAboutApplication {
+  id: string;
+  status: ApplicationStatus;
+  createdAt: Date;
+  job: Pick<Job, "title" | "state" | "suburb" | "suburbSlug" | "slug"> & {
+    /** The ad still has a page (live or closed), so the email may link to it. */
+    hasPage: boolean;
+  };
+}
+
+/** The applications a salon sees between it and a job seeker (none withdrawn), newest first. */
+async function applicationsForNotice(
+  tx: Executor,
+  salonId: string,
+  seekerId: string,
+): Promise<MessageAboutApplication[]> {
+  const rows = await tx
+    .select({
+      id: applications.id,
+      status: applications.status,
+      createdAt: applications.createdAt,
+      title: jobs.title,
+      state: jobs.state,
+      suburb: jobs.suburb,
+      suburbSlug: jobs.suburbSlug,
+      slug: jobs.slug,
+      jobStatus: jobs.status,
+      removedAt: jobs.removedAt,
+    })
+    .from(applications)
+    .innerJoin(jobs, eq(jobs.id, applications.jobId))
+    .where(
+      and(
+        eq(applications.seekerId, seekerId),
+        eq(jobs.salonId, salonId),
+        ne(applications.status, "withdrawn"),
+      ),
+    )
+    .orderBy(desc(applications.createdAt));
+  return rows.map((r) => ({
+    id: r.id,
+    status: r.status,
+    createdAt: r.createdAt,
+    job: {
+      title: r.title,
+      state: r.state,
+      suburb: r.suburb,
+      suburbSlug: r.suburbSlug,
+      slug: r.slug,
+      hasPage: r.jobStatus !== "draft" && !r.removedAt,
+    },
+  }));
+}
+
 /** Checks an application belongs to this salon and job seeker; null for none. */
 async function aboutApplication(
   tx: Executor,
@@ -1109,6 +1167,8 @@ export function salonConversations(db: Db, salonId: string) {
       firstName: string;
       salon: Salon;
       room: string;
+      /** Their applications to the salon, newest first, for the email telling them (D-19). */
+      applications: MessageAboutApplication[];
     }> {
       return db.transaction(async (tx) => {
         const { salon, person, applicationId, existing, cold } = await sendChecks(
@@ -1156,6 +1216,7 @@ export function salonConversations(db: Db, salonId: string) {
           firstName: person.firstName,
           salon,
           room: roomOf(salonId, seekerId),
+          applications: await applicationsForNotice(tx, salonId, seekerId),
         };
       });
     },

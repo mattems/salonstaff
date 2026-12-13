@@ -1,49 +1,53 @@
 /**
- * Sign in, or sign up on first use (D-02). Two kinds of account (D-61): job seekers use a code to
- * their mobile; `?as=employer` is the salon sign-in, with Google, Apple or a code by email. The
- * way in decides the kind, and the same person may have one of each. Locally, a dev login for the
- * demo accounts. `?next=` is where to go afterwards.
+ * Sign in, or sign up on first use (D-02), in the style guide (D-63, D-67). Two kinds of account
+ * (D-61), so it asks first which, with the home page's two tiles (as the app's front door asks),
+ * unless the link says: `?as=seeker` is the job seeker's, which offers the app first and still
+ * signs them in here with a code to their mobile; `?as=employer` is the salon's, with Google,
+ * Apple or a code by email. The way in decides the kind, and the same person may have one of each.
+ * Locally, a dev login for the demo accounts. `?next=` is where to go afterwards.
  */
 import { BRAND, MOBILE_HINT, MOBILE_ONLY_MESSAGE, normaliseMobile } from "@salonstaff/shared";
-import { Button } from "@salonstaff/ui/components/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@salonstaff/ui/components/card";
-import { Separator } from "@salonstaff/ui/components/separator";
+import { cn } from "@salonstaff/ui/lib/utils";
 import { createFileRoute, Link, redirect, useNavigate, useRouter } from "@tanstack/react-router";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { z } from "zod";
-import {
-  FormError,
-  FormMessage,
-  parse,
-  SubmitButton,
-  TextField,
-  useAction,
-} from "@/components/form";
+import { BrandError, BrandField, BrandOr } from "@/components/brand/field";
+import { Overline, SoftTile } from "@/components/brand/parts";
+import { pill } from "@/components/brand/pill";
+import { StoreBadges } from "@/components/brand/store-badges";
+import { FormError, parse, useAction } from "@/components/form";
 import { useHumanCheck } from "@/components/human-check";
-import { Notice, Page } from "@/components/page";
-import { WrongKind } from "@/components/wrong-kind";
+import { useWrongKind } from "@/components/wrong-kind";
 import { ApiProblem, authCall, errorMessage } from "@/lib/api";
 import { isLocalApi } from "@/lib/environment";
 import { privatePage } from "@/lib/seo";
-import { currentUser, forgetMe, landingAfterSignIn, safeNext } from "@/lib/session";
+import {
+  currentUser,
+  forgetMe,
+  landingAfterSignIn,
+  type Me,
+  type SignInAs,
+  safeNext,
+} from "@/lib/session";
 import { humanHeaders } from "@/lib/turnstile";
 
 interface SignInSearch {
   next?: string | undefined;
-  as?: "employer" | undefined;
+  as?: SignInAs | undefined;
   error?: string | undefined;
 }
 
 export const Route = createFileRoute("/sign-in")({
   validateSearch: (search: Record<string, unknown>): SignInSearch => ({
     next: safeNext(search.next),
-    as: search.as === "employer" ? "employer" : undefined,
+    as: search.as === "employer" || search.as === "seeker" ? search.as : undefined,
     error: typeof search.error === "string" ? search.error.slice(0, 100) : undefined,
   }),
   // Signed in already: on, unless this is the other kind's sign-in (which says so).
   beforeLoad: ({ context, search }) => {
-    const salonSignIn = search.as === "employer";
-    if (context.me && (context.me.kind === "salon") === salonSignIn)
+    if (!context.me) return;
+    const kind = search.as === "employer" ? "salon" : search.as === "seeker" ? "seeker" : null;
+    if (!kind || context.me.kind === kind)
       throw redirect({ href: landingAfterSignIn(context.me, search.next) });
   },
   loader: async () => ({ local: await isLocalApi() }),
@@ -74,104 +78,178 @@ function useFinishSignIn() {
   };
 }
 
+/** The sign-in page for one kind of account, with `?next=` kept. */
+function signInHref(as: SignInAs, next: string | undefined) {
+  const params = new URLSearchParams({ as });
+  if (next) params.set("next", next);
+  return `/sign-in?${params}`;
+}
+
+const textLink = "font-semibold text-teal hover:text-[#173c43]";
+
 function SignIn() {
   const { as, next, error } = Route.useSearch();
-  const { local } = Route.useLoaderData();
   const { me } = Route.useRouteContext();
-  const salon = as === "employer";
   // "Lost your number?" (D-41): a code to their email instead.
   const [lost, setLost] = useState(false);
+
+  if (!as) {
+    return (
+      <section className="mx-auto w-full max-w-[960px] px-6 pt-6 pb-14 sm:pt-14 sm:pb-20">
+        <Overline>Sign in</Overline>
+        <h1 className="mt-3 font-display text-[46px] leading-none tracking-[-1px] sm:text-[60px]">
+          Welcome to {BRAND.name}
+        </h1>
+        <p className="mt-4 max-w-[560px] text-[17px] text-stone-600 leading-normal sm:text-[18px]">
+          Job seekers and salons have separate accounts. Which are you? New here? Signing in makes
+          yours.
+        </p>
+        {/* A grid, not the home page's row: stacked on a phone, both fit on the screen. */}
+        <div className="mt-8 grid gap-3 sm:grid-cols-2 sm:gap-4">
+          <SoftTile
+            tone="rose"
+            title="Looking for work"
+            action="Continue"
+            href={signInHref("seeker", next)}
+          >
+            Find salon jobs near you and apply in a tap.
+          </SoftTile>
+          <SoftTile
+            tone="sage"
+            title="Hiring for a salon"
+            action="Continue"
+            href={signInHref("employer", next)}
+          >
+            Post jobs and meet stylists, barbers and therapists.
+          </SoftTile>
+        </div>
+        <Footnotes className="mt-8" />
+      </section>
+    );
+  }
+
+  const salon = as === "employer";
+  // Signed in as the other kind: the accounts are separate (D-61).
+  const body = me ? (
+    <WrongKindCard
+      me={me}
+      what={salon ? "Salon sign in" : "Looking for work"}
+      here={next ?? (salon ? "/employer" : "/jobs")}
+    />
+  ) : salon ? (
+    <Sheet>
+      {error && <BrandError message={providerError(error)} />}
+      <SocialButtons />
+      <BrandOr>or get a code by email</BrandOr>
+      <CodeSignIn channel="email" />
+    </Sheet>
+  ) : lost ? (
+    <Sheet>
+      <CodeSignIn channel="email" recover />
+      <TextButton onClick={() => setLost(false)}>Sign in with your mobile</TextButton>
+    </Sheet>
+  ) : (
+    <>
+      <StoreBadges className="justify-center" />
+      <Sheet title="Or sign in on the website">
+        <p className="-mt-2 text-[15px] text-stone-600 leading-normal">
+          With your mobile. New here? We'll text you a code and make your account.
+        </p>
+        <CodeSignIn channel="mobile" />
+        <TextButton onClick={() => setLost(true)}>Lost your number?</TextButton>
+      </Sheet>
+    </>
+  );
+
   return (
-    <Page width="narrow">
-      <Card className="mx-auto max-w-md">
-        <CardHeader>
-          <CardTitle className="text-xl">
-            {salon ? "Salon sign in" : lost ? "Lost your number?" : `Sign in to ${BRAND.name}`}
-          </CardTitle>
-          <p className="text-muted-foreground text-sm">
-            {salon
-              ? "For salon owners and their teams. New here? Signing in creates your account. There are no passwords."
-              : lost
-                ? "Sign in with a code to the email on your account. We'll take your old mobile off it and sign it out everywhere else; then add your new one to keep looking for work."
-                : "Job seekers sign in with their mobile. New here? We'll text you a code and make your account."}
-          </p>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          {error && <Notice tone="destructive">{providerError(error)}</Notice>}
-          {me ? (
-            // Signed in as the other kind: the accounts are separate (D-61).
-            <WrongKind
-              me={me}
-              what={salon ? "Salon sign in" : "Looking for work"}
-              here={next ?? (salon ? "/employer" : "/jobs")}
-            />
-          ) : salon ? (
-            <>
-              <SocialButtons />
-              <div className="flex items-center gap-3 text-muted-foreground text-xs">
-                <Separator className="flex-1" />
-                or get a code by email
-                <Separator className="flex-1" />
-              </div>
-              <CodeSignIn channel="email" />
-            </>
-          ) : lost ? (
-            <>
-              <CodeSignIn channel="email" recover />
-              <p className="text-center text-sm">
-                <Button
-                  type="button"
-                  variant="link"
-                  className="px-0"
-                  onClick={() => setLost(false)}
-                >
-                  Sign in with your mobile
-                </Button>
-              </p>
-            </>
-          ) : (
-            // Job seekers: their mobile only (D-41).
-            <>
-              <CodeSignIn channel="mobile" />
-              <p className="text-center text-sm">
-                <Button type="button" variant="link" className="px-0" onClick={() => setLost(true)}>
-                  Lost your number?
-                </Button>
-              </p>
-            </>
-          )}
-          <p className="text-center text-sm">
-            {salon ? (
-              <>
-                Looking for work?{" "}
-                <Link to="/sign-in" search={{ next }} className="underline">
-                  Sign in with your mobile
-                </Link>
-              </>
-            ) : (
-              <>
-                Hiring for a salon?{" "}
-                <Link to="/sign-in" search={{ as: "employer", next }} className="underline">
-                  Salon sign in
-                </Link>
-              </>
-            )}
-          </p>
-          {local && <DevLogin />}
-          <p className="text-center text-muted-foreground text-xs">
-            By signing in you agree to our{" "}
-            <Link to="/terms" className="underline">
-              terms of use
-            </Link>{" "}
-            and{" "}
-            <Link to="/privacy" className="underline">
-              privacy policy
-            </Link>
-            .
-          </p>
-        </CardContent>
-      </Card>
-    </Page>
+    <section className="mx-auto w-full max-w-[560px] px-6 pt-6 pb-14 sm:pt-14 sm:pb-20">
+      <Overline>{salon ? "For salons" : "Looking for work"}</Overline>
+      <h1 className="mt-3 font-display text-[46px] leading-none tracking-[-1px] sm:text-[60px]">
+        {salon ? "Salon sign in" : lost ? "Lost your number?" : `Get the ${BRAND.name} app`}
+      </h1>
+      <p className="mt-4 text-[17px] text-stone-600 leading-normal sm:text-[18px]">
+        {salon
+          ? "For salon owners and their teams. New here? Signing in makes your account. There are no passwords."
+          : lost
+            ? "Sign in with a code to the email on your account. We'll take your old mobile off it and sign it out everywhere else; then add your new one to keep looking for work."
+            : "Find salon jobs near you, apply in a tap and hear back from salons, all on your phone."}
+      </p>
+      <div className="mt-7 grid gap-4">{body}</div>
+      <p className="mt-6 text-center text-[15px] text-stone-600">
+        {salon ? "Looking for work? " : "Hiring for a salon? "}
+        <Link
+          to="/sign-in"
+          search={{ as: salon ? "seeker" : "employer", next }}
+          className={textLink}
+        >
+          {salon ? "Job seekers start here" : "Salon sign in"}
+        </Link>
+      </p>
+      <Footnotes className="mt-6" />
+    </section>
+  );
+}
+
+/** A white sheet on the bone ground, for a form (as the apply card is, D-63). */
+function Sheet({ title, children }: { title?: string; children: ReactNode }) {
+  return (
+    <div className="grid gap-4 rounded-3xl border border-hairline bg-white p-5 sm:p-6">
+      {title && <h2 className="font-bold text-lg leading-6">{title}</h2>}
+      {children}
+    </div>
+  );
+}
+
+function TextButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(textLink, "justify-self-center text-[15px]")}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Signed in as the other kind (D-61): what this page is for, and signing out to use it. */
+function WrongKindCard({ me, what, here }: { me: Me; what: string; here: string }) {
+  const wrong = useWrongKind(me, what, here);
+  return (
+    <Sheet>
+      <div>
+        <p className="font-semibold">{wrong.title}</p>
+        <p className="mt-1 text-[15px] text-stone-600 leading-normal">{wrong.body}</p>
+      </div>
+      <button
+        type="button"
+        onClick={wrong.switchAccount}
+        className={cn(pill("light", "outline", "md"), "w-full")}
+      >
+        {wrong.action}
+      </button>
+    </Sheet>
+  );
+}
+
+/** The terms, and locally the dev login. */
+function Footnotes({ className }: { className?: string }) {
+  const { local } = Route.useLoaderData();
+  return (
+    <div className={cn("grid gap-6", className)}>
+      {local && <DevLogin />}
+      <p className="text-center text-[13px] text-stone-500">
+        By signing in you agree to our{" "}
+        <Link to="/terms" className="underline underline-offset-2 hover:text-stone-900">
+          terms of use
+        </Link>{" "}
+        and{" "}
+        <Link to="/privacy" className="underline underline-offset-2 hover:text-stone-900">
+          privacy policy
+        </Link>
+        .
+      </p>
+    </div>
   );
 }
 
@@ -204,19 +282,25 @@ function SocialButtons() {
     }
   }
   return (
-    <div className="grid gap-2">
-      <Button
-        variant="outline"
+    <div className="grid gap-3">
+      <button
+        type="button"
+        className={cn(pill("light", "soft", "md"), "w-full")}
         disabled={pending !== null}
         onClick={() => start("google", "Google")}
       >
-        Continue with Google
-      </Button>
-      <Button variant="outline" disabled={pending !== null} onClick={() => start("apple", "Apple")}>
-        Continue with Apple
-      </Button>
+        {pending === "google" ? "Opening Google…" : "Continue with Google"}
+      </button>
+      <button
+        type="button"
+        className={cn(pill("light", "soft", "md"), "w-full")}
+        disabled={pending !== null}
+        onClick={() => start("apple", "Apple")}
+      >
+        {pending === "apple" ? "Opening Apple…" : "Continue with Apple"}
+      </button>
       {human.box}
-      <FormMessage message={message} />
+      <BrandError message={message} />
     </div>
   );
 }
@@ -259,7 +343,8 @@ function CodeSignIn({ channel, recover }: { channel: "email" | "mobile"; recover
   if (!sentTo) {
     return (
       <form
-        className="space-y-3"
+        className="grid gap-4"
+        noValidate
         onSubmit={send.submit(async (form) => {
           const value = String(form.get("to") ?? "");
           const to =
@@ -270,7 +355,7 @@ function CodeSignIn({ channel, recover }: { channel: "email" | "mobile"; recover
         })}
       >
         {channel === "email" ? (
-          <TextField
+          <BrandField
             label="Email"
             name="to"
             type="email"
@@ -279,7 +364,7 @@ function CodeSignIn({ channel, recover }: { channel: "email" | "mobile"; recover
             error={send.errors.email}
           />
         ) : (
-          <TextField
+          <BrandField
             label="Mobile"
             name="to"
             type="tel"
@@ -290,18 +375,23 @@ function CodeSignIn({ channel, recover }: { channel: "email" | "mobile"; recover
             error={send.errors.phone}
           />
         )}
-        <FormMessage message={send.message} />
+        <BrandError message={send.message} />
         {human.box}
-        <SubmitButton pending={send.pending} className="w-full">
-          Send me a code
-        </SubmitButton>
+        <button
+          type="submit"
+          disabled={send.pending}
+          className={cn(pill("light", "solid", "lg"), "w-full")}
+        >
+          {send.pending ? "Sending…" : channel === "email" ? "Email me a code" : "Text me a code"}
+        </button>
       </form>
     );
   }
 
   return (
     <form
-      className="space-y-3"
+      className="grid gap-4"
+      noValidate
       onSubmit={verify.submit(async (form) => {
         const { code } = parse(codeSchema, { code: String(form.get("code") ?? "") });
         if (recover) {
@@ -316,10 +406,11 @@ function CodeSignIn({ channel, recover }: { channel: "email" | "mobile"; recover
         await finish();
       })}
     >
-      <p className="text-sm">
-        We sent a 6-digit code to <strong>{sentTo}</strong>. It lasts 10 minutes.
+      <p className="text-[15px] leading-normal">
+        We sent a 6-digit code to <strong className="font-semibold">{sentTo}</strong>. It lasts 10
+        minutes.
       </p>
-      <TextField
+      <BrandField
         label="Code"
         name="code"
         inputMode="numeric"
@@ -329,26 +420,29 @@ function CodeSignIn({ channel, recover }: { channel: "email" | "mobile"; recover
         autoFocus
         error={verify.errors.code}
       />
-      <FormMessage message={verify.message} />
+      <BrandError message={verify.message} />
       {/* For "Send a new code": a new code is a new check. */}
       {human.box}
-      <FormMessage message={send.message} />
-      <SubmitButton pending={verify.pending} className="w-full">
-        Sign in
-      </SubmitButton>
-      <div className="flex justify-between text-sm">
-        <Button type="button" variant="link" className="px-0" onClick={() => setSentTo(null)}>
+      <BrandError message={send.message} />
+      <button
+        type="submit"
+        disabled={verify.pending}
+        className={cn(pill("light", "solid", "lg"), "w-full")}
+      >
+        {verify.pending ? "Signing in…" : "Sign in"}
+      </button>
+      <div className="flex justify-between gap-4 text-[15px]">
+        <button type="button" className={textLink} onClick={() => setSentTo(null)}>
           {channel === "email" ? "Use a different email" : "Use a different number"}
-        </Button>
-        <Button
+        </button>
+        <button
           type="button"
-          variant="link"
-          className="px-0"
+          className={textLink}
           disabled={send.pending}
           onClick={() => send.run(() => sendCode(sentTo))}
         >
           Send a new code
-        </Button>
+        </button>
       </div>
     </form>
   );
@@ -364,27 +458,27 @@ function DevLogin() {
       await finish();
     });
   return (
-    <div className="space-y-2 rounded-lg border border-dashed p-3">
-      <p className="font-medium text-sm">Dev login (local only)</p>
+    <div className="grid gap-3 rounded-2xl border border-hairline border-dashed p-4">
+      <p className="font-semibold text-sm">Dev login (local only)</p>
       <div className="flex flex-wrap gap-2">
-        <Button
-          size="sm"
-          variant="secondary"
+        <button
+          type="button"
+          className={pill("light", "soft", "sm")}
           disabled={action.pending}
           onClick={() => login("seeker")}
         >
           Demo job seeker
-        </Button>
-        <Button
-          size="sm"
-          variant="secondary"
+        </button>
+        <button
+          type="button"
+          className={pill("light", "soft", "sm")}
           disabled={action.pending}
           onClick={() => login("salon")}
         >
           Demo salon owner
-        </Button>
+        </button>
       </div>
-      <FormMessage message={action.message} />
+      <BrandError message={action.message} />
     </div>
   );
 }

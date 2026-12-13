@@ -14,7 +14,7 @@ import { useShownPathname } from "@/lib/shown-page";
  */
 export const Route = createFileRoute("/account")({
   beforeLoad: ({ context, location }) => {
-    const me = requireSignedIn(context.me, location.href);
+    const me = requireSignedIn(context.me, location.href, "seeker");
     if (me.kind !== "seeker") throw redirect({ to: "/employer/account" });
     return { me };
   },

@@ -23,6 +23,8 @@ import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as WhyWeBuiltSalonStaffRouteImport } from './routes/why-we-built-salon-staff'
+import { Route as DotwellKnownAppleAppSiteAssociationRouteImport } from './routes/[.]well-known.apple-app-site-association'
+import { Route as DotwellKnownAssetlinksDotjsonRouteImport } from './routes/[.]well-known.assetlinks[.]json'
 import { Route as SeekerApplicationsRouteImport } from './routes/_seeker.applications'
 import { Route as SeekerInboxRouteImport } from './routes/_seeker.inbox'
 import { Route as AccountIndexRouteImport } from './routes/account.index'
@@ -140,6 +142,18 @@ const WhyWeBuiltSalonStaffRoute = WhyWeBuiltSalonStaffRouteImport.update({
   path: '/why-we-built-salon-staff',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DotwellKnownAppleAppSiteAssociationRoute =
+  DotwellKnownAppleAppSiteAssociationRouteImport.update({
+    id: '/.well-known/apple-app-site-association',
+    path: '/.well-known/apple-app-site-association',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const DotwellKnownAssetlinksDotjsonRoute =
+  DotwellKnownAssetlinksDotjsonRouteImport.update({
+    id: '/.well-known/assetlinks.json',
+    path: '/.well-known/assetlinks.json',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const SeekerApplicationsRoute = SeekerApplicationsRouteImport.update({
   id: '/applications',
   path: '/applications',
@@ -395,6 +409,8 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/why-we-built-salon-staff': typeof WhyWeBuiltSalonStaffRoute
+  '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
+  '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
   '/applications': typeof SeekerApplicationsRouteWithChildren
   '/inbox': typeof SeekerInboxRoute
   '/account/availability': typeof AccountAvailabilityRoute
@@ -455,6 +471,8 @@ export interface FileRoutesByTo {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/why-we-built-salon-staff': typeof WhyWeBuiltSalonStaffRoute
+  '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
+  '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
   '/inbox': typeof SeekerInboxRoute
   '/account/availability': typeof AccountAvailabilityRoute
   '/account/contact': typeof AccountContactRoute
@@ -517,6 +535,8 @@ export interface FileRoutesById {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/why-we-built-salon-staff': typeof WhyWeBuiltSalonStaffRoute
+  '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
+  '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
   '/_seeker/applications': typeof SeekerApplicationsRouteWithChildren
   '/_seeker/inbox': typeof SeekerInboxRoute
   '/account/availability': typeof AccountAvailabilityRoute
@@ -581,6 +601,8 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/terms'
     | '/why-we-built-salon-staff'
+    | '/.well-known/apple-app-site-association'
+    | '/.well-known/assetlinks.json'
     | '/applications'
     | '/inbox'
     | '/account/availability'
@@ -641,6 +663,8 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/terms'
     | '/why-we-built-salon-staff'
+    | '/.well-known/apple-app-site-association'
+    | '/.well-known/assetlinks.json'
     | '/inbox'
     | '/account/availability'
     | '/account/contact'
@@ -702,6 +726,8 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/terms'
     | '/why-we-built-salon-staff'
+    | '/.well-known/apple-app-site-association'
+    | '/.well-known/assetlinks.json'
     | '/_seeker/applications'
     | '/_seeker/inbox'
     | '/account/availability'
@@ -766,6 +792,8 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
   WhyWeBuiltSalonStaffRoute: typeof WhyWeBuiltSalonStaffRoute
+  DotwellKnownAppleAppSiteAssociationRoute: typeof DotwellKnownAppleAppSiteAssociationRoute
+  DotwellKnownAssetlinksDotjsonRoute: typeof DotwellKnownAssetlinksDotjsonRoute
   ApiSplatRoute: typeof ApiSplatRoute
   ClaimVerifyRoute: typeof ClaimVerifyRoute
   DevMockCheckoutRoute: typeof DevMockCheckoutRoute
@@ -877,6 +905,20 @@ declare module '@tanstack/react-router' {
       path: '/why-we-built-salon-staff'
       fullPath: '/why-we-built-salon-staff'
       preLoaderRoute: typeof WhyWeBuiltSalonStaffRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.well-known/apple-app-site-association': {
+      id: '/.well-known/apple-app-site-association'
+      path: '/.well-known/apple-app-site-association'
+      fullPath: '/.well-known/apple-app-site-association'
+      preLoaderRoute: typeof DotwellKnownAppleAppSiteAssociationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.well-known/assetlinks.json': {
+      id: '/.well-known/assetlinks.json'
+      path: '/.well-known/assetlinks.json'
+      fullPath: '/.well-known/assetlinks.json'
+      preLoaderRoute: typeof DotwellKnownAssetlinksDotjsonRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_seeker/applications': {
@@ -1345,6 +1387,9 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
   WhyWeBuiltSalonStaffRoute: WhyWeBuiltSalonStaffRoute,
+  DotwellKnownAppleAppSiteAssociationRoute:
+    DotwellKnownAppleAppSiteAssociationRoute,
+  DotwellKnownAssetlinksDotjsonRoute: DotwellKnownAssetlinksDotjsonRoute,
   ApiSplatRoute: ApiSplatRoute,
   ClaimVerifyRoute: ClaimVerifyRoute,
   DevMockCheckoutRoute: DevMockCheckoutRoute,

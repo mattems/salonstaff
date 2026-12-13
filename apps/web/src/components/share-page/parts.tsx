@@ -605,7 +605,7 @@ export function ShareFooter({
         ? `Get your own ${BRAND.name} profile. Free, and ready in minutes.`
         : "Your work, experience and references on one page you can share anywhere. Free, and ready in minutes.",
       action: "Make my profile",
-      href: signInPath("/account"),
+      href: signInPath("/account", "seeker"),
       look: dark ? "bg-night-rose" : "bg-rose-tile",
     },
     {

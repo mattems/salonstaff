@@ -96,6 +96,8 @@ const ownFrame = (pathname: string) =>
 const publicFrame = (pathname: string) =>
   pathname === "/" ||
   pathname === "/for-salons" ||
+  // Sign-in (D-67).
+  pathname === "/sign-in" ||
   pathname === "/jobs" ||
   pathname.startsWith("/jobs/") ||
   // The salon pages (D-64), but not yet their claim pages.

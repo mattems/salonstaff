@@ -124,7 +124,7 @@ function Home() {
               tone="rose"
               title="Looking for work"
               action={seeker ? "Go to your profile" : "Make your profile"}
-              href={seeker ? "/account" : "/sign-in?next=%2Faccount"}
+              href={seeker ? "/account" : "/sign-in?as=seeker&next=%2Faccount"}
             >
               Make your profile once, with your work, experience and checks. Every salon you apply
               to sees it.
