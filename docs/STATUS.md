@@ -8,6 +8,12 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- Why we built Salon Staff (2026-12-13): `/why-we-built-salon-staff`, plain shadcn like How we
+  verify, linked as "Why Salon Staff" from both footers. In Matt's words: made for a creative
+  industry, better than SEEK at a price salons can pay (no prices, ours or SEEK's), resumes against
+  a Salon Staff profile, easier hiring, Salon Staff is back (started in 2011, rebuilt), Australian
+  owned and built in Melbourne. Ends with Make your profile and Post a job. Not yet
+  deployed.
 - Payments on in production (D-32, 2026-12-13): `BILLING` is `on` in `productionVars`, with the live
   Stripe key, webhook secret and GST rate set (runbooks/stripe.md, rewritten for pay per job).
   Listings stay free while "Free job listings" is on; featuring a job is paid. With it (#105):
