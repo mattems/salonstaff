@@ -15,6 +15,7 @@ import {
 } from "@tanstack/react-router";
 import { type ReactNode, useEffect } from "react";
 import { PublicFooter, PublicHeader } from "@/components/brand/public-frame";
+import { ContactProvider } from "@/components/contact";
 import { NavigationProgress } from "@/components/navigation-progress";
 import { NotFound, PageError } from "@/components/page";
 import { PreviewBadge } from "@/components/preview-badge";
@@ -89,10 +90,12 @@ const ownFrame = (pathname: string) =>
 
 /**
  * The redesigned public pages (D-63): the brand's header and footer on the bone ground. The rest
- * keep the plain ones until they're redesigned; add each here as it is.
+ * keep the plain ones until they're redesigned; add each here as it is. The contact form (D-66)
+ * takes the same look as the page it opens on.
  */
 const publicFrame = (pathname: string) =>
   pathname === "/" ||
+  pathname === "/for-salons" ||
   pathname === "/jobs" ||
   pathname.startsWith("/jobs/") ||
   // The salon pages (D-64), but not yet their claim pages.
@@ -114,9 +117,11 @@ function RootLayout() {
   useEffect(() => rememberMe(me), [me]);
   if ((search as { view?: unknown }).view === APP_VIEW) {
     return (
-      <main className="flex-1">
-        <Outlet />
-      </main>
+      <ContactProvider look="plain">
+        <main className="flex-1">
+          <Outlet />
+        </main>
+      </ContactProvider>
     );
   }
   // Holding page (D-37): an open page (privacy, terms, an endorsement…) on its own, with no header
@@ -134,42 +139,48 @@ function RootLayout() {
   if (ownFrame(pathname)) {
     return (
       <TooltipProvider>
-        <NavigationProgress />
-        <Outlet />
-        <Toaster />
-        <EnvironmentBadge />
-        <PreviewBadge />
+        <ContactProvider look={pathname.startsWith("/p/") ? "brand" : "plain"}>
+          <NavigationProgress />
+          <Outlet />
+          <Toaster />
+          <EnvironmentBadge />
+          <PreviewBadge />
+        </ContactProvider>
       </TooltipProvider>
     );
   }
   if (publicFrame(pathname)) {
     return (
       <TooltipProvider>
-        <NavigationProgress />
-        <div className="flex flex-1 flex-col bg-bone text-stone-900">
-          <PublicHeader me={me} />
-          <main className="flex-1">
-            <Outlet />
-          </main>
-          <PublicFooter me={me} />
-        </div>
-        <Toaster />
-        <EnvironmentBadge />
-        <PreviewBadge />
+        <ContactProvider look="brand">
+          <NavigationProgress />
+          <div className="flex flex-1 flex-col bg-bone text-stone-900">
+            <PublicHeader me={me} />
+            <main className="flex-1">
+              <Outlet />
+            </main>
+            <PublicFooter me={me} />
+          </div>
+          <Toaster />
+          <EnvironmentBadge />
+          <PreviewBadge />
+        </ContactProvider>
       </TooltipProvider>
     );
   }
   return (
     <TooltipProvider>
-      <NavigationProgress />
-      <SiteHeader me={me} />
-      <main className="flex-1">
-        <Outlet />
-      </main>
-      <SiteFooter me={me} />
-      <Toaster />
-      <EnvironmentBadge />
-      <PreviewBadge />
+      <ContactProvider look="plain">
+        <NavigationProgress />
+        <SiteHeader me={me} />
+        <main className="flex-1">
+          <Outlet />
+        </main>
+        <SiteFooter me={me} />
+        <Toaster />
+        <EnvironmentBadge />
+        <PreviewBadge />
+      </ContactProvider>
     </TooltipProvider>
   );
 }

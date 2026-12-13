@@ -4723,6 +4723,16 @@
         },
         "required": ["entries"]
       },
+      "ContactSent": {
+        "type": "object",
+        "properties": {
+          "sent": {
+            "type": "boolean",
+            "description": "False on a dry run: nothing was sent."
+          }
+        },
+        "required": ["sent"]
+      },
       "DevOutcome": {
         "type": "object",
         "properties": {
@@ -13949,6 +13959,116 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Features"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/contact": {
+      "post": {
+        "summary": "Write to us",
+        "description": "The contact form, on the website and in the app (D-66): emailed to Salon Staff's support inbox, with replies going to `email`. Give an email or a phone (or both) and how you'd like us to reply (`preferredContact`, one you gave). Nothing is stored, and nothing is sent to the email or phone given. Signed in, the account goes with it. A browser's request signed out needs a Turnstile token (`X-Turnstile-Token`); the app sends none. One IP address may send 10 an hour and 30 a day, and one sender (an account, or else an email or phone) 3 an hour and 10 a day.",
+        "tags": ["Site"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "subject": {
+                    "type": "string",
+                    "enum": [
+                      "job_seeker",
+                      "salon",
+                      "billing",
+                      "volume_pricing",
+                      "claiming",
+                      "problem",
+                      "other"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "email": {
+                    "type": ["string", "null"],
+                    "format": "email"
+                  },
+                  "phone": {
+                    "type": ["string", "null"],
+                    "maxLength": 30
+                  },
+                  "preferredContact": {
+                    "type": "string",
+                    "enum": ["email", "phone"]
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 3000
+                  },
+                  "page": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                },
+                "required": ["subject", "name", "preferredContact", "message"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sent to our support inbox",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactSent"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A browser's request without a good Turnstile token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many messages from here or from this sender",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The email couldn't be sent: try again",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }

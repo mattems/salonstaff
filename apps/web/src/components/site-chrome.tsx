@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { authCall, errorMessage } from "@/lib/api";
 import { forgetMe, type Me } from "@/lib/session";
+import { ContactLink } from "./contact";
 
 /** Signs out, then goes home, or to `href` (another kind's sign-in, say). */
 export function useSignOut() {
@@ -152,6 +153,7 @@ export function SiteFooter({ me }: { me: Me | null }) {
           <Link to="/help" className="hover:underline">
             Help
           </Link>
+          <ContactLink className="hover:underline">Contact</ContactLink>
         </nav>
         <DataCredits />
       </div>

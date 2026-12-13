@@ -8966,6 +8966,96 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write to us
+         * @description The contact form, on the website and in the app (D-66): emailed to Salon Staff's support inbox, with replies going to `email`. Give an email or a phone (or both) and how you'd like us to reply (`preferredContact`, one you gave). Nothing is stored, and nothing is sent to the email or phone given. Signed in, the account goes with it. A browser's request signed out needs a Turnstile token (`X-Turnstile-Token`); the app sends none. One IP address may send 10 an hour and 30 a day, and one sender (an account, or else an email or phone) 3 an hour and 10 a day.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        subject: "job_seeker" | "salon" | "billing" | "volume_pricing" | "claiming" | "problem" | "other";
+                        name: string;
+                        /** Format: email */
+                        email?: string | null;
+                        phone?: string | null;
+                        /** @enum {string} */
+                        preferredContact: "email" | "phone";
+                        message: string;
+                        page?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Sent to our support inbox */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ContactSent"];
+                    };
+                };
+                /** @description The request is not valid */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description A browser's request without a good Turnstile token */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Too many messages from here or from this sender */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description The email couldn't be sent: try again */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dev/identity/{ref}": {
         parameters: {
             query?: never;
@@ -10853,6 +10943,10 @@ export interface components {
                 /** @enum {string} */
                 kind: "job" | "salon" | "jobs_landing" | "salons_landing";
             }[];
+        };
+        ContactSent: {
+            /** @description False on a dry run: nothing was sent. */
+            sent: boolean;
         };
         DevOutcome: {
             status: string;

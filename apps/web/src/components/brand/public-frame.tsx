@@ -25,6 +25,7 @@ import { type ReactNode, useState } from "react";
 import { initials } from "@/lib/format";
 import type { Me } from "@/lib/session";
 import { useShownPathname } from "@/lib/shown-page";
+import { ContactLink } from "../contact";
 import { DataCredits, useSignOut } from "../site-chrome";
 import { pill } from "./pill";
 
@@ -261,6 +262,7 @@ export function PublicFooter({ me }: { me: Me | null }) {
           <FooterLink to="/how-we-verify">How we verify</FooterLink>
           <FooterLink to="/why-we-built-salon-staff">Why {BRAND.name}</FooterLink>
           <FooterLink to="/help">Help</FooterLink>
+          <ContactLink className="text-stone-600 hover:text-stone-900">Contact</ContactLink>
           <FooterLink to="/terms">Terms</FooterLink>
           <FooterLink to="/privacy">Privacy</FooterLink>
         </nav>

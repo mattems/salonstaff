@@ -10,6 +10,7 @@ import { HeroSearch, NearMeButton, POPULAR_ROLES } from "@/components/job-search
 import { BrowseJobs } from "@/components/jobs-listing";
 import { api, unwrap } from "@/lib/api";
 import { roleLabel } from "@/lib/format";
+import { postJobCta } from "@/lib/salon-cta";
 import { absolute, seo } from "@/lib/seo";
 
 export const Route = createFileRoute("/")({
@@ -46,6 +47,9 @@ function Home() {
   // doesn't see what's for job seekers.
   const seeker = me?.kind === "seeker";
   const salon = me?.kind === "salon";
+  // Straight to posting for a salon's account (adding its salon first if it has none), none for a
+  // job seeker's.
+  const postJob = postJobCta(me);
   const salonLine = features.freeListings
     ? "Salons post free for now."
     : `$${features.listingPriceCents / 100} a listing for ${PRICING.listingDurationDays} days.`;
@@ -126,12 +130,12 @@ function Home() {
               to sees it.
             </SoftTile>
           )}
-          {!seeker && (
+          {postJob && (
             <SoftTile
               tone="sage"
               title="Hiring for a salon"
-              action="Post a job"
-              href={salon ? "/employer" : "/sign-in?as=employer&next=%2Femployer"}
+              action={postJob.label}
+              href={postJob.href}
             >
               Post a job and see each applicant’s profile, portfolio and checks. {salonLine}
             </SoftTile>

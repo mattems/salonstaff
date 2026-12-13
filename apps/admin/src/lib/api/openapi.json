@@ -4723,6 +4723,16 @@
         },
         "required": ["entries"]
       },
+      "ContactSent": {
+        "type": "object",
+        "properties": {
+          "sent": {
+            "type": "boolean",
+            "description": "False on a dry run: nothing was sent."
+          }
+        },
+        "required": ["sent"]
+      },
       "DevOutcome": {
         "type": "object",
         "properties": {

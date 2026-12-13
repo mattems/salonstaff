@@ -8,7 +8,10 @@ import {
   CardTitle,
 } from "@salonstaff/ui/components/card";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { AppLink } from "@/components/app-link";
+import { ContactLink } from "@/components/contact";
 import { Page, PageHeader, Section } from "@/components/page";
+import { postJobCta } from "@/lib/salon-cta";
 import { seo } from "@/lib/seo";
 
 export const Route = createFileRoute("/why-we-built-salon-staff")({
@@ -26,6 +29,8 @@ export const Route = createFileRoute("/why-we-built-salon-staff")({
 // does must stay true: change it with D-08 (applying) and D-13 (profiles). No prices, ours or
 // SEEK's (Matt): keep what it says about SEEK general and factual.
 function WhyWeBuilt() {
+  const { me } = Route.useRouteContext();
+  const postJob = postJobCta(me);
   return (
     <Page width="narrow">
       <PageHeader
@@ -141,7 +146,8 @@ function WhyWeBuilt() {
             the salons here and the people who work in them.
           </p>
           <p>
-            Questions or ideas? Email{" "}
+            Questions or ideas? <ContactLink className="underline">Send us a message</ContactLink>{" "}
+            or email{" "}
             <a href={`mailto:${BRAND.supportEmail}`} className="underline">
               {BRAND.supportEmail}
             </a>
@@ -149,15 +155,20 @@ function WhyWeBuilt() {
           </p>
         </Section>
 
+        {/* Each account is one kind (D-61): only what this one can use. */}
         <div className="flex flex-wrap gap-2">
-          <Button asChild>
-            <Link to="/sign-in">Make your profile</Link>
-          </Button>
-          <Button asChild variant="outline">
-            <Link to="/sign-in" search={{ as: "employer", next: "/employer" }}>
-              Post a job
-            </Link>
-          </Button>
+          {me?.kind !== "salon" && (
+            <Button asChild>
+              <Link to={me ? "/account" : "/sign-in"}>
+                {me ? "Go to your profile" : "Make your profile"}
+              </Link>
+            </Button>
+          )}
+          {postJob && (
+            <Button asChild variant={me ? "default" : "outline"}>
+              <AppLink href={postJob.href}>{postJob.label}</AppLink>
+            </Button>
+          )}
         </div>
       </div>
     </Page>

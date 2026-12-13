@@ -5537,6 +5537,10 @@ export interface components {
         kind: "job" | "salon" | "jobs_landing" | "salons_landing";
       }[];
     };
+    ContactSent: {
+      /** @description False on a dry run: nothing was sent. */
+      sent: boolean;
+    };
     DevOutcome: {
       status: string;
     };

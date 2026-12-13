@@ -26,6 +26,7 @@ import "./routes/admin-settings";
 import { auth } from "./routes/auth";
 import { billingRoutes } from "./routes/billing";
 import { checksRoutes } from "./routes/checks";
+import { contactRoutes } from "./routes/contact";
 import { conversationRoutes } from "./routes/conversations";
 import { deskRoutes } from "./routes/desk";
 import { devRoutes } from "./routes/dev";
@@ -169,6 +170,7 @@ export function createApp(options: AppOptions = {}) {
   app.route("/", profileRoutes);
   app.route("/", billingRoutes);
   app.route("/", siteRoutes);
+  app.route("/", contactRoutes);
   app.route("/", mediaRoutes);
   app.route("/", devRoutes);
   app.route("/", admin);
