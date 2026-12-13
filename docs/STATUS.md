@@ -8,6 +8,15 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- Payments on in production (D-32, 2026-12-13): `BILLING` is `on` in `productionVars`, with the live
+  Stripe key, webhook secret and GST rate set (runbooks/stripe.md, rewritten for pay per job).
+  Listings stay free while "Free job listings" is on; featuring a job is paid. With it (#105):
+  Checkout prefills the owner's email; the Stripe customer gets the salon's business name, phone,
+  address and ABN, and is made again if deleted in Stripe; every payment gets an invoice with the
+  10% GST rate (`STRIPE_GST_RATE`); the payment and invoice carry `salonId` and `jobId`; a featured
+  job's description gives the dates the ad runs; the Billing page lists invoices (View, Download)
+  in place of the customer portal link. Tried against Stripe's sandbox locally; not yet a live
+  payment.
 - Prices set in the admin portal (D-65, 2026-12-13): Settings → Pricing → Prices, "Job listing" and
   "Featured job" in dollars (GST included, $1 to $1,000), saved together with a passkey and audited.
   Stored as site settings (`listingPriceCents`, `featuredPriceCents`; defaults $49 and $29, no
@@ -984,7 +993,7 @@ deploy, testing on a phone, growth).
   as Return, as the simulator types; at a person's speed it keeps up.
 - Not yet tried for real: connecting Google/Apple from the account page (needs keys; the API side is
   Better Auth's `link-social`).
-- Not yet tried for real: Google/Apple sign-in, Twilio SMS, Stripe, Vericheck, ABR lookup (all need keys),
+- Not yet tried for real: Google/Apple sign-in, Twilio SMS, a live Stripe payment, Vericheck, ABR lookup (all need keys),
   and a deploy.
 - Not yet tried on PlanetScale: migration 0003 creates a PL/pgSQL trigger function (plain Postgres; should work).
 

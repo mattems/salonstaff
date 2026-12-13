@@ -82,7 +82,9 @@ const localVars = {
 };
 
 const productionVars = {
-  BILLING: bindings.text("off"),
+  // Real payments through Stripe (D-32): needs STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET
+  // (docs/runbooks/stripe.md). Listings stay free while the admin's "Free job listings" is on.
+  BILLING: bindings.text("on"),
   // Stripe's live GST tax rate (10%, inclusive, Australia): invoices show the GST in each price.
   STRIPE_GST_RATE: bindings.text("txr_1Um3bsPK7tMYFvzJJB33AgIf"),
   APP_ORIGIN: bindings.text("https://salonstaff.com.au"),
