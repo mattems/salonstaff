@@ -8,6 +8,14 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- The salon pages in the style guide (D-64, 2026-12-13): every `/salons…` listing and search, and a
+  salon's page, now in the D-63 look and frame. Salon cards with a strip of the cover, the logo over
+  it, two lines of About and "N jobs open"; state pills, Hiring now (now keeps the state or suburb:
+  the website sends them to `/v1/salons`) and Salons near me as links; every state and the tiles
+  under them. A salon's page has the job ad's cover and logo, the name in the serif, Website,
+  Instagram and TikTok, About, its jobs as job cards, and a contact card in the app's rows with the
+  verified note. The claim pages keep the plain frame. Loaders, titles and JSON-LD unchanged; no API
+  change. Not yet deployed.
 - The public site in the style guide (D-63, 2026-12-13): the home page, every `/jobs…` listing and
   search, and the job ad now look like the app (artifact "Public site mockups"): bone, ink pills,
   the serif for each page's headline, the app's job card (Featured on sage, Applied and Saved), a

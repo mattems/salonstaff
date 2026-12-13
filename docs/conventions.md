@@ -57,9 +57,9 @@ Short rules per area. `CLAUDE.md` has the ones that apply everywhere.
 ## Website (`apps/web`)
 - Two looks. The redesigned public pages are in the app's brand (D-63): bone, ink pills, teal for
   links and badges, Instrument Serif (`font-display`) only for a page's one big moment and never
-  below 22px. They are the home page and `/jobs…` (`publicFrame` in `__root.tsx`, with the header
+  below 22px. They are the home page, `/jobs…` and `/salons…` but not its claim pages (D-64) (`publicFrame` in `__root.tsx`, with the header
   and footer in `components/brand/public-frame.tsx`), and the job seeker's share page (`/p/<code>`,
-  D-60, its own frame). Build them from `components/brand/` (`pill()`, `JobCard`, `Overline`,
+  D-60, its own frame). Build them from `components/brand/` (`pill()`, `JobCard`, `SalonCard`, `Overline`,
   `RowBox`, `SoftTile`, `Facts`…) and the tokens in `styles.css`. Every other page, the account and
   salon areas included, is plain shadcn with the default theme and never uses the brand tokens,
   until Matt has it redesigned; a page that is joins `publicFrame`.

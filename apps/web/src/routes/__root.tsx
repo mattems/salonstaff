@@ -92,7 +92,11 @@ const ownFrame = (pathname: string) =>
  * keep the plain ones until they're redesigned; add each here as it is.
  */
 const publicFrame = (pathname: string) =>
-  pathname === "/" || pathname === "/jobs" || pathname.startsWith("/jobs/");
+  pathname === "/" ||
+  pathname === "/jobs" ||
+  pathname.startsWith("/jobs/") ||
+  // The salon pages (D-64), but not yet their claim pages.
+  ((pathname === "/salons" || pathname.startsWith("/salons/")) && !pathname.endsWith("/claim"));
 
 /**
  * `?view=app`: the app opened this page in its in-app browser (the terms, the privacy policy), so
