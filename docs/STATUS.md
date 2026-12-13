@@ -8,6 +8,9 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- `bun run stripe:listen` (scripts/stripe-listen.ts, 2026-12-13): forwards the Stripe sandbox's
+  checkout events to the local API alongside `bun dev`, and warns if `STRIPE_WEBHOOK_SECRET` in
+  apps/api/.dev.vars isn't the CLI's or `BILLING` is off (runbooks/stripe.md).
 - Message emails say more, website links open the app, and sign-in asks who you are (D-67,
   2026-12-13). A salon's message email: "Matt from Salon Studio 372 sent you a message", which
   application it's about, the message as a quote, then the salon and its suburb, the job (linked),
