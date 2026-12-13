@@ -99,7 +99,10 @@ Short rules per area. `CLAUDE.md` has the ones that apply everywhere.
   draws Android edge to edge, so the window no longer shrinks for the keyboard and `adjustResize`
   does nothing), and under a stack header `keyboardVerticalOffset={useKeyboardOffset()}`
   (`hooks/use-keyboard-offset.ts`: the header's height on Android, 100 on iOS). `Screen`,
-  `SetupScreen`, `Chat` and the Apply screen do this already. Android has only
+  `SetupScreen`, `Chat` and the Apply screen do this already. A sheet whose last field is a long
+  text (Apply, Contact us) uses its own scroll view instead: `automaticallyAdjustKeyboardInsets` on
+  iOS (the padding only on Android), and Contact us scrolls to the end as the message changes so
+  each new line stays above the keyboard. Android has only
   `keyboardDidShow`/`keyboardDidHide`, never the `keyboardWill*` events.
 - Dates are `components/date-field.tsx`: on Android it mounts `@expo/ui`'s picker dialog only while
   open (mounted all the time, the dialog sticks).

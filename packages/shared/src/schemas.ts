@@ -252,10 +252,6 @@ export const educationSchema = z.object({
 export type EducationInput = z.infer<typeof educationSchema>;
 
 /**
- * Who sees the profile, how salons may contact them (D-13) and how their share page looks (D-60).
- * Send only what changes.
- */
-/**
  * The contact form (D-66), from the website or the app, to our support inbox. An email or a phone
  * (or both), and how they'd like us to reply, which must be one they gave. A phone is an
  * Australian or NZ mobile or an Australian landline, made E.164.
@@ -320,6 +316,10 @@ export const contactMessageSchema = z
   );
 export type ContactMessageInput = z.infer<typeof contactMessageSchema>;
 
+/**
+ * Who sees the profile, how salons may contact them (D-13) and how their share page looks (D-60).
+ * Send only what changes.
+ */
 export const profileSettingsSchema = z.object({
   visibility: z.enum(PROFILE_VISIBILITY_VALUES).optional(),
   contactBy: z.enum(CONTACT_BY_VALUES).optional(),

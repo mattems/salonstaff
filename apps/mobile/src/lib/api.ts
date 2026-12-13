@@ -108,6 +108,9 @@ export type NewSalon = NonNullable<
   paths['/v1/employer/salons']['post']['requestBody']
 >['content']['application/json'];
 export type InvitePreview = Schemas['InvitePreview'];
+export type ContactMessage = NonNullable<
+  paths['/v1/contact']['post']['requestBody']
+>['content']['application/json'];
 /** A picked file, ready for a multipart upload. `uri` is the file on the phone, to show it. */
 export type UploadFile = { blob: Blob; name: string; uri?: string };
 
@@ -420,6 +423,13 @@ export const api = {
   withdrawApplication: async (id: string) =>
     unwrap(await client.POST('/v1/me/applications/{id}/withdraw', { params: path(id) })),
   mySaved: async () => unwrap(await client.GET('/v1/me/saved')),
+
+  /**
+   * The contact form (D-66): emailed to our support inbox, with the account. The app sends no
+   * Origin, so no Turnstile; a 429 (`rate_limited`) or 502 (`upstream_unavailable`) has a hint.
+   */
+  sendContactMessage: async (body: ContactMessage) =>
+    unwrap(await client.POST('/v1/contact', { body })),
 
   /** The suburbs in a postcode, each with its state (D-24). A 404 for a postcode with none. */
   suburbsIn: async (postcode: string) =>

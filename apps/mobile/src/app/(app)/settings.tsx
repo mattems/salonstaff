@@ -355,7 +355,10 @@ function AppearanceCard() {
 
 // ---------- Help ----------
 
-/** The website's help page, and the support address, as on the website's footer. */
+/**
+ * The website's help page, the contact form (D-66) and the support address, as on the website's
+ * footer.
+ */
 function HelpCard() {
   const user = useUser();
   const router = useRouter();
@@ -375,6 +378,11 @@ function HelpCard() {
       <Card style={styles.list}>
         <LinkRow label="Help and contact" onPress={() => openSitePage(HELP_PATH)} />
         <RowDivider />
+        <LinkRow
+          label="Contact us"
+          onPress={() => router.push({ pathname: '/contact', params: { from: 'settings' } })}
+        />
+        <RowDivider />
         <LinkRow label="Email support" detail={BRAND.supportEmail} onPress={emailSupport} />
         {user.kind === 'seeker' ? (
           <>
@@ -384,7 +392,7 @@ function HelpCard() {
         ) : null}
       </Card>
       <Text variant="caption" color="textMuted">
-        Questions, a problem with the app, or a check that didn’t go through: email us.
+        Questions, a problem with the app, or a check that didn’t go through: write to us.
       </Text>
     </View>
   );

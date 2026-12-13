@@ -94,8 +94,9 @@ Follow docs/runbooks/first-deploy.md, then each service's runbook.
 - [ ] Listing: name, subtitle, keywords (hairdresser jobs, beauty therapist jobs, salon jobs, barber jobs…),
       description, iPhone screenshots, support URL, privacy policy URL, age rating.
 - [ ] Privacy "nutrition label": contact details (name, email, phone), photos, rough location (postcode),
-      user content (messages), all linked to the account, no tracking. No identity data while the ID
-      check is off (D-29); add it before turning the check on.
+      user content (messages, and Customer Support for the Contact us form, D-66), all linked to the
+      account, no tracking. No identity data while the ID check is off (D-29); add it before turning
+      the check on.
 - [ ] Review notes: the review account (§2), what the app does, that salons use the website.
 - [ ] External TestFlight with a few real job seekers before submitting for release.
 
@@ -108,8 +109,9 @@ Follow docs/runbooks/play-store.md.
 - [x] Firebase project: `google-services.json` in `apps/mobile/`, the three `FCM_*` secrets set.
 - [x] Google sign-in: an Android OAuth client with the app signing key's SHA-1 (optional at launch).
 - [ ] `bun run play`; internal testing with a few Android phones. Released to Internal testing 2026-12-07 and installed from Play on Matt's phone; connecting Google works there (it needed the consent screen published and an Android client for Play's older-Android key, play-store.md §3).
-- [ ] Store listing, data safety form (as Apple's privacy label), content rating, app access (the
-      review account, §2), target audience 16 and over (as the terms say).
+- [ ] Store listing, data safety form (as Apple's privacy label, the Contact us message included),
+      content rating, app access (the review account, §2), target audience 16 and over (as the
+      terms say).
 
 ## 5. Try for real on a phone, against production (M + C)
 

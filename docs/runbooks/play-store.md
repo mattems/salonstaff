@@ -70,8 +70,9 @@ the API needs a service account key.
 2. Work through **Dashboard → Set up your app**: privacy policy (`https://salonstaff.com.au/privacy`), app
    access (the review account, as for Apple: [testflight.md](testflight.md#app-reviews-sign-in-d-28)),
    ads (none), content rating, target audience (16 and over, as the terms say), data safety (as Apple's privacy label: name, email,
-   phone, photos, approximate location, ID check, messages; all linked to the account, none sold,
-   deletable in the app), government app (no), financial features (none).
+   phone, photos, approximate location, ID check, messages (with salons, and to us from Contact
+   us, D-66); all linked to the account, none sold, deletable in the app), government app (no),
+   financial features (none).
 3. **Store listing**: short and full description, icon (512×512), feature graphic (1024×500), phone
    screenshots.
 

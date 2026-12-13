@@ -9,7 +9,7 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
 - A contact form, For salons in the style guide, and salon buttons by account (D-66, 2026-12-13):
-  `POST /v1/contact` (website now, the app next) emails support@ with reply-to the sender: what
+  `POST /v1/contact` (website and app) emails support@ with reply-to the sender: what
   it's about (`CONTACT_SUBJECTS`), name, email and/or phone, how to reply, the message, the page,
   and the account when signed in. Nothing stored; Turnstile for a browser signed out (D-56); 10 an
   hour per IP, 3 an hour per sender. On the website it's a dialog any page opens
@@ -21,9 +21,14 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   salon" (For salons, the home and salon tiles, Why Salon Staff) go by who is signed in
   (`lib/salon-cta.ts`): a salon's account straight to `/employer/jobs/new` (or onboarding with no
   salon), signed out to the salon sign-in, a job seeker's gets none (For salons says it needs a
-  salon account). 9 API tests. No migration. Not yet deployed. **Next:** the app's contact screen
-  on the same endpoint, and then the App Store privacy label and Play data safety form (customer
-  support).
+  salon account). 9 API tests. No migration. Not yet deployed. In the app, Settings → Help →
+  Contact us (job seekers and salons) opens a sheet (`app/(app)/contact.tsx`, `?subject=` chooses
+  one, `page` is `app:<from>`): the same fields and rules (`contactMessageSchema`), prefilled from
+  the account (Phone chosen when there's no email), the API's hint on a 429 or 502, and "Message
+  sent" with how we'll reply, as the Apply sheet. Tried in the iOS Simulator as a job seeker (both
+  ways to reply, field errors; both arrived in Mailpit); not yet as a salon, on Android or on a 429.
+  Needs no new build (no native change). **M:** the App Store privacy label gains User Content →
+  Customer Support, and Play's data safety form the message (launch-checklist §4, §4b).
 - Why we built Salon Staff (2026-12-13): `/why-we-built-salon-staff`, plain shadcn like How we
   verify, linked as "Why Salon Staff" from both footers. In Matt's words: made for a creative
   industry, better than SEEK at a price salons can pay (no prices, ours or SEEK's), resumes against

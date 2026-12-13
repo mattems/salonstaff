@@ -199,6 +199,7 @@ export default function AppLayout() {
         <Stack.Screen name="inbox/report" options={{ presentation: 'modal', title: 'Report' }} />
         <Stack.Screen name="applications/[id]" options={{ title: 'Application' }} />
         <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+        <Stack.Screen name="contact" options={{ presentation: 'modal', title: 'Contact us' }} />
         <Stack.Screen name="saved" options={{ title: 'Saved jobs' }} />
         <Stack.Screen name="hire/job/[salonId]/[id]" options={{ title: '' }} />
         <Stack.Screen name="hire/application/[salonId]/[id]" options={{ title: '' }} />
