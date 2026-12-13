@@ -33,45 +33,17 @@ import type { Schemas } from "@/lib/api";
 import { showsIdCheck, useFeatures } from "@/lib/features";
 import { employmentLabel, formatDate, formatMonth, initials } from "@/lib/format";
 import { type Me, signInPath } from "@/lib/session";
+import { type PILL_SIZES, pill, type Tone } from "../brand/pill";
+
+export { pill, type Tone };
 
 export type Shared = Schemas["SharedProfile"];
 export type Profile = Shared["profile"];
-export type Tone = "light" | "dark";
 
 export interface StyleProps {
   shared: Shared;
   me: Me | null;
 }
-
-// ---------------------------------------------------------------------------
-// Buttons
-// ---------------------------------------------------------------------------
-
-const PILL_SIZES = {
-  sm: "h-10 px-4 text-sm",
-  md: "h-12 px-5 text-[15px]",
-  lg: "h-[52px] px-7 text-base",
-} as const;
-
-const PILL_LOOKS = {
-  light: {
-    solid: "bg-stone-900 text-bone",
-    outline: "border border-stone-900 text-stone-900 hover:bg-stone-900/5",
-  },
-  dark: {
-    solid: "bg-night-text text-night",
-    outline: "border border-night-text text-night-text hover:bg-white/5",
-  },
-} as const;
-
-/** The app's Pill: ink filled for the main action, an outline beside it (D-44). */
-export const pill = (tone: Tone, kind: "solid" | "outline", size: keyof typeof PILL_SIZES = "lg") =>
-  cn(
-    "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full font-semibold transition-opacity focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-teal/40 disabled:pointer-events-none disabled:opacity-50",
-    kind === "solid" && "hover:opacity-85",
-    PILL_SIZES[size],
-    PILL_LOOKS[tone][kind],
-  );
 
 // ---------------------------------------------------------------------------
 // The bar at the top: the logo, home, and the way back for someone signed in

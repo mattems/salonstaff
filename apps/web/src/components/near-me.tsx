@@ -92,21 +92,18 @@ export function describeNear(values: NearValues): string {
 export const distanceText = (km: number | null | undefined) =>
   km === null || km === undefined ? null : `${formatDistance(km)} away`;
 
+/** A position, rounded to about 1km. */
+export type Point = { lat: number; lng: number };
+
 /**
- * The near-me fields, inside a search form. "Use my location" asks the browser, then submits the
- * form with the position; if the browser can't or won't say, a postcode does instead.
+ * Asks the browser where it is, rounded, and says why when it can't: outside Australia, turned
+ * off, or no answer. Used by "Use my location" and the public pages' Jobs near me (D-63).
  */
-export function NearMeFields({ values }: { values: NearValues }) {
-  const [point, setPoint] = useState(
-    values.lat !== undefined && values.lng !== undefined
-      ? { lat: values.lat, lng: values.lng }
-      : null,
-  );
+export function useLocate() {
   const [locating, setLocating] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
-  function locate(event: React.MouseEvent<HTMLButtonElement>) {
-    const form = event.currentTarget.form;
+  function locate(onFound: (point: Point) => void) {
     if (!("geolocation" in navigator)) {
       setProblem("This browser can't share your location. Enter a postcode instead.");
       return;
@@ -122,9 +119,7 @@ export function NearMeFields({ values }: { values: NearValues }) {
           setProblem("You seem to be outside Australia. Enter a postcode instead.");
           return;
         }
-        setPoint({ lat, lng });
-        // Submit once the position is in the form.
-        setTimeout(() => form?.requestSubmit(), 0);
+        onFound({ lat, lng });
       },
       (error) => {
         setLocating(false);
@@ -136,6 +131,30 @@ export function NearMeFields({ values }: { values: NearValues }) {
       },
       { maximumAge: 10 * 60_000, timeout: 10_000 },
     );
+  }
+
+  return { locate, locating, problem };
+}
+
+/**
+ * The near-me fields, inside a search form. "Use my location" asks the browser, then submits the
+ * form with the position; if the browser can't or won't say, a postcode does instead.
+ */
+export function NearMeFields({ values }: { values: NearValues }) {
+  const [point, setPoint] = useState<Point | null>(
+    values.lat !== undefined && values.lng !== undefined
+      ? { lat: values.lat, lng: values.lng }
+      : null,
+  );
+  const { locate: ask, locating, problem } = useLocate();
+
+  function locate(event: React.MouseEvent<HTMLButtonElement>) {
+    const form = event.currentTarget.form;
+    ask((found) => {
+      setPoint(found);
+      // Submit once the position is in the form.
+      setTimeout(() => form?.requestSubmit(), 0);
+    });
   }
 
   return (

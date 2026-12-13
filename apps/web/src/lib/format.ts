@@ -36,6 +36,30 @@ export function ago(value: string | null | undefined): string {
   return formatDate(value);
 }
 
+const SHORT_DATE = new Intl.DateTimeFormat("en-AU", {
+  day: "numeric",
+  month: "short",
+  timeZone: "Australia/Sydney",
+});
+
+/**
+ * "3h ago", "2d ago", "1w ago", then "12 Nov" (with the year once it isn't this one): how long ago
+ * a job was posted on a job card, as the app's cards say it.
+ */
+export function shortAgo(value: string | null | undefined, now = Date.now()): string {
+  if (!value) return "";
+  const then = new Date(value).getTime();
+  if (Number.isNaN(then)) return "";
+  const hours = Math.max(0, Math.floor((now - then) / 3_600_000));
+  if (hours < 1) return "Just now";
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days}d ago`;
+  if (days < 30) return `${Math.floor(days / 7)}w ago`;
+  const sameYear = new Date(then).getFullYear() === new Date(now).getFullYear();
+  return sameYear ? SHORT_DATE.format(then) : formatDate(value);
+}
+
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** "2022-03" → "Mar 2022"; null → "Present". */

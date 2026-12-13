@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-12_
+_Last updated: 2026-12-13_
 
 ## Where things stand
 
@@ -8,6 +8,14 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- The public site in the style guide (D-63, 2026-12-13): the home page, every `/jobs…` listing and
+  search, and the job ad now look like the app (artifact "Public site mockups"): bone, ink pills,
+  the serif for each page's headline, the app's job card (Featured on sage, Applied and Saved), a
+  filter column of links with chips to take each off (a sheet on a phone), the facts box, and an
+  apply card and dialog by `viewer` with Save and Apply now along the bottom on a phone. Only these
+  pages have the new header, footer and bone ground (`publicFrame` in `__root.tsx`); every other
+  page keeps today's until it's redesigned. Pieces in `apps/web/src/components/brand/`. Loaders,
+  titles, canonical tags and JSON-LD unchanged; no API change. Not yet deployed.
 - Dependencies updated 2026-12-12. Monorepo: everything to its latest, including **Hono 5** (no code
   changes: we used none of what it removed, and its type changes didn't touch us), better-auth
   1.7.30 (still pinned exactly; bug fixes only), TanStack Router 1.171, Vite 8.4.2, the Cloudflare

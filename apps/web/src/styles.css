@@ -1,7 +1,7 @@
-/* The shadcn theme, then our additions to it. No design yet: defaults only. */
+/* The shadcn theme, then the app's brand for the pages that have it (below). */
 @import "@salonstaff/ui/globals.css";
 @import "@salonstaff/ui/extras.css";
-/* The share page's display serif (D-60). */
+/* The brand's display serif (D-60, D-63). */
 @import "@fontsource/instrument-serif/latin-400.css";
 @import "@fontsource/instrument-serif/latin-400-italic.css";
 
@@ -13,9 +13,10 @@
 @source "../../../packages/ui/src";
 
 /*
- * The share page (D-60) is the one public page in the app's brand (D-43, D-45): bone, ink and
- * deep teal, with Instrument Serif for names and big numbers. Only `components/share-page` uses
- * these; the rest of the site stays plain shadcn. Ink is `stone-900`, its secondary `stone-600`.
+ * The app's brand (D-43, D-45) on the web: bone, ink and deep teal, with Instrument Serif for
+ * names, big numbers and headlines. The share page (D-60) and the redesigned public pages (D-63:
+ * home and /jobs, `components/brand`) use these; every other page stays plain shadcn until it's
+ * redesigned. Ink is `stone-900`, its secondary `stone-600`.
  */
 @theme {
   --font-display: "Instrument Serif", ui-serif, Georgia, serif;
@@ -28,6 +29,7 @@
   --color-teal-light: #8cc3cc;
   --color-rose-tile: #f2dfe3;
   --color-sage-tile: #dfe8dd;
+  --color-warning-soft: #fef3c7;
   --color-night: #141110;
   --color-night-raised: #1f1b19;
   --color-night-line: #3a3330;

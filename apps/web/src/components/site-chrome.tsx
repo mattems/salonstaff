@@ -167,9 +167,9 @@ function Credit({ href, children }: { href: string; children: ReactNode }) {
 
 /**
  * The open data the directory and suburb search are built from (D-09), credited as their licences
- * ask. Keep it in step with tools/directory/README.md.
+ * ask. Keep it in step with tools/directory/README.md. Both frames show it.
  */
-function DataCredits() {
+export function DataCredits() {
   return (
     <p className="basis-full text-xs">
       Business listings and suburbs include data from the{" "}

@@ -3,30 +3,16 @@
  * keyword searches. The API's `by-path` says what's at an address; a renamed ad answers with a
  * redirect, which becomes a 301.
  */
-import {
-  AU_STATES,
-  type AuState,
-  type EmploymentType,
-  formatYearsWanted,
-  JOB_ROLES,
-  type JobRole,
-  jobsLandingPath,
-  richTextPlain,
-} from "@salonstaff/shared";
-import { Badge } from "@salonstaff/ui/components/badge";
-import { Separator } from "@salonstaff/ui/components/separator";
+import { type AuState, type EmploymentType, type JobRole, richTextPlain } from "@salonstaff/shared";
 import { notFound, redirect } from "@tanstack/react-router";
 import { ApiProblem, api, type Schemas } from "@/lib/api";
-import { ago, employmentLabel, formatDate, roleLabel } from "@/lib/format";
+import { employmentLabel, roleLabel } from "@/lib/format";
 import { breadcrumbList, itemList, seo, withPage } from "@/lib/seo";
 import { jobPosting } from "@/lib/structured-data";
-import { AppLink } from "./app-link";
-import { ApplyPanel } from "./apply-panel";
-import { JobSearch, type JobSearchValues } from "./job-search";
-import { Breadcrumbs, JobList, Pagination } from "./listing";
+import { JobAdPage } from "./job-ad";
+import type { JobSearchValues } from "./job-search";
+import { BrowseJobs, JobsListing, Pages } from "./jobs-listing";
 import { describeNear, isNear, nearParams, nearQuery } from "./near-me";
-import { EmptyState, Page, Section } from "./page";
-import { RichText } from "./rich-text";
 
 export type JobsLanding = Extract<Schemas["JobsPath"], { kind: "landing" }>;
 export type JobAd = Extract<Schemas["JobsPath"], { kind: "job" }>;
@@ -112,7 +98,7 @@ export function jobsHead(data: JobsPageData | undefined) {
 }
 
 export function JobsPage({ data }: { data: JobsPageData }) {
-  if (data.kind === "job") return <JobAdView ad={data} />;
+  if (data.kind === "job") return <JobAdPage ad={data} />;
   if (data.kind === "search") return <SearchView data={data} />;
   return <LandingView landing={data} />;
 }
@@ -126,181 +112,62 @@ function LandingView({ landing }: { landing: JobsLanding }) {
     suburbName: landing.suburbName ?? undefined,
   };
   return (
-    <Page width="wide" className="space-y-6">
-      <div>
-        <Breadcrumbs crumbs={landing.breadcrumbs} />
-        <h1 className="font-semibold text-2xl tracking-tight">{landing.heading}</h1>
-        <p className="mt-1 text-muted-foreground">
-          {jobs.total === 0
-            ? "No live jobs here right now."
-            : `${jobs.total} live job${jobs.total === 1 ? "" : "s"}, newest first.`}
-        </p>
-      </div>
-      <JobSearch values={values} />
-      {jobs.items.length > 0 ? (
-        <JobList jobs={jobs.items} />
-      ) : (
-        <EmptyState
-          title="No jobs here yet"
-          description="Try a wider search, or check back soon."
-          action={
-            <AppLink preload href={jobsLandingPath({})}>
-              See all jobs
-            </AppLink>
-          }
-        />
-      )}
-      <Pagination path={landing.path} page={jobs.page} pageCount={jobs.pageCount} />
-      {!landing.role && !landing.state && <Browse />}
-    </Page>
-  );
-}
-
-/** Links to every role and state page, so they're one click (and one crawl) away. */
-function Browse() {
-  return (
-    <div className="grid gap-6 sm:grid-cols-2">
-      <Section title="Jobs by role">
-        <ul className="grid gap-1 text-sm">
-          {JOB_ROLES.map((role) => (
-            <li key={role.value}>
-              <AppLink
-                preload
-                href={jobsLandingPath({ role: role.value })}
-                className="hover:underline"
-              >
-                {role.label} jobs
-              </AppLink>
-            </li>
-          ))}
-        </ul>
-      </Section>
-      <Section title="Jobs by state">
-        <ul className="grid gap-1 text-sm">
-          {AU_STATES.map((state) => (
-            <li key={state.value}>
-              <AppLink
-                preload
-                href={jobsLandingPath({ state: state.value })}
-                className="hover:underline"
-              >
-                Jobs in {state.label}
-              </AppLink>
-            </li>
-          ))}
-        </ul>
-      </Section>
-    </div>
+    <JobsListing
+      crumbs={landing.breadcrumbs}
+      heading={landing.heading}
+      summary={
+        jobs.total === 0
+          ? "No live jobs here right now."
+          : `${jobs.total} live job${jobs.total === 1 ? "" : "s"}, newest first`
+      }
+      values={values}
+      jobs={jobs.items}
+      total={jobs.total}
+      empty={{ title: "No jobs here yet", description: "Try a wider search, or check back soon." }}
+      pages={<Pages path={landing.path} page={jobs.page} pageCount={jobs.pageCount} />}
+      after={
+        !landing.role && !landing.state ? (
+          <div className="rounded-t-[28px] bg-white pb-16 shadow-[0_-6px_24px_rgba(28,25,23,0.06)]">
+            <BrowseJobs className="pt-9 sm:pt-14" />
+          </div>
+        ) : undefined
+      }
+    />
   );
 }
 
 function SearchView({ data }: { data: JobsSearch }) {
   const { jobs, values } = data;
+  const found = `${jobs.total} job${jobs.total === 1 ? "" : "s"} found`;
+  const words = values.q ? ` for “${values.q}”` : "";
+  const near = isNear(values) ? ` ${describeNear(values)}, nearest first` : "";
   return (
-    <Page width="wide" className="space-y-6">
-      <div>
-        <Breadcrumbs crumbs={[{ name: "Jobs", path: "/jobs" }]} />
-        <h1 className="font-semibold text-2xl tracking-tight">Search jobs</h1>
-        <p className="mt-1 text-muted-foreground">
-          {jobs.total} job{jobs.total === 1 ? "" : "s"} found
-          {values.q ? ` for "${values.q}"` : ""}
-          {isNear(values) ? ` ${describeNear(values)}, nearest first` : ""}
-        </p>
-      </div>
-      <JobSearch values={values} />
-      {jobs.items.length > 0 ? (
-        <JobList jobs={jobs.items} />
-      ) : (
-        <EmptyState title="No jobs match" description="Try fewer words or a different filter." />
-      )}
-      <Pagination
-        path="/jobs"
-        page={jobs.page}
-        pageCount={jobs.pageCount}
-        search={{
-          q: values.q,
-          role: values.role,
-          state: values.state,
-          suburb: values.suburb,
-          type: values.type as EmploymentType | undefined,
-          ...nearParams(values),
-        }}
-      />
-    </Page>
-  );
-}
-
-function JobAdView({ ad }: { ad: JobAd }) {
-  const { job } = ad;
-  return (
-    <Page width="wide">
-      <Breadcrumbs crumbs={ad.breadcrumbs} />
-      <div className="grid gap-8 lg:grid-cols-[1fr_320px]">
-        <article className="min-w-0 space-y-6">
-          <header className="space-y-2">
-            {ad.closed && <Badge variant="outline">This job has closed</Badge>}
-            <h1 className="font-semibold text-2xl tracking-tight">{job.title}</h1>
-            <p>
-              {job.showSalonLink ? (
-                <AppLink preload href={job.salon.path} className="font-medium hover:underline">
-                  {job.salon.name}
-                </AppLink>
-              ) : (
-                <span className="font-medium">{job.salon.name}</span>
-              )}{" "}
-              · {job.suburb} {job.state} {job.postcode}
-            </p>
-            <div className="flex flex-wrap items-center gap-2 text-sm">
-              <Badge variant="secondary">{employmentLabel(job.employmentType)}</Badge>
-              <Badge variant="secondary">{roleLabel(job.role)}</Badge>
-              {job.pay && <span>{job.pay}</span>}
-              {job.minYearsExperience && (
-                <Badge variant="outline">{formatYearsWanted(job.minYearsExperience)}</Badge>
-              )}
-              {job.requireQualification && <Badge variant="outline">Qualification required</Badge>}
-            </div>
-            <p className="text-muted-foreground text-sm">
-              {job.publishedAt && `Posted ${ago(job.publishedAt)}`}
-              {job.expiresAt && !ad.closed && ` · Closes ${formatDate(job.expiresAt)}`}
-            </p>
-          </header>
-          <Separator />
-          <Section title="About the role">
-            <RichText source={job.description} />
-          </Section>
-          {job.requirements && (
-            <Section title="What you'll need">
-              <RichText source={job.requirements} />
-            </Section>
-          )}
-          {ad.otherJobs.length > 0 && (
-            <Section title={`More jobs at ${job.salon.name}`}>
-              <JobList jobs={ad.otherJobs} />
-            </Section>
-          )}
-          {ad.closed && (
-            <Section title="Similar jobs">
-              {ad.similar.length > 0 ? (
-                <JobList jobs={ad.similar} />
-              ) : (
-                <p className="text-muted-foreground text-sm">
-                  No similar jobs right now.{" "}
-                  <AppLink
-                    preload
-                    href={jobsLandingPath({ role: job.role as JobRole })}
-                    className="underline"
-                  >
-                    See all {roleLabel(job.role).toLowerCase()} jobs
-                  </AppLink>
-                </p>
-              )}
-            </Section>
-          )}
-        </article>
-        <aside className="space-y-4">
-          <ApplyPanel job={job} viewer={ad.viewer} />
-        </aside>
-      </div>
-    </Page>
+    <JobsListing
+      crumbs={[
+        { name: "Jobs", path: "/jobs" },
+        { name: "Search", path: "#search" },
+      ]}
+      heading="Search jobs"
+      summary={`${found}${words}${near}`}
+      values={values}
+      jobs={jobs.items}
+      total={jobs.total}
+      empty={{ title: "No jobs match", description: "Try fewer words or a different filter." }}
+      pages={
+        <Pages
+          path="/jobs"
+          page={jobs.page}
+          pageCount={jobs.pageCount}
+          search={{
+            q: values.q,
+            role: values.role,
+            state: values.state,
+            suburb: values.suburb,
+            type: values.type as EmploymentType | undefined,
+            ...nearParams(values),
+          }}
+        />
+      }
+    />
   );
 }
