@@ -330,13 +330,23 @@ export function Shell() {
         <SidebarHeader>
           <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton size="lg" asChild tooltip={`${BRAND.name} admin`}>
+              {/* Only icons: the large button has no padding there, so the S is centred in its
+                  32px to line up with the icons below, and the badge goes. */}
+              <SidebarMenuButton
+                size="lg"
+                asChild
+                tooltip={`${BRAND.name} admin`}
+                className="group-data-[collapsible=icon]:justify-center"
+              >
                 <Link to="/">
                   {/* `!`: the menu button sizes every svg inside it to 16px. Smaller when the
                       sidebar is only icons, to fit its 32px. */}
                   <Logomark className="h-6! w-auto! group-data-[collapsible=icon]:h-5!" />
-                  <span className="truncate font-semibold">{BRAND.name}</span>
-                  <Badge variant="secondary" className="ml-auto">
+                  <span className="sr-only">{BRAND.name}</span>
+                  <Badge
+                    variant="secondary"
+                    className="ml-auto group-data-[collapsible=icon]:hidden"
+                  >
                     Admin
                   </Badge>
                 </Link>
