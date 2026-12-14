@@ -45,7 +45,7 @@ STATUS.md.
       PlanetScale database in Sydney, as the policy says.
 - [ ] **Licensed welcome video**: `apps/mobile/assets/video/welcome.mp4` is a watermarked Shutterstock preview (`docs/media/3893850543-preview.mp4`, its 3–18 s; tried 2026-12-09).
       **M** (2026-12-03): keep it for now, licence it before release and swap the file in.
-- [x] **Directory credits** (Overture, ABS, ABR): in the website's footer, with their licences (2026-12-03).
+- [x] **Directory credits** (Overture, ABS, ABR): on `/data-sources`, linked from the website's footer, with their licences (2026-12-03; own page since D-69).
 
 ## 3. Accounts, keys and deploy (M)
 

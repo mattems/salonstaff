@@ -29,7 +29,6 @@ import { Label } from "@salonstaff/ui/components/label";
 import { RadioGroup, RadioGroupItem } from "@salonstaff/ui/components/radio-group";
 import { cn } from "@salonstaff/ui/lib/utils";
 import { useLocation, useRouteContext } from "@tanstack/react-router";
-import { X } from "lucide-react";
 import {
   type ComponentProps,
   createContext,
@@ -44,7 +43,8 @@ import {
 import { api, unwrap } from "@/lib/api";
 import type { Me } from "@/lib/session";
 import { humanHeaders } from "@/lib/turnstile";
-import { BRAND_INPUT } from "./brand/field";
+import { BRAND_DIALOG_DESCRIPTION, BRAND_DIALOG_TITLE, BrandDialogContent } from "./brand/dialog";
+import { BRAND_INPUT, BrandSelect } from "./brand/field";
 import { pill } from "./brand/pill";
 import {
   FormMessage,
@@ -106,9 +106,9 @@ export function ContactProvider({ look, children }: { look: ContactLook; childre
       {children}
       <Dialog open={shown.open} onOpenChange={(open) => setShown((was) => ({ ...was, open }))}>
         {look === "brand" ? (
-          <BrandShell>
+          <BrandDialogContent>
             <ContactForm key={shown.key} look={look} subject={shown.subject} />
-          </BrandShell>
+          </BrandDialogContent>
         ) : (
           <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
             <ContactForm key={shown.key} look={look} subject={shown.subject} />
@@ -116,24 +116,6 @@ export function ContactProvider({ look, children }: { look: ContactLook; childre
         )}
       </Dialog>
     </ContactContext.Provider>
-  );
-}
-
-/** The share page's and job ad's dialog (D-60, D-63): bone, a round close, the serif title. */
-function BrandShell({ children }: { children: ReactNode }) {
-  return (
-    <DialogContent
-      showCloseButton={false}
-      className="max-h-[92dvh] gap-0 overflow-y-auto rounded-[28px] bg-bone p-6 text-stone-900 ring-hairline sm:max-w-[560px] sm:p-7"
-    >
-      <DialogClose
-        aria-label="Close"
-        className="absolute top-5 right-5 flex size-10 items-center justify-center rounded-full bg-bone-muted text-stone-900 hover:bg-hairline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-teal/40 sm:top-6 sm:right-6"
-      >
-        <X className="size-4" strokeWidth={2.4} aria-hidden />
-      </DialogClose>
-      {children}
-    </DialogContent>
   );
 }
 
@@ -222,12 +204,8 @@ function ContactForm({ look, subject }: { look: ContactLook; subject?: ContactSu
   if (look === "brand") {
     return (
       <>
-        <DialogTitle className="pr-10 font-display font-normal text-[34px] leading-[1.1] sm:text-4xl">
-          {title}
-        </DialogTitle>
-        <DialogDescription className="mt-1 text-[15px] text-stone-600">
-          {description}
-        </DialogDescription>
+        <DialogTitle className={BRAND_DIALOG_TITLE}>{title}</DialogTitle>
+        <DialogDescription className={BRAND_DIALOG_DESCRIPTION}>{description}</DialogDescription>
         {sent ? (
           <DialogClose className={cn(pill("light", "solid", "lg"), "mt-6 w-full")}>
             Done
@@ -393,19 +371,14 @@ function Fields({
   return (
     <>
       {field("subject", "What's it about?", (props) => (
-        <select
-          {...props}
-          name="subject"
-          defaultValue={subject ?? ""}
-          className={cn(input, "cursor-pointer")}
-        >
+        <BrandSelect {...props} name="subject" defaultValue={subject ?? ""}>
           <option value="">Choose one</option>
           {CONTACT_SUBJECTS.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
             </option>
           ))}
-        </select>
+        </BrandSelect>
       ))}
       {field("name", "Your name", (props) => (
         <input

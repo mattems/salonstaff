@@ -12,23 +12,16 @@ import { createFileRoute, Link, redirect, useNavigate, useRouter } from "@tansta
 import { type ReactNode, useState } from "react";
 import { z } from "zod";
 import { BrandError, BrandField, BrandOr } from "@/components/brand/field";
+import { Sheet, WrongKindSheet } from "@/components/brand/form-page";
 import { Overline, SoftTile } from "@/components/brand/parts";
 import { pill } from "@/components/brand/pill";
 import { StoreBadges } from "@/components/brand/store-badges";
 import { FormError, parse, useAction } from "@/components/form";
 import { useHumanCheck } from "@/components/human-check";
-import { useWrongKind } from "@/components/wrong-kind";
 import { ApiProblem, authCall, errorMessage } from "@/lib/api";
 import { isLocalApi } from "@/lib/environment";
 import { privatePage } from "@/lib/seo";
-import {
-  currentUser,
-  forgetMe,
-  landingAfterSignIn,
-  type Me,
-  type SignInAs,
-  safeNext,
-} from "@/lib/session";
+import { currentUser, forgetMe, landingAfterSignIn, type SignInAs, safeNext } from "@/lib/session";
 import { humanHeaders } from "@/lib/turnstile";
 
 interface SignInSearch {
@@ -131,7 +124,7 @@ function SignIn() {
   const salon = as === "employer";
   // Signed in as the other kind: the accounts are separate (D-61).
   const body = me ? (
-    <WrongKindCard
+    <WrongKindSheet
       me={me}
       what={salon ? "Salon sign in" : "Looking for work"}
       here={next ?? (salon ? "/employer" : "/jobs")}
@@ -190,16 +183,6 @@ function SignIn() {
   );
 }
 
-/** A white sheet on the bone ground, for a form (as the apply card is, D-63). */
-function Sheet({ title, children }: { title?: string; children: ReactNode }) {
-  return (
-    <div className="grid gap-4 rounded-3xl border border-hairline bg-white p-5 sm:p-6">
-      {title && <h2 className="font-bold text-lg leading-6">{title}</h2>}
-      {children}
-    </div>
-  );
-}
-
 function TextButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
   return (
     <button
@@ -209,26 +192,6 @@ function TextButton({ onClick, children }: { onClick: () => void; children: Reac
     >
       {children}
     </button>
-  );
-}
-
-/** Signed in as the other kind (D-61): what this page is for, and signing out to use it. */
-function WrongKindCard({ me, what, here }: { me: Me; what: string; here: string }) {
-  const wrong = useWrongKind(me, what, here);
-  return (
-    <Sheet>
-      <div>
-        <p className="font-semibold">{wrong.title}</p>
-        <p className="mt-1 text-[15px] text-stone-600 leading-normal">{wrong.body}</p>
-      </div>
-      <button
-        type="button"
-        onClick={wrong.switchAccount}
-        className={cn(pill("light", "outline", "md"), "w-full")}
-      >
-        {wrong.action}
-      </button>
-    </Sheet>
   );
 }
 

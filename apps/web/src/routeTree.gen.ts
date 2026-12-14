@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as SeekerRouteImport } from './routes/_seeker'
 import { Route as AccountRouteImport } from './routes/account'
+import { Route as DataSourcesRouteImport } from './routes/data-sources'
 import { Route as EmployerRouteImport } from './routes/employer'
 import { Route as ForSalonsRouteImport } from './routes/for-salons'
 import { Route as HelpRouteImport } from './routes/help'
@@ -85,6 +86,11 @@ const SeekerRoute = SeekerRouteImport.update({
 const AccountRoute = AccountRouteImport.update({
   id: '/account',
   path: '/account',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DataSourcesRoute = DataSourcesRouteImport.update({
+  id: '/data-sources',
+  path: '/data-sources',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EmployerRoute = EmployerRouteImport.update({
@@ -398,6 +404,7 @@ const EmployerSalonIdJobsIdEditRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/account': typeof AccountRouteWithChildren
+  '/data-sources': typeof DataSourcesRoute
   '/employer': typeof EmployerRouteWithChildren
   '/for-salons': typeof ForSalonsRoute
   '/help': typeof HelpRoute
@@ -461,6 +468,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/data-sources': typeof DataSourcesRoute
   '/for-salons': typeof ForSalonsRoute
   '/help': typeof HelpRoute
   '/how-we-verify': typeof HowWeVerifyRoute
@@ -524,6 +532,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_seeker': typeof SeekerRouteWithChildren
   '/account': typeof AccountRouteWithChildren
+  '/data-sources': typeof DataSourcesRoute
   '/employer': typeof EmployerRouteWithChildren
   '/for-salons': typeof ForSalonsRoute
   '/help': typeof HelpRoute
@@ -590,6 +599,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/account'
+    | '/data-sources'
     | '/employer'
     | '/for-salons'
     | '/help'
@@ -653,6 +663,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/data-sources'
     | '/for-salons'
     | '/help'
     | '/how-we-verify'
@@ -715,6 +726,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_seeker'
     | '/account'
+    | '/data-sources'
     | '/employer'
     | '/for-salons'
     | '/help'
@@ -781,6 +793,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   SeekerRoute: typeof SeekerRouteWithChildren
   AccountRoute: typeof AccountRouteWithChildren
+  DataSourcesRoute: typeof DataSourcesRoute
   EmployerRoute: typeof EmployerRouteWithChildren
   ForSalonsRoute: typeof ForSalonsRoute
   HelpRoute: typeof HelpRoute
@@ -828,6 +841,13 @@ declare module '@tanstack/react-router' {
       path: '/account'
       fullPath: '/account'
       preLoaderRoute: typeof AccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/data-sources': {
+      id: '/data-sources'
+      path: '/data-sources'
+      fullPath: '/data-sources'
+      preLoaderRoute: typeof DataSourcesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/employer': {
@@ -1376,6 +1396,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   SeekerRoute: SeekerRouteWithChildren,
   AccountRoute: AccountRouteWithChildren,
+  DataSourcesRoute: DataSourcesRoute,
   EmployerRoute: EmployerRouteWithChildren,
   ForSalonsRoute: ForSalonsRoute,
   HelpRoute: HelpRoute,

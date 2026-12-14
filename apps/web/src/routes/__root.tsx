@@ -20,6 +20,7 @@ import { NavigationProgress } from "@/components/navigation-progress";
 import { NotFound, PageError } from "@/components/page";
 import { PreviewBadge } from "@/components/preview-badge";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
+import { ownFrame, publicFrame } from "@/lib/frames";
 import { holdingMark, isHolding } from "@/lib/holding-mode";
 import { currentUser, rememberMe } from "@/lib/session";
 import { useShownPathname } from "@/lib/shown-page";
@@ -82,28 +83,6 @@ function RootDocument({ children }: { children: ReactNode }) {
 }
 
 /**
- * Pages with their own frame: the salon management area, with a sidebar (D-20), and share pages,
- * with no site header or footer (D-60).
- */
-const ownFrame = (pathname: string) =>
-  pathname === "/employer" || pathname.startsWith("/employer/") || pathname.startsWith("/p/");
-
-/**
- * The redesigned public pages (D-63): the brand's header and footer on the bone ground. The rest
- * keep the plain ones until they're redesigned; add each here as it is. The contact form (D-66)
- * takes the same look as the page it opens on.
- */
-const publicFrame = (pathname: string) =>
-  pathname === "/" ||
-  pathname === "/for-salons" ||
-  // Sign-in (D-67).
-  pathname === "/sign-in" ||
-  pathname === "/jobs" ||
-  pathname.startsWith("/jobs/") ||
-  // The salon pages (D-64), but not yet their claim pages.
-  ((pathname === "/salons" || pathname.startsWith("/salons/")) && !pathname.endsWith("/claim"));
-
-/**
  * `?view=app`: the app opened this page in its in-app browser (the terms, the privacy policy), so
  * it shows only the page's content, with no header or footer to wander off through.
  */
@@ -117,10 +96,13 @@ function RootLayout() {
   const pathname = useShownPathname();
   // The server read who is signed in for this page: the next page needn't ask again.
   useEffect(() => rememberMe(me), [me]);
+  // A page in the brand keeps its bone ground when it's shown on its own (below).
+  const brand = publicFrame(pathname);
+  const bare = brand ? "flex-1 bg-bone text-stone-900" : "flex-1";
   if ((search as { view?: unknown }).view === APP_VIEW) {
     return (
-      <ContactProvider look="plain">
-        <main className="flex-1">
+      <ContactProvider look={brand ? "brand" : "plain"}>
+        <main className={bare}>
           <Outlet />
         </main>
       </ContactProvider>
@@ -131,7 +113,7 @@ function RootLayout() {
   if (isHolding()) {
     return (
       <TooltipProvider>
-        <main className="flex-1">
+        <main className={bare}>
           <Outlet />
         </main>
         <Toaster />
@@ -151,7 +133,7 @@ function RootLayout() {
       </TooltipProvider>
     );
   }
-  if (publicFrame(pathname)) {
+  if (brand) {
     return (
       <TooltipProvider>
         <ContactProvider look="brand">

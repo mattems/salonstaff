@@ -1,7 +1,8 @@
 /**
  * The /salons pages (D-07): the salons on Salon Staff by place, a search of them, salon pages, and
  * claiming a listing (`{salon page}/claim`, D-04). The listings and salon pages are in the style
- * guide (D-64: `salons-listing.tsx`, `salon-page.tsx`); the claim pages are still plain.
+ * guide (D-64: `salons-listing.tsx`, `salon-page.tsx`), and so are the claim pages (D-71:
+ * `claim.tsx`).
  */
 import { notFound, redirect } from "@tanstack/react-router";
 import { ApiProblem, api, type Schemas } from "@/lib/api";

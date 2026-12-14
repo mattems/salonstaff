@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-13_
+_Last updated: 2026-12-14_
 
 ## Where things stand
 
@@ -8,6 +8,31 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- The endorsement form, team invites and claiming a salon in the style guide (D-71, 2026-12-14):
+  `/endorse/…`, `/invite`, `/claim/verify` and `/salons/…/claim` have the brand's frame and a
+  sign-in-like layout (`FormPage`, `Sheet` in `components/brand/form-page.tsx`), with new brand
+  form pieces (`BrandTextArea`, `BrandSelectField`, `BrandCheckbox`, `BrandNotice`) and one
+  brand dialog (`BrandDialogContent`). The claim form takes the look of its page, so the salon
+  area's add-a-salon wizard stays shadcn. Words and behaviour unchanged. Still plain: the
+  signed-in areas. No API change. Not yet deployed.
+- Help, Terms, Privacy, How we verify, Why Salon Staff and Data sources in the style guide (D-70,
+  2026-12-14): the brand's header, footer and bone ground, the title in the serif, sans section
+  headings, teal links, pills (`DocPage` in `components/brand/doc-page.tsx`). Words unchanged.
+  The same look in the app's in-app view and on the holding page. The 404 and error pages take
+  their frame's look. Frame rules now in `lib/frames.ts`. No API change. Not yet deployed.
+- A new footer, and the data credits on their own page (D-69, 2026-12-14). The redesigned pages'
+  footer is now four columns of links (Salon Staff, The app with the store links, Hiring by who's
+  signed in, Help), a rule with the S and "© year Salon Staff. All rights reserved.", and "Salon
+  Staff" in the serif across the frame, cut off by the page's edge. The Overture, ABS and ABR
+  credits left both footers for `/data-sources` (a plain page; their licences still need credit),
+  linked from both. No API change. Not yet deployed.
+- Photos on the home page (D-68, 2026-12-14): on a wide screen (`xl`) a teal panel beside the
+  headline and search, with three photos fading from one to the next (stylist, barber, facial)
+  and a random featured job (linked), Verified salons and an example profile floating over it,
+  all drifting a few pixels with the mouse (`components/brand/hero-panel.tsx`, photos from
+  Unsplash in `apps/web/src/assets/home/`). The search runs onto the panel's edge; "Australia" in teal italic;
+  the search button's corners follow the box's. Smaller screens unchanged. No API change. Not yet
+  deployed.
 - `bun run stripe:listen` (scripts/stripe-listen.ts, 2026-12-13): forwards the Stripe sandbox's
   checkout events to the local API alongside `bun dev`, and warns if `STRIPE_WEBHOOK_SECRET` in
   apps/api/.dev.vars isn't the CLI's or `BILLING` is off (runbooks/stripe.md).

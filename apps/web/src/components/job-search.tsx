@@ -113,7 +113,7 @@ export function HeroSearch({ className }: { className?: string }) {
         onSubmit={submit}
         className="flex max-w-[940px] flex-col gap-1 rounded-3xl border border-hairline bg-white p-1.5 shadow-[0_2px_12px_rgba(28,25,23,0.06)] md:flex-row md:items-stretch md:p-2"
       >
-        <label className="flex flex-[2] flex-col justify-center rounded-2xl px-4 py-2.5 focus-within:bg-bone-muted md:px-[18px]">
+        <label className="flex flex-[1.5] flex-col justify-center rounded-2xl px-4 py-2.5 focus-within:bg-bone-muted md:px-[18px]">
           <span className={fieldLabel}>What</span>
           <input name="q" placeholder="Job title, salon or skill" className={fieldInput} />
         </label>
@@ -140,7 +140,7 @@ export function HeroSearch({ className }: { className?: string }) {
           aria-hidden
           className="mx-4 h-px bg-bone-muted md:mx-0 md:my-3 md:h-auto md:w-px md:bg-hairline"
         />
-        <label className="flex flex-1 flex-col justify-center rounded-2xl px-4 py-2.5 focus-within:bg-bone-muted md:px-[18px]">
+        <label className="flex flex-[1.3] flex-col justify-center rounded-2xl px-4 py-2.5 focus-within:bg-bone-muted md:px-[18px]">
           <span className={fieldLabel}>Where</span>
           <input
             name="where"
@@ -149,7 +149,11 @@ export function HeroSearch({ className }: { className?: string }) {
             className={fieldInput}
           />
         </label>
-        <button type="submit" className={cn(pill("light", "solid", "lg"), "md:h-auto md:min-h-14")}>
+        {/* Corners that follow the box's (24px less its 8px padding), not a pill's (D-68). */}
+        <button
+          type="submit"
+          className={cn(pill("light", "solid", "lg"), "rounded-2xl md:h-auto md:min-h-14")}
+        >
           <Search className="size-[18px]" aria-hidden />
           Search jobs
         </button>
@@ -249,7 +253,7 @@ export function NearMeButton({
           type="button"
           onClick={find}
           disabled={locating}
-          className="flex w-full items-center gap-3 rounded-2xl bg-teal-tint p-4 text-left text-stone-900 transition-colors hover:bg-teal-soft disabled:opacity-60"
+          className="flex w-full cursor-pointer items-center gap-3 rounded-2xl bg-teal-tint p-4 text-left text-stone-900 transition-colors hover:bg-teal-soft disabled:cursor-default disabled:opacity-60"
         >
           <Crosshair className="size-5 shrink-0 text-teal" aria-hidden />
           <span>
@@ -274,9 +278,11 @@ export function NearMeButton({
           type="button"
           onClick={find}
           disabled={locating}
-          className="inline-flex h-11 items-center gap-1.5 self-start rounded-full px-2 font-semibold text-[15px] text-teal hover:text-[#173c43] disabled:opacity-60"
+          className="inline-flex h-11 cursor-pointer items-center gap-1.5 self-start rounded-full px-2 font-semibold text-[15px] text-teal hover:text-[#173c43] disabled:cursor-default disabled:opacity-60"
         >
-          <MapPin className="size-4" aria-hidden />
+          {/* The pin is taller than the capitals: centred on them, not on the line, so it doesn't
+              hang below the words. */}
+          <MapPin className="-translate-y-[1.5px] size-[15px]" aria-hidden />
           {label}
         </button>
       )}

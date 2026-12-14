@@ -2,7 +2,7 @@
  * The header and footer of the redesigned public pages (D-63), on the bone ground. Every other
  * page keeps `site-chrome.tsx`'s until it's redesigned; `__root.tsx` picks which.
  */
-import { BRAND } from "@salonstaff/shared";
+import { APP_STORE_URL, BRAND, PLAY_STORE_URL } from "@salonstaff/shared";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,13 +20,15 @@ import {
 import { cn } from "@salonstaff/ui/lib/utils";
 import { Logomark } from "@salonstaff/ui/logomark";
 import { Link } from "@tanstack/react-router";
-import { Menu } from "lucide-react";
+import { ArrowUpRight, Menu } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { initials } from "@/lib/format";
+import { salonCtas } from "@/lib/salon-cta";
 import type { Me } from "@/lib/session";
 import { useShownPathname } from "@/lib/shown-page";
+import { AppLink } from "../app-link";
 import { ContactLink } from "../contact";
-import { DataCredits, useSignOut } from "../site-chrome";
+import { useSignOut } from "../site-chrome";
 import { pill } from "./pill";
 
 /** The width every public page lines up to: 1200px of content inside 24px sides. */
@@ -234,39 +236,115 @@ function PhoneMenu({ me }: { me: Me | null }) {
   );
 }
 
+const footerLink =
+  "font-medium text-[15px] text-stone-700 transition-colors hover:text-stone-900 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-teal/40 rounded-sm";
+
 function FooterLink({ to, children }: { to: string; children: ReactNode }) {
   return (
-    <Link to={to} className="text-stone-600 hover:text-stone-900">
+    <Link to={to} className={footerLink}>
       {children}
     </Link>
   );
 }
 
-export function PublicFooter({ me }: { me: Me | null }) {
+/** A link off the site (the app stores), with an arrow saying so. */
+function FooterOut({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <footer className="border-hairline border-t">
-      <div
-        className={cn(
-          FRAME,
-          "flex flex-wrap items-center gap-x-8 gap-y-4 py-8 text-sm text-stone-600 sm:pb-10",
-        )}
-      >
-        <p className="flex items-center gap-2 font-semibold text-stone-900">
-          <Logomark className="h-[22px] w-auto text-teal" />© {new Date().getFullYear()}{" "}
+    <a href={href} className={cn(footerLink, "inline-flex items-center gap-1")}>
+      {children}
+      <ArrowUpRight className="size-4" aria-hidden />
+    </a>
+  );
+}
+
+function FooterColumn({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <nav aria-label={title}>
+      <h2 className="text-[13px] text-stone-500">{title}</h2>
+      <ul className="mt-4 flex flex-col items-start gap-3">{children}</ul>
+    </nav>
+  );
+}
+
+/**
+ * The footer of the redesigned pages (D-69): the links in columns, the S and the year, and
+ * "Salon Staff" huge in the serif along the bottom, cut off by the page's edge.
+ */
+export function PublicFooter({ me }: { me: Me | null }) {
+  const forSalons = me?.kind !== "seeker";
+  return (
+    <footer className="overflow-hidden border-hairline border-t bg-bone-muted">
+      <div className={cn(FRAME, "pt-14 sm:pt-[72px]")}>
+        <div className="grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-4">
+          <FooterColumn title={BRAND.name}>
+            <li>
+              <FooterLink to="/jobs">Find jobs</FooterLink>
+            </li>
+            <li>
+              <FooterLink to="/salons">Salons</FooterLink>
+            </li>
+            <li>
+              <FooterLink to="/how-we-verify">How we verify</FooterLink>
+            </li>
+            <li>
+              <FooterLink to="/why-we-built-salon-staff">Why {BRAND.name}</FooterLink>
+            </li>
+          </FooterColumn>
+          <FooterColumn title="The app">
+            <li>
+              <FooterOut href={APP_STORE_URL}>For iPhone</FooterOut>
+            </li>
+            <li>
+              <FooterOut href={PLAY_STORE_URL}>For Android</FooterOut>
+            </li>
+          </FooterColumn>
+          {/* Not for a job seeker's account (D-61). */}
+          {forSalons && (
+            <FooterColumn title="Hiring">
+              <li>
+                <FooterLink to="/for-salons">For salons</FooterLink>
+              </li>
+              {salonCtas(me).map((cta) => (
+                <li key={cta.href}>
+                  <AppLink href={cta.href} className={footerLink}>
+                    {cta.label}
+                  </AppLink>
+                </li>
+              ))}
+            </FooterColumn>
+          )}
+          <FooterColumn title="Help">
+            <li>
+              <FooterLink to="/help">Help</FooterLink>
+            </li>
+            <li>
+              <ContactLink className={footerLink}>Contact</ContactLink>
+            </li>
+            <li>
+              <FooterLink to="/terms">Terms</FooterLink>
+            </li>
+            <li>
+              <FooterLink to="/privacy">Privacy</FooterLink>
+            </li>
+            <li>
+              <FooterLink to="/data-sources">Data sources</FooterLink>
+            </li>
+          </FooterColumn>
+        </div>
+        <div className="mt-14 flex flex-wrap items-center justify-between gap-4 border-hairline border-t pt-8 sm:mt-16">
+          <Logomark className="h-[34px] w-auto text-teal" />
+          <p className="text-sm text-stone-500">
+            © {new Date().getFullYear()} {BRAND.name}. All rights reserved.
+          </p>
+        </div>
+        {/* The name as a backdrop, as wide as the frame (the serif's "Salon Staff" is 3.5 times
+            as wide as its size) and cut off by the page's edge, so hidden from screen readers. */}
+        <p
+          aria-hidden
+          className="-mb-[0.2em] mt-6 select-none whitespace-nowrap text-center font-display text-[min(calc((100vw-48px)/3.5),342px)] text-hairline leading-[0.85] tracking-[-0.02em] [text-shadow:0_1px_0_rgba(255,255,255,0.8)]"
+        >
           {BRAND.name}
         </p>
-        <nav aria-label="More" className="flex flex-wrap gap-x-5 gap-y-2">
-          <FooterLink to="/jobs">Jobs</FooterLink>
-          <FooterLink to="/salons">Salons</FooterLink>
-          {me?.kind !== "seeker" && <FooterLink to="/for-salons">For salons</FooterLink>}
-          <FooterLink to="/how-we-verify">How we verify</FooterLink>
-          <FooterLink to="/why-we-built-salon-staff">Why {BRAND.name}</FooterLink>
-          <FooterLink to="/help">Help</FooterLink>
-          <ContactLink className="text-stone-600 hover:text-stone-900">Contact</ContactLink>
-          <FooterLink to="/terms">Terms</FooterLink>
-          <FooterLink to="/privacy">Privacy</FooterLink>
-        </nav>
-        <DataCredits />
       </div>
     </footer>
   );
