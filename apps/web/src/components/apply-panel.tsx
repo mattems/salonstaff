@@ -7,22 +7,17 @@
  * now opens the dialog with the cover note and the work rights tick.
  */
 import { applySchema, type JobRole, jobsLandingPath } from "@salonstaff/shared";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@salonstaff/ui/components/dialog";
+import { Dialog, DialogDescription, DialogTitle } from "@salonstaff/ui/components/dialog";
 import { cn } from "@salonstaff/ui/lib/utils";
 import { Link, useRouteContext, useRouter } from "@tanstack/react-router";
-import { AlertTriangle, Bookmark, X } from "lucide-react";
+import { AlertTriangle, Bookmark } from "lucide-react";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import { api, errorMessage, type Schemas, unwrap } from "@/lib/api";
 import { initials, roleLabel } from "@/lib/format";
 import { signInPath } from "@/lib/session";
 import { AppLink } from "./app-link";
+import { BRAND_DIALOG_DESCRIPTION, BRAND_DIALOG_TITLE, BrandDialogContent } from "./brand/dialog";
 import { pill } from "./brand/pill";
 import { formText, parse, useAction } from "./form";
 
@@ -317,20 +312,9 @@ export function ApplyDialog({ state }: { state: ApplyState }) {
   const photo = me?.profile?.photoUrl ?? me?.photoUrl;
   return (
     <Dialog open={state.dialog} onOpenChange={state.setDialog}>
-      <DialogContent
-        showCloseButton={false}
-        className="max-h-[92dvh] gap-0 overflow-y-auto rounded-[28px] bg-bone p-6 text-stone-900 ring-hairline sm:max-w-[520px] sm:p-7"
-      >
-        <DialogClose
-          aria-label="Close"
-          className="absolute top-5 right-5 flex size-10 items-center justify-center rounded-full bg-bone-muted text-stone-900 hover:bg-hairline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-teal/40 sm:top-6 sm:right-6"
-        >
-          <X className="size-4" strokeWidth={2.4} aria-hidden />
-        </DialogClose>
-        <DialogTitle className="pr-10 font-display font-normal text-[34px] leading-[1.1] sm:text-4xl">
-          Apply to {job.salon.name}
-        </DialogTitle>
-        <DialogDescription className="mt-1 text-[15px] text-stone-600">
+      <BrandDialogContent className="sm:max-w-[520px]">
+        <DialogTitle className={BRAND_DIALOG_TITLE}>Apply to {job.salon.name}</DialogTitle>
+        <DialogDescription className={BRAND_DIALOG_DESCRIPTION}>
           {job.title} · {job.suburb}
         </DialogDescription>
         {me && (
@@ -415,7 +399,7 @@ export function ApplyDialog({ state }: { state: ApplyState }) {
             {job.salon.name} will see your profile and can message you.
           </p>
         </form>
-      </DialogContent>
+      </BrandDialogContent>
     </Dialog>
   );
 }

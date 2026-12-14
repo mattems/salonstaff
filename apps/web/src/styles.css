@@ -38,4 +38,35 @@
   --color-night-muted: #2a2522;
   --color-night-soft: #c9c1bb;
   --color-night-text: #f5f1ee;
+  /* The home page's photo panel (D-68): photos 2 and 3 over photo 1, 6s each in an 18s loop. */
+  --animate-hero-photo-2: hero-photo-2 18s ease-in-out infinite;
+  --animate-hero-photo-3: hero-photo-3 18s ease-in-out infinite;
+
+  @keyframes hero-photo-2 {
+    0%,
+    27.78% {
+      opacity: 0;
+    }
+    33.33%,
+    66.66% {
+      opacity: 1;
+    }
+    66.67%,
+    100% {
+      opacity: 0;
+    }
+  }
+  @keyframes hero-photo-3 {
+    0%,
+    61.11% {
+      opacity: 0;
+    }
+    66.67%,
+    94.44% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
 }

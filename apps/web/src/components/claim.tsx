@@ -1,18 +1,17 @@
 /**
- * A listing's claim page (`{salon page}/claim`, D-04, D-22): the claim itself is `ClaimFlow`,
- * as in the add-a-salon wizard.
+ * A listing's claim page (`{salon page}/claim`, D-04, D-22), in the brand (D-71): the claim
+ * itself is `ClaimFlow`, as in the add-a-salon wizard.
  */
-import { Button } from "@salonstaff/ui/components/button";
-import { Card, CardContent } from "@salonstaff/ui/components/card";
+import { cn } from "@salonstaff/ui/lib/utils";
 import { useNavigate } from "@tanstack/react-router";
 import type { Me } from "@/lib/session";
 import { AppLink } from "./app-link";
+import { BrandNotice } from "./brand/field";
+import { FormPage, Sheet, WrongKindSheet } from "./brand/form-page";
+import { BrandLogo } from "./brand/parts";
+import { pill } from "./brand/pill";
 import { ClaimFlow } from "./claim-flow";
-import { Breadcrumbs } from "./listing";
-import { Notice, Page, PageHeader } from "./page";
-import { SalonLogo } from "./salon-brand";
 import type { SalonPage } from "./salons-pages";
-import { WrongKind } from "./wrong-kind";
 
 export function ClaimView({ page, me }: { page: SalonPage; me: Me | null }) {
   const { salon } = page;
@@ -20,57 +19,59 @@ export function ClaimView({ page, me }: { page: SalonPage; me: Me | null }) {
   const claimPath = `${salon.path}/claim`;
   const mine = me?.salons.find((s) => s.id === salon.id);
   return (
-    <Page width="narrow">
-      <Breadcrumbs crumbs={[...page.breadcrumbs, { name: "Claim", path: claimPath }]} />
-      <PageHeader
-        title={`Claim ${salon.name}`}
-        description="Manage this listing and post jobs. First we check you run the business."
-      />
-      <div className="mb-6 flex items-center gap-3">
-        <SalonLogo name={salon.name} logoUrl={salon.logoUrl} />
-        <div>
-          <p className="font-medium">{salon.name}</p>
-          <p className="text-muted-foreground text-sm">
+    <FormPage
+      overline="Claim a listing"
+      title={`Claim ${salon.name}`}
+      lead="Manage this listing and post jobs. First we check you run the business."
+      crumbs={[...page.breadcrumbs, { name: "Claim", path: claimPath }]}
+    >
+      <div className="flex items-center gap-3.5 rounded-2xl border border-hairline bg-white p-4">
+        <BrandLogo name={salon.name} logoUrl={salon.logoUrl} size="md" />
+        <div className="min-w-0">
+          <p className="font-semibold leading-6">{salon.name}</p>
+          <p className="text-[15px] text-stone-600">
             {salon.suburb} {salon.state} {salon.postcode}
           </p>
         </div>
       </div>
       {mine?.role === "owner" ? (
-        <Notice title="You already own this salon">
-          <AppLink href={`/employer/${salon.id}`} className="underline">
+        <BrandNotice title="You already own this salon">
+          <AppLink
+            href={`/employer/${salon.id}`}
+            className="font-semibold text-teal hover:text-[#173c43]"
+          >
             Open it in your salon area
           </AppLink>
-        </Notice>
+        </BrandNotice>
       ) : !me ? (
-        <Card>
-          <CardContent className="space-y-3">
-            <p>Sign in or create an account to claim this listing.</p>
-            <Button asChild>
-              <AppLink href={`/sign-in?as=employer&next=${encodeURIComponent(claimPath)}`}>
-                Sign in to claim
-              </AppLink>
-            </Button>
-          </CardContent>
-        </Card>
+        <Sheet>
+          <p className="text-[15px] text-stone-600">
+            Sign in or create an account to claim this listing.
+          </p>
+          <AppLink
+            href={`/sign-in?as=employer&next=${encodeURIComponent(claimPath)}`}
+            className={cn(pill("light", "solid", "lg"), "w-full")}
+          >
+            Sign in to claim
+          </AppLink>
+        </Sheet>
       ) : me.kind !== "salon" ? (
-        <WrongKind me={me} what="Claiming a listing" here={claimPath} />
+        <WrongKindSheet me={me} what="Claiming a listing" here={claimPath} />
       ) : (
-        <Card>
-          <CardContent>
-            <ClaimFlow
-              salonId={salon.id}
-              salonName={salon.name}
-              me={me}
-              onClaimed={(claimed) =>
-                void navigate({
-                  to: "/employer/onboarding",
-                  search: { claimed: claimed.id },
-                })
-              }
-            />
-          </CardContent>
-        </Card>
+        <Sheet>
+          <ClaimFlow
+            salonId={salon.id}
+            salonName={salon.name}
+            me={me}
+            onClaimed={(claimed) =>
+              void navigate({
+                to: "/employer/onboarding",
+                search: { claimed: claimed.id },
+              })
+            }
+          />
+        </Sheet>
       )}
-    </Page>
+    </FormPage>
   );
 }

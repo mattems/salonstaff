@@ -3,7 +3,8 @@
  * to the listing's own email or mobile, or staff check it. Codes only ever go to details already
  * on the listing, shown masked; the claimant types the email or number in full (D-36). The business
  * is told who asked by the account's own name. On a salon that already has owners, one of them
- * says yes (D-62). Used by the add-a-salon wizard and a claimed salon's claim page.
+ * says yes (D-62). Used by the add-a-salon wizard, plain, and a listed salon's claim page, in the
+ * brand (D-71): each piece takes the look of the page it's on.
  */
 import { Button } from "@salonstaff/ui/components/button";
 import { Checkbox } from "@salonstaff/ui/components/checkbox";
@@ -18,6 +19,7 @@ import {
 import { Label } from "@salonstaff/ui/components/label";
 import { RadioGroup, RadioGroupItem } from "@salonstaff/ui/components/radio-group";
 import { Skeleton } from "@salonstaff/ui/components/skeleton";
+import { Spinner } from "@salonstaff/ui/components/spinner";
 import { cn } from "@salonstaff/ui/lib/utils";
 import { Link, useRouter } from "@tanstack/react-router";
 import {
@@ -27,11 +29,22 @@ import {
   ShieldCheckIcon,
   UserCheckIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useId, useState } from "react";
+import {
+  type ComponentProps,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useState,
+} from "react";
 import { toast } from "sonner";
 import { api, errorMessage, orNull, type Schemas, unwrap } from "@/lib/api";
 import { formatDate } from "@/lib/format";
+import { useBrandFrame } from "@/lib/frames";
 import { forgetMe, type Me } from "@/lib/session";
+import { BRAND_DIALOG_DESCRIPTION, BRAND_DIALOG_TITLE, BrandDialogContent } from "./brand/dialog";
+import { BrandCheckbox, BrandError, BrandField, BrandNotice } from "./brand/field";
+import { pill } from "./brand/pill";
 import { FormError, FormMessage, formText, SubmitButton, TextField, useAction } from "./form";
 import { Notice } from "./page";
 
@@ -50,6 +63,59 @@ interface StartBody {
   /** The listing's number, typed in full, for a code by text or call. */
   listingPhone?: string;
   method: Method;
+}
+
+// The pieces in either look: the brand's on the claim page, shadcn's in the wizard.
+
+function Field(props: ComponentProps<typeof TextField>) {
+  return useBrandFrame() ? <BrandField {...props} /> : <TextField {...props} />;
+}
+
+/** On the claim page the flow is on a white sheet, so its notes are filled with bone. */
+function Note(props: ComponentProps<typeof Notice>) {
+  return useBrandFrame() ? <BrandNotice inset {...props} /> : <Notice {...props} />;
+}
+
+/** What went wrong with the whole form. */
+function Problem({ message }: { message: string | null }) {
+  return useBrandFrame() ? <BrandError message={message} /> : <FormMessage message={message} />;
+}
+
+/** The form's one main button. */
+function Submit({ pending, children }: { pending: boolean; children: ReactNode }) {
+  const brand = useBrandFrame();
+  if (!brand) return <SubmitButton pending={pending}>{children}</SubmitButton>;
+  return (
+    <button type="submit" disabled={pending} className={cn(pill("light", "solid", "lg"), "w-full")}>
+      {pending && <Spinner />}
+      {children}
+    </button>
+  );
+}
+
+/** A small button beside or under the form: ink, an outline, or quiet. */
+function Act({
+  kind = "solid",
+  className,
+  ...button
+}: { kind?: "solid" | "outline" | "quiet" } & ComponentProps<"button">) {
+  const brand = useBrandFrame();
+  if (brand) {
+    return (
+      <button
+        type="button"
+        className={cn(pill("light", kind === "quiet" ? "soft" : kind, "sm"), className)}
+        {...button}
+      />
+    );
+  }
+  const variant = kind === "solid" ? "default" : kind === "outline" ? "outline" : "ghost";
+  return <Button type="button" size="sm" variant={variant} className={className} {...button} />;
+}
+
+/** The quieter grey of a line under a heading. */
+function useMuted() {
+  return useBrandFrame() ? "text-stone-600" : "text-muted-foreground";
 }
 
 export function ClaimFlow({
@@ -88,23 +154,25 @@ export function ClaimFlow({
     void load();
   }, [load]);
 
-  if (loadError) return <Notice tone="destructive">{loadError}</Notice>;
+  const brand = useBrandFrame();
+  if (loadError) return <Note tone="destructive">{loadError}</Note>;
   if (!options || claim === undefined) {
+    const bar = brand ? "animate-pulse rounded-xl bg-bone-muted" : "";
     return (
       <div className="space-y-3">
-        <Skeleton className="h-8 w-2/3" />
-        <Skeleton className="h-24 w-full" />
+        <Skeleton className={cn("h-8 w-2/3", bar)} />
+        <Skeleton className={cn("h-24 w-full", bar)} />
       </div>
     );
   }
 
   if (claim?.status === "approved") {
     return (
-      <Notice title={`${salonName} is yours`}>
-        <Button size="sm" className="mt-2" onClick={() => void openSalon(claim.salonId, onClaimed)}>
+      <Note title={`${salonName} is yours`}>
+        <Act className="mt-2" onClick={() => void openSalon(claim.salonId, onClaimed)}>
           Continue
-        </Button>
-      </Notice>
+        </Act>
+      </Note>
     );
   }
   if (claim?.status === "pending_owners") {
@@ -112,10 +180,10 @@ export function ClaimFlow({
   }
   if (claim?.status === "pending_review") {
     return (
-      <Notice title="We're checking your claim">
+      <Note title="We're checking your claim">
         We're checking that you run {salonName}, usually within a working day, and may phone the
         business. We'll email you when it's decided.
-      </Notice>
+      </Note>
     );
   }
   if (claim?.status === "pending_email" && !starting) {
@@ -151,15 +219,15 @@ export function ClaimFlow({
   return (
     <div className="space-y-4">
       {claim?.status === "rejected" && claim.decisionNote !== "Started again" && (
-        <Notice title="Your last claim wasn't approved" tone="destructive">
+        <Note title="Your last claim wasn't approved" tone="destructive">
           {claim.decisionNote ?? "Check the details and try again."}
-        </Notice>
+        </Note>
       )}
       {options.claimed && (
-        <Notice title={`${salonName} is already managed on Salon Staff`}>
+        <Note title={`${salonName} is already managed on Salon Staff`}>
           Taken over the business? Claim it and its owners are asked to say yes. To join its team
           instead, ask an owner to invite you.
-        </Notice>
+        </Note>
       )}
       <StartClaim
         salonId={salonId}
@@ -179,10 +247,10 @@ export function ClaimFlow({
 /** A claim proven, waiting for one of the salon's owners to say yes (D-62). */
 function OwnersAsked({ salonName }: { salonName: string }) {
   return (
-    <Notice title={`We've asked ${salonName}'s owners`}>
+    <Note title={`We've asked ${salonName}'s owners`}>
       {salonName} is already managed on Salon Staff, so one of its owners needs to say yes. We'll
       email you when they do. If none answers in a week, Salon Staff decide.
-    </Notice>
+    </Note>
   );
 }
 
@@ -242,6 +310,8 @@ function StartClaim({
   const [agreed, setAgreed] = useState(false);
   const [explaining, setExplaining] = useState(false);
   const agreeId = useId();
+  const brand = useBrandFrame();
+  const muted = useMuted();
   // The business is told who asked by the account's own name and phone; only what the account
   // lacks is asked for.
   const name = me.name.trim();
@@ -267,7 +337,7 @@ function StartClaim({
         onStarted(started, body);
       })}
     >
-      <TextField
+      <Field
         label={method === "review" ? "The business's ABN" : "The business's ABN (optional)"}
         name="abn"
         inputMode="numeric"
@@ -282,15 +352,20 @@ function StartClaim({
         error={action.errors.abn}
       />
       {name && (
-        <p className="text-muted-foreground text-sm">
-          Claiming as <strong className="font-medium text-foreground">{name}</strong>
+        <p className={cn(muted, brand ? "text-[15px] leading-normal" : "text-sm")}>
+          Claiming as{" "}
+          <strong
+            className={brand ? "font-semibold text-stone-900" : "font-medium text-foreground"}
+          >
+            {name}
+          </strong>
           {me.contactPhone && <>, {me.contactPhone}</>}. The business is told it was you who asked.
         </p>
       )}
       {(!name || !me.contactPhone) && (
         <div className="grid gap-4 sm:grid-cols-2">
           {!name && (
-            <TextField
+            <Field
               label="Your name"
               name="contactName"
               required
@@ -300,7 +375,7 @@ function StartClaim({
             />
           )}
           {!me.contactPhone && (
-            <TextField
+            <Field
               label="Your phone"
               name="phone"
               type="tel"
@@ -313,44 +388,50 @@ function StartClaim({
         </div>
       )}
       <fieldset className="space-y-3">
-        <legend className="font-medium text-sm">How should we check it's yours?</legend>
-        <RadioGroup
-          value={method}
-          onValueChange={(value) => setMethod(value as Method)}
-          className="gap-2"
-        >
-          {options.methods.map(({ method: m, sentTo, unavailable }) => {
-            const Icon = METHOD_ICON[m];
-            const id = `${agreeId}-${m}`;
-            return (
-              <Label
-                key={m}
-                htmlFor={id}
-                className={cn(
-                  "flex cursor-pointer items-start gap-3 rounded-lg border p-3 font-normal",
-                  method === m && "border-primary bg-muted/50",
-                  unavailable && "cursor-not-allowed opacity-60",
-                )}
-              >
-                <RadioGroupItem
-                  value={m}
-                  id={id}
-                  disabled={Boolean(unavailable)}
-                  className="mt-0.5"
-                />
-                <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                <span className="grid gap-0.5">
-                  <span className="font-medium">{METHOD_TEXT[m].title}</span>
-                  <span className="text-muted-foreground text-xs">
-                    {unavailable ?? METHOD_TEXT[m].detail(sentTo)}
+        <legend className={cn("text-sm", brand ? "mb-2 font-semibold" : "font-medium")}>
+          How should we check it's yours?
+        </legend>
+        {brand ? (
+          <BrandMethods options={options} method={method} onChange={setMethod} />
+        ) : (
+          <RadioGroup
+            value={method}
+            onValueChange={(value) => setMethod(value as Method)}
+            className="gap-2"
+          >
+            {options.methods.map(({ method: m, sentTo, unavailable }) => {
+              const Icon = METHOD_ICON[m];
+              const id = `${agreeId}-${m}`;
+              return (
+                <Label
+                  key={m}
+                  htmlFor={id}
+                  className={cn(
+                    "flex cursor-pointer items-start gap-3 rounded-lg border p-3 font-normal",
+                    method === m && "border-primary bg-muted/50",
+                    unavailable && "cursor-not-allowed opacity-60",
+                  )}
+                >
+                  <RadioGroupItem
+                    value={m}
+                    id={id}
+                    disabled={Boolean(unavailable)}
+                    className="mt-0.5"
+                  />
+                  <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                  <span className="grid gap-0.5">
+                    <span className="font-medium">{METHOD_TEXT[m].title}</span>
+                    <span className="text-muted-foreground text-xs">
+                      {unavailable ?? METHOD_TEXT[m].detail(sentTo)}
+                    </span>
                   </span>
-                </span>
-              </Label>
-            );
-          })}
-        </RadioGroup>
+                </Label>
+              );
+            })}
+          </RadioGroup>
+        )}
         {method === "email" && (
-          <TextField
+          <Field
             label="The business's email"
             name="email"
             type="email"
@@ -361,7 +442,7 @@ function StartClaim({
           />
         )}
         {(method === "phone" || method === "call") && (
-          <TextField
+          <Field
             key={method}
             label={method === "phone" ? "The salon's mobile" : "The salon's phone number"}
             name="listingPhone"
@@ -374,30 +455,50 @@ function StartClaim({
           />
         )}
         {options.methods.length === 1 && (
-          <p className="text-muted-foreground text-xs">
+          <p className={cn(muted, brand ? "text-sm" : "text-xs")}>
             This listing has no email or phone we can send a code to, so Salon Staff checks it.
           </p>
         )}
       </fieldset>
-      <div className="flex items-start gap-3 rounded-lg border bg-muted/40 p-3">
-        <ShieldCheckIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-        <p className="text-muted-foreground text-xs">
+      <div
+        className={cn(
+          "flex items-start gap-3",
+          brand ? "rounded-2xl bg-bone-muted p-4" : "rounded-lg border bg-muted/40 p-3",
+        )}
+      >
+        <ShieldCheckIcon
+          className={cn(
+            "mt-0.5 size-4 shrink-0",
+            brand ? "text-stone-500" : "text-muted-foreground",
+          )}
+        />
+        <p className={cn(muted, brand ? "text-sm leading-snug" : "text-xs")}>
           To keep salons safe, codes only go to the email and phone already on the listing, and the
           message says who asked.
         </p>
       </div>
-      <div className="flex items-start gap-2">
-        <Checkbox
-          id={agreeId}
+      {/* Ticking it shows what it means first; it's ticked once they agree. */}
+      {brand ? (
+        <BrandCheckbox
+          label="I own or manage this business, or act for it"
           checked={agreed}
-          // Ticking it shows what it means first; it's ticked once they agree.
-          onCheckedChange={(checked) => (checked === true ? setExplaining(true) : setAgreed(false))}
-          className="mt-0.5"
+          onChange={(event) => (event.target.checked ? setExplaining(true) : setAgreed(false))}
         />
-        <Label htmlFor={agreeId} className="font-normal text-sm leading-snug">
-          I own or manage this business, or act for it
-        </Label>
-      </div>
+      ) : (
+        <div className="flex items-start gap-2">
+          <Checkbox
+            id={agreeId}
+            checked={agreed}
+            onCheckedChange={(checked) =>
+              checked === true ? setExplaining(true) : setAgreed(false)
+            }
+            className="mt-0.5"
+          />
+          <Label htmlFor={agreeId} className="font-normal text-sm leading-snug">
+            I own or manage this business, or act for it
+          </Label>
+        </div>
+      )}
       <ClaimTerms
         salonName={salonName}
         open={explaining}
@@ -407,11 +508,75 @@ function StartClaim({
           setExplaining(false);
         }}
       />
-      <FormMessage message={action.message} />
-      <SubmitButton pending={action.pending}>
+      <Problem message={action.message} />
+      <Submit pending={action.pending}>
         {method === "review" ? "Send for checking" : "Send the code"}
-      </SubmitButton>
+      </Submit>
     </form>
+  );
+}
+
+/**
+ * The ways to check, in the brand: white cards with a ringed dot, an ink outline round the one
+ * picked (as the contact form's choice is ink, D-66).
+ */
+function BrandMethods({
+  options,
+  method,
+  onChange,
+}: {
+  options: Options;
+  method: Method;
+  onChange: (method: Method) => void;
+}) {
+  return (
+    <div className="grid gap-2">
+      {options.methods.map(({ method: m, sentTo, unavailable }) => {
+        const Icon = METHOD_ICON[m];
+        const picked = method === m;
+        return (
+          <label
+            key={m}
+            className={cn(
+              "flex items-start gap-3 rounded-2xl border bg-white p-4 transition-colors has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-teal/40",
+              picked
+                ? "border-stone-900 shadow-[inset_0_0_0_1px_var(--color-stone-900)]"
+                : "border-hairline",
+              unavailable ? "cursor-not-allowed opacity-60" : "cursor-pointer",
+              !picked && !unavailable && "hover:border-stone-400",
+            )}
+          >
+            <input
+              type="radio"
+              name="method"
+              value={m}
+              checked={picked}
+              disabled={Boolean(unavailable)}
+              onChange={() => onChange(m)}
+              className="sr-only"
+            />
+            <span
+              aria-hidden
+              className={cn(
+                "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border-2",
+                picked ? "border-stone-900" : "border-stone-300",
+              )}
+            >
+              {picked && <span className="size-2.5 rounded-full bg-stone-900" />}
+            </span>
+            <span className="grid min-w-0 gap-0.5">
+              <span className="flex items-start gap-2 font-semibold leading-6">
+                <Icon className="mt-1 size-4 shrink-0 text-stone-500" aria-hidden />
+                {METHOD_TEXT[m].title}
+              </span>
+              <span className="text-sm text-stone-600 leading-snug">
+                {unavailable ?? METHOD_TEXT[m].detail(sentTo)}
+              </span>
+            </span>
+          </label>
+        );
+      })}
+    </div>
   );
 }
 
@@ -427,6 +592,76 @@ function ClaimTerms({
   onOpenChange: (open: boolean) => void;
   onAgree: () => void;
 }) {
+  const brand = useBrandFrame();
+  const points = (
+    <ul
+      className={cn(
+        "list-disc space-y-2 pl-5",
+        brand ? "mt-5 text-[15px] text-stone-700 leading-normal marker:text-stone-400" : "text-sm",
+      )}
+    >
+      <li>You own or manage this business, or its owner has asked you to act for it.</li>
+      <li>
+        The business is told it was you who asked. If it already has owners on Salon Staff, one of
+        them has to say yes.
+      </li>
+      <li>
+        You're responsible for its page, its jobs and its team here, and for keeping its details
+        right.
+      </li>
+      <li>
+        Claiming a business you don't run breaks our terms: we can suspend or close your account.
+      </li>
+    </ul>
+  );
+  const terms = (
+    <p className={brand ? "mt-4 text-[15px] text-stone-600" : "text-muted-foreground text-sm"}>
+      Read the{" "}
+      <Link
+        to="/terms"
+        hash="hiring"
+        target="_blank"
+        className={
+          brand
+            ? "text-teal underline decoration-teal/40 underline-offset-[3px] hover:decoration-teal"
+            : "underline"
+        }
+      >
+        terms for salons
+      </Link>
+      .
+    </p>
+  );
+  if (brand) {
+    return (
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <BrandDialogContent>
+          <DialogTitle className={BRAND_DIALOG_TITLE}>Before you claim {salonName}</DialogTitle>
+          <DialogDescription className={BRAND_DIALOG_DESCRIPTION}>
+            Only the people who run a salon can manage it on Salon Staff.
+          </DialogDescription>
+          {points}
+          {terms}
+          <div className="mt-6 grid gap-2 sm:grid-cols-2">
+            <button
+              type="button"
+              className={cn(pill("light", "outline", "md"), "w-full")}
+              onClick={() => onOpenChange(false)}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className={cn(pill("light", "solid", "md"), "w-full")}
+              onClick={onAgree}
+            >
+              I agree
+            </button>
+          </div>
+        </BrandDialogContent>
+      </Dialog>
+    );
+  }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
@@ -436,28 +671,8 @@ function ClaimTerms({
             Only the people who run a salon can manage it on Salon Staff.
           </DialogDescription>
         </DialogHeader>
-        <ul className="list-disc space-y-2 pl-5 text-sm">
-          <li>You own or manage this business, or its owner has asked you to act for it.</li>
-          <li>
-            The business is told it was you who asked. If it already has owners on Salon Staff, one
-            of them has to say yes.
-          </li>
-          <li>
-            You're responsible for its page, its jobs and its team here, and for keeping its details
-            right.
-          </li>
-          <li>
-            Claiming a business you don't run breaks our terms: we can suspend or close your
-            account.
-          </li>
-        </ul>
-        <p className="text-muted-foreground text-sm">
-          Read the{" "}
-          <Link to="/terms" hash="hiring" target="_blank" className="underline">
-            terms for salons
-          </Link>
-          .
-        </p>
+        {points}
+        {terms}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
@@ -505,6 +720,8 @@ function EnterCode({
   const router = useRouter();
   const action = useAction();
   const other = useAction();
+  const brand = useBrandFrame();
+  const muted = useMuted();
   const where =
     claim.sentTo ??
     (claim.via === "phone"
@@ -515,7 +732,7 @@ function EnterCode({
   return (
     <div className="space-y-5">
       <div className="space-y-1">
-        <p className="font-medium">
+        <p className={brand ? "font-semibold leading-6" : "font-medium"}>
           {claim.via === "phone"
             ? "We've texted a code to "
             : claim.via === "call"
@@ -524,7 +741,7 @@ function EnterCode({
           {where}
           {claim.via === "call" && " now"}
         </p>
-        <p className="text-muted-foreground text-sm">
+        <p className={cn(muted, brand ? "text-[15px] leading-normal" : "text-sm")}>
           Sent {formatDate(claim.createdAt)}.{" "}
           {claim.via === "phone"
             ? "Ask whoever has that phone for it if it isn't yours."
@@ -555,7 +772,7 @@ function EnterCode({
           onClaimed(done.salon);
         })}
       >
-        <TextField
+        <Field
           label="Code"
           name="code"
           inputMode="numeric"
@@ -571,36 +788,26 @@ function EnterCode({
             [action.errors.code, action.problem?.hint].filter(Boolean).join(". ")
           }
         />
-        {!action.errors.code && <FormMessage message={action.message} />}
-        <SubmitButton pending={action.pending}>Confirm {salonName}</SubmitButton>
+        {!action.errors.code && <Problem message={action.message} />}
+        <Submit pending={action.pending}>Confirm {salonName}</Submit>
       </form>
-      <div className="space-y-2 border-t pt-4 text-sm">
-        <p className="text-muted-foreground">Didn't get it?</p>
+      <div className={cn("space-y-2 border-t pt-4 text-sm", brand && "border-hairline pt-5")}>
+        <p className={muted}>Didn't get it?</p>
         <div className="flex flex-wrap gap-2">
           {canResend ? (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={other.pending}
-              onClick={() => other.run(onResend)}
-            >
+            <Act kind="outline" disabled={other.pending} onClick={() => other.run(onResend)}>
               {claim.via === "call" ? "Call again" : "Send a new code"}
-            </Button>
+            </Act>
           ) : (
-            <Button variant="outline" size="sm" onClick={onStartAgain}>
+            <Act kind="outline" onClick={onStartAgain}>
               Start again
-            </Button>
+            </Act>
           )}
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={other.pending}
-            onClick={() => other.run(onReview)}
-          >
+          <Act kind="quiet" disabled={other.pending} onClick={() => other.run(onReview)}>
             Ask Salon Staff to check instead
-          </Button>
+          </Act>
         </div>
-        <FormMessage message={other.message} />
+        <Problem message={other.message} />
       </div>
     </div>
   );

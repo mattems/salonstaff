@@ -1,10 +1,10 @@
-import { Button } from "@salonstaff/ui/components/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@salonstaff/ui/components/card";
+import { cn } from "@salonstaff/ui/lib/utils";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { AppLink } from "@/components/app-link";
-import { FormMessage, useAction } from "@/components/form";
-import { Notice, Page } from "@/components/page";
-import { WrongKind } from "@/components/wrong-kind";
+import { BrandError, BrandNotice } from "@/components/brand/field";
+import { FormPage, Sheet, WrongKindSheet } from "@/components/brand/form-page";
+import { pill } from "@/components/brand/pill";
+import { useAction } from "@/components/form";
 import { api, unwrap } from "@/lib/api";
 import { privatePage } from "@/lib/seo";
 import { forgetMe, signInPath } from "@/lib/session";
@@ -13,7 +13,7 @@ interface InviteSearch {
   token?: string | undefined;
 }
 
-/** The link in a team invite email (D-11): see what it's for, sign in, accept. */
+/** The link in a team invite email (D-11): see what it's for, sign in, accept. In the brand (D-71). */
 export const Route = createFileRoute("/invite")({
   validateSearch: (search: Record<string, unknown>): InviteSearch => ({
     token: typeof search.token === "string" ? search.token.slice(0, 200) : undefined,
@@ -39,56 +39,59 @@ function AcceptInvite() {
   const navigate = useNavigate();
   const action = useAction();
   const here = `/invite?token=${encodeURIComponent(token ?? "")}`;
+  if (!invite) {
+    return (
+      <FormPage overline="Salon team" title="Join a salon">
+        <BrandNotice tone="destructive" title="This invite is invalid or has expired">
+          Ask the salon's owner to invite you again.
+        </BrandNotice>
+      </FormPage>
+    );
+  }
   return (
-    <Page width="narrow">
-      <Card>
-        <CardHeader>
-          <CardTitle>{invite ? `Join ${invite.salon.name}` : "Join a salon"}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {!invite ? (
-            <Notice tone="destructive" title="This invite is invalid or has expired">
-              Ask the salon's owner to invite you again.
-            </Notice>
-          ) : (
-            <>
-              <p className="text-sm">
-                {invite.invitedBy ?? "The salon's owner"} invited {invite.email} to help run{" "}
-                {invite.salon.name} ({invite.salon.suburb} {invite.salon.state}) as{" "}
-                {ROLE[invite.role]}.
-              </p>
-              {!me ? (
-                <Button asChild>
-                  <AppLink href={signInPath(here, "employer")}>Sign in to accept</AppLink>
-                </Button>
-              ) : me.kind !== "salon" ? (
-                <WrongKind me={me} what="Joining a salon's team" here={here} />
-              ) : (
-                <>
-                  <p className="text-muted-foreground text-sm">You're signed in as {me.email}.</p>
-                  <FormMessage message={action.message} />
-                  <Button
-                    disabled={action.pending}
-                    onClick={() =>
-                      action.run(async () => {
-                        const salon = unwrap(
-                          await api.POST("/v1/invites/{token}/accept", {
-                            params: { path: { token: token ?? "" } },
-                          }),
-                        );
-                        forgetMe();
-                        await navigate({ to: "/employer/$salonId", params: { salonId: salon.id } });
-                      })
-                    }
-                  >
-                    Accept and join
-                  </Button>
-                </>
-              )}
-            </>
-          )}
-        </CardContent>
-      </Card>
-    </Page>
+    <FormPage
+      overline="Salon team"
+      title={`Join ${invite.salon.name}`}
+      lead={
+        <>
+          {invite.invitedBy ?? "The salon's owner"} invited {invite.email} to help run{" "}
+          {invite.salon.name} ({invite.salon.suburb} {invite.salon.state}) as {ROLE[invite.role]}.
+        </>
+      }
+    >
+      {!me ? (
+        <AppLink
+          href={signInPath(here, "employer")}
+          className={cn(pill("light", "solid", "lg"), "w-full")}
+        >
+          Sign in to accept
+        </AppLink>
+      ) : me.kind !== "salon" ? (
+        <WrongKindSheet me={me} what="Joining a salon's team" here={here} />
+      ) : (
+        <Sheet>
+          <p className="text-[15px] text-stone-600">You're signed in as {me.email}.</p>
+          <BrandError message={action.message} />
+          <button
+            type="button"
+            disabled={action.pending}
+            className={cn(pill("light", "solid", "lg"), "w-full")}
+            onClick={() =>
+              action.run(async () => {
+                const salon = unwrap(
+                  await api.POST("/v1/invites/{token}/accept", {
+                    params: { path: { token: token ?? "" } },
+                  }),
+                );
+                forgetMe();
+                await navigate({ to: "/employer/$salonId", params: { salonId: salon.id } });
+              })
+            }
+          >
+            {action.pending ? "Joining…" : "Accept and join"}
+          </button>
+        </Sheet>
+      )}
+    </FormPage>
   );
 }

@@ -3,6 +3,7 @@ import { cn } from "@salonstaff/ui/lib/utils";
 import { createFileRoute } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { AppLink } from "@/components/app-link";
+import { HeroPanel } from "@/components/brand/hero-panel";
 import { JobGrid } from "@/components/brand/job-card";
 import { SoftTile } from "@/components/brand/parts";
 import { FRAME } from "@/components/brand/public-frame";
@@ -19,7 +20,12 @@ export const Route = createFileRoute("/")({
       api.GET("/v1/jobs", { params: { query: { page: 1 } } }),
       api.GET("/v1/site/features"),
     ]);
-    return { jobs: unwrap(jobs), features: features.data ?? SITE_SETTING_DEFAULTS };
+    const list = unwrap(jobs);
+    // The photo panel's job (D-68): a featured one at random (they come first, so page 1 has up to
+    // 20), else the newest. Picked here so the page and its hydration agree.
+    const featured = list.items.filter((job) => job.featured && !job.closed);
+    const panelJob = featured[Math.floor(Math.random() * featured.length)] ?? list.items[0];
+    return { jobs: list, panelJob, features: features.data ?? SITE_SETTING_DEFAULTS };
   },
   head: () =>
     seo({
@@ -39,9 +45,12 @@ export const Route = createFileRoute("/")({
   component: Home,
 });
 
-/** The home page (D-63): the search, the latest jobs, every role and state, and what next. */
+/**
+ * The home page (D-63): the search, with the photo panel beside it on a wide screen (D-68), the
+ * latest jobs, every role and state, and what next.
+ */
 function Home() {
-  const { jobs, features } = Route.useLoaderData();
+  const { jobs, panelJob, features } = Route.useLoaderData();
   const { me } = Route.useRouteContext();
   // Each account is one kind (D-61): a job seeker's doesn't see what's for salons, and a salon's
   // doesn't see what's for job seekers.
@@ -55,34 +64,46 @@ function Home() {
     : `$${features.listingPriceCents / 100} a listing for ${PRICING.listingDurationDays} days.`;
   return (
     <>
-      <section className={cn(FRAME, "pt-6 pb-2 sm:pt-14 sm:pb-6")}>
-        <h1 className="max-w-[860px] font-display text-[50px] leading-none tracking-[-1px] sm:text-[64px] lg:text-[76px] lg:tracking-[-1.5px]">
-          Hair and beauty jobs across Australia
-        </h1>
-        <p className="mt-4 max-w-[580px] text-[17px] text-stone-600 leading-normal sm:mt-5 sm:text-[19px]">
-          Stylists, colourists, barbers, beauty therapists, nail and lash techs. Make one profile
-          and apply in a few taps.
-        </p>
-        <HeroSearch className="mt-6 block sm:mt-9" />
-        <div className="mt-3 flex flex-col gap-2 sm:mt-4 sm:flex-row sm:flex-wrap sm:items-center">
-          <NearMeButton />
-          <span aria-hidden className="mx-1 hidden h-5 w-px bg-hairline sm:block" />
-          <nav
-            aria-label="Popular roles"
-            className="-mx-6 flex gap-2 overflow-x-auto px-6 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0"
-          >
-            {POPULAR_ROLES.map((role) => (
-              <AppLink
-                key={role}
-                preload
-                href={jobsLandingPath({ role })}
-                className="inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-full border border-hairline bg-white px-3.5 text-sm text-stone-900 transition-colors hover:border-stone-400"
-              >
-                {roleLabel(role)}
-              </AppLink>
-            ))}
-          </nav>
+      <section
+        className={cn(
+          FRAME,
+          "pt-6 pb-2 sm:pt-14 sm:pb-6 xl:flex xl:items-center xl:gap-10 xl:pt-6 xl:pb-10",
+        )}
+      >
+        {/* Over the photo panel on a wide screen, so the search can run onto its edge. */}
+        <div className="min-w-0 xl:relative xl:z-10 xl:flex-1">
+          <h1 className="max-w-[860px] font-display text-[50px] leading-none tracking-[-1px] sm:text-[64px] lg:text-[76px] lg:tracking-[-1.5px] xl:max-w-[680px]">
+            Hair and beauty jobs across <em className="text-teal">Australia</em>
+          </h1>
+          <p className="mt-4 max-w-[580px] text-[17px] text-stone-600 leading-normal sm:mt-5 sm:text-[19px]">
+            Stylists, colourists, barbers, beauty therapists, nail and lash techs. Make one profile
+            and apply in a few taps.
+          </p>
+          <HeroSearch className="mt-6 block sm:mt-9 xl:w-[800px]" />
+          <div className="mt-3 flex flex-col gap-2 sm:mt-4 sm:flex-row sm:flex-wrap sm:items-center xl:flex-nowrap xl:items-start">
+            <NearMeButton />
+            <span
+              aria-hidden
+              className="mx-1 hidden h-5 w-px shrink-0 bg-hairline sm:block xl:mt-3"
+            />
+            <nav
+              aria-label="Popular roles"
+              className="-mx-6 flex gap-2 overflow-x-auto px-6 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 xl:mt-1 xl:flex-1"
+            >
+              {POPULAR_ROLES.map((role) => (
+                <AppLink
+                  key={role}
+                  preload
+                  href={jobsLandingPath({ role })}
+                  className="inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-full border border-hairline bg-white px-3.5 font-medium text-[13px] text-stone-900 transition-colors hover:border-stone-400"
+                >
+                  {roleLabel(role)}
+                </AppLink>
+              ))}
+            </nav>
+          </div>
         </div>
+        <HeroPanel job={panelJob} className="hidden xl:flex xl:w-[460px] xl:shrink-0" />
       </section>
 
       <section className={cn(FRAME, "pt-8 pb-12 sm:pt-10 sm:pb-16")}>

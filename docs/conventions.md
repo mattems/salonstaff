@@ -57,15 +57,21 @@ Short rules per area. `CLAUDE.md` has the ones that apply everywhere.
 ## Website (`apps/web`)
 - Two looks. The redesigned public pages are in the app's brand (D-63): bone, ink pills, teal for
   links and badges, Instrument Serif (`font-display`) only for a page's one big moment and never
-  below 22px. They are the home page, `/jobs…`, `/salons…` but not its claim pages (D-64),
-  `/for-salons` and `/sign-in` (D-67) (`publicFrame` in `__root.tsx`, with the header and footer in
+  below 22px. They are the home page, `/jobs…`, `/salons…` with its claim pages (D-64, D-71),
+  `/for-salons`, `/sign-in` (D-67), the pages of writing (help, terms, privacy, how we verify,
+  why we built it, data sources: `DocPage` in `components/brand/doc-page.tsx`, D-70) and the
+  pages an email's link opens (`/endorse/…`, `/invite`, `/claim/verify`: `FormPage` in
+  `components/brand/form-page.tsx`, D-71)
+  (`publicFrame` in `lib/frames.ts`, with the header and footer in
   `components/brand/public-frame.tsx`), and the job seeker's share page (`/p/<code>`, D-60, its own
   frame). Build them from `components/brand/` (`pill()`, `JobCard`, `SalonCard`, `Overline`,
   `RowBox`, `SoftTile`, `Facts`, `StoreBadges` (the official badges, never redrawn), and
-  `BrandField`/`BrandError` for forms…) and the tokens in
+  `BrandField`/`BrandTextArea`/`BrandSelectField`/`BrandCheckbox`/`BrandNotice`/`BrandError`
+  for forms, `BrandDialogContent` for a dialog…) and the tokens in
   `styles.css`. Every other page, the account and
   salon areas included, is plain shadcn with the default theme and never uses the brand tokens,
-  until Matt has it redesigned; a page that is joins `publicFrame`.
+  until Matt has it redesigned; a page that is joins `publicFrame`. A piece on pages of both
+  looks (the claim form, the 404 page) picks with `useBrandFrame()`.
 - A salon's calls to action ("Post a job", "Add your salon") come from `lib/salon-cta.ts`, by who is
   signed in: a salon's account goes straight there, never to sign in; signed out, the salon
   sign-in; a job seeker's account gets none (D-61).

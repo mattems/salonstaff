@@ -2,7 +2,8 @@
  * A job in a list on the public pages (D-63), as the app's job card (D-45): a white card with a
  * soft shadow, the salon small at the top, the title, where and what it pays, the job type as a
  * soft tag and how long ago it was posted. A featured job (D-32) sits on the sage tile with a teal
- * Featured label.
+ * Featured label. On hover it lifts a little, its shadow deepens and the title turns teal (only
+ * the shadow and colour with reduced motion).
  */
 import { cn } from "@salonstaff/ui/lib/utils";
 import { Bookmark, Check, Star } from "lucide-react";
@@ -45,10 +46,8 @@ export function JobCard({ job, showSalon = true }: { job: ListedJob; showSalon?:
   return (
     <article
       className={cn(
-        "relative flex flex-col gap-3 rounded-2xl px-[18px] py-4 transition-shadow",
-        featured
-          ? "bg-sage-tile"
-          : "bg-white shadow-[0_2px_12px_rgba(28,25,23,0.06)] hover:shadow-[0_4px_20px_rgba(28,25,23,0.1)]",
+        "group relative flex flex-col gap-3 rounded-2xl px-[18px] py-4 transition-[translate,box-shadow] duration-200 ease-out hover:shadow-[0_14px_32px_rgba(28,25,23,0.12)] motion-safe:hover:-translate-y-1",
+        featured ? "bg-sage-tile" : "bg-white shadow-[0_2px_12px_rgba(28,25,23,0.06)]",
       )}
     >
       {(showSalon || featured) && (
@@ -82,7 +81,7 @@ export function JobCard({ job, showSalon = true }: { job: ListedJob; showSalon?:
         </div>
       )}
       <div>
-        <h3 className="font-semibold text-lg leading-6 tracking-[-0.2px]">
+        <h3 className="font-semibold text-lg leading-6 tracking-[-0.2px] transition-colors group-hover:text-teal">
           {/* The whole card is the link. */}
           <AppLink
             preload

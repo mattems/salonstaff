@@ -1,13 +1,5 @@
-/** Pieces of the public listing pages: breadcrumbs, job and salon cards, pagination. */
+/** Plain job and salon cards and pagination, for the pages not yet in the brand. */
 import { Badge } from "@salonstaff/ui/components/badge";
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@salonstaff/ui/components/breadcrumb";
 import { Button } from "@salonstaff/ui/components/button";
 import {
   Card,
@@ -16,41 +8,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@salonstaff/ui/components/card";
-import { Fragment } from "react";
 import type { Schemas } from "@/lib/api";
 import { ago, employmentLabel } from "@/lib/format";
 import { AppLink } from "./app-link";
 import { distanceText } from "./near-me";
 import { SalonLogo } from "./salon-brand";
-
-export type Crumb = { name: string; path: string };
-
-export function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
-  if (crumbs.length === 0) return null;
-  const all = [{ name: "Home", path: "/" }, ...crumbs];
-  return (
-    <Breadcrumb className="mb-4">
-      <BreadcrumbList>
-        {all.map((crumb, index) => (
-          <Fragment key={crumb.path}>
-            {index > 0 && <BreadcrumbSeparator />}
-            <BreadcrumbItem>
-              {index === all.length - 1 ? (
-                <BreadcrumbPage>{crumb.name}</BreadcrumbPage>
-              ) : (
-                <BreadcrumbLink asChild>
-                  <AppLink preload href={crumb.path}>
-                    {crumb.name}
-                  </AppLink>
-                </BreadcrumbLink>
-              )}
-            </BreadcrumbItem>
-          </Fragment>
-        ))}
-      </BreadcrumbList>
-    </Breadcrumb>
-  );
-}
 
 /** A job, and how far away it is when the search was near a point. */
 type ListedJob = Schemas["JobSummary"] & { distanceKm?: number | null };

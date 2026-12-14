@@ -11,6 +11,9 @@ import { cn } from "@salonstaff/ui/lib/utils";
 import { type ErrorComponentProps, Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { errorMessage } from "@/lib/api";
+import { useBrandFrame } from "@/lib/frames";
+import { pill } from "./brand/pill";
+import { FRAME } from "./brand/public-frame";
 
 export function Page({
   children,
@@ -104,12 +107,58 @@ export function EmptyState({
   );
 }
 
+/**
+ * The 404 and error pages in the brand, when the frame around them is (D-70): the serif heading,
+ * a line under it, and pills.
+ */
+function BrandProblem({
+  title,
+  description,
+  actions,
+}: {
+  title: string;
+  description: ReactNode;
+  actions: ReactNode;
+}) {
+  return (
+    <section className={cn(FRAME, "pt-10 pb-20 sm:pt-20 sm:pb-28")}>
+      <h1 className="font-display text-[44px] leading-none tracking-[-1px] sm:text-[56px]">
+        {title}
+      </h1>
+      <p className="mt-4 max-w-[560px] text-[17px] text-stone-600 leading-normal sm:text-[19px]">
+        {description}
+      </p>
+      <div className="mt-7 flex flex-wrap gap-2">{actions}</div>
+    </section>
+  );
+}
+
+const NOT_FOUND = "There's nothing at this address. It may have moved, or the link may be wrong.";
+
 export function NotFound() {
+  if (useBrandFrame()) {
+    return (
+      <BrandProblem
+        title="Page not found"
+        description={NOT_FOUND}
+        actions={
+          <>
+            <Link to="/jobs" className={pill("light", "solid", "lg")}>
+              Find jobs
+            </Link>
+            <Link to="/" className={pill("light", "outline", "lg")}>
+              Home
+            </Link>
+          </>
+        }
+      />
+    );
+  }
   return (
     <Page width="narrow">
       <EmptyState
         title="Page not found"
-        description="There's nothing at this address. It may have moved, or the link may be wrong."
+        description={NOT_FOUND}
         action={
           <div className="flex gap-2">
             <Button asChild>
@@ -126,6 +175,19 @@ export function NotFound() {
 }
 
 export function PageError({ error, reset }: ErrorComponentProps) {
+  if (useBrandFrame()) {
+    return (
+      <BrandProblem
+        title="Something went wrong"
+        description={errorMessage(error)}
+        actions={
+          <button type="button" onClick={reset} className={pill("light", "outline", "lg")}>
+            Try again
+          </button>
+        }
+      />
+    );
+  }
   return (
     <Page width="narrow">
       <EmptyState

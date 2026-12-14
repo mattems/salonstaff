@@ -6,7 +6,7 @@ D-63's): artifact "Public site mockups", https://claude.ai/artifact/KhZbDFtpk1Jj
 **Decision.** The salon pages come next after D-63: every `/salons…` listing (the root, a state, a
 suburb, the search) and a salon's own page. Same look, frame and parts as D-63 (bone ground, serif
 for the one big moment, ink pills, the `components/brand/` parts), and `__root.tsx` adds `/salons…`
-to `publicFrame`. The claim pages stay plain until later.
+to `publicFrame`. The claim pages stay plain until later (they joined in D-71).
 
 - **Listings.** Breadcrumbs, the heading in the serif ("Salons in New South Wales"), the count
   ("86 salons on Salon Staff, those hiring first"), and a slim search like the jobs one: Salon name,
