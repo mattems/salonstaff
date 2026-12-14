@@ -24,6 +24,7 @@ export type Report = Schemas["AdminReport"];
 export type Settings = Schemas["AdminSettings"];
 export type ImportReport = Schemas["AdminImportReport"];
 export type ListingInput = Schemas["AdminListingInput"];
+export type JobRole = Schemas["AdminJobRole"];
 export type ActorType = AuditEvent["actor_type"];
 
 export const queryClient = new QueryClient({
@@ -225,6 +226,12 @@ export const auditQuery = (filters: AuditFilters, cursor: string | undefined, ta
 export const settingsQuery = queryOptions({
   queryKey: ["settings"],
   queryFn: async (): Promise<Settings> => unwrap(await api.GET("/admin/v1/settings")),
+});
+
+/** Every job role (D-72), retired ones too, in display order: the Job roles page, and labels. */
+export const jobRolesQuery = queryOptions({
+  queryKey: ["job-roles"],
+  queryFn: async (): Promise<JobRole[]> => unwrap(await api.GET("/admin/v1/job-roles")).data,
 });
 
 export const staffQuery = queryOptions({

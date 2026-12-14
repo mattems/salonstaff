@@ -6,7 +6,7 @@ import { Link } from "@tanstack/react-router";
 import { DetailList, FormError } from "@/components/page";
 import { errorMessage } from "@/lib/api";
 import { CHECK_KINDS, formatDate, humanize, kindLabel } from "@/lib/format";
-import { userQuery } from "@/lib/queries";
+import { jobRolesQuery, userQuery } from "@/lib/queries";
 
 export function StatusBadge({ status }: { status: string }) {
   const variant =
@@ -32,6 +32,7 @@ export function PersonReview(props: {
 }) {
   const { person } = props;
   const detail = useQuery(userQuery(person.id));
+  const roles = useQuery(jobRolesQuery).data ?? [];
   const d = detail.data;
   const profile = d?.profile;
   const openFlags = d?.flags.filter((flag) => !flag.resolved_at) ?? [];
@@ -74,7 +75,12 @@ export function PersonReview(props: {
           [
             "Work",
             profile
-              ? [profile.roles.map(humanize).join(", "), `${profile.years_experience} yrs`]
+              ? [
+                  profile.roles
+                    .map((role) => roles.find((r) => r.value === role)?.label ?? humanize(role))
+                    .join(", "),
+                  `${profile.years_experience} yrs`,
+                ]
                   .filter(Boolean)
                   .join(" · ")
               : null,

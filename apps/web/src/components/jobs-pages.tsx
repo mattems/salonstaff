@@ -3,7 +3,7 @@
  * keyword searches. The API's `by-path` says what's at an address; a renamed ad answers with a
  * redirect, which becomes a 301.
  */
-import { type AuState, type EmploymentType, type JobRole, richTextPlain } from "@salonstaff/shared";
+import { type AuState, type EmploymentType, richTextPlain } from "@salonstaff/shared";
 import { notFound, redirect } from "@tanstack/react-router";
 import { ApiProblem, api, type Schemas } from "@/lib/api";
 import { employmentLabel, roleLabel } from "@/lib/format";
@@ -106,7 +106,7 @@ export function JobsPage({ data }: { data: JobsPageData }) {
 function LandingView({ landing }: { landing: JobsLanding }) {
   const { jobs } = landing;
   const values: JobSearchValues = {
-    role: (landing.role ?? undefined) as JobRole | undefined,
+    role: landing.role ?? undefined,
     state: (landing.state ?? undefined) as AuState | undefined,
     suburb: landing.suburbSlug ?? undefined,
     suburbName: landing.suburbName ?? undefined,

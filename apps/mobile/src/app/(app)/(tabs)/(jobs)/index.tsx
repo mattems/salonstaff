@@ -1,8 +1,8 @@
 import {
   AU_STATES,
   EMPLOYMENT_TYPES,
-  JOB_ROLES,
   labelFor,
+  offeredRoles,
   type AuState,
   type EmploymentType,
   type JobRole,
@@ -175,7 +175,7 @@ export default function JobsScreen() {
       contentContainerStyle={styles.chips}
       keyboardShouldPersistTaps="handled">
       <Chip
-        label={role ? labelFor(JOB_ROLES, role) : 'Role'}
+        label={role ? labelFor(user.jobRoles, role) : 'Role'}
         selected={!!role}
         trailingIcon="chevronDown"
         onPress={() => setSheet('role')}
@@ -312,7 +312,7 @@ export default function JobsScreen() {
       <SelectSheet
         visible={sheet === 'role'}
         title="Role"
-        options={JOB_ROLES}
+        options={offeredRoles(user.jobRoles, role ? [role] : [])}
         value={role}
         anyLabel="Any role"
         onSelect={setRole}

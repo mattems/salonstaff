@@ -1,4 +1,10 @@
-import { BRAND, jobsLandingPath, PRICING, SITE_SETTING_DEFAULTS } from "@salonstaff/shared";
+import {
+  BRAND,
+  jobsLandingPath,
+  offeredRoles,
+  PRICING,
+  SITE_SETTING_DEFAULTS,
+} from "@salonstaff/shared";
 import { cn } from "@salonstaff/ui/lib/utils";
 import { createFileRoute } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
@@ -7,10 +13,10 @@ import { HeroPanel } from "@/components/brand/hero-panel";
 import { JobGrid } from "@/components/brand/job-card";
 import { SoftTile } from "@/components/brand/parts";
 import { FRAME } from "@/components/brand/public-frame";
-import { HeroSearch, NearMeButton, POPULAR_ROLES } from "@/components/job-search";
+import { HeroSearch, NearMeButton } from "@/components/job-search";
 import { BrowseJobs } from "@/components/jobs-listing";
 import { api, unwrap } from "@/lib/api";
-import { roleLabel } from "@/lib/format";
+import { useJobRoles } from "@/lib/job-roles";
 import { postJobCta } from "@/lib/salon-cta";
 import { absolute, seo } from "@/lib/seo";
 
@@ -52,6 +58,7 @@ export const Route = createFileRoute("/")({
 function Home() {
   const { jobs, panelJob, features } = Route.useLoaderData();
   const { me } = Route.useRouteContext();
+  const popularRoles = offeredRoles(useJobRoles()).filter((role) => role.popular);
   // Each account is one kind (D-61): a job seeker's doesn't see what's for salons, and a salon's
   // doesn't see what's for job seekers.
   const seeker = me?.kind === "seeker";
@@ -90,14 +97,14 @@ function Home() {
               aria-label="Popular roles"
               className="-mx-6 flex gap-2 overflow-x-auto px-6 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 xl:mt-1 xl:flex-1"
             >
-              {POPULAR_ROLES.map((role) => (
+              {popularRoles.map((role) => (
                 <AppLink
-                  key={role}
+                  key={role.value}
                   preload
-                  href={jobsLandingPath({ role })}
+                  href={jobsLandingPath({ roleSlug: role.slug })}
                   className="inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-full border border-hairline bg-white px-3.5 font-medium text-[13px] text-stone-900 transition-colors hover:border-stone-400"
                 >
-                  {roleLabel(role)}
+                  {role.label}
                 </AppLink>
               ))}
             </nav>

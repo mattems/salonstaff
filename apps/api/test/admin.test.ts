@@ -89,6 +89,10 @@ const BODIES: Record<string, unknown> = {
   "POST /admin/v1/reports/{id}/decision": { outcome: "dismissed" },
   "GET /admin/v1/settings": undefined,
   "PATCH /admin/v1/settings": { id_check: false },
+  "GET /admin/v1/job-roles": undefined,
+  "POST /admin/v1/job-roles": { label: "Gate test", slug: "gate-test", group: "hair" },
+  "PATCH /admin/v1/job-roles/{value}": { label: "Gate test" },
+  "PUT /admin/v1/job-roles/order": { values: ["stylist"] },
 };
 
 /** Answers before anyone is known, locally only: the staff picker's list. Deployed it's a 404. */
@@ -105,7 +109,11 @@ function adminRoutes(): [string, string, unknown][] {
   return found.map((route) => {
     const [method = "", path = ""] = route.split(" ");
     const body = BODIES[route] === "form" ? csvForm() : BODIES[route];
-    return [method, path.replace("/admin/v1", "").replace("{id}", someIdFor(path)), body];
+    return [
+      method,
+      path.replace("/admin/v1", "").replace("{id}", someIdFor(path)).replace("{value}", "stylist"),
+      body,
+    ];
   });
 }
 

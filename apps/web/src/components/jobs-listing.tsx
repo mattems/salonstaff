@@ -8,9 +8,8 @@ import {
   type AuState,
   DEFAULT_RADIUS_KM,
   EMPLOYMENT_TYPES,
-  JOB_ROLES,
-  type JobRole,
   jobsLandingPath,
+  offeredRoles,
 } from "@salonstaff/shared";
 import {
   Sheet,
@@ -23,18 +22,13 @@ import { cn } from "@salonstaff/ui/lib/utils";
 import { Check, SlidersHorizontal, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { employmentLabel, roleLabel } from "@/lib/format";
+import { useJobRoles } from "@/lib/job-roles";
 import { AppLink } from "./app-link";
 import { JobGrid, type ListedJob } from "./brand/job-card";
 import { Breadcrumbs, type Crumb, Overline, RowBox, RowLink } from "./brand/parts";
 import { pill } from "./brand/pill";
 import { FRAME } from "./brand/public-frame";
-import {
-  type JobSearchValues,
-  NearMeButton,
-  POPULAR_ROLES,
-  SlimSearch,
-  searchHref,
-} from "./job-search";
+import { type JobSearchValues, NearMeButton, SlimSearch, searchHref } from "./job-search";
 import { isNear } from "./near-me";
 
 const NOT_NEAR = { lat: undefined, lng: undefined, near: undefined, km: undefined };
@@ -138,9 +132,10 @@ function Choice({
 /** The filters down the side: role as rows, state and job type as pills, and near me. */
 function Filters({ values }: { values: JobSearchValues }) {
   const [allRoles, setAllRoles] = useState(false);
+  const roles = offeredRoles(useJobRoles(), values.role ? [values.role] : []);
   const shown = allRoles
-    ? JOB_ROLES
-    : JOB_ROLES.filter((role) => POPULAR_ROLES.includes(role.value) || role.value === values.role);
+    ? roles
+    : roles.filter((role) => role.popular || role.value === values.role);
   return (
     <>
       <div>
@@ -164,7 +159,7 @@ function Filters({ values }: { values: JobSearchValues }) {
               onClick={() => setAllRoles(true)}
               className="flex min-h-11 w-full items-center px-4 font-semibold text-[15px] text-teal hover:bg-bone-muted"
             >
-              All {JOB_ROLES.length} roles
+              All {roles.length} roles
             </button>
           )}
         </RowBox>
@@ -310,6 +305,7 @@ function PhoneFilters({
 }) {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
+  const roles = offeredRoles(useJobRoles(), values.role ? [values.role] : []);
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger className={cn(pill("light", "soft", "sm"), "h-10 text-sm")}>
@@ -331,11 +327,11 @@ function PhoneFilters({
         </div>
         <div className="flex flex-col gap-6 overflow-y-auto px-6 pt-2 pb-6">
           <FilterGroup label="Role">
-            {JOB_ROLES.map((role) => (
+            {roles.map((role) => (
               <Choice
                 key={role.value}
                 href={hrefWith(values, {
-                  role: values.role === role.value ? undefined : (role.value as JobRole),
+                  role: values.role === role.value ? undefined : role.value,
                 })}
                 on={values.role === role.value}
                 onClick={close}
@@ -453,6 +449,7 @@ export function Pages({
 
 /** Every role and state page, one click (and one crawl) away: on the home page and /jobs. */
 export function BrowseJobs({ className }: { className?: string }) {
+  const roles = offeredRoles(useJobRoles());
   return (
     <section className={cn(FRAME, className)}>
       <h2 className="mb-4 font-bold text-[22px] leading-7 tracking-[-0.3px] sm:mb-5 sm:text-[26px] sm:leading-8">
@@ -464,8 +461,8 @@ export function BrowseJobs({ className }: { className?: string }) {
             By role
           </Overline>
           <RowBox className="grid sm:grid-cols-2">
-            {JOB_ROLES.map((role) => (
-              <RowLink key={role.value} href={jobsLandingPath({ role: role.value })}>
+            {roles.map((role) => (
+              <RowLink key={role.value} href={jobsLandingPath({ roleSlug: role.slug })}>
                 {role.label} jobs
               </RowLink>
             ))}

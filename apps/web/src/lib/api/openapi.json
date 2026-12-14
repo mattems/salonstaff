@@ -104,6 +104,13 @@
           },
           "features": {
             "$ref": "#/components/schemas/Features"
+          },
+          "jobRoles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobRoleInfo"
+            },
+            "description": "The job roles (D-72), as GET /v1/site/job-roles gives them: for pickers and labels. They change without an app release."
           }
         },
         "required": [
@@ -121,7 +128,8 @@
           "unreadMessages",
           "applicationUpdates",
           "pendingClaims",
-          "features"
+          "features",
+          "jobRoles"
         ]
       },
       "SeekerProfile": {
@@ -154,25 +162,9 @@
             "type": "array",
             "items": {
               "type": "string",
-              "enum": [
-                "senior_stylist",
-                "stylist",
-                "junior_stylist",
-                "apprentice_hair",
-                "colourist",
-                "barber",
-                "beauty_therapist",
-                "nail_technician",
-                "lash_brow",
-                "makeup_artist",
-                "skin_therapist",
-                "massage_spa",
-                "apprentice_beauty",
-                "salon_manager",
-                "receptionist",
-                "educator"
-              ],
-              "example": "colourist"
+              "pattern": "^[a-z][a-z0-9_]{0,59}$",
+              "example": "colourist",
+              "description": "A job role's `value`, from GET /v1/site/job-roles (D-72)."
             }
           },
           "yearsExperience": {
@@ -452,6 +444,39 @@
           }
         },
         "required": ["idCheck", "freeListings", "listingPriceCents", "featuredPriceCents"]
+      },
+      "JobRoleInfo": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "example": "stylist",
+            "description": "What jobs and profiles store (`role`, `roles`). Never changes."
+          },
+          "label": {
+            "type": "string",
+            "example": "Hairdresser / Stylist"
+          },
+          "slug": {
+            "type": "string",
+            "example": "hairdresser",
+            "description": "The role's listing page: /jobs/{slug}. Can change; old ones redirect."
+          },
+          "group": {
+            "type": "string",
+            "enum": ["hair", "beauty", "salon"],
+            "description": "The heading it goes under."
+          },
+          "popular": {
+            "type": "boolean",
+            "description": "One of the roles most people look for: show it first, or on its own."
+          },
+          "retired": {
+            "type": "boolean",
+            "description": "No longer offered: leave it out of pickers and filters, except where a job or profile already has it. Its label still names it."
+          }
+        },
+        "required": ["value", "label", "slug", "group", "popular", "retired"]
       },
       "Problem": {
         "type": "object",
@@ -860,25 +885,9 @@
           },
           "role": {
             "type": "string",
-            "enum": [
-              "senior_stylist",
-              "stylist",
-              "junior_stylist",
-              "apprentice_hair",
-              "colourist",
-              "barber",
-              "beauty_therapist",
-              "nail_technician",
-              "lash_brow",
-              "makeup_artist",
-              "skin_therapist",
-              "massage_spa",
-              "apprentice_beauty",
-              "salon_manager",
-              "receptionist",
-              "educator"
-            ],
-            "example": "colourist"
+            "pattern": "^[a-z][a-z0-9_]{0,59}$",
+            "example": "colourist",
+            "description": "A job role's `value`, from GET /v1/site/job-roles (D-72)."
           },
           "employmentType": {
             "type": "string",
@@ -1705,25 +1714,9 @@
               "properties": {
                 "role": {
                   "type": "string",
-                  "enum": [
-                    "senior_stylist",
-                    "stylist",
-                    "junior_stylist",
-                    "apprentice_hair",
-                    "colourist",
-                    "barber",
-                    "beauty_therapist",
-                    "nail_technician",
-                    "lash_brow",
-                    "makeup_artist",
-                    "skin_therapist",
-                    "massage_spa",
-                    "apprentice_beauty",
-                    "salon_manager",
-                    "receptionist",
-                    "educator"
-                  ],
-                  "example": "colourist"
+                  "pattern": "^[a-z][a-z0-9_]{0,59}$",
+                  "example": "colourist",
+                  "description": "A job role's `value`, from GET /v1/site/job-roles (D-72)."
                 },
                 "count": {
                   "type": "integer"
@@ -1802,26 +1795,9 @@
           },
           "role": {
             "type": ["string", "null"],
-            "enum": [
-              "senior_stylist",
-              "stylist",
-              "junior_stylist",
-              "apprentice_hair",
-              "colourist",
-              "barber",
-              "beauty_therapist",
-              "nail_technician",
-              "lash_brow",
-              "makeup_artist",
-              "skin_therapist",
-              "massage_spa",
-              "apprentice_beauty",
-              "salon_manager",
-              "receptionist",
-              "educator",
-              null
-            ],
-            "example": "colourist"
+            "pattern": "^[a-z][a-z0-9_]{0,59}$",
+            "example": "colourist",
+            "description": "A job role's `value`, from GET /v1/site/job-roles (D-72)."
           },
           "state": {
             "type": ["string", "null"],
@@ -2380,24 +2356,7 @@
               },
               "role": {
                 "type": "string",
-                "enum": [
-                  "senior_stylist",
-                  "stylist",
-                  "junior_stylist",
-                  "apprentice_hair",
-                  "colourist",
-                  "barber",
-                  "beauty_therapist",
-                  "nail_technician",
-                  "lash_brow",
-                  "makeup_artist",
-                  "skin_therapist",
-                  "massage_spa",
-                  "apprentice_beauty",
-                  "salon_manager",
-                  "receptionist",
-                  "educator"
-                ]
+                "pattern": "^[a-z][a-z0-9_]{0,59}$"
               },
               "employmentType": {
                 "type": "string",
@@ -2513,24 +2472,7 @@
           },
           "role": {
             "type": "string",
-            "enum": [
-              "senior_stylist",
-              "stylist",
-              "junior_stylist",
-              "apprentice_hair",
-              "colourist",
-              "barber",
-              "beauty_therapist",
-              "nail_technician",
-              "lash_brow",
-              "makeup_artist",
-              "skin_therapist",
-              "massage_spa",
-              "apprentice_beauty",
-              "salon_manager",
-              "receptionist",
-              "educator"
-            ]
+            "pattern": "^[a-z][a-z0-9_]{0,59}$"
           },
           "employmentType": {
             "type": "string",
@@ -2714,25 +2656,9 @@
             "type": "array",
             "items": {
               "type": "string",
-              "enum": [
-                "senior_stylist",
-                "stylist",
-                "junior_stylist",
-                "apprentice_hair",
-                "colourist",
-                "barber",
-                "beauty_therapist",
-                "nail_technician",
-                "lash_brow",
-                "makeup_artist",
-                "skin_therapist",
-                "massage_spa",
-                "apprentice_beauty",
-                "salon_manager",
-                "receptionist",
-                "educator"
-              ],
-              "example": "colourist"
+              "pattern": "^[a-z][a-z0-9_]{0,59}$",
+              "example": "colourist",
+              "description": "A job role's `value`, from GET /v1/site/job-roles (D-72)."
             }
           },
           "yearsExperience": {
@@ -2813,25 +2739,9 @@
                     "type": "array",
                     "items": {
                       "type": "string",
-                      "enum": [
-                        "senior_stylist",
-                        "stylist",
-                        "junior_stylist",
-                        "apprentice_hair",
-                        "colourist",
-                        "barber",
-                        "beauty_therapist",
-                        "nail_technician",
-                        "lash_brow",
-                        "makeup_artist",
-                        "skin_therapist",
-                        "massage_spa",
-                        "apprentice_beauty",
-                        "salon_manager",
-                        "receptionist",
-                        "educator"
-                      ],
-                      "example": "colourist"
+                      "pattern": "^[a-z][a-z0-9_]{0,59}$",
+                      "example": "colourist",
+                      "description": "A job role's `value`, from GET /v1/site/job-roles (D-72)."
                     }
                   },
                   "yearsExperience": {
@@ -4302,25 +4212,9 @@
                 "type": "array",
                 "items": {
                   "type": "string",
-                  "enum": [
-                    "senior_stylist",
-                    "stylist",
-                    "junior_stylist",
-                    "apprentice_hair",
-                    "colourist",
-                    "barber",
-                    "beauty_therapist",
-                    "nail_technician",
-                    "lash_brow",
-                    "makeup_artist",
-                    "skin_therapist",
-                    "massage_spa",
-                    "apprentice_beauty",
-                    "salon_manager",
-                    "receptionist",
-                    "educator"
-                  ],
-                  "example": "colourist"
+                  "pattern": "^[a-z][a-z0-9_]{0,59}$",
+                  "example": "colourist",
+                  "description": "A job role's `value`, from GET /v1/site/job-roles (D-72)."
                 }
               },
               "yearsExperience": {
@@ -4723,6 +4617,19 @@
         },
         "required": ["entries"]
       },
+      "JobRoles": {
+        "type": "object",
+        "properties": {
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobRoleInfo"
+            },
+            "description": "Every job role, retired ones too, in the order to show them."
+          }
+        },
+        "required": ["roles"]
+      },
       "ContactSent": {
         "type": "object",
         "properties": {
@@ -4972,24 +4879,7 @@
                     "type": "array",
                     "items": {
                       "type": "string",
-                      "enum": [
-                        "senior_stylist",
-                        "stylist",
-                        "junior_stylist",
-                        "apprentice_hair",
-                        "colourist",
-                        "barber",
-                        "beauty_therapist",
-                        "nail_technician",
-                        "lash_brow",
-                        "makeup_artist",
-                        "skin_therapist",
-                        "massage_spa",
-                        "apprentice_beauty",
-                        "salon_manager",
-                        "receptionist",
-                        "educator"
-                      ]
+                      "pattern": "^[a-z][a-z0-9_]{0,59}$"
                     },
                     "minItems": 1,
                     "maxItems": 6
@@ -8504,27 +8394,12 @@
           {
             "schema": {
               "type": "string",
-              "enum": [
-                "senior_stylist",
-                "stylist",
-                "junior_stylist",
-                "apprentice_hair",
-                "colourist",
-                "barber",
-                "beauty_therapist",
-                "nail_technician",
-                "lash_brow",
-                "makeup_artist",
-                "skin_therapist",
-                "massage_spa",
-                "apprentice_beauty",
-                "salon_manager",
-                "receptionist",
-                "educator"
-              ],
-              "example": "colourist"
+              "pattern": "^[a-z][a-z0-9_]{0,59}$",
+              "example": "colourist",
+              "description": "A job role's `value`, from GET /v1/site/job-roles (D-72)."
             },
             "required": false,
+            "description": "A job role's `value`, from GET /v1/site/job-roles (D-72).",
             "name": "role",
             "in": "query"
           },
@@ -13959,6 +13834,25 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Features"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/site/job-roles": {
+      "get": {
+        "summary": "Job roles",
+        "description": "Every job role (D-72), in the order to show them, retired ones too (`retired: true`: not offered for new jobs or profiles, but jobs and profiles that have one keep it). Staff manage them in the admin portal. Signed in, the same is `jobRoles` on GET /v1/me. A job's `role` and a profile's `roles` are `value`s from here; a role's listing page is /jobs/{slug}.",
+        "tags": ["Site"],
+        "responses": {
+          "200": {
+            "description": "The job roles",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobRoles"
                 }
               }
             }

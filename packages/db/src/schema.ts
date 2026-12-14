@@ -6,6 +6,7 @@ import {
   type EmploymentType,
   type EndorsementRelationship,
   type JobRole,
+  type JobRoleGroup,
   type MessageKind,
   type NotificationTopic,
   type PayPeriod,
@@ -58,6 +59,44 @@ export const launchTermsGiven = pgTable("launch_terms", {
   freeUntil: ts("free_until").notNull(),
   createdAt: createdAt(),
 });
+
+/**
+ * Job roles (D-72), managed in the admin portal. `value` is what `jobs.role` and
+ * `seeker_profiles.roles` hold and never changes; `slug` is the role's /jobs/{slug} URL now.
+ * Retired roles aren't offered for new jobs or profiles; nothing is ever deleted.
+ */
+export const jobRoles = pgTable(
+  "job_roles",
+  {
+    value: text("value").primaryKey(),
+    label: text("label").notNull(),
+    slug: text("slug").notNull(),
+    group: text("group").$type<JobRoleGroup>().notNull(),
+    /** Lists show roles by this, smallest first. */
+    position: integer("position").notNull(),
+    popular: boolean("popular").notNull().default(false),
+    retiredAt: ts("retired_at"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [uniqueIndex("job_roles_slug_idx").on(table.slug)],
+);
+
+/**
+ * Every slug a role has had, its current one included, so an old /jobs/{slug} address answers
+ * with a 301 to the role's current one and is never given to another role.
+ */
+export const jobRoleSlugs = pgTable(
+  "job_role_slugs",
+  {
+    slug: text("slug").primaryKey(),
+    role: text("role")
+      .notNull()
+      .references(() => jobRoles.value),
+    createdAt: createdAt(),
+  },
+  (table) => [index("job_role_slugs_role_idx").on(table.role)],
+);
 
 /**
  * Site-wide switches staff set in the admin portal (D-29), one row per key of `SiteSettings`. A
@@ -753,7 +792,10 @@ export const jobs = pgTable(
     slug: text("slug").notNull(),
     suburbSlug: text("suburb_slug").notNull(),
     title: text("title").notNull(),
-    role: text("role").$type<JobRole>().notNull(),
+    role: text("role")
+      .$type<JobRole>()
+      .notNull()
+      .references(() => jobRoles.value),
     employmentType: text("employment_type").$type<EmploymentType>().notNull(),
     payMin: doublePrecision("pay_min"),
     payMax: doublePrecision("pay_max"),

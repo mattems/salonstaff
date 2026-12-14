@@ -3,7 +3,7 @@
  * facts in a box, the ad's own words under small labels, then more jobs. Beside it the apply card
  * and the salon; on a phone the main action is along the bottom.
  */
-import { formatYearsWanted, type JobRole, jobsLandingPath } from "@salonstaff/shared";
+import { formatYearsWanted, jobsLandingPath } from "@salonstaff/shared";
 import { cn } from "@salonstaff/ui/lib/utils";
 import {
   Award,
@@ -16,6 +16,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { ago, employmentLabel, formatDate, roleLabel } from "@/lib/format";
+import { roleSlug } from "@/lib/job-roles";
 import { AppLink } from "./app-link";
 import { ApplyBar, ApplyCard, ApplyDialog, useApply } from "./apply-panel";
 import { JobGrid } from "./brand/job-card";
@@ -155,7 +156,7 @@ export function JobAdPage({ ad }: { ad: JobAd }) {
                   No similar jobs right now.{" "}
                   <AppLink
                     preload
-                    href={jobsLandingPath({ role: job.role as JobRole })}
+                    href={jobsLandingPath({ roleSlug: roleSlug(job.role) })}
                     className="font-semibold text-teal hover:text-[#173c43]"
                   >
                     See all {roleLabel(job.role).toLowerCase()} jobs

@@ -8,8 +8,8 @@
  */
 import {
   type AuState,
-  JOB_ROLES,
   type JobRole,
+  offeredRoles,
   RIGHT_TO_WORK,
   type RightToWork,
   seekerProfileSchema,
@@ -91,14 +91,19 @@ type SetupContextValue = {
   saveProfile: () => Promise<void>;
 };
 
-/** What `setup-draft.ts` kept, read back with care: only answers of the right shape. */
-function savedAnswers(saved: Partial<Record<keyof SetupDraft, unknown>>): Partial<SetupDraft> {
+/**
+ * What `setup-draft.ts` kept, read back with care: only answers of the right shape, and only the
+ * roles in `roles` (those offered now: one retired or removed since is dropped).
+ */
+function savedAnswers(
+  saved: Partial<Record<keyof SetupDraft, unknown>>,
+  roles: readonly JobRole[],
+): Partial<SetupDraft> {
   const out: Partial<SetupDraft> = {};
   if (typeof saved.firstName === 'string') out.firstName = saved.firstName;
   if (typeof saved.lastName === 'string') out.lastName = saved.lastName;
   if (Array.isArray(saved.roles)) {
-    const known = new Set<string>(JOB_ROLES.map((r) => r.value));
-    out.roles = saved.roles.filter((r): r is JobRole => typeof r === 'string' && known.has(r));
+    out.roles = saved.roles.filter((r): r is JobRole => typeof r === 'string' && roles.includes(r));
   }
   if (typeof saved.yearsExperience === 'number') out.yearsExperience = saved.yearsExperience;
   // A postcode only with the suburb it found; a partly typed one is looked up again anyway.
@@ -132,6 +137,11 @@ export function SetupProvider({ children }: PropsWithChildren) {
   // Asked once, for an account with no email yet (D-41). Fixed when setting up starts, so adding
   // it doesn't take the step out from under them.
   const [askEmail] = useState(() => !user?.email);
+  // The roles an answer kept on the phone may have (D-72): those not retired, and any their profile
+  // already has.
+  const [roleValues] = useState(() =>
+    offeredRoles(user?.jobRoles ?? [], user?.profile?.roles).map((r) => r.value),
+  );
   const [draft, setDraft] = useState<SetupDraft>(() => {
     const [first = '', ...rest] = givenName(user?.name).split(' ');
     return {
@@ -158,13 +168,13 @@ export function SetupProvider({ children }: PropsWithChildren) {
     let alive = true;
     void loadSetupDraft<SetupDraft>(userId).then((saved) => {
       if (!alive) return;
-      if (saved) setDraft((d) => ({ ...d, ...savedAnswers(saved) }));
+      if (saved) setDraft((d) => ({ ...d, ...savedAnswers(saved, roleValues) }));
       setRestored(true);
     });
     return () => {
       alive = false;
     };
-  }, [userId]);
+  }, [userId, roleValues]);
   useEffect(() => {
     if (!restored || !userId || finished.current) return;
     // Not the email: once confirmed it's on the account, and its step isn't shown again.

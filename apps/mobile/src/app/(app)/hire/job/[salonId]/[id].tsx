@@ -1,4 +1,4 @@
-import { EMPLOYMENT_TYPES, formatYearsWanted, JOB_ROLES, labelFor } from '@salonstaff/shared';
+import { EMPLOYMENT_TYPES, formatYearsWanted, labelFor } from '@salonstaff/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Fragment, useState } from 'react';
 import { Alert, Share, StyleSheet, View } from 'react-native';
@@ -17,6 +17,7 @@ import { Text } from '@/components/text';
 import { Spacing } from '@/constants/theme';
 import { useRequest } from '@/hooks/use-request';
 import { ApiProblem, api, errorMessage, type SalonJob } from '@/lib/api';
+import { useUser } from '@/lib/auth';
 import { siteUrl } from '@/lib/config';
 import { formatDate } from '@/lib/format';
 
@@ -38,6 +39,7 @@ function statusLine(job: SalonJob): string {
 export default function SalonJobScreen() {
   const { salonId, id } = useLocalSearchParams<{ salonId: string; id: string }>();
   const router = useRouter();
+  const { jobRoles } = useUser();
   const [busy, setBusy] = useState(false);
   /** The switch's value while it saves, so it moves at once. */
   const [hidingPay, setHidingPay] = useState<boolean | null>(null);
@@ -126,7 +128,7 @@ export default function SalonJobScreen() {
           {job.title}
         </Text>
         <Text color="textSecondary">
-          {labelFor(JOB_ROLES, job.role)} · {labelFor(EMPLOYMENT_TYPES, job.employmentType)}
+          {labelFor(jobRoles, job.role)} · {labelFor(EMPLOYMENT_TYPES, job.employmentType)}
         </Text>
         <Text variant="small" color="textSecondary">
           {job.salon.name} · {job.suburb} {job.state}

@@ -2,12 +2,12 @@ import {
   APPLICATION_STATUSES,
   AU_STATES,
   EMPLOYMENT_TYPES,
-  JOB_ROLES,
   labelFor,
   RIGHT_TO_WORK,
 } from "@salonstaff/shared";
 
-export const roleLabel = (value: string) => labelFor(JOB_ROLES, value);
+// Job roles are kept in the database (D-72): their labels come with the list the site loaded.
+export { roleLabel } from "./job-roles";
 export const stateLabel = (value: string) => labelFor(AU_STATES, value);
 export const employmentLabel = (value: string) => labelFor(EMPLOYMENT_TYPES, value);
 export const rightToWorkLabel = (value: string) => labelFor(RIGHT_TO_WORK, value);

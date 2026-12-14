@@ -1,7 +1,7 @@
 import {
   AU_STATES,
-  JOB_ROLES,
   nameChangeExpiresIdentity,
+  offeredRoles,
   RIGHT_TO_WORK,
   seekerProfileSchema,
 } from "@salonstaff/shared";
@@ -25,6 +25,7 @@ import {
 } from "@/components/form";
 import { Notice } from "@/components/page";
 import { api, unwrap } from "@/lib/api";
+import { useJobRoles } from "@/lib/job-roles";
 import { privatePage } from "@/lib/seo";
 import { safeNext } from "@/lib/session";
 
@@ -39,6 +40,7 @@ export const Route = createFileRoute("/account/")({
 function Basics() {
   const full = useMyProfile();
   const { me } = useRouteContext({ from: "/account" });
+  const jobRoles = useJobRoles();
   const { next } = Route.useSearch();
   const p = full?.profile;
   const idVerified = full?.verification.identity === "verified";
@@ -186,7 +188,7 @@ function Basics() {
           <CheckboxGroup
             label="Roles you're after (up to 6)"
             name="roles"
-            options={JOB_ROLES}
+            options={offeredRoles(jobRoles, p?.roles ?? [])}
             defaultValues={p?.roles ?? []}
             error={e.roles}
           />

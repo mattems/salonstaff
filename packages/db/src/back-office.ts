@@ -42,6 +42,7 @@ import {
 import { type Actor, type Executor, recordAudit } from "./audit";
 import { checks } from "./checks";
 import type { Db } from "./index";
+import { jobRolesOffice } from "./job-roles";
 import { contains } from "./like";
 import { type SalonChanges, salonScope } from "./salon";
 import {
@@ -511,6 +512,9 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
   return {
     ...staffOffice(db),
     queues,
+
+    // Job roles (D-72).
+    jobRoles: jobRolesOffice(db),
 
     // Site-wide switches (D-29).
     settings: {

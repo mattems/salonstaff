@@ -2,6 +2,7 @@ import {
   type Contact,
   codeLimits,
   jobAlerts,
+  jobRoles,
   notificationSettings,
   pushDevicesOf,
   unreadOnAppIcon,
@@ -12,7 +13,6 @@ import {
   CLAIM_OWNER_DAYS,
   CONTACT_LIMITS,
   encodeId,
-  JOB_ROLES,
   jobPath,
   labelFor,
   type NotificationTopic,
@@ -240,7 +240,7 @@ export function announceJob(c: Context<AppEnv>, jobId: string): void {
     const { job, salon, people } = alert;
     const message = {
       title: plainLine(`New job: ${job.title}`),
-      body: `${labelFor(JOB_ROLES, job.role)} at ${plainLine(salon.name)} in ${job.suburb} ${job.state}. Tap to see the job.`,
+      body: `${labelFor(await jobRoles(db).list(), job.role)} at ${plainLine(salon.name)} in ${job.suburb} ${job.state}. Tap to see the job.`,
       url: appUrl(c, jobPath(job)),
     };
     const sends = people.flatMap(({ userId, devices }) =>

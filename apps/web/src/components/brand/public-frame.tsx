@@ -337,14 +337,18 @@ export function PublicFooter({ me }: { me: Me | null }) {
             © {new Date().getFullYear()} {BRAND.name}. All rights reserved.
           </p>
         </div>
-        {/* The name as a backdrop, as wide as the frame (the serif's "Salon Staff" is 3.5 times
-            as wide as its size) and cut off by the page's edge, so hidden from screen readers. */}
-        <p
-          aria-hidden
-          className="-mb-[0.2em] mt-6 select-none whitespace-nowrap text-center font-display text-[min(calc((100vw-48px)/3.5),342px)] text-hairline leading-[0.85] tracking-[-0.02em] [text-shadow:0_1px_0_rgba(255,255,255,0.8)]"
-        >
-          {BRAND.name}
-        </p>
+        {/* The name as a backdrop, its letters as wide as the frame's content and cut off by the
+            page's edge, so hidden from screen readers. Sized to the box it's in (`cqw`): the
+            serif's "Salon Staff" is 3.5 times as wide as its size, from the left of the S, which
+            starts 0.041em into its first letter, to the right of the f, which overhangs its own. */}
+        <div className="@container mt-6">
+          <p
+            aria-hidden
+            className="-mb-[0.2em] ml-[-0.041em] select-none whitespace-nowrap font-display text-[calc(100cqw/3.5)] text-hairline leading-[0.85] tracking-[-0.02em] [text-shadow:0_1px_0_rgba(255,255,255,0.8)]"
+          >
+            {BRAND.name}
+          </p>
+        </div>
       </div>
     </footer>
   );

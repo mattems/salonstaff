@@ -13,26 +13,51 @@ export const AU_STATES = [
 export type AuState = (typeof AU_STATES)[number]["value"];
 export const AU_STATE_VALUES = AU_STATES.map((s) => s.value) as [AuState, ...AuState[]];
 
-export const JOB_ROLES = [
-  { value: "senior_stylist", label: "Senior Stylist", group: "hair" },
-  { value: "stylist", label: "Hairdresser / Stylist", group: "hair" },
-  { value: "junior_stylist", label: "Junior Stylist", group: "hair" },
-  { value: "apprentice_hair", label: "Apprentice Hairdresser", group: "hair" },
-  { value: "colourist", label: "Colourist", group: "hair" },
-  { value: "barber", label: "Barber", group: "hair" },
-  { value: "beauty_therapist", label: "Beauty Therapist", group: "beauty" },
-  { value: "nail_technician", label: "Nail Technician", group: "beauty" },
-  { value: "lash_brow", label: "Lash & Brow Technician", group: "beauty" },
-  { value: "makeup_artist", label: "Makeup Artist", group: "beauty" },
-  { value: "skin_therapist", label: "Skin / Dermal Therapist", group: "beauty" },
-  { value: "massage_spa", label: "Massage & Spa Therapist", group: "beauty" },
-  { value: "apprentice_beauty", label: "Apprentice / Trainee Beauty", group: "beauty" },
-  { value: "salon_manager", label: "Salon Manager", group: "salon" },
-  { value: "receptionist", label: "Salon Coordinator / Reception", group: "salon" },
-  { value: "educator", label: "Educator / Trainer", group: "salon" },
+/**
+ * Job roles (Hairdresser, Barber…) are kept in the database and managed in the admin portal
+ * (D-72): read them from `GET /v1/site/job-roles` (or `jobRoles` on `GET /v1/me`). A role's
+ * `value` is what jobs and profiles store and never changes; its `slug` is its /jobs/{slug} URL.
+ */
+export type JobRole = string;
+
+/** The fixed groups a role sits in: the headings in pickers, and HairSalon or BeautySalon to Google. */
+export const JOB_ROLE_GROUPS = [
+  { value: "hair", label: "Hair" },
+  { value: "beauty", label: "Beauty" },
+  { value: "salon", label: "Salon" },
 ] as const;
-export type JobRole = (typeof JOB_ROLES)[number]["value"];
-export const JOB_ROLE_VALUES = JOB_ROLES.map((r) => r.value) as [JobRole, ...JobRole[]];
+export type JobRoleGroup = (typeof JOB_ROLE_GROUPS)[number]["value"];
+export const JOB_ROLE_GROUP_VALUES = JOB_ROLE_GROUPS.map((g) => g.value) as [
+  JobRoleGroup,
+  ...JobRoleGroup[],
+];
+
+/** A job role as the API gives it, in the order staff set. */
+export interface JobRoleInfo {
+  value: JobRole;
+  label: string;
+  slug: string;
+  group: JobRoleGroup;
+  /** Under the home page's search, and first in a listing's filters. */
+  popular: boolean;
+  /** No longer offered for new jobs or profiles; the jobs and profiles that have it keep it. */
+  retired: boolean;
+}
+
+export const JOB_ROLE_LIMITS = { labelMax: 60, slugMax: 60 } as const;
+/** What a role's `value` looks like (`apprentice_hair`). */
+export const JOB_ROLE_VALUE_RE = /^[a-z][a-z0-9_]{0,59}$/;
+
+/** A role's URL slug, or undefined for one that isn't in the list. */
+export const roleSlugOf = (roles: readonly JobRoleInfo[], value: string | null | undefined) =>
+  roles.find((r) => r.value === value)?.slug;
+
+/**
+ * The roles to offer in a picker: those not retired, and any retired one already chosen (a job or
+ * profile keeps its role until it's changed).
+ */
+export const offeredRoles = (roles: readonly JobRoleInfo[], chosen: readonly string[] = []) =>
+  roles.filter((r) => !r.retired || chosen.includes(r.value));
 
 export const EMPLOYMENT_TYPES = [
   { value: "full_time", label: "Full time" },

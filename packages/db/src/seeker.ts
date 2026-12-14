@@ -11,6 +11,7 @@ import {
   type EducationInput,
   type EndorsementRequestInput,
   type ExperienceInput,
+  type JobRoleInfo,
   nameChangeExpiresIdentity,
   noteBody,
   PROFILE_LIMITS,
@@ -61,6 +62,7 @@ import {
 } from "./conversation-rows";
 import { blockSalon, lastTextFromSql, seekerConversations, seekerUnreadSql } from "./conversations";
 import type { Db } from "./index";
+import { readJobRoles } from "./job-roles";
 import { type MySalon, salonsFor } from "./salon";
 import {
   applications,
@@ -222,6 +224,8 @@ export interface Account {
   pendingClaims: PendingClaim[];
   /** The site-wide switches (D-29), so the website and app know what to offer. */
   features: SiteSettings;
+  /** The job roles (D-72), retired ones too, in staff's order: the app's pickers and labels. */
+  jobRoles: JobRoleInfo[];
 }
 
 export interface PendingClaim {
@@ -302,48 +306,57 @@ export function seeker(db: Db, userId: string) {
     async account(): Promise<Account | null> {
       const [user] = await db.select().from(users).where(eq(users.id, userId));
       if (!user) return null;
-      const [profile, checkRows, mySalons, unreadMessages, features, [updates], claimRows] =
-        await Promise.all([
-          profileRow(),
-          db.select().from(seekerChecks).where(eq(seekerChecks.userId, userId)),
-          salonsFor(db).ofUser(userId),
-          seekerConversations(db, userId).unreadCount(),
-          readSiteSettings(db),
-          db
-            .select({ n: count() })
-            .from(applications)
-            .where(
-              and(
-                eq(applications.seekerId, userId),
-                notInArray(applications.status, [...SALON_STATUSES_EXCLUDED]),
-                user.applicationsSeenAt
-                  ? gt(applications.statusChangedAt, user.applicationsSeenAt)
-                  : isNotNull(applications.statusChangedAt),
-              ),
+      const [
+        profile,
+        checkRows,
+        mySalons,
+        unreadMessages,
+        features,
+        jobRoles,
+        [updates],
+        claimRows,
+      ] = await Promise.all([
+        profileRow(),
+        db.select().from(seekerChecks).where(eq(seekerChecks.userId, userId)),
+        salonsFor(db).ofUser(userId),
+        seekerConversations(db, userId).unreadCount(),
+        readSiteSettings(db),
+        readJobRoles(db),
+        db
+          .select({ n: count() })
+          .from(applications)
+          .where(
+            and(
+              eq(applications.seekerId, userId),
+              notInArray(applications.status, [...SALON_STATUSES_EXCLUDED]),
+              user.applicationsSeenAt
+                ? gt(applications.statusChangedAt, user.applicationsSeenAt)
+                : isNotNull(applications.statusChangedAt),
             ),
-          user.kind === "salon"
-            ? db
-                .select({
-                  id: salonClaims.id,
-                  status: salonClaims.status,
-                  createdAt: salonClaims.createdAt,
-                  salon: { id: salons.id, name: salons.name },
-                })
-                .from(salonClaims)
-                .innerJoin(salons, eq(salons.id, salonClaims.salonId))
-                .where(
-                  and(
-                    eq(salonClaims.userId, userId),
-                    inArray(salonClaims.status, [
-                      "pending_email",
-                      "pending_owners",
-                      "pending_review",
-                    ]),
-                  ),
-                )
-                .orderBy(desc(salonClaims.createdAt))
-            : Promise.resolve([]),
-        ]);
+          ),
+        user.kind === "salon"
+          ? db
+              .select({
+                id: salonClaims.id,
+                status: salonClaims.status,
+                createdAt: salonClaims.createdAt,
+                salon: { id: salons.id, name: salons.name },
+              })
+              .from(salonClaims)
+              .innerJoin(salons, eq(salons.id, salonClaims.salonId))
+              .where(
+                and(
+                  eq(salonClaims.userId, userId),
+                  inArray(salonClaims.status, [
+                    "pending_email",
+                    "pending_owners",
+                    "pending_review",
+                  ]),
+                ),
+              )
+              .orderBy(desc(salonClaims.createdAt))
+          : Promise.resolve([]),
+      ]);
       return {
         user,
         profile,
@@ -360,6 +373,7 @@ export function seeker(db: Db, userId: string) {
               : "pending_email",
         })),
         features,
+        jobRoles,
       };
     },
 

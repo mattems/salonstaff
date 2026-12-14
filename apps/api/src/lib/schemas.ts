@@ -11,7 +11,8 @@ import {
   CONTACT_BY_VALUES,
   EMPLOYMENT_TYPE_VALUES,
   ENDORSEMENT_RELATIONSHIP_VALUES,
-  JOB_ROLE_VALUES,
+  JOB_ROLE_GROUP_VALUES,
+  JOB_ROLE_VALUE_RE,
   MESSAGE_KINDS,
   PAY_PERIOD_VALUES,
   PROFILE_VISIBILITY_VALUES,
@@ -94,7 +95,10 @@ export const PageQuery = z.coerce
 // ---------------------------------------------------------------------------
 
 export const AuStateSchema = z.enum(AU_STATE_VALUES).openapi({ example: "NSW" });
-export const JobRoleSchema = z.enum(JOB_ROLE_VALUES).openapi({ example: "colourist" });
+export const JobRoleSchema = z.string().regex(JOB_ROLE_VALUE_RE).openapi({
+  example: "colourist",
+  description: "A job role's `value`, from GET /v1/site/job-roles (D-72).",
+});
 export const EmploymentTypeSchema = z.enum(EMPLOYMENT_TYPE_VALUES);
 export const PayPeriodSchema = z.enum(PAY_PERIOD_VALUES);
 export const ApplicationStatusSchema = z.enum(APPLICATION_STATUS_VALUES);
@@ -337,6 +341,36 @@ export const FeaturesSchema = z
   })
   .openapi("Features");
 
+export const JobRoleInfoSchema = z
+  .object({
+    value: z.string().openapi({
+      example: "stylist",
+      description: "What jobs and profiles store (`role`, `roles`). Never changes.",
+    }),
+    label: z.string().openapi({ example: "Hairdresser / Stylist" }),
+    slug: z.string().openapi({
+      example: "hairdresser",
+      description: "The role's listing page: /jobs/{slug}. Can change; old ones redirect.",
+    }),
+    group: z.enum(JOB_ROLE_GROUP_VALUES).openapi({ description: "The heading it goes under." }),
+    popular: z.boolean().openapi({
+      description: "One of the roles most people look for: show it first, or on its own.",
+    }),
+    retired: z.boolean().openapi({
+      description:
+        "No longer offered: leave it out of pickers and filters, except where a job or profile already has it. Its label still names it.",
+    }),
+  })
+  .openapi("JobRoleInfo");
+
+export const JobRolesSchema = z
+  .object({
+    roles: z.array(JobRoleInfoSchema).openapi({
+      description: "Every job role, retired ones too, in the order to show them.",
+    }),
+  })
+  .openapi("JobRoles");
+
 const PendingClaimSchema = z
   .object({
     id: z.string().openapi({ example: "clm_01k6q2x8h4f7tbn3m9vz5cdr0e" }),
@@ -392,6 +426,10 @@ export const MeSchema = z
         "A salon account's claims still waiting for the code (`pending_email`) or for staff (`pending_review`), newest first (D-22, D-61): an account with one isn't simply new. See each with GET /v1/salons/{id}/claims/mine. Always empty for a job seeker's account.",
     }),
     features: FeaturesSchema,
+    jobRoles: z.array(JobRoleInfoSchema).openapi({
+      description:
+        "The job roles (D-72), as GET /v1/site/job-roles gives them: for pickers and labels. They change without an app release.",
+    }),
   })
   .openapi("Me");
 

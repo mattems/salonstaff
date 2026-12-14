@@ -25,6 +25,7 @@ import { Radius, Spacing } from '@/constants/theme';
 import { useRequest } from '@/hooks/use-request';
 import { useTheme } from '@/hooks/use-theme';
 import { api, errorMessage, type HiddenSalon, type MyProfile, type Schemas } from '@/lib/api';
+import { useUser } from '@/lib/auth';
 import { siteUrl } from '@/lib/config';
 import { shareProfile } from '@/lib/share-profile';
 
@@ -148,6 +149,7 @@ function ShareLink({
   onRenewed: (settings: Schemas['ProfileSettings']) => void;
 }) {
   const theme = useTheme();
+  const { jobRoles } = useUser();
   const [renewing, setRenewing] = useState(false);
   const [copied, setCopied] = useState(false);
   const url = siteUrl(sharePath);
@@ -221,7 +223,7 @@ function ShareLink({
             </Text>
           </View>
         </Pressable>
-        <Button title="Share" onPress={() => shareProfile(full, url)} />
+        <Button title="Share" onPress={() => shareProfile(full, url, jobRoles)} />
         <Button title="Make a new link" variant="ghost" size="sm" loading={renewing} onPress={renew} />
         <Text variant="caption" color="textMuted" style={styles.center}>
           A new link stops the old link and QR code working.

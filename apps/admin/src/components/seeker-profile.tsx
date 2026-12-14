@@ -1,7 +1,6 @@
 import {
   EMPLOYMENT_TYPES,
   ENDORSEMENT_RELATIONSHIPS,
-  JOB_ROLES,
   labelFor,
   PAY_PERIODS,
   RIGHT_TO_WORK,
@@ -27,10 +26,11 @@ import {
   TableHeader,
   TableRow,
 } from "@salonstaff/ui/components/table";
+import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { DetailList, EmptyList, Section } from "@/components/page";
 import { formatDate, formatRelative, humanize, initials } from "@/lib/format";
-import type { UserDetail } from "@/lib/queries";
+import { jobRolesQuery, type UserDetail } from "@/lib/queries";
 
 const APP_URL = import.meta.env.VITE_APP_URL;
 
@@ -83,6 +83,8 @@ function Block(props: { title: string; description?: string; children: ReactNode
  * its settings and every endorsement, in a side sheet.
  */
 export function ProfileSheet({ detail }: { detail: UserDetail }) {
+  // Job roles live in the database (D-72); until they load, the stored values show.
+  const roles = useQuery(jobRolesQuery).data;
   const { profile } = detail;
   if (!profile) return null;
   const name = `${profile.first_name} ${profile.last_name}`;
@@ -135,7 +137,7 @@ export function ProfileSheet({ detail }: { detail: UserDetail }) {
           <section className="border-b">
             <DetailList
               items={[
-                ["Roles", list(profile.roles, JOB_ROLES)],
+                ["Roles", list(profile.roles, roles)],
                 ["Experience", `${profile.years_experience} years`],
                 ["Specialties", list(profile.specialties)],
                 ["Brands", list(profile.brands)],

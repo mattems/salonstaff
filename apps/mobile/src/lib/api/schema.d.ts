@@ -257,7 +257,7 @@ export interface paths {
                         /** @enum {string} */
                         state: "NSW" | "VIC" | "QLD" | "WA" | "SA" | "TAS" | "ACT" | "NT";
                         postcode: string;
-                        roles: ("senior_stylist" | "stylist" | "junior_stylist" | "apprentice_hair" | "colourist" | "barber" | "beauty_therapist" | "nail_technician" | "lash_brow" | "makeup_artist" | "skin_therapist" | "massage_spa" | "apprentice_beauty" | "salon_manager" | "receptionist" | "educator")[];
+                        roles: string[];
                         yearsExperience: number | null;
                         instagram?: string;
                         tiktok?: string;
@@ -3878,7 +3878,8 @@ export interface paths {
             parameters: {
                 query?: {
                     q?: string;
-                    role?: "senior_stylist" | "stylist" | "junior_stylist" | "apprentice_hair" | "colourist" | "barber" | "beauty_therapist" | "nail_technician" | "lash_brow" | "makeup_artist" | "skin_therapist" | "massage_spa" | "apprentice_beauty" | "salon_manager" | "receptionist" | "educator";
+                    /** @description A job role's `value`, from GET /v1/site/job-roles (D-72). */
+                    role?: string;
                     state?: "NSW" | "VIC" | "QLD" | "WA" | "SA" | "TAS" | "ACT" | "NT";
                     suburb?: string;
                     type?: "full_time" | "part_time" | "casual" | "contract" | "apprenticeship" | "chair_rental";
@@ -8966,6 +8967,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/site/job-roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Job roles
+         * @description Every job role (D-72), in the order to show them, retired ones too (`retired: true`: not offered for new jobs or profiles, but jobs and profiles that have one keep it). Staff manage them in the admin portal. Signed in, the same is `jobRoles` on GET /v1/me. A job's `role` and a profile's `roles` are `value`s from here; a role's listing page is /jobs/{slug}.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The job roles */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["JobRoles"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/contact": {
         parameters: {
             query?: never;
@@ -9269,6 +9309,8 @@ export interface components {
             /** @description A salon account's claims still waiting for the code (`pending_email`) or for staff (`pending_review`), newest first (D-22, D-61): an account with one isn't simply new. See each with GET /v1/salons/{id}/claims/mine. Always empty for a job seeker's account. */
             pendingClaims: components["schemas"]["PendingClaim"][];
             features: components["schemas"]["Features"];
+            /** @description The job roles (D-72), as GET /v1/site/job-roles gives them: for pickers and labels. They change without an app release. */
+            jobRoles: components["schemas"]["JobRoleInfo"][];
         };
         SeekerProfile: {
             firstName: string;
@@ -9282,7 +9324,7 @@ export interface components {
              */
             state: "NSW" | "VIC" | "QLD" | "WA" | "SA" | "TAS" | "ACT" | "NT";
             postcode: string;
-            roles: ("senior_stylist" | "stylist" | "junior_stylist" | "apprentice_hair" | "colourist" | "barber" | "beauty_therapist" | "nail_technician" | "lash_brow" | "makeup_artist" | "skin_therapist" | "massage_spa" | "apprentice_beauty" | "salon_manager" | "receptionist" | "educator")[];
+            roles: string[];
             yearsExperience: number;
             instagram: string | null;
             tiktok: string | null;
@@ -9397,6 +9439,29 @@ export interface components {
              * @example 2900
              */
             featuredPriceCents: number;
+        };
+        JobRoleInfo: {
+            /**
+             * @description What jobs and profiles store (`role`, `roles`). Never changes.
+             * @example stylist
+             */
+            value: string;
+            /** @example Hairdresser / Stylist */
+            label: string;
+            /**
+             * @description The role's listing page: /jobs/{slug}. Can change; old ones redirect.
+             * @example hairdresser
+             */
+            slug: string;
+            /**
+             * @description The heading it goes under.
+             * @enum {string}
+             */
+            group: "hair" | "beauty" | "salon";
+            /** @description One of the roles most people look for: show it first, or on its own. */
+            popular: boolean;
+            /** @description No longer offered: leave it out of pickers and filters, except where a job or profile already has it. Its label still names it. */
+            retired: boolean;
         };
         Problem: {
             type: string;
@@ -9546,10 +9611,10 @@ export interface components {
             path: string;
             title: string;
             /**
+             * @description A job role's `value`, from GET /v1/site/job-roles (D-72).
              * @example colourist
-             * @enum {string}
              */
-            role: "senior_stylist" | "stylist" | "junior_stylist" | "apprentice_hair" | "colourist" | "barber" | "beauty_therapist" | "nail_technician" | "lash_brow" | "makeup_artist" | "skin_therapist" | "massage_spa" | "apprentice_beauty" | "salon_manager" | "receptionist" | "educator";
+            role: string;
             /** @enum {string} */
             employmentType: "full_time" | "part_time" | "casual" | "contract" | "apprenticeship" | "chair_rental";
             payMin: number | null;
@@ -9911,10 +9976,10 @@ export interface components {
         JobFacets: {
             roles: {
                 /**
+                 * @description A job role's `value`, from GET /v1/site/job-roles (D-72).
                  * @example colourist
-                 * @enum {string}
                  */
-                role: "senior_stylist" | "stylist" | "junior_stylist" | "apprentice_hair" | "colourist" | "barber" | "beauty_therapist" | "nail_technician" | "lash_brow" | "makeup_artist" | "skin_therapist" | "massage_spa" | "apprentice_beauty" | "salon_manager" | "receptionist" | "educator";
+                role: string;
                 count: number;
             }[];
             states: {
@@ -9939,10 +10004,10 @@ export interface components {
             kind: "landing";
             path: string;
             /**
+             * @description A job role's `value`, from GET /v1/site/job-roles (D-72).
              * @example colourist
-             * @enum {string|null}
              */
-            role: "senior_stylist" | "stylist" | "junior_stylist" | "apprentice_hair" | "colourist" | "barber" | "beauty_therapist" | "nail_technician" | "lash_brow" | "makeup_artist" | "skin_therapist" | "massage_spa" | "apprentice_beauty" | "salon_manager" | "receptionist" | "educator" | null;
+            role: string | null;
             /**
              * @example NSW
              * @enum {string|null}
@@ -10143,8 +10208,7 @@ export interface components {
         };
         NewJob: {
             title: string;
-            /** @enum {string} */
-            role: "senior_stylist" | "stylist" | "junior_stylist" | "apprentice_hair" | "colourist" | "barber" | "beauty_therapist" | "nail_technician" | "lash_brow" | "makeup_artist" | "skin_therapist" | "massage_spa" | "apprentice_beauty" | "salon_manager" | "receptionist" | "educator";
+            role: string;
             /** @enum {string} */
             employmentType: "full_time" | "part_time" | "casual" | "contract" | "apprenticeship" | "chair_rental";
             payMin?: number | null;
@@ -10182,8 +10246,7 @@ export interface components {
         };
         JobChanges: {
             title?: string;
-            /** @enum {string} */
-            role?: "senior_stylist" | "stylist" | "junior_stylist" | "apprentice_hair" | "colourist" | "barber" | "beauty_therapist" | "nail_technician" | "lash_brow" | "makeup_artist" | "skin_therapist" | "massage_spa" | "apprentice_beauty" | "salon_manager" | "receptionist" | "educator";
+            role?: string;
             /** @enum {string} */
             employmentType?: "full_time" | "part_time" | "casual" | "contract" | "apprenticeship" | "chair_rental";
             payMin?: number | null;
@@ -10239,7 +10302,7 @@ export interface components {
              * @enum {string}
              */
             state: "NSW" | "VIC" | "QLD" | "WA" | "SA" | "TAS" | "ACT" | "NT";
-            roles: ("senior_stylist" | "stylist" | "junior_stylist" | "apprentice_hair" | "colourist" | "barber" | "beauty_therapist" | "nail_technician" | "lash_brow" | "makeup_artist" | "skin_therapist" | "massage_spa" | "apprentice_beauty" | "salon_manager" | "receptionist" | "educator")[];
+            roles: string[];
             yearsExperience: number;
             /** @enum {string} */
             rightToWork: "citizen" | "permanent_resident" | "visa_full" | "visa_limited" | "needs_sponsorship";
@@ -10262,7 +10325,7 @@ export interface components {
                  */
                 state: "NSW" | "VIC" | "QLD" | "WA" | "SA" | "TAS" | "ACT" | "NT";
                 postcode: string;
-                roles: ("senior_stylist" | "stylist" | "junior_stylist" | "apprentice_hair" | "colourist" | "barber" | "beauty_therapist" | "nail_technician" | "lash_brow" | "makeup_artist" | "skin_therapist" | "massage_spa" | "apprentice_beauty" | "salon_manager" | "receptionist" | "educator")[];
+                roles: string[];
                 yearsExperience: number;
                 instagram: string | null;
                 tiktok: string | null;
@@ -10813,7 +10876,7 @@ export interface components {
                  * @enum {string}
                  */
                 state: "NSW" | "VIC" | "QLD" | "WA" | "SA" | "TAS" | "ACT" | "NT";
-                roles: ("senior_stylist" | "stylist" | "junior_stylist" | "apprentice_hair" | "colourist" | "barber" | "beauty_therapist" | "nail_technician" | "lash_brow" | "makeup_artist" | "skin_therapist" | "massage_spa" | "apprentice_beauty" | "salon_manager" | "receptionist" | "educator")[];
+                roles: string[];
                 yearsExperience: number;
                 instagram: string | null;
                 tiktok: string | null;
@@ -10943,6 +11006,10 @@ export interface components {
                 /** @enum {string} */
                 kind: "job" | "salon" | "jobs_landing" | "salons_landing";
             }[];
+        };
+        JobRoles: {
+            /** @description Every job role, retired ones too, in the order to show them. */
+            roles: components["schemas"]["JobRoleInfo"][];
         };
         ContactSent: {
             /** @description False on a dry run: nothing was sent. */

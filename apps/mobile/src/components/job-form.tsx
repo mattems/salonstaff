@@ -3,9 +3,9 @@ import {
   type AuState,
   EMPLOYMENT_TYPES,
   type EmploymentType,
-  JOB_ROLES,
   type JobRole,
   jobInputSchema,
+  offeredRoles,
   type PayPeriod,
 } from '@salonstaff/shared';
 import { useRouter } from 'expo-router';
@@ -41,6 +41,7 @@ import {
   type SalonJob,
   type TeamMember,
 } from '@/lib/api';
+import { useUser } from '@/lib/auth';
 import { formatDate } from '@/lib/format';
 import { issuesOf, type FieldErrors } from '@/lib/form-errors';
 
@@ -133,6 +134,8 @@ export function JobForm({
 }) {
   const router = useRouter();
   const editing = !!job;
+  // Roles not retired, and the job's own if it's been retired since (D-72).
+  const roleChoices = offeredRoles(useUser().jobRoles, job ? [job.role] : []);
   const [salonId, setSalonId] = useState<string | undefined>(
     job?.salon.id ?? (salons.length === 1 ? salons[0]?.id : undefined),
   );
@@ -283,7 +286,7 @@ export function JobForm({
               />
               <PickerField
                 label="Role"
-                options={JOB_ROLES}
+                options={roleChoices}
                 value={draft.role}
                 onChange={set('role')}
                 error={errors.role}

@@ -50,6 +50,7 @@ import {
   type LucideIcon,
   ScrollText,
   Settings2,
+  Tags,
   UserCog,
   Users,
 } from "lucide-react";
@@ -86,6 +87,7 @@ interface NavItem {
     | "/directory"
     | "/audit-log"
     | "/staff"
+    | "/job-roles"
     | "/settings";
   /** Opens the screen filtered, e.g. salons whose ABN waits for a check. */
   /** The salons list filtered to salons to check (D-62). */
@@ -147,6 +149,7 @@ const NAV: { label: string; items: NavItem[] }[] = [
     items: [
       { to: "/audit-log", label: "Audit log", icon: ScrollText },
       { to: "/staff", label: "Staff", icon: UserCog, needs: "staff:manage" },
+      { to: "/job-roles", label: "Job roles", icon: Tags, needs: "job_roles:read" },
       { to: "/settings", label: "Settings", icon: Settings2, needs: "settings:manage" },
     ],
   },
@@ -165,6 +168,7 @@ const TITLES: Record<string, string> = {
   "audit-log": "Audit log",
   staff: "Staff",
   passkeys: "Passkeys",
+  "job-roles": "Job roles",
   settings: "Settings",
 };
 
@@ -326,13 +330,23 @@ export function Shell() {
         <SidebarHeader>
           <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton size="lg" asChild tooltip={`${BRAND.name} admin`}>
+              {/* Only icons: the large button has no padding there, so the S is centred in its
+                  32px to line up with the icons below, and the badge goes. */}
+              <SidebarMenuButton
+                size="lg"
+                asChild
+                tooltip={`${BRAND.name} admin`}
+                className="group-data-[collapsible=icon]:justify-center"
+              >
                 <Link to="/">
                   {/* `!`: the menu button sizes every svg inside it to 16px. Smaller when the
                       sidebar is only icons, to fit its 32px. */}
                   <Logomark className="h-6! w-auto! group-data-[collapsible=icon]:h-5!" />
-                  <span className="truncate font-semibold">{BRAND.name}</span>
-                  <Badge variant="secondary" className="ml-auto">
+                  <span className="sr-only">{BRAND.name}</span>
+                  <Badge
+                    variant="secondary"
+                    className="ml-auto group-data-[collapsible=icon]:hidden"
+                  >
                     Admin
                   </Badge>
                 </Link>

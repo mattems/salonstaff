@@ -1,15 +1,15 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { publicSite, siteSettings } from "@salonstaff/db";
+import { jobRoles, publicSite, siteSettings } from "@salonstaff/db";
 import {
   type AuState,
-  type JobRole,
   jobPath,
   jobsLandingPath,
+  roleSlugOf,
   salonPath,
   salonsLandingPath,
 } from "@salonstaff/shared";
 import { createRouter } from "../lib/router";
-import { FeaturesSchema, json } from "../lib/schemas";
+import { FeaturesSchema, JobRolesSchema, json } from "../lib/schemas";
 
 /** How long a built sitemap is kept in Cloudflare's cache. */
 export const SITEMAP_CACHE_SECONDS = 600;
@@ -73,18 +73,18 @@ siteRoutes.openapi(
     const hit = await cache?.match(key);
     c.header("Cache-Control", `public, max-age=300, s-maxage=${SITEMAP_CACHE_SECONDS}`);
     if (hit) return c.json((await hit.json()) as z.infer<typeof SitemapSchema>, 200);
-    const data = await publicSite(await c.get("db")()).sitemap();
+    const db = await c.get("db")();
+    const [data, roles] = await Promise.all([publicSite(db).sitemap(), jobRoles(db).list()]);
     const entries = new Entries();
     for (const job of data.jobs) entries.add("job", jobPath(job), job.lastmod);
     for (const salon of data.salons) entries.add("salon", salonPath(salon), salon.lastmod);
     for (const { role, state, suburbSlug, lastmod } of data.jobPlaces) {
-      const places: { role?: JobRole; state?: AuState; suburbSlug?: string }[] = [
+      const roleSlug = roleSlugOf(roles, role);
+      const places: { roleSlug?: string; state?: AuState; suburbSlug?: string }[] = [
         {},
         { state },
         { state, suburbSlug },
-        { role },
-        { role, state },
-        { role, state, suburbSlug },
+        ...(roleSlug ? [{ roleSlug }, { roleSlug, state }, { roleSlug, state, suburbSlug }] : []),
       ];
       for (const place of places) entries.add("jobs_landing", jobsLandingPath(place), lastmod);
     }
@@ -110,4 +110,20 @@ siteRoutes.openapi(
     responses: { 200: json(FeaturesSchema, "The switches") },
   }),
   async (c) => c.json(await siteSettings(await c.get("db")()).get(), 200),
+);
+
+siteRoutes.openapi(
+  createRoute({
+    method: "get",
+    path: "/v1/site/job-roles",
+    summary: "Job roles",
+    description:
+      "Every job role (D-72), in the order to show them, retired ones too (`retired: true`: not offered for new jobs or profiles, but jobs and profiles that have one keep it). Staff manage them in the admin portal. Signed in, the same is `jobRoles` on GET /v1/me. A job's `role` and a profile's `roles` are `value`s from here; a role's listing page is /jobs/{slug}.",
+    tags: ["Site"],
+    responses: { 200: json(JobRolesSchema, "The job roles") },
+  }),
+  async (c) => {
+    c.header("Cache-Control", "public, max-age=60");
+    return c.json({ roles: await jobRoles(await c.get("db")()).list() }, 200);
+  },
 );

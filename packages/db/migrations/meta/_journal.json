@@ -239,6 +239,13 @@
       "when": 1797072698530,
       "tag": "0033_salon-checks",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797219501972,
+      "tag": "0034_job-roles",
+      "breakpoints": true
     }
   ]
 }
