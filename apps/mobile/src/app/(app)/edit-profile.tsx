@@ -1,8 +1,8 @@
 import {
   BRAND,
-  JOB_ROLES,
   labelFor,
   nameChangeExpiresIdentity,
+  offeredRoles,
   RIGHT_TO_WORK,
   seekerProfileSchema,
   type SeekerProfileInput,
@@ -123,6 +123,8 @@ export default function EditProfileScreen() {
   const { refresh } = useAuth();
 
   const [initial] = useState<Form>(() => initialForm(user.profile));
+  // Roles not retired, and any retired one their profile already has (D-72).
+  const roleChoices = offeredRoles(user.jobRoles, user.profile?.roles);
   const [form, setForm] = useState<Form>(initial);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -469,7 +471,7 @@ export default function EditProfileScreen() {
             error={errors.roles}
           />
           <View style={styles.wrap}>
-            {JOB_ROLES.map((r) => {
+            {roleChoices.map((r) => {
               const selected = form.roles.includes(r.value);
               return (
                 <Chip

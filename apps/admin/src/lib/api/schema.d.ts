@@ -1573,6 +1573,252 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/admin/v1/job-roles": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Job roles
+     * @description Every job role in the order the website and app show them, retired ones too, with how much each is used.
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description The roles */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              data: components["schemas"]["AdminJobRole"][];
+            };
+          };
+        };
+        /** @description Not through Cloudflare Access, not staff, the staff role does not allow this, or it needs confirming with a passkey (`confirmation_required`) */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+    put?: never;
+    /**
+     * Add a job role
+     * @description Added at the end of the list and offered straight away on the website, and in the app the next time it loads the account. Its `value` is made from the label. The slug can't be a state's (`nsw`) or one another role has, or had. Audited as `job_role.added`.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            label: string;
+            slug: string;
+            /** @enum {string} */
+            group: "hair" | "beauty" | "salon";
+            /** @default false */
+            popular?: boolean;
+          };
+        };
+      };
+      responses: {
+        /** @description The role */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["AdminJobRole"];
+          };
+        };
+        /** @description Not a label or slug that can be used */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Not through Cloudflare Access, not staff, the staff role does not allow this, or it needs confirming with a passkey (`confirmation_required`) */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/v1/job-roles/{value}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Change a job role
+     * @description Send only what changes. A new slug moves the role's listing pages there; the old addresses answer with a 301 to the new ones, for good, and no other role can take the old slug. Retiring takes the role out of pickers and filters for new jobs and profiles; the jobs and profiles that have it keep it, and its pages stay. Audited as `job_role.changed`, with before and after.
+     */
+    patch: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          value: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            label?: string;
+            slug?: string;
+            /** @enum {string} */
+            group?: "hair" | "beauty" | "salon";
+            popular?: boolean;
+            retired?: boolean;
+          };
+        };
+      };
+      responses: {
+        /** @description The role, after */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["AdminJobRole"];
+          };
+        };
+        /** @description Not a label or slug that can be used */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Not through Cloudflare Access, not staff, the staff role does not allow this, or it needs confirming with a passkey (`confirmation_required`) */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description No such role */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+    trace?: never;
+  };
+  "/admin/v1/job-roles/order": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Reorder the job roles
+     * @description Every role's `value`, retired ones too, in the order the website and app should show them. Refused (409) if it doesn't name every role once, as when someone added one since the list was loaded. Audited as `job_roles.reordered`.
+     */
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            values: string[];
+          };
+        };
+      };
+      responses: {
+        /** @description The roles, in their new order */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              data: components["schemas"]["AdminJobRole"][];
+            };
+          };
+        };
+        /** @description Not through Cloudflare Access, not staff, the staff role does not allow this, or it needs confirming with a passkey (`confirmation_required`) */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description The order doesn't name every role once */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/admin/v1/play-test-accounts": {
     parameters: {
       query?: never;
@@ -3574,6 +3820,8 @@ export interface components {
       /** @description A salon account's claims still waiting for the code (`pending_email`) or for staff (`pending_review`), newest first (D-22, D-61): an account with one isn't simply new. See each with GET /v1/salons/{id}/claims/mine. Always empty for a job seeker's account. */
       pendingClaims: components["schemas"]["PendingClaim"][];
       features: components["schemas"]["Features"];
+      /** @description The job roles (D-72), as GET /v1/site/job-roles gives them: for pickers and labels. They change without an app release. */
+      jobRoles: components["schemas"]["JobRoleInfo"][];
     };
     SeekerProfile: {
       firstName: string;
@@ -3587,24 +3835,7 @@ export interface components {
        */
       state: "NSW" | "VIC" | "QLD" | "WA" | "SA" | "TAS" | "ACT" | "NT";
       postcode: string;
-      roles: (
-        | "senior_stylist"
-        | "stylist"
-        | "junior_stylist"
-        | "apprentice_hair"
-        | "colourist"
-        | "barber"
-        | "beauty_therapist"
-        | "nail_technician"
-        | "lash_brow"
-        | "makeup_artist"
-        | "skin_therapist"
-        | "massage_spa"
-        | "apprentice_beauty"
-        | "salon_manager"
-        | "receptionist"
-        | "educator"
-      )[];
+      roles: string[];
       yearsExperience: number;
       instagram: string | null;
       tiktok: string | null;
@@ -3737,6 +3968,29 @@ export interface components {
        * @example 2900
        */
       featuredPriceCents: number;
+    };
+    JobRoleInfo: {
+      /**
+       * @description What jobs and profiles store (`role`, `roles`). Never changes.
+       * @example stylist
+       */
+      value: string;
+      /** @example Hairdresser / Stylist */
+      label: string;
+      /**
+       * @description The role's listing page: /jobs/{slug}. Can change; old ones redirect.
+       * @example hairdresser
+       */
+      slug: string;
+      /**
+       * @description The heading it goes under.
+       * @enum {string}
+       */
+      group: "hair" | "beauty" | "salon";
+      /** @description One of the roles most people look for: show it first, or on its own. */
+      popular: boolean;
+      /** @description No longer offered: leave it out of pickers and filters, except where a job or profile already has it. Its label still names it. */
+      retired: boolean;
     };
     Problem: {
       type: string;
@@ -3893,26 +4147,10 @@ export interface components {
       path: string;
       title: string;
       /**
+       * @description A job role's `value`, from GET /v1/site/job-roles (D-72).
        * @example colourist
-       * @enum {string}
        */
-      role:
-        | "senior_stylist"
-        | "stylist"
-        | "junior_stylist"
-        | "apprentice_hair"
-        | "colourist"
-        | "barber"
-        | "beauty_therapist"
-        | "nail_technician"
-        | "lash_brow"
-        | "makeup_artist"
-        | "skin_therapist"
-        | "massage_spa"
-        | "apprentice_beauty"
-        | "salon_manager"
-        | "receptionist"
-        | "educator";
+      role: string;
       /** @enum {string} */
       employmentType:
         | "full_time"
@@ -4282,26 +4520,10 @@ export interface components {
     JobFacets: {
       roles: {
         /**
+         * @description A job role's `value`, from GET /v1/site/job-roles (D-72).
          * @example colourist
-         * @enum {string}
          */
-        role:
-          | "senior_stylist"
-          | "stylist"
-          | "junior_stylist"
-          | "apprentice_hair"
-          | "colourist"
-          | "barber"
-          | "beauty_therapist"
-          | "nail_technician"
-          | "lash_brow"
-          | "makeup_artist"
-          | "skin_therapist"
-          | "massage_spa"
-          | "apprentice_beauty"
-          | "salon_manager"
-          | "receptionist"
-          | "educator";
+        role: string;
         count: number;
       }[];
       states: {
@@ -4329,27 +4551,10 @@ export interface components {
       kind: "landing";
       path: string;
       /**
+       * @description A job role's `value`, from GET /v1/site/job-roles (D-72).
        * @example colourist
-       * @enum {string|null}
        */
-      role:
-        | "senior_stylist"
-        | "stylist"
-        | "junior_stylist"
-        | "apprentice_hair"
-        | "colourist"
-        | "barber"
-        | "beauty_therapist"
-        | "nail_technician"
-        | "lash_brow"
-        | "makeup_artist"
-        | "skin_therapist"
-        | "massage_spa"
-        | "apprentice_beauty"
-        | "salon_manager"
-        | "receptionist"
-        | "educator"
-        | null;
+      role: string | null;
       /**
        * @example NSW
        * @enum {string|null}
@@ -4565,24 +4770,7 @@ export interface components {
     };
     NewJob: {
       title: string;
-      /** @enum {string} */
-      role:
-        | "senior_stylist"
-        | "stylist"
-        | "junior_stylist"
-        | "apprentice_hair"
-        | "colourist"
-        | "barber"
-        | "beauty_therapist"
-        | "nail_technician"
-        | "lash_brow"
-        | "makeup_artist"
-        | "skin_therapist"
-        | "massage_spa"
-        | "apprentice_beauty"
-        | "salon_manager"
-        | "receptionist"
-        | "educator";
+      role: string;
       /** @enum {string} */
       employmentType:
         | "full_time"
@@ -4626,24 +4814,7 @@ export interface components {
     };
     JobChanges: {
       title?: string;
-      /** @enum {string} */
-      role?:
-        | "senior_stylist"
-        | "stylist"
-        | "junior_stylist"
-        | "apprentice_hair"
-        | "colourist"
-        | "barber"
-        | "beauty_therapist"
-        | "nail_technician"
-        | "lash_brow"
-        | "makeup_artist"
-        | "skin_therapist"
-        | "massage_spa"
-        | "apprentice_beauty"
-        | "salon_manager"
-        | "receptionist"
-        | "educator";
+      role?: string;
       /** @enum {string} */
       employmentType?:
         | "full_time"
@@ -4712,24 +4883,7 @@ export interface components {
        * @enum {string}
        */
       state: "NSW" | "VIC" | "QLD" | "WA" | "SA" | "TAS" | "ACT" | "NT";
-      roles: (
-        | "senior_stylist"
-        | "stylist"
-        | "junior_stylist"
-        | "apprentice_hair"
-        | "colourist"
-        | "barber"
-        | "beauty_therapist"
-        | "nail_technician"
-        | "lash_brow"
-        | "makeup_artist"
-        | "skin_therapist"
-        | "massage_spa"
-        | "apprentice_beauty"
-        | "salon_manager"
-        | "receptionist"
-        | "educator"
-      )[];
+      roles: string[];
       yearsExperience: number;
       /** @enum {string} */
       rightToWork:
@@ -4757,24 +4911,7 @@ export interface components {
          */
         state: "NSW" | "VIC" | "QLD" | "WA" | "SA" | "TAS" | "ACT" | "NT";
         postcode: string;
-        roles: (
-          | "senior_stylist"
-          | "stylist"
-          | "junior_stylist"
-          | "apprentice_hair"
-          | "colourist"
-          | "barber"
-          | "beauty_therapist"
-          | "nail_technician"
-          | "lash_brow"
-          | "makeup_artist"
-          | "skin_therapist"
-          | "massage_spa"
-          | "apprentice_beauty"
-          | "salon_manager"
-          | "receptionist"
-          | "educator"
-        )[];
+        roles: string[];
         yearsExperience: number;
         instagram: string | null;
         tiktok: string | null;
@@ -5370,24 +5507,7 @@ export interface components {
          * @enum {string}
          */
         state: "NSW" | "VIC" | "QLD" | "WA" | "SA" | "TAS" | "ACT" | "NT";
-        roles: (
-          | "senior_stylist"
-          | "stylist"
-          | "junior_stylist"
-          | "apprentice_hair"
-          | "colourist"
-          | "barber"
-          | "beauty_therapist"
-          | "nail_technician"
-          | "lash_brow"
-          | "makeup_artist"
-          | "skin_therapist"
-          | "massage_spa"
-          | "apprentice_beauty"
-          | "salon_manager"
-          | "receptionist"
-          | "educator"
-        )[];
+        roles: string[];
         yearsExperience: number;
         instagram: string | null;
         tiktok: string | null;
@@ -5536,6 +5656,10 @@ export interface components {
         /** @enum {string} */
         kind: "job" | "salon" | "jobs_landing" | "salons_landing";
       }[];
+    };
+    JobRoles: {
+      /** @description Every job role, retired ones too, in the order to show them. */
+      roles: components["schemas"]["JobRoleInfo"][];
     };
     ContactSent: {
       /** @description False on a dry run: nothing was sent. */
@@ -5810,6 +5934,32 @@ export interface components {
        * @example salonstaff://dev-sign-in?token=…
        */
       app_url: string;
+    };
+    AdminJobRole: {
+      /**
+       * @description What jobs and profiles store. Made from the label when the role is added; never changes.
+       * @example stylist
+       */
+      value: string;
+      /** @example Hairdresser / Stylist */
+      label: string;
+      /**
+       * @description Its listing page, /jobs/{slug}.
+       * @example hairdresser
+       */
+      slug: string;
+      /** @enum {string} */
+      group: "hair" | "beauty" | "salon";
+      /** @description Under the home page's search, and first in a listing's filters. */
+      popular: boolean;
+      /** @description Not offered for new jobs or profiles; those that have it keep it. */
+      retired: boolean;
+      /** @description Live jobs with this role now. */
+      live_jobs: number;
+      /** @description Every job with it, drafts and closed ones too. */
+      jobs: number;
+      /** @description Job seekers' profiles that list it. */
+      profiles: number;
     };
     AdminPlayTestAccount: {
       /** @example usr_01k6q2x8h4f7tbn3m9vz5cdr0e */

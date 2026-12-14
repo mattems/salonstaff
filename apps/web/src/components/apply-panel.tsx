@@ -6,7 +6,7 @@
  * The card sits beside the ad; on a phone the main action is in a bar along the bottom too. Apply
  * now opens the dialog with the cover note and the work rights tick.
  */
-import { applySchema, type JobRole, jobsLandingPath } from "@salonstaff/shared";
+import { applySchema, jobsLandingPath } from "@salonstaff/shared";
 import { Dialog, DialogDescription, DialogTitle } from "@salonstaff/ui/components/dialog";
 import { cn } from "@salonstaff/ui/lib/utils";
 import { Link, useRouteContext, useRouter } from "@tanstack/react-router";
@@ -15,6 +15,7 @@ import { useId, useState } from "react";
 import { toast } from "sonner";
 import { api, errorMessage, type Schemas, unwrap } from "@/lib/api";
 import { initials, roleLabel } from "@/lib/format";
+import { roleSlug } from "@/lib/job-roles";
 import { signInPath } from "@/lib/session";
 import { AppLink } from "./app-link";
 import { BRAND_DIALOG_DESCRIPTION, BRAND_DIALOG_TITLE, BrandDialogContent } from "./brand/dialog";
@@ -49,7 +50,7 @@ function nextStep(blocker: string, jobPath: string): { label: string; href: stri
 /** Where a closed job sends people: the same role in the same state. */
 function similarLink(job: Job) {
   return {
-    href: jobsLandingPath({ role: job.role as JobRole, state: job.state }),
+    href: jobsLandingPath({ roleSlug: roleSlug(job.role), state: job.state }),
     label: `See ${roleLabel(job.role).toLowerCase()} jobs in ${job.state}`,
   };
 }

@@ -28,8 +28,12 @@ Short rules per area. `CLAUDE.md` has the ones that apply everywhere.
 - No table imports outside `packages/db`. Scopes: `publicSite`, `publicProfiles` (share links and
   referees' links), `seeker(db, userId)`, `signIns(db, userId)`, `salonScope(db, salonId)`,
   `salonTeam(db, salonId)`, `employerDesk(db, userId)` (lists across the salons someone is on, D-20),
-  `invites`, `claims`, `checks`, `backOffice` (behind `requireStaff` only),
-  `housekeeping` (the cron only).
+  `invites`, `claims`, `checks`, `jobRoles` (reading the job roles, D-72), `backOffice` (behind
+  `requireStaff` only), `housekeeping` (the cron only).
+- Job roles are rows in `job_roles` (D-72), never a list in code. A role's `value` is stored and
+  never changes; its `slug` can, so links to a role's page come from the role (`role.slug`). Pickers
+  offer `offeredRoles(roles, chosen)`: retired roles only where already chosen. The API checks a
+  job's or profile's roles with `requireOfferedRoles`.
 - Who manages a salon is `salon_members` (D-11); `salons.owner_id` is deprecated, never read or written.
   Claimed means `isClaimed`/`claimed()` (made by its owner, or `claimed_at` set).
 - Migrations: `bun db:generate -- --name <name>`; forward only, expand then contract.
@@ -84,6 +88,8 @@ Short rules per area. `CLAUDE.md` has the ones that apply everywhere.
   run the card's full width and the card ends one row's padding after the last row.
 - Public pages are server-rendered with canonical tags, titles, descriptions and JSON-LD (D-07).
 - Links to public pages come from `packages/shared/src/urls.ts`.
+- Job roles come from the root route (`useJobRoles()` in `lib/job-roles.ts`; `roleLabel` and
+  `roleSlug` outside components), never from code (D-72).
 - Nothing preloads on hover by default (`router.tsx`): some page reads have effects (opening an
   application marks it viewed) and the account and salon areas don't need to be instant. Links for
   browsing public jobs and salons opt in: `<Link preload="intent">`, `<AppLink preload>`.
@@ -95,6 +101,7 @@ Short rules per area. `CLAUDE.md` has the ones that apply everywhere.
 
 ## Mobile app (`apps/mobile`)
 - It ships on iOS and Android: check a new screen on both (`npx expo run:android` on the emulator).
+- Job roles are `useUser().jobRoles` (D-72), never a list in code.
 - Header buttons: `HeaderTextButton` for words (Save, Cancel), `useToolbarIcon` for a `Stack.Toolbar`
   icon (`components/header-items.tsx`). On Android `Stack.Toolbar` draws only image icons, so a bare SF
   Symbol name or label shows nothing there.

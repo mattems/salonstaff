@@ -50,6 +50,7 @@ import {
   type LucideIcon,
   ScrollText,
   Settings2,
+  Tags,
   UserCog,
   Users,
 } from "lucide-react";
@@ -86,6 +87,7 @@ interface NavItem {
     | "/directory"
     | "/audit-log"
     | "/staff"
+    | "/job-roles"
     | "/settings";
   /** Opens the screen filtered, e.g. salons whose ABN waits for a check. */
   /** The salons list filtered to salons to check (D-62). */
@@ -147,6 +149,7 @@ const NAV: { label: string; items: NavItem[] }[] = [
     items: [
       { to: "/audit-log", label: "Audit log", icon: ScrollText },
       { to: "/staff", label: "Staff", icon: UserCog, needs: "staff:manage" },
+      { to: "/job-roles", label: "Job roles", icon: Tags, needs: "job_roles:read" },
       { to: "/settings", label: "Settings", icon: Settings2, needs: "settings:manage" },
     ],
   },
@@ -165,6 +168,7 @@ const TITLES: Record<string, string> = {
   "audit-log": "Audit log",
   staff: "Staff",
   passkeys: "Passkeys",
+  "job-roles": "Job roles",
   settings: "Settings",
 };
 

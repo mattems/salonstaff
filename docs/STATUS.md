@@ -8,6 +8,15 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- Job roles managed in the admin portal (D-72, 2026-12-14): the roles moved from the code
+  (`JOB_ROLES`) into `job_roles` (migration 0034 adds the 16 built-in ones, with their slugs).
+  Admin → Job roles: owners add, rename, regroup, reorder, mark popular, change a slug (the old
+  `/jobs/{slug}…` addresses 301 to the new one) and retire or restore; every staff role sees
+  each one's live jobs, jobs and profiles. A retired role isn't offered for new jobs or profiles
+  (the API refuses it); those that have it keep it. Read from `GET /v1/site/job-roles` (website)
+  and `jobRoles` on `GET /v1/me` (app). The website's home page chips and listing filters follow
+  the popular ticks. 8 API tests. **M:** run the migration; the app needs a new build to follow
+  changes (older builds keep the built-in list). Not yet deployed.
 - The endorsement form, team invites and claiming a salon in the style guide (D-71, 2026-12-14):
   `/endorse/…`, `/invite`, `/claim/verify` and `/salons/…/claim` have the brand's frame and a
   sign-in-like layout (`FormPage`, `Sheet` in `components/brand/form-page.tsx`), with new brand

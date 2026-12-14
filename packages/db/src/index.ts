@@ -65,6 +65,14 @@ export * from "./code-limits";
 export * from "./conversations";
 export * from "./housekeeping";
 export * from "./job-alerts";
+export {
+  type JobRoleChanges,
+  JobRoleError,
+  type JobRoleUsage,
+  jobRoles,
+  type NewJobRole,
+  readJobRoles,
+} from "./job-roles";
 export { contains } from "./like";
 export * from "./notifications";
 export * from "./profiles";

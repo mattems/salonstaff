@@ -22,6 +22,7 @@ import { PreviewBadge } from "@/components/preview-badge";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { ownFrame, publicFrame } from "@/lib/frames";
 import { holdingMark, isHolding } from "@/lib/holding-mode";
+import { loadJobRoles, rememberJobRoles } from "@/lib/job-roles";
 import { currentUser, rememberMe } from "@/lib/session";
 import { useShownPathname } from "@/lib/shown-page";
 import { turnstileMark } from "@/lib/turnstile";
@@ -35,7 +36,8 @@ export const Route = createRootRoute({
     if (isHolding() && !preload && !openWhileHolding(location.pathname)) {
       throw redirect({ href: location.href, reloadDocument: true });
     }
-    return { me: await currentUser() };
+    const [me, jobRoles] = await Promise.all([currentUser(), loadJobRoles()]);
+    return { me, jobRoles };
   },
   head: ({ matches }) => {
     // Any page that came up empty (an unknown address, a job that isn't there) says so.
@@ -89,7 +91,9 @@ function RootDocument({ children }: { children: ReactNode }) {
 const APP_VIEW = "app";
 
 function RootLayout() {
-  const { me } = Route.useRouteContext();
+  const { me, jobRoles } = Route.useRouteContext();
+  // Before anything renders, so labels in the browser match the page the server sent.
+  rememberJobRoles(jobRoles);
   const { search } = useLocation();
   // The frame goes with the page on screen: on a click the address changes at once, the page
   // when the next one is ready (`useShownPathname`).

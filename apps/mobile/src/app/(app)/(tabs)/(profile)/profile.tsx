@@ -294,7 +294,9 @@ export default function ProfileScreen() {
                 icon="share"
                 filled
                 onPress={() =>
-                  shareUrl ? shareProfile(fullProfile, shareUrl) : router.push('/profile/sharing')
+                  shareUrl
+                    ? shareProfile(fullProfile, shareUrl, user.jobRoles)
+                    : router.push('/profile/sharing')
                 }
               />
             </View>

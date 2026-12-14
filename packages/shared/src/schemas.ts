@@ -8,7 +8,7 @@ import {
   CONTACT_SUBJECT_VALUES,
   EMPLOYMENT_TYPE_VALUES,
   ENDORSEMENT_RELATIONSHIP_VALUES,
-  JOB_ROLE_VALUES,
+  JOB_ROLE_VALUE_RE,
   PAY_PERIOD_VALUES,
   PROFILE_LIMITS,
   PROFILE_VISIBILITY_VALUES,
@@ -173,6 +173,14 @@ export const aboutDraftRequestSchema = z.object({
 });
 export type AboutDraftRequest = z.infer<typeof aboutDraftRequestSchema>;
 
+/**
+ * A job role's value (D-72). Roles are kept in the database, so whether it's one we offer is
+ * checked by the API; pickers only offer the roles from `GET /v1/site/job-roles`.
+ */
+export const jobRoleValueSchema = z
+  .string()
+  .regex(JOB_ROLE_VALUE_RE, "Choose a role from the list");
+
 export const seekerProfileSchema = z.object({
   firstName: trimmed(60).min(1, "Required"),
   lastName: trimmed(60).min(1, "Required"),
@@ -181,7 +189,7 @@ export const seekerProfileSchema = z.object({
   suburb: trimmed(80).min(1, "Required"),
   state: z.enum(AU_STATE_VALUES),
   postcode: postcodeSchema,
-  roles: z.array(z.enum(JOB_ROLE_VALUES)).min(1, "Pick at least one role").max(6),
+  roles: z.array(jobRoleValueSchema).min(1, "Pick at least one role").max(6),
   yearsExperience: z.coerce.number().int().min(0).max(60),
   instagram: optionalText(60),
   tiktok: optionalText(60),
@@ -405,7 +413,7 @@ export type ApplyInput = z.infer<typeof applySchema>;
 // ---------- Job feed ----------
 export const jobFiltersSchema = z.object({
   q: optionalText(100),
-  role: z.enum(JOB_ROLE_VALUES).optional().catch(undefined),
+  role: jobRoleValueSchema.optional().catch(undefined),
   state: z.enum(AU_STATE_VALUES).optional().catch(undefined),
   type: z.enum(EMPLOYMENT_TYPE_VALUES).optional().catch(undefined),
   page: z.coerce.number().int().min(1).max(500).default(1).catch(1),
@@ -477,7 +485,7 @@ export type SalonUpdate = z.infer<typeof salonUpdateSchema>;
 export const jobInputSchema = z
   .object({
     title: trimmed(120).min(4, "Add a job title"),
-    role: z.enum(JOB_ROLE_VALUES),
+    role: jobRoleValueSchema,
     employmentType: z.enum(EMPLOYMENT_TYPE_VALUES),
     payMin: optionalNumber(z.coerce.number().min(0).max(500000)),
     payMax: optionalNumber(z.coerce.number().min(0).max(500000)),

@@ -6,6 +6,7 @@ import { AuditLogPage } from "./routes/audit";
 import { ChecksPage } from "./routes/checks";
 import { ClaimsPage } from "./routes/claims";
 import { DirectoryPage } from "./routes/directory";
+import { JobRolesPage } from "./routes/job-roles";
 import { JobsPage, validateJobsSearch } from "./routes/jobs";
 import { OverviewPage } from "./routes/overview";
 import { PasskeysPage } from "./routes/passkeys";
@@ -79,6 +80,7 @@ const auditLogRoute = createRoute({
 });
 const staffRoute = createRoute({ ...page("/staff"), component: StaffPage });
 const passkeysRoute = createRoute({ ...page("/passkeys"), component: PasskeysPage });
+const jobRolesRoute = createRoute({ ...page("/job-roles"), component: JobRolesPage });
 const settingsRoute = createRoute({ ...page("/settings"), component: SettingsPage });
 
 const routeTree = rootRoute.addChildren([
@@ -97,6 +99,7 @@ const routeTree = rootRoute.addChildren([
   auditLogRoute,
   staffRoute,
   passkeysRoute,
+  jobRolesRoute,
   settingsRoute,
 ]);
 

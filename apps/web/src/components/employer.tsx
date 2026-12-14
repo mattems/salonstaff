@@ -3,8 +3,8 @@ import {
   AU_STATES,
   EMPLOYMENT_TYPES,
   formatAbn,
-  JOB_ROLES,
   jobInputSchema,
+  offeredRoles,
   PAY_PERIODS,
   salonSchema,
 } from "@salonstaff/shared";
@@ -15,6 +15,7 @@ import { type ReactNode, useId, useState } from "react";
 import type { z } from "zod";
 import type { Schemas } from "@/lib/api";
 import { formatDate } from "@/lib/format";
+import { useJobRoles } from "@/lib/job-roles";
 import { AppLink } from "./app-link";
 import {
   CheckboxField,
@@ -239,6 +240,8 @@ export function JobFields({
   salon?: Pick<Salon, "suburb" | "state" | "postcode"> | undefined;
   errors: FieldErrors;
 }) {
+  // A job keeps a role that's since been retired (D-72); new jobs get those still offered.
+  const roles = offeredRoles(useJobRoles(), job ? [job.role] : []);
   return (
     <div className="grid gap-4">
       <TextField
@@ -253,7 +256,7 @@ export function JobFields({
         <SelectField
           label="Role"
           name="role"
-          options={JOB_ROLES}
+          options={roles}
           defaultValue={job?.role ?? ""}
           placeholder="Choose"
           error={e.role}

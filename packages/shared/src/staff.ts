@@ -26,6 +26,10 @@ export const STAFF_PERMISSIONS = [
   "staff:manage",
   // Site-wide switches, such as the ID check (D-29). Owners only.
   "settings:manage",
+  // The job roles and how much each is used (D-72). Every staff role.
+  "job_roles:read",
+  // Adding, renaming, reordering and retiring job roles (D-72). Owners only.
+  "job_roles:manage",
 ] as const;
 
 export type StaffPermission = (typeof STAFF_PERMISSIONS)[number];
@@ -33,7 +37,12 @@ export type StaffPermission = (typeof STAFF_PERMISSIONS)[number];
 export const STAFF_ROLES = ["owner", "support", "readonly"] as const;
 export type StaffRole = (typeof STAFF_ROLES)[number];
 
-const READ: readonly StaffPermission[] = ["users:read", "salons:read", "audit:read"];
+const READ: readonly StaffPermission[] = [
+  "users:read",
+  "salons:read",
+  "audit:read",
+  "job_roles:read",
+];
 
 export const STAFF_ROLE_PERMISSIONS: Record<StaffRole, ReadonlySet<StaffPermission>> = {
   owner: new Set(STAFF_PERMISSIONS),

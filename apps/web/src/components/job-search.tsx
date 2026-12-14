@@ -11,11 +11,12 @@
  */
 
 import type { AuState, EmploymentType, JobRole } from "@salonstaff/shared";
-import { DEFAULT_RADIUS_KM, JOB_ROLES, jobsLandingPath, slugify } from "@salonstaff/shared";
+import { DEFAULT_RADIUS_KM, jobsLandingPath, offeredRoles, slugify } from "@salonstaff/shared";
 import { cn } from "@salonstaff/ui/lib/utils";
 import { useNavigate } from "@tanstack/react-router";
 import { Crosshair, MapPin, Search } from "lucide-react";
 import type { FormEvent } from "react";
+import { roleSlug, useJobRoles } from "@/lib/job-roles";
 import { pill } from "./brand/pill";
 import { isNear, type NearValues, nearFromForm, nearParams, useLocate } from "./near-me";
 
@@ -30,17 +31,6 @@ export interface JobSearchValues extends NearValues {
   suburbName?: string | undefined;
 }
 
-/** The roles most people look for: under the home page's search, and first in a listing's filters. */
-export const POPULAR_ROLES: readonly JobRole[] = [
-  "stylist",
-  "colourist",
-  "barber",
-  "beauty_therapist",
-  "nail_technician",
-  "lash_brow",
-  "apprentice_hair",
-];
-
 /** Where a search goes. */
 export function searchHref(values: JobSearchValues): string {
   const { q, role, type } = values;
@@ -48,8 +38,10 @@ export function searchHref(values: JobSearchValues): string {
   // Near me takes the place of a suburb and state.
   const state = near ? undefined : values.state;
   const suburb = near ? undefined : values.suburb;
-  if (!q && !type && !near && (!suburb || state))
-    return jobsLandingPath({ role, state, suburbSlug: suburb });
+  // A role's landing page needs its slug: one we don't know is searched for instead.
+  const slug = role ? roleSlug(role) : undefined;
+  if (!q && !type && !near && (!suburb || state) && (!role || slug))
+    return jobsLandingPath({ roleSlug: slug, state, suburbSlug: suburb });
   const params = new URLSearchParams();
   if (q) params.set("q", q);
   if (role) params.set("role", role);
@@ -106,6 +98,7 @@ const fieldInput =
 /** The home page's search: what, role and where, in one white box. */
 export function HeroSearch({ className }: { className?: string }) {
   const submit = useSubmitSearch();
+  const roles = offeredRoles(useJobRoles());
   return (
     <search className={className}>
       <form
@@ -129,7 +122,7 @@ export function HeroSearch({ className }: { className?: string }) {
             className={cn(fieldInput, "cursor-pointer appearance-none")}
           >
             <option value="">All roles</option>
-            {JOB_ROLES.map((role) => (
+            {roles.map((role) => (
               <option key={role.value} value={role.value}>
                 {role.label}
               </option>

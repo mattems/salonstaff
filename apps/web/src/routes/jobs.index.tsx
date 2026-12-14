@@ -3,8 +3,8 @@ import {
   type AuState,
   EMPLOYMENT_TYPE_VALUES,
   type EmploymentType,
-  JOB_ROLE_VALUES,
-  type JobRole,
+  JOB_ROLE_VALUE_RE,
+  roleSlugOf,
   slugify,
 } from "@salonstaff/shared";
 import { createFileRoute, redirect } from "@tanstack/react-router";
@@ -29,7 +29,10 @@ interface JobsSearchParams extends JobSearchValues {
 export const Route = createFileRoute("/jobs/")({
   validateSearch: (search: Record<string, unknown>): JobsSearchParams => ({
     q: text(search.q, 100),
-    role: oneOf<JobRole>(JOB_ROLE_VALUES, search.role),
+    role:
+      typeof search.role === "string" && JOB_ROLE_VALUE_RE.test(search.role)
+        ? search.role
+        : undefined,
     state: oneOf<AuState>(AU_STATE_VALUES, search.state),
     suburb: slugify(text(search.suburb, 80) ?? "") || undefined,
     type: oneOf<EmploymentType>(EMPLOYMENT_TYPE_VALUES, search.type),
@@ -37,8 +40,12 @@ export const Route = createFileRoute("/jobs/")({
     page: pageNumber(search.page),
   }),
   loaderDeps: ({ search }) => search,
-  loader: async ({ deps }) => {
+  loader: async ({ deps, context }) => {
     const { page, ...values } = deps;
+    // A role that isn't one of ours (any more) is dropped (D-72).
+    if (values.role && !roleSlugOf(context.jobRoles, values.role)) {
+      throw redirect({ href: searchHref({ ...values, role: undefined }), statusCode: 301 });
+    }
     if (values.q || values.type || isNear(values) || (values.suburb && !values.state)) {
       return searchJobs(values, page);
     }

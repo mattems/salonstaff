@@ -1,4 +1,4 @@
-import { JOB_ROLES, type JobRole } from '@salonstaff/shared';
+import { JOB_ROLE_GROUPS, type JobRole, offeredRoles } from '@salonstaff/shared';
 import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
@@ -7,18 +7,22 @@ import { SetupScreen } from '@/components/setup-screen';
 import { Text } from '@/components/text';
 import { YearsStepper } from '@/components/years-stepper';
 import { Spacing } from '@/constants/theme';
+import { useUser } from '@/lib/auth';
 import { useSetup } from '@/lib/setup';
 
 const MAX_ROLES = 6;
-const GROUPS = [
-  { group: 'hair', label: 'Hair' },
-  { group: 'beauty', label: 'Beauty' },
-  { group: 'salon', label: 'Salon' },
-] as const;
 
 /** Step 3: how long they've been doing it, then the roles they're after. */
 export default function SetupWorkScreen() {
   const { draft, update, next } = useSetup();
+  const { jobRoles } = useUser();
+  // Roles not retired, and any retired one already chosen (D-72), under their headings.
+  const roles = offeredRoles(jobRoles, draft.roles);
+  const groups = JOB_ROLE_GROUPS.map(({ value, label }) => ({
+    value,
+    label,
+    roles: roles.filter((r) => r.group === value),
+  })).filter((g) => g.roles.length > 0);
 
   function toggle(role: JobRole) {
     const has = draft.roles.includes(role);
@@ -42,13 +46,13 @@ export default function SetupWorkScreen() {
         <YearsStepper years={draft.yearsExperience} onChange={(yearsExperience) => update({ yearsExperience })} />
       </View>
 
-      {GROUPS.map(({ group, label }) => (
-        <View key={group} style={styles.group}>
+      {groups.map((group) => (
+        <View key={group.value} style={styles.group}>
           <Text variant="overline" color="textMuted">
-            {label}
+            {group.label}
           </Text>
           <View style={styles.chips}>
-            {JOB_ROLES.filter((r) => r.group === group).map((r) => {
+            {group.roles.map((r) => {
               const selected = draft.roles.includes(r.value);
               return (
                 <Chip

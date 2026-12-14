@@ -1,6 +1,5 @@
 import {
   EMPLOYMENT_TYPES,
-  JOB_ROLES,
   RIGHT_TO_WORK,
   WEEKDAYS,
   labelFor,
@@ -72,7 +71,8 @@ export function ProfileView({
 }) {
   const edit = (target: EditTarget) => (editable ? target : undefined);
   const theme = useTheme();
-  const idCheckOffered = useUser().features.idCheck;
+  const { features, jobRoles } = useUser();
+  const idCheckOffered = features.idCheck;
   const [photo, setPhoto] = useState<number | null>(null);
   const { profile: p, verification: v } = full;
 
@@ -166,7 +166,7 @@ export function ProfileView({
         <SectionHeader title="Work" edit={edit(EDIT.work)} />
         <View style={styles.pills}>
           {p.roles.map((role) => (
-            <Pill key={role} label={labelFor(JOB_ROLES, role)} />
+            <Pill key={role} label={labelFor(jobRoles, role)} />
           ))}
         </View>
         {work.map((row) => (

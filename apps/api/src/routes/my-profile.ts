@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { type Endorsement, seeker } from "@salonstaff/db";
+import { type Endorsement, jobRoles, seeker } from "@salonstaff/db";
 import {
   ABOUT_STYLE_VALUES,
   ApiError,
@@ -649,7 +649,7 @@ myProfileRoutes.openapi(
     if (!reserved) throw tooSoon(nextDraftAt(await me.lastAboutDraftAt()) ?? new Date());
     let draft: Awaited<ReturnType<typeof writer.write>>;
     try {
-      draft = await writer.write(full, style);
+      draft = await writer.write(full, style, await jobRoles(await c.get("db")()).list());
     } catch (error) {
       await me.aboutDraftFailed(actor, reserved);
       throw error;

@@ -1,6 +1,14 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import type { CurrentSession } from "@salonstaff/auth";
-import { checks, type Db, type JobWithSalon, publicSite, salonScope, seeker } from "@salonstaff/db";
+import {
+  checks,
+  type Db,
+  type JobWithSalon,
+  jobRoles,
+  publicSite,
+  salonScope,
+  seeker,
+} from "@salonstaff/db";
 import {
   ApiError,
   type ApplyBlocker,
@@ -9,8 +17,7 @@ import {
   applySchema,
   eligibilityOf,
   encodeId,
-  JOB_ROLES,
-  type JobRole,
+  type JobRoleInfo,
   jobsLandingPath,
   LIMITS,
   labelFor,
@@ -20,6 +27,7 @@ import {
 import type { Context } from "hono";
 import type { AppEnv } from "../env";
 import { userActor } from "../lib/actor";
+import { requireOfferedRoles } from "../lib/job-roles";
 import { NearQuery, nearFrom, roundedKm } from "../lib/near";
 import { appUrl, notify } from "../lib/notify";
 import { orNull, problemResponse } from "../lib/openapi";
@@ -58,7 +66,6 @@ export const jobsRoutes = createRouter();
 const TAGS = ["Jobs"];
 export const JOBS_PAGE_SIZE = 20;
 
-const roleLabel = (role: JobRole) => labelFor(JOB_ROLES, role);
 const stateLabel = (state: AuState) => labelFor(AU_STATES, state);
 
 // ---------------------------------------------------------------------------
@@ -109,7 +116,10 @@ jobsRoutes.openapi(
   }),
   async (c) => {
     const query = c.req.valid("query");
-    const site = publicSite(await c.get("db")());
+    const db = await c.get("db")();
+    // Any role a job may have, retired ones too: only one that isn't a role is refused (D-72).
+    if (query.role) await requireOfferedRoles(db, "role", [query.role], [query.role]);
+    const site = publicSite(db);
     const search = {
       q: query.q || undefined,
       role: query.role,
@@ -174,26 +184,27 @@ const JobsPathSchema = z
   .union([JobsLandingSchema, JobAdSchema, RedirectSchema])
   .openapi("JobsPath");
 
-function landingHeading(role?: JobRole, state?: AuState, suburbName?: string | null) {
-  const what = role ? `${roleLabel(role)} jobs` : "Hair and beauty jobs";
+function landingHeading(role?: JobRoleInfo, state?: AuState, suburbName?: string | null) {
+  const what = role ? `${role.label} jobs` : "Hair and beauty jobs";
   if (state && suburbName) return `${what} in ${suburbName} ${state}`;
   if (state) return `${what} in ${stateLabel(state)}`;
   return `${what} in Australia`;
 }
 
 function landingCrumbs(
-  role?: JobRole,
+  role?: JobRoleInfo,
   state?: AuState,
   suburbSlug?: string,
   suburbName?: string | null,
 ) {
+  const roleSlug = role?.slug;
   const crumbs = [{ name: "Jobs", path: jobsLandingPath({}) }];
-  if (role) crumbs.push({ name: roleLabel(role), path: jobsLandingPath({ role }) });
-  if (state) crumbs.push({ name: state, path: jobsLandingPath({ role, state }) });
+  if (role) crumbs.push({ name: role.label, path: jobsLandingPath({ roleSlug }) });
+  if (state) crumbs.push({ name: state, path: jobsLandingPath({ roleSlug, state }) });
   if (state && suburbSlug) {
     crumbs.push({
       name: suburbName ?? suburbSlug,
-      path: jobsLandingPath({ role, state, suburbSlug }),
+      path: jobsLandingPath({ roleSlug, state, suburbSlug }),
     });
   }
   return crumbs;
@@ -332,17 +343,30 @@ jobsRoutes.openapi(
       );
     }
 
-    const { role, state, suburbSlug } = route;
+    const { state, suburbSlug } = route;
+    const role = route.roleSlug ? await jobRoles(db).bySlug(route.roleSlug) : undefined;
+    if (role === null) throw nothing;
+    // A role's old slug (D-72): its pages answer at the role's slug now.
+    if (role && role.slug !== route.roleSlug) {
+      const moved = jobsLandingPath({ roleSlug: role.slug, state, suburbSlug });
+      return c.json({ kind: "redirect" as const, redirect: `${moved}${url.search}` }, 200);
+    }
     const suburbName = state && suburbSlug ? await site.suburbName(state, suburbSlug) : null;
     // A suburb we've never had a job or salon in isn't a page.
     if (suburbSlug && !suburbName) throw nothing;
-    const jobs = await site.jobs({ role, state, suburbSlug, page, pageSize: JOBS_PAGE_SIZE });
+    const jobs = await site.jobs({
+      role: role?.value,
+      state,
+      suburbSlug,
+      page,
+      pageSize: JOBS_PAGE_SIZE,
+    });
     const marks = await jobMarksFor(c, jobs.items);
     return c.json(
       {
         kind: "landing" as const,
-        path: jobsLandingPath({ role, state, suburbSlug }),
-        role: role ?? null,
+        path: jobsLandingPath({ roleSlug: role?.slug, state, suburbSlug }),
+        role: role?.value ?? null,
         state: state ?? null,
         suburbSlug: suburbSlug ?? null,
         suburbName,

@@ -104,6 +104,13 @@
           },
           "features": {
             "$ref": "#/components/schemas/Features"
+          },
+          "jobRoles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobRoleInfo"
+            },
+            "description": "The job roles (D-72), as GET /v1/site/job-roles gives them: for pickers and labels. They change without an app release."
           }
         },
         "required": [
@@ -121,7 +128,8 @@
           "unreadMessages",
           "applicationUpdates",
           "pendingClaims",
-          "features"
+          "features",
+          "jobRoles"
         ]
       },
       "SeekerProfile": {
@@ -154,25 +162,9 @@
             "type": "array",
             "items": {
               "type": "string",
-              "enum": [
-                "senior_stylist",
-                "stylist",
-                "junior_stylist",
-                "apprentice_hair",
-                "colourist",
-                "barber",
-                "beauty_therapist",
-                "nail_technician",
-                "lash_brow",
-                "makeup_artist",
-                "skin_therapist",
-                "massage_spa",
-                "apprentice_beauty",
-                "salon_manager",
-                "receptionist",
-                "educator"
-              ],
-              "example": "colourist"
+              "pattern": "^[a-z][a-z0-9_]{0,59}$",
+              "example": "colourist",
+              "description": "A job role's `value`, from GET /v1/site/job-roles (D-72)."
             }
           },
           "yearsExperience": {
@@ -452,6 +444,39 @@
           }
         },
         "required": ["idCheck", "freeListings", "listingPriceCents", "featuredPriceCents"]
+      },
+      "JobRoleInfo": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "example": "stylist",
+            "description": "What jobs and profiles store (`role`, `roles`). Never changes."
+          },
+          "label": {
+            "type": "string",
+            "example": "Hairdresser / Stylist"
+          },
+          "slug": {
+            "type": "string",
+            "example": "hairdresser",
+            "description": "The role's listing page: /jobs/{slug}. Can change; old ones redirect."
+          },
+          "group": {
+            "type": "string",
+            "enum": ["hair", "beauty", "salon"],
+            "description": "The heading it goes under."
+          },
+          "popular": {
+            "type": "boolean",
+            "description": "One of the roles most people look for: show it first, or on its own."
+          },
+          "retired": {
+            "type": "boolean",
+            "description": "No longer offered: leave it out of pickers and filters, except where a job or profile already has it. Its label still names it."
+          }
+        },
+        "required": ["value", "label", "slug", "group", "popular", "retired"]
       },
       "Problem": {
         "type": "object",
@@ -860,25 +885,9 @@
           },
           "role": {
             "type": "string",
-            "enum": [
-              "senior_stylist",
-              "stylist",
-              "junior_stylist",
-              "apprentice_hair",
-              "colourist",
-              "barber",
-              "beauty_therapist",
-              "nail_technician",
-              "lash_brow",
-              "makeup_artist",
-              "skin_therapist",
-              "massage_spa",
-              "apprentice_beauty",
-              "salon_manager",
-              "receptionist",
-              "educator"
-            ],
-            "example": "colourist"
+            "pattern": "^[a-z][a-z0-9_]{0,59}$",
+            "example": "colourist",
+            "description": "A job role's `value`, from GET /v1/site/job-roles (D-72)."
           },
           "employmentType": {
             "type": "string",
@@ -1705,25 +1714,9 @@
               "properties": {
                 "role": {
                   "type": "string",
-                  "enum": [
-                    "senior_stylist",
-                    "stylist",
-                    "junior_stylist",
-                    "apprentice_hair",
-                    "colourist",
-                    "barber",
-                    "beauty_therapist",
-                    "nail_technician",
-                    "lash_brow",
-                    "makeup_artist",
-                    "skin_therapist",
-                    "massage_spa",
-                    "apprentice_beauty",
-                    "salon_manager",
-                    "receptionist",
-                    "educator"
-                  ],
-                  "example": "colourist"
+                  "pattern": "^[a-z][a-z0-9_]{0,59}$",
+                  "example": "colourist",
+                  "description": "A job role's `value`, from GET /v1/site/job-roles (D-72)."
                 },
                 "count": {
                   "type": "integer"
@@ -1802,26 +1795,9 @@
           },
           "role": {
             "type": ["string", "null"],
-            "enum": [
-              "senior_stylist",
-              "stylist",
-              "junior_stylist",
-              "apprentice_hair",
-              "colourist",
-              "barber",
-              "beauty_therapist",
-              "nail_technician",
-              "lash_brow",
-              "makeup_artist",
-              "skin_therapist",
-              "massage_spa",
-              "apprentice_beauty",
-              "salon_manager",
-              "receptionist",
-              "educator",
-              null
-            ],
-            "example": "colourist"
+            "pattern": "^[a-z][a-z0-9_]{0,59}$",
+            "example": "colourist",
+            "description": "A job role's `value`, from GET /v1/site/job-roles (D-72)."
           },
           "state": {
             "type": ["string", "null"],
@@ -2380,24 +2356,7 @@
               },
               "role": {
                 "type": "string",
-                "enum": [
-                  "senior_stylist",
-                  "stylist",
-                  "junior_stylist",
-                  "apprentice_hair",
-                  "colourist",
-                  "barber",
-                  "beauty_therapist",
-                  "nail_technician",
-                  "lash_brow",
-                  "makeup_artist",
-                  "skin_therapist",
-                  "massage_spa",
-                  "apprentice_beauty",
-                  "salon_manager",
-                  "receptionist",
-                  "educator"
-                ]
+                "pattern": "^[a-z][a-z0-9_]{0,59}$"
               },
               "employmentType": {
                 "type": "string",
@@ -2513,24 +2472,7 @@
           },
           "role": {
             "type": "string",
-            "enum": [
-              "senior_stylist",
-              "stylist",
-              "junior_stylist",
-              "apprentice_hair",
-              "colourist",
-              "barber",
-              "beauty_therapist",
-              "nail_technician",
-              "lash_brow",
-              "makeup_artist",
-              "skin_therapist",
-              "massage_spa",
-              "apprentice_beauty",
-              "salon_manager",
-              "receptionist",
-              "educator"
-            ]
+            "pattern": "^[a-z][a-z0-9_]{0,59}$"
           },
           "employmentType": {
             "type": "string",
@@ -2714,25 +2656,9 @@
             "type": "array",
             "items": {
               "type": "string",
-              "enum": [
-                "senior_stylist",
-                "stylist",
-                "junior_stylist",
-                "apprentice_hair",
-                "colourist",
-                "barber",
-                "beauty_therapist",
-                "nail_technician",
-                "lash_brow",
-                "makeup_artist",
-                "skin_therapist",
-                "massage_spa",
-                "apprentice_beauty",
-                "salon_manager",
-                "receptionist",
-                "educator"
-              ],
-              "example": "colourist"
+              "pattern": "^[a-z][a-z0-9_]{0,59}$",
+              "example": "colourist",
+              "description": "A job role's `value`, from GET /v1/site/job-roles (D-72)."
             }
           },
           "yearsExperience": {
@@ -2813,25 +2739,9 @@
                     "type": "array",
                     "items": {
                       "type": "string",
-                      "enum": [
-                        "senior_stylist",
-                        "stylist",
-                        "junior_stylist",
-                        "apprentice_hair",
-                        "colourist",
-                        "barber",
-                        "beauty_therapist",
-                        "nail_technician",
-                        "lash_brow",
-                        "makeup_artist",
-                        "skin_therapist",
-                        "massage_spa",
-                        "apprentice_beauty",
-                        "salon_manager",
-                        "receptionist",
-                        "educator"
-                      ],
-                      "example": "colourist"
+                      "pattern": "^[a-z][a-z0-9_]{0,59}$",
+                      "example": "colourist",
+                      "description": "A job role's `value`, from GET /v1/site/job-roles (D-72)."
                     }
                   },
                   "yearsExperience": {
@@ -4302,25 +4212,9 @@
                 "type": "array",
                 "items": {
                   "type": "string",
-                  "enum": [
-                    "senior_stylist",
-                    "stylist",
-                    "junior_stylist",
-                    "apprentice_hair",
-                    "colourist",
-                    "barber",
-                    "beauty_therapist",
-                    "nail_technician",
-                    "lash_brow",
-                    "makeup_artist",
-                    "skin_therapist",
-                    "massage_spa",
-                    "apprentice_beauty",
-                    "salon_manager",
-                    "receptionist",
-                    "educator"
-                  ],
-                  "example": "colourist"
+                  "pattern": "^[a-z][a-z0-9_]{0,59}$",
+                  "example": "colourist",
+                  "description": "A job role's `value`, from GET /v1/site/job-roles (D-72)."
                 }
               },
               "yearsExperience": {
@@ -4722,6 +4616,19 @@
           }
         },
         "required": ["entries"]
+      },
+      "JobRoles": {
+        "type": "object",
+        "properties": {
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobRoleInfo"
+            },
+            "description": "Every job role, retired ones too, in the order to show them."
+          }
+        },
+        "required": ["roles"]
       },
       "ContactSent": {
         "type": "object",
@@ -5601,6 +5508,60 @@
           }
         },
         "required": ["token", "sign_in_url", "app_url"]
+      },
+      "AdminJobRole": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "example": "stylist",
+            "description": "What jobs and profiles store. Made from the label when the role is added; never changes."
+          },
+          "label": {
+            "type": "string",
+            "example": "Hairdresser / Stylist"
+          },
+          "slug": {
+            "type": "string",
+            "example": "hairdresser",
+            "description": "Its listing page, /jobs/{slug}."
+          },
+          "group": {
+            "type": "string",
+            "enum": ["hair", "beauty", "salon"]
+          },
+          "popular": {
+            "type": "boolean",
+            "description": "Under the home page's search, and first in a listing's filters."
+          },
+          "retired": {
+            "type": "boolean",
+            "description": "Not offered for new jobs or profiles; those that have it keep it."
+          },
+          "live_jobs": {
+            "type": "integer",
+            "description": "Live jobs with this role now."
+          },
+          "jobs": {
+            "type": "integer",
+            "description": "Every job with it, drafts and closed ones too."
+          },
+          "profiles": {
+            "type": "integer",
+            "description": "Job seekers' profiles that list it."
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "slug",
+          "group",
+          "popular",
+          "retired",
+          "live_jobs",
+          "jobs",
+          "profiles"
+        ]
       },
       "AdminPlayTestAccount": {
         "type": "object",
@@ -8300,6 +8261,273 @@
           },
           "404": {
             "description": "Nothing with that ID",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/v1/job-roles": {
+      "get": {
+        "summary": "Job roles",
+        "description": "Every job role in the order the website and app show them, retired ones too, with how much each is used.",
+        "tags": ["Admin"],
+        "responses": {
+          "200": {
+            "description": "The roles",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AdminJobRole"
+                      }
+                    }
+                  },
+                  "required": ["data"]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not through Cloudflare Access, not staff, the staff role does not allow this, or it needs confirming with a passkey (`confirmation_required`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Add a job role",
+        "description": "Added at the end of the list and offered straight away on the website, and in the app the next time it loads the account. Its `value` is made from the label. The slug can't be a state's (`nsw`) or one another role has, or had. Audited as `job_role.added`.",
+        "tags": ["Admin"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "slug": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "group": {
+                    "type": "string",
+                    "enum": ["hair", "beauty", "salon"]
+                  },
+                  "popular": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                },
+                "required": ["label", "slug", "group"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminJobRole"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a label or slug that can be used",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not through Cloudflare Access, not staff, the staff role does not allow this, or it needs confirming with a passkey (`confirmation_required`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/v1/job-roles/{value}": {
+      "patch": {
+        "summary": "Change a job role",
+        "description": "Send only what changes. A new slug moves the role's listing pages there; the old addresses answer with a 301 to the new ones, for good, and no other role can take the old slug. Retiring takes the role out of pickers and filters for new jobs and profiles; the jobs and profiles that have it keep it, and its pages stay. Audited as `job_role.changed`, with before and after.",
+        "tags": ["Admin"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "stylist"
+            },
+            "required": true,
+            "name": "value",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "slug": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "group": {
+                    "type": "string",
+                    "enum": ["hair", "beauty", "salon"]
+                  },
+                  "popular": {
+                    "type": "boolean"
+                  },
+                  "retired": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The role, after",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminJobRole"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a label or slug that can be used",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not through Cloudflare Access, not staff, the staff role does not allow this, or it needs confirming with a passkey (`confirmation_required`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such role",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/v1/job-roles/order": {
+      "put": {
+        "summary": "Reorder the job roles",
+        "description": "Every role's `value`, retired ones too, in the order the website and app should show them. Refused (409) if it doesn't name every role once, as when someone added one since the list was loaded. Audited as `job_roles.reordered`.",
+        "tags": ["Admin"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "values": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1,
+                    "maxItems": 500
+                  }
+                },
+                "required": ["values"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The roles, in their new order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AdminJobRole"
+                      }
+                    }
+                  },
+                  "required": ["data"]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not through Cloudflare Access, not staff, the staff role does not allow this, or it needs confirming with a passkey (`confirmation_required`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The order doesn't name every role once",
             "content": {
               "application/problem+json": {
                 "schema": {

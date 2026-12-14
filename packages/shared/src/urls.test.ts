@@ -7,7 +7,7 @@ import {
   openWhileHolding,
   parseJobsPath,
   parseSalonsPath,
-  ROLE_SLUGS,
+  roleSlugProblem,
   salonPath,
   slugify,
 } from "./urls";
@@ -38,19 +38,29 @@ describe("paths", () => {
     [{}, "/jobs"],
     [{ state: "NSW" as const }, "/jobs/nsw"],
     [{ state: "NSW" as const, suburbSlug: "bondi" }, "/jobs/nsw/bondi"],
-    [{ role: "stylist" as const }, "/jobs/hairdresser"],
+    [{ roleSlug: "hairdresser" }, "/jobs/hairdresser"],
     [
-      { role: "barber" as const, state: "VIC" as const, suburbSlug: "fitzroy" },
+      { roleSlug: "barber", state: "VIC" as const, suburbSlug: "fitzroy" },
       "/jobs/barber/vic/fitzroy",
     ],
   ])("landing %j → %s", (landing, path) => expect(jobsLandingPath(landing)).toBe(path));
+});
 
-  it("has unique role slugs that never look like a state", () => {
-    const slugs = Object.values(ROLE_SLUGS);
-    expect(new Set(slugs).size).toBe(slugs.length);
-    for (const s of slugs)
-      expect(["nsw", "vic", "qld", "wa", "sa", "tas", "act", "nt"]).not.toContain(s);
-  });
+describe("roleSlugProblem", () => {
+  it.each([["hairdresser"], ["lash-and-brow-technician"], ["barber-2"]])("allows %s", (slug) =>
+    expect(roleSlugProblem(slug)).toBeNull(),
+  );
+
+  it.each([
+    ["", "Give the role a URL"],
+    ["vic", "That's a state's URL"],
+    ["nt", "That's a state's URL"],
+    ["Hairdresser", "Lowercase letters, numbers and single hyphens only (colour-specialist)"],
+    ["hair--dresser", "Lowercase letters, numbers and single hyphens only (colour-specialist)"],
+    ["-barber", "Lowercase letters, numbers and single hyphens only (colour-specialist)"],
+    ["hair dresser", "Lowercase letters, numbers and single hyphens only (colour-specialist)"],
+    ["a".repeat(61), "At most 60 characters"],
+  ])("%j: %s", (slug, problem) => expect(roleSlugProblem(slug)).toBe(problem));
 });
 
 describe("parseJobsPath", () => {
@@ -62,16 +72,16 @@ describe("parseJobsPath", () => {
       ["nsw", "surry-hills", "senior-colourist-willow"],
       { kind: "job", state: "NSW", suburbSlug: "surry-hills", slug: "senior-colourist-willow" },
     ],
-    [["hairdresser"], { kind: "landing", role: "stylist" }],
-    [["barber", "vic"], { kind: "landing", role: "barber", state: "VIC" }],
+    [["hairdresser"], { kind: "landing", roleSlug: "hairdresser" }],
+    [["nowhere"], { kind: "landing", roleSlug: "nowhere" }],
+    [["barber", "vic"], { kind: "landing", roleSlug: "barber", state: "VIC" }],
     [
       ["barber", "vic", "fitzroy"],
-      { kind: "landing", role: "barber", state: "VIC", suburbSlug: "fitzroy" },
+      { kind: "landing", roleSlug: "barber", state: "VIC", suburbSlug: "fitzroy" },
     ],
   ])("%j", (segments, route) => expect(parseJobsPath(segments)).toEqual(route));
 
   it.each([
-    [["nowhere"]],
     [["barber", "fitzroy"]],
     [["nsw", "a", "b", "c"]],
     [["barber", "vic", "fitzroy", "x"]],

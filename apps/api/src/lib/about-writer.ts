@@ -11,7 +11,7 @@ import {
   type AboutStyle,
   ApiError,
   EMPLOYMENT_TYPES,
-  JOB_ROLES,
+  type JobRoleInfo,
   WEEKDAYS,
 } from "@salonstaff/shared";
 import { z } from "zod";
@@ -32,7 +32,8 @@ export interface AboutDraft {
 export interface AboutWriter {
   /** Recorded in the audit log with each draft. */
   model: string;
-  write(full: FullProfile, style: AboutStyle): Promise<AboutDraft>;
+  /** `roles` names the profile's roles (D-72). */
+  write(full: FullProfile, style: AboutStyle, roles: readonly JobRoleInfo[]): Promise<AboutDraft>;
 }
 
 const label = (list: readonly { value: string; label: string }[], value: string) =>
@@ -55,11 +56,11 @@ const inert = (text: string) => text.replace(/</g, "‹").replace(/>/g, "›");
  * The profile as plain facts for the model. Only what a salon would read on their profile, with
  * no angle brackets, so it can't end the `<profile>` tags it's sent in.
  */
-export function profileFacts(full: FullProfile): string {
+export function profileFacts(full: FullProfile, roles: readonly JobRoleInfo[]): string {
   const p = full.profile;
   const lines: string[] = [
     `First name: ${p.firstName}`,
-    `Roles they're after: ${p.roles.map((r) => label(JOB_ROLES, r)).join(", ") || "not given"}`,
+    `Roles they're after: ${p.roles.map((r) => label(roles, r)).join(", ") || "not given"}`,
     `Years of experience: ${p.yearsExperience}`,
     `Based in: ${p.suburb}, ${p.state}`,
   ];
@@ -159,7 +160,7 @@ function claudeWriter(apiKey: string, send?: typeof fetch): AboutWriter {
   });
   return {
     model: ABOUT_WRITER_MODEL,
-    async write(full, style) {
+    async write(full, style, roles) {
       let response: Awaited<ReturnType<typeof client.beta.messages.parse>>;
       try {
         response = await client.beta.messages.parse({
@@ -174,7 +175,7 @@ function claudeWriter(apiKey: string, send?: typeof fetch): AboutWriter {
           messages: [
             {
               role: "user",
-              content: `<profile>\n${profileFacts(full)}\n</profile>\n\nStyle: ${STYLE_GUIDES[style]}`,
+              content: `<profile>\n${profileFacts(full, roles)}\n</profile>\n\nStyle: ${STYLE_GUIDES[style]}`,
             },
           ],
         });
@@ -214,9 +215,9 @@ function claudeWriter(apiKey: string, send?: typeof fetch): AboutWriter {
  */
 const localWriter: AboutWriter = {
   model: "local-template",
-  async write(full, style) {
+  async write(full, style, roles) {
     const p = full.profile;
-    const role = p.roles[0] ? label(JOB_ROLES, p.roles[0]) : "Hair and beauty professional";
+    const role = p.roles[0] ? label(roles, p.roles[0]) : "Hair and beauty professional";
     const skills = p.specialties.slice(0, 2).join(" and ");
     const latest = full.experience[0];
     return {

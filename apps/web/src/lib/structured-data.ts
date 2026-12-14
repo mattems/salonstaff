@@ -1,12 +1,7 @@
 /** schema.org JSON-LD for job ads and salon pages (D-07). */
-import {
-  BRAND,
-  type EmploymentType,
-  JOB_ROLES,
-  parseRichText,
-  type RichLine,
-} from "@salonstaff/shared";
+import { BRAND, type EmploymentType, parseRichText, type RichLine } from "@salonstaff/shared";
 import type { Schemas } from "./api";
+import { jobRoleList } from "./job-roles";
 import { absolute } from "./seo";
 
 const EMPLOYMENT: Record<EmploymentType, string[]> = {
@@ -77,7 +72,7 @@ export function jobPosting(job: Schemas["JobDetail"]) {
           },
         }
       : {}),
-    occupationalCategory: JOB_ROLES.find((role) => role.value === job.role)?.label,
+    occupationalCategory: jobRoleList().find((role) => role.value === job.role)?.label,
     directApply: true,
     url: absolute(job.path),
     hiringOrganization: {
@@ -108,7 +103,7 @@ const BEAUTY_WORDS =
 function businessType(salon: { name: string }, jobs: Schemas["JobSummary"][]) {
   if (jobs.length > 0) {
     const groups = new Set(
-      jobs.map((job) => JOB_ROLES.find((role) => role.value === job.role)?.group),
+      jobs.map((job) => jobRoleList().find((role) => role.value === job.role)?.group),
     );
     if (groups.has("beauty") && !groups.has("hair")) return "BeautySalon";
     if (groups.has("hair")) return "HairSalon";

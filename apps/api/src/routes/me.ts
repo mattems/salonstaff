@@ -23,6 +23,7 @@ import {
 import type { Context } from "hono";
 import type { AppEnv } from "../env";
 import { userActor } from "../lib/actor";
+import { requireOfferedRoles } from "../lib/job-roles";
 import { problemResponse } from "../lib/openapi";
 import { createRouter } from "../lib/router";
 import {
@@ -103,6 +104,7 @@ export function meJson(c: Context<AppEnv>, account: Account) {
       createdAt: claim.createdAt.toISOString(),
     })),
     features: account.features,
+    jobRoles: account.jobRoles,
   };
 }
 
@@ -239,6 +241,9 @@ meRoutes.openapi(
     const input = c.req.valid("json");
     const db = await c.get("db")();
     const scope = seeker(db, session.user.id);
+    // A retired role the profile has already may stay; no other (D-72).
+    const had = (await scope.profile())?.roles ?? [];
+    await requireOfferedRoles(db, "roles", input.roles, had);
     if (c.get("dryRun")) {
       const [current, account] = await Promise.all([scope.fullProfile(), scope.account()]);
       const now = new Date();

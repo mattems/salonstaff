@@ -2,34 +2,11 @@
  * Public URLs for jobs, salons and the listing ("landing") pages around them. Every link to a
  * public page is built here, so the web app, the sitemap, emails and the mobile app agree.
  *
- * Paths are lowercase and hyphenated with no IDs. State codes and role slugs are fixed lists,
- * so the first segment after /jobs says what kind of page it is.
+ * Paths are lowercase and hyphenated with no IDs. State codes are a fixed list and no role's slug
+ * is one (`roleSlugProblem`), so the first segment after /jobs says what kind of page it is.
  */
-import { AU_STATE_VALUES, type AuState, type JobRole } from "./constants";
+import { AU_STATE_VALUES, type AuState, JOB_ROLE_LIMITS } from "./constants";
 
-/** Search-friendly words for each role, used in /jobs/{role} URLs. Never change one once live. */
-export const ROLE_SLUGS: Record<JobRole, string> = {
-  senior_stylist: "senior-stylist",
-  stylist: "hairdresser",
-  junior_stylist: "junior-stylist",
-  apprentice_hair: "apprentice-hairdresser",
-  colourist: "colourist",
-  barber: "barber",
-  beauty_therapist: "beauty-therapist",
-  nail_technician: "nail-technician",
-  lash_brow: "lash-and-brow-technician",
-  makeup_artist: "makeup-artist",
-  skin_therapist: "dermal-therapist",
-  massage_spa: "massage-therapist",
-  apprentice_beauty: "beauty-apprentice",
-  salon_manager: "salon-manager",
-  receptionist: "salon-receptionist",
-  educator: "salon-educator",
-};
-
-const ROLE_BY_SLUG = new Map(
-  Object.entries(ROLE_SLUGS).map(([role, slug]) => [slug, role as JobRole]),
-);
 const STATE_SLUGS = new Set(AU_STATE_VALUES.map((s) => s.toLowerCase()));
 
 /** "Willow & Ash Hair" → "willow-and-ash-hair". */
@@ -52,8 +29,21 @@ export function stateFromSlug(slug: string): AuState | null {
   return STATE_SLUGS.has(slug) ? (slug.toUpperCase() as AuState) : null;
 }
 
-export const roleSlug = (role: JobRole) => ROLE_SLUGS[role];
-export const roleFromSlug = (slug: string): JobRole | null => ROLE_BY_SLUG.get(slug) ?? null;
+/**
+ * Why a job role's URL slug can't be used, or null when it can (D-72). The first segment after
+ * /jobs is a state or a role, so a role's slug is never a state's.
+ */
+export function roleSlugProblem(slug: string): string | null {
+  if (!slug) return "Give the role a URL";
+  if (slug.length > JOB_ROLE_LIMITS.slugMax) {
+    return `At most ${JOB_ROLE_LIMITS.slugMax} characters`;
+  }
+  if (!SLUG_RE.test(slug)) {
+    return "Lowercase letters, numbers and single hyphens only (colour-specialist)";
+  }
+  if (STATE_SLUGS.has(slug)) return "That's a state's URL";
+  return null;
+}
 
 /** The slug a job is stored under (before any -2 suffix for a clash in the same suburb). */
 export const jobBaseSlug = (title: string, salonName: string) => slugify(`${title} ${salonName}`);
@@ -70,15 +60,16 @@ export const salonPath = (salon: PlacedSlug) =>
   `/salons/${stateSlug(salon.state)}/${salon.suburbSlug}/${salon.slug}`;
 
 export interface JobsLanding {
-  role?: JobRole | undefined;
+  /** The role's URL slug (`JobRoleInfo.slug`), not its value. */
+  roleSlug?: string | undefined;
   state?: AuState | undefined;
   /** Only with a state. */
   suburbSlug?: string | undefined;
 }
 
-export function jobsLandingPath({ role, state, suburbSlug }: JobsLanding): string {
+export function jobsLandingPath({ roleSlug, state, suburbSlug }: JobsLanding): string {
   const parts = ["/jobs"];
-  if (role) parts.push(roleSlug(role));
+  if (roleSlug) parts.push(roleSlug);
   if (state) {
     parts.push(stateSlug(state));
     if (suburbSlug) parts.push(suburbSlug);
@@ -86,7 +77,7 @@ export function jobsLandingPath({ role, state, suburbSlug }: JobsLanding): strin
   return parts.join("/");
 }
 
-export function salonsLandingPath({ state, suburbSlug }: Omit<JobsLanding, "role">): string {
+export function salonsLandingPath({ state, suburbSlug }: Omit<JobsLanding, "roleSlug">): string {
   const parts = ["/salons"];
   if (state) {
     parts.push(stateSlug(state));
@@ -96,12 +87,15 @@ export function salonsLandingPath({ state, suburbSlug }: Omit<JobsLanding, "role
 }
 
 export type JobsRoute =
-  | { kind: "landing"; role?: JobRole; state?: AuState; suburbSlug?: string }
+  | { kind: "landing"; roleSlug?: string; state?: AuState; suburbSlug?: string }
   | { kind: "job"; state: AuState; suburbSlug: string; slug: string };
 
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-/** Reads the segments after /jobs. Null when they can't be a page of ours (a 404). */
+/**
+ * Reads the segments after /jobs. Null when they can't be a page of ours (a 404). A first segment
+ * that isn't a state is taken for a role's slug: whether there's such a role is the API's to say.
+ */
 export function parseJobsPath(segments: string[]): JobsRoute | null {
   if (segments.some((s) => !SLUG_RE.test(s)) || segments.length > 3) return null;
   const [first, second, third] = segments;
@@ -112,14 +106,13 @@ export function parseJobsPath(segments: string[]): JobsRoute | null {
     if (third === undefined) return { kind: "landing", state, suburbSlug: second };
     return { kind: "job", state, suburbSlug: second, slug: third };
   }
-  const role = roleFromSlug(first);
-  if (!role) return null;
-  if (second === undefined) return { kind: "landing", role };
+  const roleSlug = first;
+  if (second === undefined) return { kind: "landing", roleSlug };
   const roleState = stateFromSlug(second);
   if (!roleState) return null;
   return third === undefined
-    ? { kind: "landing", role, state: roleState }
-    : { kind: "landing", role, state: roleState, suburbSlug: third };
+    ? { kind: "landing", roleSlug, state: roleState }
+    : { kind: "landing", roleSlug, state: roleState, suburbSlug: third };
 }
 
 export type SalonsRoute =

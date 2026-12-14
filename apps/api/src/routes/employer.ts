@@ -37,6 +37,7 @@ import type { Context } from "hono";
 import type { AppEnv } from "../env";
 import { lookupAbn } from "../lib/abr";
 import { userActor } from "../lib/actor";
+import { requireOfferedRoles } from "../lib/job-roles";
 import { broadcast, deliver } from "../lib/live";
 import { announceJob, appUrl, notify } from "../lib/notify";
 import { problemResponse } from "../lib/openapi";
@@ -526,6 +527,7 @@ employerRoutes.openapi(
   async (c) => {
     const { salon, scope, team, actor } = await requireSalon(c, c.req.valid("param").salonId);
     const { publish, notifyUserIds: notifyParam, ...input } = c.req.valid("json");
+    await requireOfferedRoles(await c.get("db")(), "role", [input.role]);
     const notifyUserIds = (await notifyFrom(team, notifyParam)) ?? null;
     if (publish) {
       const problem = listingNeeded(salon, await freeListingsOf(c));
@@ -668,6 +670,8 @@ employerRoutes.openapi(
         })),
       });
     }
+    // A job keeps a role that's since been retired; it can't be given one (D-72).
+    await requireOfferedRoles(await c.get("db")(), "role", [merged.data.role], [current.role]);
     if (c.get("dryRun")) {
       return c.json(
         salonJobJson(c.env, salon, {
