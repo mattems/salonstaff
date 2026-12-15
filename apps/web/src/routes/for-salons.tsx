@@ -4,6 +4,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Info } from "lucide-react";
 import type { ReactNode } from "react";
 import { AppLink } from "@/components/app-link";
+import { AppPromo } from "@/components/brand/app-promo";
 import { SoftTile } from "@/components/brand/parts";
 import { pill } from "@/components/brand/pill";
 import { FRAME } from "@/components/brand/public-frame";
@@ -79,6 +80,11 @@ function ForSalons() {
             </li>
           ))}
         </ol>
+      </section>
+
+      {/* The app (D-73), the salon side. */}
+      <section className={cn(FRAME, "pt-10 sm:pt-14")}>
+        <AppPromo side="salon" />
       </section>
 
       <section className={cn(FRAME, "pt-10 pb-12 sm:pt-14 sm:pb-16")}>

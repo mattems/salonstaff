@@ -8,6 +8,12 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- The app's call to action (D-73, 2026-12-15): a teal panel on the home page (after Latest jobs)
+  and For salons (after How it works) with the store badges and a phone playing a 16 second story
+  of the app: for job seekers, finding a job, applying and the salon writing back; for salons, a
+  new applicant, their profile and a message. A salon's account sees the salon side on the home
+  page. Plays only while on screen, never with reduced motion (`components/brand/app-promo.tsx`,
+  `.app-demo` in styles.css). Not yet deployed.
 - Terms and privacy checked against SEEK's (terms of 20 Jul 2026, privacy of 30 Nov 2026), both
   now dated 15 December 2026. Terms add: keeping details current, no sharing accounts, suspension
   of a misused account, scraping and AI training, harmful code and getting round limits, AI-made
