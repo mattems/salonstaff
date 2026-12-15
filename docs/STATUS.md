@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-14_
+_Last updated: 2026-12-15_
 
 ## Where things stand
 
@@ -8,6 +8,10 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- No small capitals label over a page's title (2026-12-15): gone from the pages of writing
+  (`DocPage`), the email-link pages (`FormPage`), sign-in, For salons and the share page's two
+  cards at the bottom. The labels that are a section's own heading (a job ad's About the role,
+  the jobs filters) stay. Not yet deployed.
 - Job roles managed in the admin portal (D-72, 2026-12-14): the roles moved from the code
   (`JOB_ROLES`) into `job_roles` (migration 0034 adds the 16 built-in ones, with their slugs).
   Admin → Job roles: owners add, rename, regroup, reorder, mark popular, change a slug (the old

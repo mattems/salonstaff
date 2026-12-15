@@ -41,7 +41,7 @@ function AcceptInvite() {
   const here = `/invite?token=${encodeURIComponent(token ?? "")}`;
   if (!invite) {
     return (
-      <FormPage overline="Salon team" title="Join a salon">
+      <FormPage title="Join a salon">
         <BrandNotice tone="destructive" title="This invite is invalid or has expired">
           Ask the salon's owner to invite you again.
         </BrandNotice>
@@ -50,7 +50,6 @@ function AcceptInvite() {
   }
   return (
     <FormPage
-      overline="Salon team"
       title={`Join ${invite.salon.name}`}
       lead={
         <>

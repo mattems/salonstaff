@@ -19,7 +19,6 @@ export const Route = createFileRoute("/help")({
 function Help() {
   return (
     <DocPage
-      overline="Help"
       title="Help and contact"
       description={`Questions about ${BRAND.name}, or something not working? We're here to help.`}
     >

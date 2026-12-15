@@ -4,7 +4,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Info } from "lucide-react";
 import type { ReactNode } from "react";
 import { AppLink } from "@/components/app-link";
-import { Overline, SoftTile } from "@/components/brand/parts";
+import { SoftTile } from "@/components/brand/parts";
 import { pill } from "@/components/brand/pill";
 import { FRAME } from "@/components/brand/public-frame";
 import { ContactLink } from "@/components/contact";
@@ -54,8 +54,7 @@ function ForSalons() {
   return (
     <>
       <section className={cn(FRAME, "pt-6 pb-2 sm:pt-14 sm:pb-6")}>
-        <Overline as="div">For salons</Overline>
-        <h1 className="mt-3 max-w-[860px] font-display text-[50px] leading-none tracking-[-1px] sm:text-[64px] lg:text-[76px] lg:tracking-[-1.5px]">
+        <h1 className="max-w-[860px] font-display text-[50px] leading-none tracking-[-1px] sm:text-[64px] lg:text-[76px] lg:tracking-[-1.5px]">
           Hire hair and beauty staff
         </h1>
         <p className="mt-4 max-w-[580px] text-[17px] text-stone-600 leading-normal sm:mt-5 sm:text-[19px]">

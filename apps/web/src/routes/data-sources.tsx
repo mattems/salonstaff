@@ -30,7 +30,6 @@ function Out({ href, children }: { href: string; children: ReactNode }) {
 function DataSources() {
   return (
     <DocPage
-      overline="Legal"
       title="Data sources"
       description={`The open data ${BRAND.name}'s salon directory and suburb search are built from.`}
     >

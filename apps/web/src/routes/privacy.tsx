@@ -54,7 +54,7 @@ function Privacy() {
     </a>
   );
   return (
-    <DocPage overline="Legal" title="Privacy policy" description="Last updated 13 December 2026.">
+    <DocPage title="Privacy policy" description="Last updated 13 December 2026.">
       <p>
         {BRAND.name} (salonstaff.com.au and the {BRAND.name} app for iPhone and Android) is run by
         Studio 372 Pty Ltd ("we", "us"). This policy explains what we collect, why, who sees it, who

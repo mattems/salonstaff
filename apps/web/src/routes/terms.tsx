@@ -32,7 +32,7 @@ function Terms() {
     </Link>
   );
   return (
-    <DocPage overline="Legal" title="Terms of use" description="Last updated 3 December 2026.">
+    <DocPage title="Terms of use" description="Last updated 3 December 2026.">
       <p>
         {BRAND.name} connects people looking for work in hair, barbering, beauty and nails with
         salons in Australia, on salonstaff.com.au and in the {BRAND.name} app for iPhone and

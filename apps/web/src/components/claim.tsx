@@ -20,7 +20,6 @@ export function ClaimView({ page, me }: { page: SalonPage; me: Me | null }) {
   const mine = me?.salons.find((s) => s.id === salon.id);
   return (
     <FormPage
-      overline="Claim a listing"
       title={`Claim ${salon.name}`}
       lead="Manage this listing and post jobs. First we check you run the business."
       crumbs={[...page.breadcrumbs, { name: "Claim", path: claimPath }]}
