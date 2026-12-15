@@ -41,7 +41,6 @@ function Endorse() {
   if (done || !ask) {
     return (
       <FormPage
-        overline="Endorsement"
         title={done ? "Thank you" : "This link has expired or was already used"}
         lead={
           done
@@ -56,7 +55,6 @@ function Endorse() {
 
   return (
     <FormPage
-      overline="Endorsement"
       title={`Endorse ${ask.name}`}
       lead="A few honest words about working with them. Salons looking to hire will read it."
       width="wide"

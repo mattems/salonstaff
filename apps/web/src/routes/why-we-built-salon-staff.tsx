@@ -26,7 +26,6 @@ function WhyWeBuilt() {
   const postJob = postJobCta(me);
   return (
     <DocPage
-      overline="About"
       title={`Why we built ${BRAND.name}`}
       description="A home for Australia's hair and beauty professionals, and a simpler, more modern way to hire them."
     >

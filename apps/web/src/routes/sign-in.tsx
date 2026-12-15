@@ -13,7 +13,7 @@ import { type ReactNode, useState } from "react";
 import { z } from "zod";
 import { BrandError, BrandField, BrandOr } from "@/components/brand/field";
 import { Sheet, WrongKindSheet } from "@/components/brand/form-page";
-import { Overline, SoftTile } from "@/components/brand/parts";
+import { SoftTile } from "@/components/brand/parts";
 import { pill } from "@/components/brand/pill";
 import { StoreBadges } from "@/components/brand/store-badges";
 import { FormError, parse, useAction } from "@/components/form";
@@ -89,8 +89,7 @@ function SignIn() {
   if (!as) {
     return (
       <section className="mx-auto w-full max-w-[960px] px-6 pt-6 pb-14 sm:pt-14 sm:pb-20">
-        <Overline>Sign in</Overline>
-        <h1 className="mt-3 font-display text-[46px] leading-none tracking-[-1px] sm:text-[60px]">
+        <h1 className="font-display text-[46px] leading-none tracking-[-1px] sm:text-[60px]">
           Welcome to {BRAND.name}
         </h1>
         <p className="mt-4 max-w-[560px] text-[17px] text-stone-600 leading-normal sm:text-[18px]">
@@ -156,8 +155,7 @@ function SignIn() {
 
   return (
     <section className="mx-auto w-full max-w-[560px] px-6 pt-6 pb-14 sm:pt-14 sm:pb-20">
-      <Overline>{salon ? "For salons" : "Looking for work"}</Overline>
-      <h1 className="mt-3 font-display text-[46px] leading-none tracking-[-1px] sm:text-[60px]">
+      <h1 className="font-display text-[46px] leading-none tracking-[-1px] sm:text-[60px]">
         {salon ? "Salon sign in" : lost ? "Lost your number?" : `Get the ${BRAND.name} app`}
       </h1>
       <p className="mt-4 text-[17px] text-stone-600 leading-normal sm:text-[18px]">

@@ -32,13 +32,13 @@ function Terms() {
     </Link>
   );
   return (
-    <DocPage overline="Legal" title="Terms of use" description="Last updated 3 December 2026.">
+    <DocPage title="Terms of use" description="Last updated 15 December 2026.">
       <p>
         {BRAND.name} connects people looking for work in hair, barbering, beauty and nails with
         salons in Australia, on salonstaff.com.au and in the {BRAND.name} app for iPhone and
-        Android. It's run by Studio 372 Pty Ltd ("we", "us"). By making an account or using{" "}
-        {BRAND.name} you agree to these terms. Our {privacy} explains what we do with your
-        information.
+        Android. It's run by {BRAND.company} (ABN {BRAND.abn}, ACN {BRAND.acn}), whose registered
+        business name it is ("we", "us"). By making an account or using {BRAND.name} you agree to
+        these terms. Our {privacy} explains what we do with your information.
       </p>
 
       <DocSection title="Your account">
@@ -48,10 +48,15 @@ function Terms() {
             learn that someone under 16 has an account, we'll close it and delete their details.
           </li>
           <li>
-            Give true details about yourself, and keep to one account of each kind: one to look for
-            work and one for your salons. You're responsible for what happens on them, so keep the
-            email and mobile you sign in with secure, and tell us at {support} if you think someone
-            else has got in.
+            Give true details about yourself and keep them up to date, and keep to one account of
+            each kind: one to look for work and one for your salons. Your account is for you alone:
+            don't let anyone else use it.
+          </li>
+          <li>
+            You're responsible for what happens on your accounts, so keep the email and mobile you
+            sign in with secure, and tell us at {support} if you think someone else has got in. If
+            we think an account has been got into or misused, we may suspend it while we look into
+            it.
           </li>
           <li>
             You can delete your account at any time: in the app (Profile, then Delete account) or on
@@ -83,12 +88,22 @@ function Terms() {
           </li>
           <li>pretend to be someone else, or a salon you don't work for;</li>
           <li>
+            post pictures or video made or changed with AI in a way that misleads (a "deepfake"), or
+            someone else's work as your own;
+          </li>
+          <li>
             send spam or advertising, or use anyone's details for anything other than hiring for
             your salon;
           </li>
           <li>
-            copy or collect other people's details or profiles, by hand or automatically, or try to
-            get into accounts, data or parts of {BRAND.name} that aren't yours.
+            copy or collect job ads, salons or other people's details or profiles, by hand or
+            automatically (with bots, scrapers or scripts), or use them to train AI;
+          </li>
+          <li>try to get into accounts, data or parts of {BRAND.name} that aren't yours;</li>
+          <li>
+            upload viruses or other harmful code, overload or disrupt {BRAND.name}, try to take its
+            code apart, or get round its limits and safety checks (such as the check that you're a
+            person, or the daily limits on contacting people).
           </li>
         </ul>
         <p>
@@ -109,7 +124,7 @@ function Terms() {
         <ul className={DOC_LIST}>
           <li>
             Keep your profile true: your name, experience, qualifications and your right to work in
-            Australia.
+            Australia. Make a profile and apply only for yourself, never for someone else.
           </li>
           <li>
             To apply for a job you need a verified Australian or New Zealand mobile, and you confirm
@@ -125,7 +140,14 @@ function Terms() {
           </li>
           <li>
             Only add photos you're happy for anyone to see, and that you have the right to share
-            (including the client's agreement, for a photo of their hair or nails).
+            (including the client's agreement, for a photo of their hair or nails). Portfolio photos
+            must be of your own work.
+          </li>
+          <li>
+            We check salons, but we can't promise every job is real, still open or as described: a
+            salon may fill a job before its ad comes down. Never pay anyone to get a job, and tell
+            us if a salon asks you to. Take the care you would with anyone new when you meet a salon
+            for an interview or a trial.
           </li>
         </ul>
       </DocSection>
@@ -156,6 +178,10 @@ function Terms() {
             </Link>{" "}
             page. What you buy, and whether it renews, is shown before you pay. Payments are taken
             by Stripe.
+          </li>
+          <li>
+            Stay within what you've paid for and the limits on contacting people, and don't make
+            extra salons or accounts to get round them.
           </li>
         </ul>
       </DocSection>
@@ -189,9 +215,24 @@ function Terms() {
           the right to share.
         </p>
         <p>
+          If you send us ideas or feedback, we may use them without paying you or owing you anything
+          for them.
+        </p>
+      </DocSection>
+
+      <DocSection title="AI">
+        <p>
           <strong>Write with AI</strong> drafts your headline and about from your profile. Check it
           before you save it: a draft can get things wrong, and once saved it's yours like anything
           else you write.
+        </p>
+        <p>
+          <strong>Catch me up</strong> sums up a conversation for a salon's team. A summary can miss
+          things or get them wrong, so read the messages before you rely on it.
+        </p>
+        <p>
+          AI doesn't decide anything about you on {BRAND.name}: it doesn't rank or filter
+          applicants, and the salon makes every hiring decision.
         </p>
       </DocSection>
 
@@ -200,6 +241,15 @@ function Terms() {
           We run the website and app that put job seekers and salons in touch. We're not an employer
           or a recruitment agency, and we're not part of any job: pay, conditions and hiring
           decisions are between the salon and the person they hire.
+        </p>
+        <p>
+          Salons can pay to feature a job. Featured jobs come first in search results, marked{" "}
+          <strong>Featured</strong>. After them come the nearest jobs (when you search near a
+          place), then the newest.
+        </p>
+        <p>
+          Links to other websites and apps (a salon's website or Instagram, say) take you to places
+          we don't run, and we're not responsible for them.
         </p>
         <p>
           We can remove content, and suspend or close accounts, that break these terms or put people
@@ -216,10 +266,24 @@ function Terms() {
         <p>
           You have rights under the Australian Consumer Law that these terms don't take away. Beyond
           those, we provide {BRAND.name} as it is and don't promise it will always be available or
-          that you'll find a job or a hire through it. As far as the law allows, we're not
-          responsible for what job seekers and salons say or do, and if we are liable for something,
-          it's limited to supplying the service again or refunding what you paid us in the last 12
-          months.
+          that you'll find a job or a hire through it. We don't check everything people post, so use
+          your own judgement. As far as the law allows, we're not responsible for what job seekers
+          and salons say or do, or for indirect losses such as lost profits, business or data, and
+          if we are liable for something, it's limited to supplying the service again or refunding
+          what you paid us in the last 12 months.
+        </p>
+        <p>
+          If you break these terms or the law and that costs us (for example, someone makes a claim
+          against us over a job ad you posted), you're responsible for that cost, except as far as
+          we caused it.
+        </p>
+      </DocSection>
+
+      <DocSection title="Our name and content">
+        <p>
+          {BRAND.name}'s name, logo, design, code and writing belong to us or are used with
+          permission. You may use the website and app to find work or to hire, but not copy, sell or
+          reuse them otherwise without our written agreement.
         </p>
       </DocSection>
 
@@ -234,9 +298,26 @@ function Terms() {
       <DocSection title="Changes and questions">
         <p>
           If we change these terms in a way that matters, we'll tell you by email or in the app
-          before the change applies. The date at the top says when they last changed. These terms
-          are governed by the laws in force in Australia. Questions or complaints: {support}.
+          before the change applies. If you keep using {BRAND.name} after that, the new terms apply
+          to you; if you don't agree with them, you can delete your account. The date at the top
+          says when they last changed. Questions or complaints: {support}.
         </p>
+      </DocSection>
+
+      <DocSection title="The legal bits">
+        <ul className={DOC_LIST}>
+          <li>
+            You can't pass your account or these terms to anyone else. We may pass {BRAND.name} and
+            these terms to a business that takes it over, and we'll tell you if we do.
+          </li>
+          <li>If a court finds part of these terms can't apply, the rest still does.</li>
+          <li>If we don't act on a breach of these terms straight away, we can still act later.</li>
+          <li>
+            We're not responsible for failures caused by things beyond our reasonable control, like
+            an outage at a service we rely on.
+          </li>
+          <li>These terms are governed by the laws in force in Australia.</li>
+        </ul>
       </DocSection>
     </DocPage>
   );

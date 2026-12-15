@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-14_
+_Last updated: 2026-12-15_
 
 ## Where things stand
 
@@ -8,6 +8,30 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- The app's call to action (D-73, 2026-12-15): a teal panel on the home page (after Latest jobs)
+  and For salons (after How it works) with the store badges and a phone playing a 16 second story
+  of the app: for job seekers, finding a job, applying and the salon writing back; for salons, a
+  new applicant, their profile and a message. A salon's account sees the salon side on the home
+  page. Plays only while on screen, never with reduced motion (`components/brand/app-promo.tsx`,
+  `.app-demo` in styles.css). Not yet deployed.
+- Terms and privacy checked against SEEK's (terms of 20 Jul 2026, privacy of 30 Nov 2026), both
+  now dated 15 December 2026. Terms add: keeping details current, no sharing accounts, suspension
+  of a misused account, scraping and AI training, harmful code and getting round limits, AI-made
+  or someone else's work, applying for someone else, fake jobs and paying to get a job, salons'
+  limits, feedback, an AI section (Catch me up too), featured jobs come first, outside links,
+  indirect losses, a narrow indemnity, our name and content, keeping using after a change, and
+  "The legal bits" (transfer, severability, waiver, events beyond our control). Privacy adds:
+  "Decisions made by software" (`#automated-decisions`, for APP 1.7–1.9, in force since
+  10 Dec 2026), profile views and share-link visitors, team invites, sensitive and unasked-for
+  information, no AI training or marketing, what a salon keeps, Twilio's number check, advisers
+  and a sale of the business, Stripe's payment records, the limits of security, browsing without
+  an account, and how access, correction and complaints are handled. Both open by naming Studio 372
+  Pty Ltd with its ABN and ACN, Salon Staff being its registered business name (`BRAND.company`,
+  `abn`, `acn`). Still needed from **M:** the state whose law governs the terms. Not yet deployed.
+- No small capitals label over a page's title (2026-12-15): gone from the pages of writing
+  (`DocPage`), the email-link pages (`FormPage`), sign-in, For salons and the share page's two
+  cards at the bottom. The labels that are a section's own heading (a job ad's About the role,
+  the jobs filters) stay. Not yet deployed.
 - Job roles managed in the admin portal (D-72, 2026-12-14): the roles moved from the code
   (`JOB_ROLES`) into `job_roles` (migration 0034 adds the 16 built-in ones, with their slugs).
   Admin → Job roles: owners add, rename, regroup, reorder, mark popular, change a slug (the old
@@ -32,7 +56,9 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
 - A new footer, and the data credits on their own page (D-69, 2026-12-14). The redesigned pages'
   footer is now four columns of links (Salon Staff, The app with the store links, Hiring by who's
   signed in, Help), a rule with the S and "© year Salon Staff. All rights reserved.", and "Salon
-  Staff" in the serif across the frame, cut off by the page's edge. The Overture, ABS and ABR
+  Staff" in the serif across the frame, cut off by the page's edge, coming into focus, rising and
+  shrinking from twice its size with the scroll, behind the links, sharp and its own size only at
+  the very bottom (not with reduced motion). The Overture, ABS and ABR
   credits left both footers for `/data-sources` (a plain page; their licences still need credit),
   linked from both. No API change. Not yet deployed.
 - Photos on the home page (D-68, 2026-12-14): on a wide screen (`xl`) a teal panel beside the

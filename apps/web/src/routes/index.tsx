@@ -9,6 +9,7 @@ import { cn } from "@salonstaff/ui/lib/utils";
 import { createFileRoute } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { AppLink } from "@/components/app-link";
+import { AppPromo } from "@/components/brand/app-promo";
 import { HeroPanel } from "@/components/brand/hero-panel";
 import { JobGrid } from "@/components/brand/job-card";
 import { SoftTile } from "@/components/brand/parts";
@@ -139,6 +140,11 @@ function Home() {
             <p className="mt-1 text-stone-600">New jobs show here as salons post them.</p>
           </div>
         )}
+      </section>
+
+      {/* The app (D-73): a salon's account sees the salon side. */}
+      <section className={cn(FRAME, "pb-12 sm:pb-16")}>
+        <AppPromo side={salon ? "salon" : "seeker"} />
       </section>
 
       <div className="rounded-t-[28px] bg-white shadow-[0_-6px_24px_rgba(28,25,23,0.06)]">

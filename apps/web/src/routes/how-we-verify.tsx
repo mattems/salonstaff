@@ -23,7 +23,6 @@ function HowWeVerify() {
   const { idCheck } = Route.useLoaderData();
   return (
     <DocPage
-      overline="Help"
       title="How we verify documents"
       description="What each check involves, what salons see, and what happens to your documents."
     >

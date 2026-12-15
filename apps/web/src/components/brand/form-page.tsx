@@ -1,29 +1,27 @@
 /**
- * A page that's mostly one form, in the brand (D-63), as sign-in is (D-67): a narrow column with a
- * small label, the serif title and a line under it, then the form on a white sheet. The
- * endorsement, invite and claim pages are made of it (D-71).
+ * A page that's mostly one form, in the brand (D-63), as sign-in is (D-67): a narrow column with
+ * the serif title and a line under it, then the form on a white sheet. The endorsement, invite and
+ * claim pages are made of it (D-71).
  */
 import { cn } from "@salonstaff/ui/lib/utils";
 import type { ReactNode } from "react";
 import { useWrongKind } from "@/components/wrong-kind";
 import type { Me } from "@/lib/session";
-import { Breadcrumbs, type Crumb, Overline } from "./parts";
+import { Breadcrumbs, type Crumb } from "./parts";
 import { pill } from "./pill";
 
 const WIDTHS = { narrow: "max-w-[560px]", wide: "max-w-[720px]" } as const;
 
 export function FormPage({
-  overline,
   title,
   lead,
   crumbs,
   width = "narrow",
   children,
 }: {
-  overline: string;
   title: ReactNode;
   lead?: ReactNode;
-  /** Where the page sits, above its label (a salon's claim page). */
+  /** Where the page sits, above its title (a salon's claim page). */
   crumbs?: Crumb[];
   /** Wide for a form with fields side by side. */
   width?: keyof typeof WIDTHS;
@@ -32,8 +30,7 @@ export function FormPage({
   return (
     <section className={cn("mx-auto w-full px-6 pt-6 pb-14 sm:pt-14 sm:pb-20", WIDTHS[width])}>
       {crumbs && <Breadcrumbs crumbs={crumbs} className="mb-6 sm:mb-8" />}
-      <Overline>{overline}</Overline>
-      <h1 className="mt-3 text-balance font-display text-[46px] leading-none tracking-[-1px] sm:text-[60px]">
+      <h1 className="text-balance font-display text-[46px] leading-none tracking-[-1px] sm:text-[60px]">
         {title}
       </h1>
       {lead && (

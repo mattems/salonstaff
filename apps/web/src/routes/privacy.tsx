@@ -1,4 +1,4 @@
-import { BRAND, SITE_SETTING_DEFAULTS } from "@salonstaff/shared";
+import { BRAND, SITE_SETTING_DEFAULTS, VERIFICATION_SCORE_PARTS } from "@salonstaff/shared";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { DOC_LINK, DOC_LIST, DocPage, DocSection } from "@/components/brand/doc-page";
 import { api } from "@/lib/api";
@@ -54,13 +54,14 @@ function Privacy() {
     </a>
   );
   return (
-    <DocPage overline="Legal" title="Privacy policy" description="Last updated 13 December 2026.">
+    <DocPage title="Privacy policy" description="Last updated 15 December 2026.">
       <p>
-        {BRAND.name} (salonstaff.com.au and the {BRAND.name} app for iPhone and Android) is run by
-        Studio 372 Pty Ltd ("we", "us"). This policy explains what we collect, why, who sees it, who
-        we share it with, how long we keep it and what you can do about it. We handle personal
-        information under the Australian Privacy Principles in the Privacy Act 1988. Questions,
-        requests and complaints: {support}.
+        {BRAND.name} (salonstaff.com.au and the {BRAND.name} app for iPhone and Android) is run by{" "}
+        {BRAND.company} (ABN {BRAND.abn}, ACN {BRAND.acn}), whose registered business name it is
+        ("we", "us"). This policy explains what we collect, why, who sees it, who we share it with,
+        how long we keep it and what you can do about it. We handle personal information under the
+        Australian Privacy Principles in the Privacy Act 1988. Questions, requests and complaints:{" "}
+        {support}.
       </p>
 
       <DocSection title="The short version">
@@ -70,7 +71,8 @@ function Privacy() {
             {BRAND.name} safe.
           </li>
           <li>
-            We don't sell your information, show ads, or track you across other apps or websites.
+            We don't sell your information, show ads, send marketing, or track you across other apps
+            or websites, and we don't use it to train AI.
           </li>
           <li>
             {idCheck && "We never keep images of your ID. "}Certificates and visa details are
@@ -120,6 +122,14 @@ function Privacy() {
           changed, when, and the IP address it came from), to keep accounts secure and find abuse.
         </p>
         <p>
+          <strong>Who looks at your profile.</strong> When someone on a salon's team opens your full
+          profile, we note the salon and the day, so we can tell you how many times salons looked
+          (never which salons). When someone opens your share link, we note a scrambled code made
+          from their account, or from their IP address and browser if they aren't signed in (never
+          the address itself), so we can tell you how many different people opened it. Both are
+          deleted after 30 days.
+        </p>
+        <p>
           <strong>Location.</strong> The app doesn't use your phone's location. On the website,
           "Near me" uses your browser's location only when you press it, rounded to about 1 km, to
           search near you; it isn't saved to your account.
@@ -128,6 +138,8 @@ function Privacy() {
           <strong>If you hire for a salon:</strong> your name, email and mobile, your role on the
           salon's team, the salon's details and ABN, what you give to claim a listing, the jobs you
           post, and what you've bought (Stripe takes card payments: we never see your card number).
+          If someone invites you to a salon's team, they give us your email so we can send you the
+          invitation.
         </p>
         <p>
           <strong>Salons in our directory.</strong> We keep a list of salons built from public
@@ -137,6 +149,17 @@ function Privacy() {
           theirs, and to send claim codes to the business's own details. A salon gets a public page
           only once someone who runs it claims it. An owner can correct its details, or ask us at{" "}
           {support} to remove it.
+        </p>
+        <p>
+          <strong>Sensitive information.</strong>{" "}
+          {idCheck ? "Apart from the ID check's face template (below), we don't" : "We don't"} ask
+          for sensitive information, such as your health, religion, ethnic origin, sexuality,
+          political views, union membership or criminal record, and you don't need to give it.
+          Please leave it out of your profile, applications and messages.
+        </p>
+        <p>
+          <strong>Information we didn't ask for.</strong> If someone sends us information about you
+          that we didn't ask for and wouldn't have collected ourselves, we delete it.
         </p>
       </DocSection>
 
@@ -185,6 +208,65 @@ function Privacy() {
           one of them deletes it, or the conversation is deleted with your account. You never see
           it, and Anthropic doesn't use it to train its models.
         </p>
+        <p>We don't use anyone's information to train AI models either.</p>
+      </DocSection>
+
+      <DocSection id="automated-decisions" title="Decisions made by software">
+        <p>
+          Some things on {BRAND.name} are decided by our software, by rules we set, without a person
+          looking at each case. Our staff keep an eye on how it works. If you think it got something
+          wrong for you, write to {support} and a person will look at it.
+        </p>
+        <p>
+          <strong>Decided by software alone:</strong>
+        </p>
+        <ul className={DOC_LIST}>
+          <li>
+            <strong>Whether you can apply for a job.</strong> You need a job seeker's account, a
+            profile and a verified Australian or New Zealand mobile, and a verified qualification if
+            the salon asks for one. This uses your account, profile, mobile and checks.
+          </li>
+          <li>
+            <strong>Whether a mobile can be used to sign in.</strong> It has to be an Australian or
+            New Zealand mobile, not a landline or online number (Twilio tells us which). Each number
+            and email can be sent only so many codes an hour and a day.
+          </li>
+          <li>
+            <strong>Your verification score.</strong> It adds up the checks you've passed (
+            {VERIFICATION_SCORE_PARTS}, out of 100), and salons see it with your profile.
+            {idCheck &&
+              " Whether you pass the ID check is decided by Vericheck's software, and changing your name on your profile means doing it again."}{" "}
+            Work rights and qualifications are decided by our staff.
+          </li>
+          <li>
+            <strong>Which new jobs we tell you about:</strong> while you're open to work, jobs in a
+            role you do, within the distance you'll travel from your postcode.
+          </li>
+          <li>
+            <strong>The order of search results:</strong> featured jobs (salons pay for them) first,
+            then the nearest when you search near a place, then the newest. Salons see their
+            applicants newest first.
+          </li>
+          <li>
+            <strong>For salons:</strong> whether a claim goes through and your salon counts as
+            checked (the right code, sent to the listing's own email, mobile or landline; otherwise
+            our staff, or the salon's owners, decide); what an unchecked salon can do (it reaches
+            only the people who apply to it, inside {BRAND.name}, and can't see their numbers);
+            whether you can post a job (what you've paid for); and how many people your salon can
+            write to first, or see the numbers of, each day.
+          </li>
+        </ul>
+        <p>
+          <strong>Done by software to help a person decide:</strong> the verification score and
+          badges, and Catch me up summaries (above), help a salon decide whom to contact or hire.
+          The salon makes that decision.
+        </p>
+        <p>
+          Reports, suspensions and the checks our staff do are decided by a person. Our software
+          doesn't rank or filter applicants, or guess anything about you, such as your age, gender
+          or background: the verification score is the only score salons see, and it counts only the
+          checks you've passed.
+        </p>
       </DocSection>
 
       <DocSection id="reports" title="Reports and blocks">
@@ -228,7 +310,8 @@ function Privacy() {
           <li>
             <strong>Anyone with your share link</strong> sees your public profile, but only while
             it's set to Public: your first name and last initial, photo, headline and work details.
-            Never your contact details, pay or verification IDs. Search engines don't list it.
+            Never your contact details, pay or verification IDs. Search engines don't list it, but
+            anyone who opens it can copy or pass on what they see, and we can't take a copy back.
           </li>
           <li>
             <strong>Referees' contact details</strong> go only to salons you apply to, and only if
@@ -243,6 +326,11 @@ function Privacy() {
             requests, and keep {BRAND.name} safe.
           </li>
         </ul>
+        <p>
+          <strong>What a salon keeps.</strong> Our terms let salons use what you share only to hire,
+          but a salon may note down or save what it saw, such as your number, outside {BRAND.name}.
+          Deleting your account can't take that back: ask the salon to delete what it keeps.
+        </p>
       </DocSection>
 
       <DocSection title="Who we share it with">
@@ -264,7 +352,8 @@ function Privacy() {
             </li>
           )}
           <li>
-            <strong>Twilio</strong> sends sign-in codes and texts to your mobile.
+            <strong>Twilio</strong> sends sign-in codes and texts to your mobile, and tells us
+            whether a number is a mobile.
           </li>
           <li>
             <strong>Resend</strong> sends our emails.
@@ -285,8 +374,10 @@ function Privacy() {
         <p>
           We also check visa details with the Department of Home Affairs and ABNs with the
           Australian Business Register, and we'll share information when the law requires it, or to
-          protect someone from serious harm. We don't sell personal information or share it for
-          advertising.
+          protect someone from serious harm. Our accountants, lawyers and insurers see what they
+          need to advise us. If {BRAND.name} is sold or passed to another business, your information
+          goes with it, and we'll tell you before it's handled under a different policy. We don't
+          sell personal information or share it for advertising.
         </p>
         <p>
           <strong>Outside Australia.</strong> Our database is in Australia, but Cloudflare, Twilio,
@@ -337,8 +428,9 @@ function Privacy() {
         <p>
           We keep the record of changes to accounts (what changed, when, and from which IP address),
           with your account's ID but no profile, for as long as we need it for security and to meet
-          legal obligations. Copies in our database backups are replaced in the normal backup cycle.
-          Sign-in sessions end after 60 days without use.
+          legal obligations. Records of what a salon paid stay in our Stripe account, as tax law
+          requires us to keep them. Copies in our database backups are replaced in the normal backup
+          cycle. Sign-in sessions end after 60 days without use.
         </p>
       </DocSection>
 
@@ -346,17 +438,27 @@ function Privacy() {
         <p>
           Everything is sent over encrypted connections and stored encrypted. Certificates and visa
           details sit in private storage only our checking staff can reach, and our staff portal
-          needs a separate sign-in. If a data breach is likely to cause you serious harm, we'll tell
-          you and the Office of the Australian Information Commissioner.
+          needs a separate sign-in. No system is perfectly secure, so we can't promise ours can
+          never be broken into. You can help by keeping the email and mobile you sign in with to
+          yourself. If a data breach is likely to cause you serious harm, we'll tell you and the
+          Office of the Australian Information Commissioner.
         </p>
       </DocSection>
 
       <DocSection title="Your choices and rights">
         <ul className={DOC_LIST}>
           <li>
+            Look at jobs and salons without an account, and without telling us who you are. To apply
+            or to hire, we need the details we ask for; without them, you can't apply or post a job.
+          </li>
+          <li>
             See and change most of your information on your profile and account pages. For a copy of
             everything we hold about you, or to correct something you can't change yourself, email{" "}
-            {support}. We'll answer within 30 days.
+            {support}. It's free, and we'll answer within 30 days. We'll check it's you first,
+            usually by asking you to write from the email on your account. If we can't give you
+            something (the law allows that in a few cases, such as when it would expose someone
+            else's information) or don't agree to a correction, we'll tell you why, and you can ask
+            us to note that you disagree.
           </li>
           <li>
             Choose who sees your profile (Public, Salons only or Hidden), hide it from particular
@@ -364,11 +466,13 @@ function Privacy() {
           </li>
           <li>
             Turn each kind of notification off, by push or email, in the app's Settings, or in your
-            phone's settings.
+            phone's settings. We don't send marketing: our emails, texts and notifications are about
+            your account, your applications and messages, and the jobs you've asked to hear about.
           </li>
+          <li>Ask us for this policy in another format, such as on paper, and we'll send it.</li>
           <li>
-            If you're unhappy with how we've handled your information, email {support}. If our
-            answer doesn't settle it, you can complain to the{" "}
+            If you're unhappy with how we've handled your information, email {support}, and we'll
+            answer within 30 days. If our answer doesn't settle it, you can complain to the{" "}
             <a href="https://www.oaic.gov.au" className={DOC_LINK}>
               Office of the Australian Information Commissioner
             </a>

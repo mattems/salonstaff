@@ -35,7 +35,7 @@ function ConfirmClaim() {
   const action = useAction();
   const [done, setDone] = useState<Schemas["ClaimConfirmed"] | null>(null);
   return (
-    <FormPage overline="Claim a listing" title="Confirm you run this business">
+    <FormPage title="Confirm you run this business">
       {!token ? (
         <BrandNotice tone="destructive">
           This link is missing its code. Open the link from the email again.

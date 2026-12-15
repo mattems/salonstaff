@@ -599,7 +599,6 @@ export function ShareFooter({
   const { firstName } = shared.profile;
   const tiles = [
     {
-      overline: "For hair and beauty pros",
       title: dark ? "Your work deserves a page like this" : `Get your own ${BRAND.name} profile`,
       body: dark
         ? `Get your own ${BRAND.name} profile. Free, and ready in minutes.`
@@ -609,7 +608,6 @@ export function ShareFooter({
       look: dark ? "bg-night-rose" : "bg-rose-tile",
     },
     {
-      overline: "For salons",
       title: `Want to hire people like ${firstName}?`,
       body: `List your jobs with ${BRAND.name} and hear from stylists, colourists and therapists near you.`,
       action: "List a job",
@@ -623,17 +621,12 @@ export function ShareFooter({
         <div className={cn("grid gap-3 md:gap-4", tiles.length > 1 && "md:grid-cols-2")}>
           {tiles.map((tile) => (
             <div key={tile.action} className={cn("rounded-3xl p-7 sm:p-10", tile.look)}>
-              {!dark && (
-                <p className="font-bold text-stone-600 text-xs uppercase tracking-[0.08em]">
-                  {tile.overline}
-                </p>
-              )}
               <h2
                 className={cn(
                   "text-balance",
                   dark
                     ? "font-display text-4xl leading-[1.05] sm:text-[44px]"
-                    : "mt-2.5 font-bold text-2xl tracking-tight sm:text-[28px] sm:leading-tight",
+                    : "font-bold text-2xl tracking-tight sm:text-[28px] sm:leading-tight",
                 )}
               >
                 {tile.title}

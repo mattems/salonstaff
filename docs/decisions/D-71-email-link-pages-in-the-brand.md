@@ -12,9 +12,9 @@ they dropped out of the brand's header, footer and look. Matt asked for them nex
 - **They join the brand frame** (`publicFrame` in `lib/frames.ts`): `/endorse/…`, `/invite`,
   `/claim/verify` and `/salons/…/claim`. All `/salons…` pages are now in the brand.
 - **One layout, as sign-in has** (D-67): `FormPage` in `components/brand/form-page.tsx`, a column
-  560px wide (720px for the endorsement form, which has fields side by side), a small label
-  (Endorsement, Salon team, Claim a listing), the title in the serif, a line under it, then the
-  form on a white `Sheet`. The claim page has the salon's breadcrumbs over its label. Sign-in now
+  560px wide (720px for the endorsement form, which has fields side by side), the title in the
+  serif, a line under it, then the form on a white `Sheet`. The claim page has the salon's
+  breadcrumbs over its title. (A small label over the title went on 2026-12-15.) Sign-in now
   uses the same `Sheet` and `WrongKindSheet` (signed in as the other kind, D-61).
 - **Form pieces in `components/brand/field.tsx`**: `BrandTextArea`, `BrandSelectField`,
   `BrandCheckbox` (the apply form's tick box) and `BrandNotice` (a white hairline box, red when

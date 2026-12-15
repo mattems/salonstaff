@@ -70,3 +70,297 @@
     }
   }
 }
+
+/*
+ * The app's call to action (D-73, `components/brand/app-promo.tsx`): the phone's story, a 16 second
+ * loop, played only while the phone is on screen (`data-play`) and never with reduced motion.
+ * Without it each part keeps its own resting place: the first screen showing, the rest off screen.
+ * The curtain fades the screen in at the start of each loop and out at its end, so the jump back
+ * to the start is never seen. A tap fires `--at` seconds in.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .app-demo[data-play] {
+    --demo-ease: cubic-bezier(0.32, 0.72, 0, 1);
+
+    & .demo-curtain {
+      animation: demo-curtain 16s linear infinite both;
+    }
+    & .demo-tap {
+      animation: demo-tap 16s ease-out var(--at, 0s) infinite both;
+    }
+    & .demo-notify {
+      animation: demo-notify-seeker 16s var(--demo-ease) infinite both;
+    }
+    & .demo-seek-scroll {
+      animation: demo-seek-scroll 16s var(--demo-ease) infinite both;
+    }
+    & .demo-seek-list {
+      animation: demo-seek-list 16s var(--demo-ease) infinite both;
+    }
+    & .demo-seek-job {
+      animation: demo-seek-job 16s var(--demo-ease) infinite both;
+    }
+    & .demo-seek-dim {
+      animation: demo-seek-dim 16s ease-out infinite both;
+    }
+    & .demo-seek-sheet {
+      animation: demo-seek-sheet 16s var(--demo-ease) infinite both;
+    }
+    & .demo-sal-list ~ .demo-notify {
+      animation-name: demo-notify-salon;
+    }
+    & .demo-sal-list {
+      animation: demo-sal-list 16s var(--demo-ease) infinite both;
+    }
+    & .demo-sal-new {
+      animation: demo-sal-new 16s ease-out infinite both;
+    }
+    & .demo-sal-profile {
+      animation: demo-sal-profile 16s var(--demo-ease) infinite both;
+    }
+    & .demo-sal-chat {
+      animation: demo-sal-chat 16s var(--demo-ease) infinite both;
+    }
+    & .demo-sal-msg1 {
+      animation: demo-sal-msg1 16s var(--demo-ease) infinite both;
+    }
+    & .demo-sal-typing {
+      animation: demo-sal-typing 16s linear infinite both;
+    }
+    & .demo-sal-msg2 {
+      animation: demo-sal-msg2 16s var(--demo-ease) infinite both;
+    }
+    & .demo-dot {
+      animation: demo-dot 1s ease-in-out infinite both;
+    }
+  }
+}
+
+/* 1 second is 6.25%. */
+@keyframes demo-curtain {
+  0% {
+    opacity: 1;
+  }
+  3%,
+  95.5% {
+    opacity: 0;
+  }
+  98.5%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes demo-tap {
+  0% {
+    opacity: 0;
+    scale: 0.4;
+  }
+  1.5% {
+    opacity: 0.9;
+    scale: 1;
+  }
+  4%,
+  100% {
+    opacity: 0;
+    scale: 1.5;
+  }
+}
+/* Job seekers: the list scrolls (1.3s), the featured job is tapped (3.2s) and opens (3.7s), Apply
+   is tapped (6.6s), the sheet rises (7s), and the salon's reply drops in (9.9s to 14.5s). */
+@keyframes demo-seek-scroll {
+  0%,
+  8% {
+    translate: 0 0;
+  }
+  15%,
+  100% {
+    translate: 0 -70px;
+  }
+}
+@keyframes demo-seek-list {
+  0%,
+  23% {
+    translate: 0 0;
+  }
+  27%,
+  100% {
+    translate: -28% 0;
+  }
+}
+@keyframes demo-seek-job {
+  0%,
+  23% {
+    translate: 100% 0;
+  }
+  27%,
+  100% {
+    translate: 0 0;
+  }
+}
+@keyframes demo-seek-dim {
+  0%,
+  43.5% {
+    opacity: 0;
+  }
+  47%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes demo-seek-sheet {
+  0%,
+  43.5% {
+    translate: 0 100%;
+  }
+  47.5%,
+  100% {
+    translate: 0 0;
+  }
+}
+@keyframes demo-notify-seeker {
+  0%,
+  62% {
+    translate: 0 -140%;
+    opacity: 0;
+  }
+  65.5%,
+  88% {
+    translate: 0 0;
+    opacity: 1;
+  }
+  91%,
+  100% {
+    translate: 0 -140%;
+    opacity: 0;
+  }
+}
+/* Salons: a new applicant's notification (0.8s to 3.8s), their row comes in (2.1s), is tapped
+   (3.9s) and opens (4.2s), Message is tapped (7.4s) and opens (7.8s), the message appears (9s),
+   Jess types (10.1s) and replies (12.2s). */
+@keyframes demo-notify-salon {
+  0%,
+  5% {
+    translate: 0 -140%;
+    opacity: 0;
+  }
+  8.5%,
+  21% {
+    translate: 0 0;
+    opacity: 1;
+  }
+  24%,
+  100% {
+    translate: 0 -140%;
+    opacity: 0;
+  }
+}
+/* The new row comes in at the top of the list, which grows to take it (its negative margin hides
+   it above the list until then), lit with the brand's tint until the profile opens. */
+@keyframes demo-sal-new {
+  0%,
+  13% {
+    margin-top: -64px;
+    opacity: 0;
+    background-color: var(--color-teal-tint);
+  }
+  17% {
+    margin-top: 0;
+  }
+  18%,
+  30% {
+    opacity: 1;
+    background-color: var(--color-teal-tint);
+  }
+  40%,
+  100% {
+    margin-top: 0;
+    opacity: 1;
+    background-color: #fff;
+  }
+}
+@keyframes demo-sal-list {
+  0%,
+  26% {
+    translate: 0 0;
+  }
+  30%,
+  100% {
+    translate: -28% 0;
+  }
+}
+@keyframes demo-sal-profile {
+  0%,
+  26% {
+    translate: 100% 0;
+  }
+  30%,
+  48.5% {
+    translate: 0 0;
+  }
+  52.5%,
+  100% {
+    translate: -28% 0;
+  }
+}
+@keyframes demo-sal-chat {
+  0%,
+  48.5% {
+    translate: 100% 0;
+  }
+  52.5%,
+  100% {
+    translate: 0 0;
+  }
+}
+@keyframes demo-sal-msg1 {
+  0%,
+  56% {
+    opacity: 0;
+    translate: 0 8px;
+    scale: 0.96;
+  }
+  58.5%,
+  100% {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+}
+@keyframes demo-sal-typing {
+  0%,
+  63% {
+    opacity: 0;
+  }
+  65%,
+  75% {
+    opacity: 1;
+  }
+  76.5%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes demo-sal-msg2 {
+  0%,
+  76% {
+    opacity: 0;
+    translate: 0 8px;
+  }
+  78.5%,
+  100% {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes demo-dot {
+  0%,
+  60%,
+  100% {
+    translate: 0 0;
+    opacity: 0.4;
+  }
+  30% {
+    translate: 0 -3px;
+    opacity: 1;
+  }
+}

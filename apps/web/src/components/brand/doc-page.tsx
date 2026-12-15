@@ -5,7 +5,6 @@
  */
 import { cn } from "@salonstaff/ui/lib/utils";
 import type { ReactNode } from "react";
-import { Overline } from "./parts";
 import { FRAME } from "./public-frame";
 
 /** A link in the writing: teal, underlined. */
@@ -16,12 +15,10 @@ export const DOC_LINK =
 export const DOC_LIST = "list-disc space-y-2 pl-5";
 
 export function DocPage({
-  overline,
   title,
   description,
   children,
 }: {
-  overline?: string;
   title: string;
   description?: ReactNode;
   children: ReactNode;
@@ -29,13 +26,7 @@ export function DocPage({
   return (
     <article className={cn(FRAME, "pt-8 pb-16 sm:pt-14 sm:pb-24")}>
       <header className="max-w-[760px]">
-        {overline && <Overline>{overline}</Overline>}
-        <h1
-          className={cn(
-            "font-display text-[44px] leading-none tracking-[-1px] sm:text-[56px] lg:text-[64px] lg:tracking-[-1.2px]",
-            overline && "mt-3",
-          )}
-        >
+        <h1 className="font-display text-[44px] leading-none tracking-[-1px] sm:text-[56px] lg:text-[64px] lg:tracking-[-1.2px]">
           {title}
         </h1>
         {description && (

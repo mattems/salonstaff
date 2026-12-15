@@ -10,8 +10,9 @@ another footer and another look. Matt asked for every page to follow the style g
 
 - **The pages of writing join the brand frame** (`publicFrame` in `lib/frames.ts`): `/help`,
   `/terms`, `/privacy`, `/how-we-verify`, `/why-we-built-salon-staff` and `/data-sources`. One
-  layout for all of them (`DocPage`, `DocSection` in `components/brand/doc-page.tsx`): a small
-  label (Help, Legal, About), the title in the serif (the page's one big moment), a line under it,
+  layout for all of them (`DocPage`, `DocSection` in `components/brand/doc-page.tsx`): the title
+  in the serif (the page's one big moment, with no small label over it since 2026-12-15), a line
+  under it,
   then sections with bold sans headings in a column about 720px wide, links in teal, actions as
   pills. Why Salon Staff's resume and profile cards are a white hairline box and the sage tile.
   The words didn't change.
