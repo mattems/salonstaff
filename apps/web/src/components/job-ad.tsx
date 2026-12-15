@@ -40,7 +40,7 @@ export function JobAdPage({ ad }: { ad: JobAd }) {
     <>
       <div className={cn(FRAME, "pt-3 sm:pt-5")}>
         <Breadcrumbs crumbs={ad.breadcrumbs} className="mb-4" />
-        <div className="relative h-40 overflow-hidden rounded-2xl bg-sage-tile sm:h-[280px] sm:rounded-3xl">
+        <div className="relative h-40 overflow-hidden rounded-2xl bg-teal-soft sm:h-[280px] sm:rounded-3xl">
           {job.salon.heroUrl && (
             <img
               src={job.salon.heroUrl}
@@ -157,7 +157,7 @@ export function JobAdPage({ ad }: { ad: JobAd }) {
                   <AppLink
                     preload
                     href={jobsLandingPath({ roleSlug: roleSlug(job.role) })}
-                    className="font-semibold text-teal hover:text-[#173c43]"
+                    className="font-semibold text-teal hover:text-teal-dark"
                   >
                     See all {roleLabel(job.role).toLowerCase()} jobs
                   </AppLink>
@@ -205,7 +205,7 @@ function SalonCard({ ad }: { ad: JobAd }) {
         <AppLink
           preload
           href={salon.path}
-          className="mt-3.5 inline-flex items-center gap-1.5 font-semibold text-[15px] text-teal hover:text-[#173c43]"
+          className="mt-3.5 inline-flex items-center gap-1.5 font-semibold text-[15px] text-teal hover:text-teal-dark"
         >
           View salon
           <ChevronRight className="size-4" aria-hidden />

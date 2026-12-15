@@ -14,7 +14,7 @@ another footer and another look. Matt asked for every page to follow the style g
   in the serif (the page's one big moment, with no small label over it since 2026-12-15), a line
   under it,
   then sections with bold sans headings in a column about 720px wide, links in teal, actions as
-  pills. Why Salon Staff's resume and profile cards are a white hairline box and the sage tile.
+  pills. Why Salon Staff's resume and profile cards are a white hairline box and the sage tile (teal-soft since D-75).
   The words didn't change.
 - **On their own too.** With the app's `?view=app` (the terms and privacy policy in its in-app
   browser) and while the holding page is on (D-37), these pages keep the bone ground and the

@@ -2,12 +2,27 @@
  * Public URLs for jobs, salons and the listing ("landing") pages around them. Every link to a
  * public page is built here, so the web app, the sitemap, emails and the mobile app agree.
  *
- * Paths are lowercase and hyphenated with no IDs. State codes are a fixed list and no role's slug
- * is one (`roleSlugProblem`), so the first segment after /jobs says what kind of page it is.
+ * Paths are lowercase and hyphenated with no IDs. States are a fixed list and no role's slug is
+ * one's (`roleSlugProblem`), so the first segment after /jobs says what kind of page it is.
  */
-import { AU_STATE_VALUES, type AuState, JOB_ROLE_LIMITS } from "./constants";
+import { AU_STATES, type AuState, JOB_ROLE_LIMITS } from "./constants";
 
-const STATE_SLUGS = new Set(AU_STATE_VALUES.map((s) => s.toLowerCase()));
+/** A state's segment is its name, "victoria", "new-south-wales" (D-74). */
+const STATE_SLUG = Object.fromEntries(AU_STATES.map((s) => [s.value, slugify(s.label)])) as Record<
+  AuState,
+  string
+>;
+
+/**
+ * The state each segment names: its name, and its code ("vic"), which addresses used until D-74.
+ * A code still reads, so its old links work: the API answers them with a 301 to the name.
+ */
+const STATE_BY_SLUG = new Map<string, AuState>(
+  AU_STATES.flatMap((s) => [
+    [STATE_SLUG[s.value], s.value],
+    [s.value.toLowerCase(), s.value],
+  ]),
+);
 
 /** "Willow & Ash Hair" → "willow-and-ash-hair". */
 export function slugify(input: string, max = 80): string {
@@ -23,15 +38,15 @@ export function slugify(input: string, max = 80): string {
     .replace(/-+$/g, "");
 }
 
-export const stateSlug = (state: AuState) => state.toLowerCase();
+export const stateSlug = (state: AuState) => STATE_SLUG[state];
 
 export function stateFromSlug(slug: string): AuState | null {
-  return STATE_SLUGS.has(slug) ? (slug.toUpperCase() as AuState) : null;
+  return STATE_BY_SLUG.get(slug) ?? null;
 }
 
 /**
  * Why a job role's URL slug can't be used, or null when it can (D-72). The first segment after
- * /jobs is a state or a role, so a role's slug is never a state's.
+ * /jobs is a state or a role, so a role's slug is never a state's name or code.
  */
 export function roleSlugProblem(slug: string): string | null {
   if (!slug) return "Give the role a URL";
@@ -41,7 +56,7 @@ export function roleSlugProblem(slug: string): string | null {
   if (!SLUG_RE.test(slug)) {
     return "Lowercase letters, numbers and single hyphens only (colour-specialist)";
   }
-  if (STATE_SLUGS.has(slug)) return "That's a state's URL";
+  if (STATE_BY_SLUG.has(slug)) return "That's a state's URL";
   return null;
 }
 

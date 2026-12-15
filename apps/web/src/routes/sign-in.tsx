@@ -78,7 +78,7 @@ function signInHref(as: SignInAs, next: string | undefined) {
   return `/sign-in?${params}`;
 }
 
-const textLink = "font-semibold text-teal hover:text-[#173c43]";
+const textLink = "font-semibold text-teal hover:text-teal-dark";
 
 function SignIn() {
   const { as, next, error } = Route.useSearch();
@@ -107,7 +107,7 @@ function SignIn() {
             Find salon jobs near you and apply in a tap.
           </SoftTile>
           <SoftTile
-            tone="sage"
+            tone="teal"
             title="Hiring for a salon"
             action="Continue"
             href={signInHref("employer", next)}

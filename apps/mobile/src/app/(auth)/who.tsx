@@ -9,9 +9,9 @@ import { useTheme } from '@/hooks/use-theme';
 
 /**
  * After "Get started": what brings them, as two soft tiles with no heading (the style guide's rose
- * and sage). Each kind of account has its own way in (D-61): job seekers sign up with their mobile;
- * salons with an email code, Google or Apple, then find and claim their salon, or add it. "Already
- * have an account?" opens the job seeker's sign-in, which links to the salon's.
+ * and pale teal). Each kind of account has its own way in (D-61): job seekers sign up with their
+ * mobile; salons with an email code, Google or Apple, then find and claim their salon, or add it.
+ * "Already have an account?" opens the job seeker's sign-in, which links to the salon's.
  */
 export default function WhoScreen() {
   const router = useRouter();
@@ -29,7 +29,7 @@ export default function WhoScreen() {
             onPress={() => router.push({ pathname: '/sign-in', params: { intent: 'signup' } })}
           />
           <Choice
-            tone="tileSage"
+            tone="tileTeal"
             icon="store"
             title="Hiring for a salon"
             body="Post jobs and meet stylists, barbers and therapists."

@@ -27,7 +27,7 @@ the rest of the site stays plain shadcn until Matt designs it.
   On a phone Contact and Share stay at the bottom of the screen. The dialog is in the page's look on
   every style (bone, serif title, ink pills): `ContactActions` takes a `look` with its class names,
   and keeps the site's plain buttons everywhere else.
-- **Look.** The app's brand (D-43–D-45): bone, ink, deep teal, the rose and sage tiles, Instrument
+- **Look.** The app's brand (D-43–D-45): bone, ink, deep teal, the rose and sage tiles (rose and teal-soft since D-75), Instrument
   Serif for names, numbers and quotes (`@fontsource/instrument-serif`, Latin only) and the site's
   sans for the rest. The tokens are in `apps/web/src/styles.css` (`bg-bone`, `text-teal`, `font-display`…)
   and only the share page uses them. Main actions are ink pills, as in the app.

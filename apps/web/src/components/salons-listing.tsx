@@ -3,7 +3,7 @@
  * heading in the serif, the slim search, then the state pills, Hiring now and near me as links to
  * each page, the salons' cards and the pages; under them every state and what next.
  *
- * A state or suburb alone goes to its landing page (`/salons/nsw/surry-hills`), the address search
+ * A state or suburb alone goes to its landing page (`/salons/new-south-wales/surry-hills`), the address search
  * engines know; a name, Hiring now, a suburb without a state, or near me searches `/salons?…`.
  */
 import {
@@ -277,7 +277,7 @@ function FilterRow({ values }: { values: SalonSearchValues }) {
               type="button"
               onClick={findNear}
               disabled={locating}
-              className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 font-semibold text-[15px] text-teal hover:text-[#173c43] disabled:opacity-60"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 font-semibold text-[15px] text-teal hover:text-teal-dark disabled:opacity-60"
             >
               <MapPin className="size-4" aria-hidden />
               {locating ? "Finding you…" : "Salons near me"}
@@ -338,11 +338,11 @@ function WhatNext() {
   return (
     <section className={cn(FRAME, "flex flex-col gap-3 pt-10 pb-14 sm:flex-row sm:gap-4 sm:pb-16")}>
       <SoftTile tone="rose" title="Looking for work" action="See all jobs" href="/jobs">
-        See the jobs these salons are hiring for, and apply with one profile.
+        Apply to these salons with one profile.
       </SoftTile>
       {addSalon && (
-        <SoftTile tone="sage" title="Run a salon?" action={addSalon.label} href={addSalon.href}>
-          Add your salon to get a page like these, post jobs and see each applicant’s profile.
+        <SoftTile tone="teal" title="Run a salon?" action={addSalon.label} href={addSalon.href}>
+          Get a page like these, post jobs and meet applicants.
         </SoftTile>
       )}
     </section>

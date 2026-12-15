@@ -77,7 +77,7 @@ export default function SetupDoneScreen() {
                   <UpNextTile
                     key={item.part}
                     todo={item}
-                    tone={i === 0 ? 'tileRose' : 'tileSage'}
+                    tone={i === 0 ? 'tileRose' : 'tileTeal'}
                     onPress={() => finish(item.href)}
                   />
                 ))}

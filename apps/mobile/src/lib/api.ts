@@ -522,7 +522,7 @@ export const api = {
   searchSalons: async (q: string) =>
     unwrap(await client.GET('/v1/salons', { params: { query: { q } } })),
   /**
-   * A salon's page by its public path (`/salons/nsw/surry-hills/…`), with its live jobs. A renamed
+   * A salon's page by its public path (`/salons/new-south-wales/surry-hills/…`), with its live jobs. A renamed
    * salon answers with its new path, which is followed.
    */
   salonPage: async (salonPath: string): Promise<SalonPage> => {
@@ -575,7 +575,7 @@ export const api = {
   // Jobs
   jobs: async (query: JobFilters) => unwrap(await client.GET('/v1/jobs', { params: { query } })),
   /**
-   * A job ad by its public path (`/jobs/nsw/surry-hills/…`), with what you can do (`viewer`).
+   * A job ad by its public path (`/jobs/new-south-wales/surry-hills/…`), with what you can do (`viewer`).
    * A renamed ad answers with its new path, which is followed.
    */
   jobAd: async (jobPath: string): Promise<JobAd> => {

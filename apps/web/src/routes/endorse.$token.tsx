@@ -171,7 +171,7 @@ function Endorse() {
 /** Referees are often salon owners: point those who aren't signed in at listing their salon. */
 function ForSalons({ className }: { className?: string }) {
   return (
-    <section className={cn("rounded-3xl bg-sage-tile p-5 sm:p-6", className)}>
+    <section className={cn("rounded-3xl bg-teal-soft p-5 sm:p-6", className)}>
       <h2 className="font-bold text-lg leading-6">Run a salon?</h2>
       <p className="mt-1.5 text-[15px] text-stone-700 leading-normal">
         Add your salon to {BRAND.name} and post jobs. Hair and beauty people across Australia apply

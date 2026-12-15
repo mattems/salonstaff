@@ -157,7 +157,7 @@ function Filters({ values }: { values: JobSearchValues }) {
             <button
               type="button"
               onClick={() => setAllRoles(true)}
-              className="flex min-h-11 w-full items-center px-4 font-semibold text-[15px] text-teal hover:bg-bone-muted"
+              className="flex min-h-11 w-full items-center px-4 font-semibold text-[15px] text-teal hover:bg-teal-tint"
             >
               All {roles.length} roles
             </button>
@@ -213,8 +213,8 @@ function RoleRow({ href, on, children }: { href: string; on: boolean; children: 
       href={href}
       aria-current={on ? "true" : undefined}
       className={cn(
-        "flex min-h-11 items-center justify-between gap-3 border-bone-muted border-b px-4 text-[15px] text-stone-900 transition-colors hover:bg-bone-muted",
-        on && "bg-bone-muted font-semibold",
+        "flex min-h-11 items-center justify-between gap-3 border-bone-muted border-b px-4 text-[15px] text-stone-900 transition-colors hover:bg-teal-tint",
+        on && "bg-teal-tint font-semibold",
       )}
     >
       {children}
@@ -284,7 +284,7 @@ function FilterRow({ values, total }: { values: JobSearchValues; total: number }
         <AppLink
           preload
           href={jobsLandingPath({})}
-          className="ml-1 shrink-0 whitespace-nowrap font-semibold text-sm text-teal hover:text-[#173c43]"
+          className="ml-1 shrink-0 whitespace-nowrap font-semibold text-sm text-teal hover:text-teal-dark"
         >
           Clear all
         </AppLink>

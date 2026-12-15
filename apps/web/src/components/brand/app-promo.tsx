@@ -44,14 +44,15 @@ const SALON = "Salon Studio 372";
 const JOB = "Senior Colourist";
 const MESSAGE = "Hi Jess! Loved your colour work. Are you free for a trial on Thursday?";
 
-const WORDS: Record<AppPromoSide, { title: string; body: string }> = {
+/** The title's second line is in italics. */
+const WORDS: Record<AppPromoSide, { title: [string, string]; body: string }> = {
   seeker: {
-    title: "Your next job, in your pocket",
-    body: "Apply in a few taps, hear about new jobs near you as they're posted, and get a notification the moment a salon writes back. Free for iPhone and Android.",
+    title: ["Find your", "perfect role"],
+    body: "See new jobs near you, apply in a few taps and know the moment a salon replies. Free on iPhone and Android.",
   },
   salon: {
-    title: "Hire from your phone",
-    body: "See each applicant the moment they apply, check their profile, portfolio and checks, and message them from wherever you are. Free for iPhone and Android, with the same account as the website.",
+    title: ["Hire", "between clients"],
+    body: "Know the moment someone applies, see their work and checks, and message them back. Free on iPhone and Android.",
   },
 };
 
@@ -66,10 +67,10 @@ export function AppPromo({ side, className }: { side: AppPromoSide; className?: 
     >
       <Logomark className="-left-[70px] -bottom-[110px] -z-10 absolute block h-[520px] w-auto text-white opacity-[0.08]" />
       <div className="lg:flex-1">
-        <h2 className="max-w-[520px] font-bold text-[28px] text-white leading-[1.15] tracking-[-0.5px] sm:text-[36px] sm:tracking-[-0.8px]">
-          {words.title}
+        <h2 className="max-w-[520px] font-display text-[48px] text-white leading-[0.95] tracking-[-1px] sm:text-[64px] lg:text-[72px] lg:tracking-[-1.5px]">
+          {words.title[0]} <em className="block text-teal-light">{words.title[1]}</em>
         </h2>
-        <p className="mt-4 max-w-[500px] text-[17px] text-white/80 leading-normal">{words.body}</p>
+        <p className="mt-5 max-w-[440px] text-[17px] text-white/80 leading-normal">{words.body}</p>
         <StoreBadges className="mt-8" />
       </div>
       <div className="mt-12 flex justify-center lg:mt-0 lg:flex-1">
@@ -354,7 +355,7 @@ function DemoJobCard({
     <div
       className={cn(
         "relative rounded-2xl px-3.5 py-3",
-        featured ? "bg-sage-tile" : "bg-white shadow-[0_2px_12px_rgba(28,25,23,0.06)]",
+        featured ? "bg-teal-soft" : "bg-white shadow-[0_2px_12px_rgba(28,25,23,0.06)]",
       )}
     >
       <p className="flex items-center gap-2 text-[11px] text-stone-600">

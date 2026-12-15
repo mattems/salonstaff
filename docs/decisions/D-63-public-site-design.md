@@ -12,7 +12,8 @@ Help and the rest follow; the account and salon areas stay plain shadcn for now.
   Instrument Serif for each page's one big moment: the home headline, a listing's heading, a job's
   title, the job count. Geist (the site's sans) for the rest. Main actions are ink pills, one per
   area; outline pills beside them. Hairline boxes for lists and facts, overline labels for sections,
-  the rose and sage tiles for "what next". Light only, like the share page.
+  the rose and sage tiles for "what next" (rose and teal-soft since D-75). Light only, like the
+  share page.
 - **Frame.** A new header: the S and "Salon Staff", Find jobs, Salons, For salons (not for a job
   seeker's account, D-61), then Sign in and Post a job (ink pill) signed out, Applications, Inbox and
   the profile photo for a job seeker, Dashboard for a salon. On a phone, Sign in and a menu button.
@@ -24,7 +25,7 @@ Help and the rest follow; the account and salon areas stay plain shadcn for now.
 - **Job card** (home, listings, More jobs at…): the app's card (D-45). The salon small at the top
   with its logo or initials and the verified tick, the title (sans, 18 semibold), place and pay on
   one line ("Rent $280 per week" for a chair), the job type as a soft tag and how long ago ("2d
-  ago"). A featured job sits on the sage tile with a teal Featured label. Applied and Saved show
+  ago"). A featured job sits on the sage tile (teal-soft since D-75) with a teal Featured label. Applied and Saved show
   as in the app. Cards in a grid: three across on the home page, two beside the filters, one on a
   phone.
 - **Home.** The headline in the serif, a line under it, then one search box: What, Role, Where and

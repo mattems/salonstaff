@@ -19,7 +19,7 @@ const PILL_LOOKS = {
     solid: "bg-stone-900 text-bone",
     outline: "border border-stone-900 text-stone-900 hover:bg-stone-900/5",
     // A second way, quieter than the outline: a hairline on white.
-    soft: "border border-hairline bg-white text-stone-900 hover:bg-bone-muted",
+    soft: "border border-hairline bg-white text-stone-900 hover:bg-teal-tint",
     // Done, or on its way: the teal tint (You've applied).
     brand: "bg-teal-soft text-teal hover:bg-teal-soft/80",
   },

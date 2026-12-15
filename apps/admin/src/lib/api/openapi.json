@@ -878,7 +878,7 @@
           },
           "path": {
             "type": "string",
-            "example": "/jobs/nsw/surry-hills/senior-colourist-willow-and-ash-hair"
+            "example": "/jobs/new-south-wales/surry-hills/senior-colourist-willow-and-ash-hair"
           },
           "title": {
             "type": "string"
@@ -994,7 +994,7 @@
           },
           "path": {
             "type": "string",
-            "example": "/salons/nsw/surry-hills/willow-and-ash-hair"
+            "example": "/salons/new-south-wales/surry-hills/willow-and-ash-hair"
           },
           "suburb": {
             "type": "string"

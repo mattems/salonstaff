@@ -279,7 +279,7 @@ export default function ProfileScreen() {
               {strength.todo.length ? (
                 <View style={styles.tiles}>
                   {strength.todo.slice(0, 2).map((todo, i) => (
-                    <UpNextTile key={todo.part} todo={todo} tone={i === 0 ? 'tileRose' : 'tileSage'} />
+                    <UpNextTile key={todo.part} todo={todo} tone={i === 0 ? 'tileRose' : 'tileTeal'} />
                   ))}
                 </View>
               ) : null}

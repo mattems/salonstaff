@@ -14,14 +14,14 @@ to `publicFrame`. The claim pages stay plain until later (they joined in D-71).
   (links to their landing pages), a Hiring now toggle and Salons near me. On a phone the same pills
   are one row that scrolls, Hiring now and near me first.
 - **Salon card.** Three across, one on a phone. A strip of the salon's cover (`heroUrl`, else a
-  tile, taking turns through sage, rose, teal-soft and bone), the logo over its edge (initials when
+  tile, taking turns through teal-soft, rose and bone since D-75), the logo over its edge (initials when
   there's none), the name and verified tick, the suburb, two lines of the about, then "3 jobs open"
   as a teal-soft pill, or "Not hiring right now".
 - **After the results.** A white sheet with Browse salons (every state as hairline rows, the links
   that are on `/salons` now), then the two tiles: Looking for work (rose, See all jobs) and Run a
-  salon? (sage, Add your salon). The same account rules as the home page (D-61).
-- **Salon page.** Breadcrumbs down to the suburb, then the cover across the top (sage when there's
-  none) with the logo over its edge, as on a job ad. The name in the serif with the tick, the
+  salon? (teal-soft since D-75, Add your salon). The same account rules as the home page (D-61).
+- **Salon page.** Breadcrumbs down to the suburb, then the cover across the top (teal-soft when there's
+  none, D-75) with the logo over its edge, as on a job ad. The name in the serif with the tick, the
   place with its postcode and a Hiring now badge. Beside the name on a wide screen, outline pills
   for Website, Instagram and TikTok (only those the salon has filled in), and See N jobs (ink pill)
   when it's hiring. Then About under an overline, and Jobs at {salon} as job cards without the salon

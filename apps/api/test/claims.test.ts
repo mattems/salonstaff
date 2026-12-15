@@ -138,7 +138,7 @@ describe("claiming a directory listing", () => {
     });
     const page = await claimant.api<{ claimable: boolean; jobs: unknown[] }>(
       "GET",
-      `/v1/salons/by-path?path=/salons/qld/${salon.suburbSlug}/${salon.slug}`,
+      `/v1/salons/by-path?path=/salons/queensland/${salon.suburbSlug}/${salon.slug}`,
     );
     expect(page.body.claimable).toBe(false);
     expect(page.body.jobs).toHaveLength(1);

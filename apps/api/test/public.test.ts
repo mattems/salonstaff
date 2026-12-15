@@ -99,8 +99,8 @@ describe("resolving public addresses", () => {
     expect(role.body.breadcrumbs.map((b) => b.path)).toEqual([
       "/jobs",
       "/jobs/barber",
-      "/jobs/barber/nsw",
-      `/jobs/barber/nsw/${suburbSlug}`,
+      "/jobs/barber/new-south-wales",
+      `/jobs/barber/new-south-wales/${suburbSlug}`,
     ]);
     const empty = await get<Landing>(
       app,
@@ -139,9 +139,9 @@ describe("resolving public addresses", () => {
     for (const missing of [
       `/jobs/${state}/${suburbSlug}/no-such-job`,
       "/jobs/wizard",
-      "/jobs/nsw/never-heard-of-it-xyz",
+      "/jobs/new-south-wales/never-heard-of-it-xyz",
       "/jobs/NSW",
-      "/salons/nsw",
+      "/salons/new-south-wales",
       "/jobs/barber/surry-hills",
     ]) {
       expect((await get(app, `/v1/jobs/by-path?path=${missing}`)).status, missing).toBe(404);
@@ -230,7 +230,7 @@ describe("an unlisted salon (D-38)", () => {
     });
     const feed = await get<{ items: { id: string }[] }>(
       app,
-      `/v1/jobs?state=${state?.toUpperCase()}&suburb=${suburbSlug}`,
+      `/v1/jobs?state=NSW&suburb=${suburbSlug}`,
     );
     expect(feed.body.items.map((j) => j.id)).toContain(job.id);
     // The job's own setting is kept, for when the salon is listed again.
@@ -300,5 +300,37 @@ describe("an old address (security audit C-10)", () => {
     });
     await query(sql`update salons set status = 'suspended' where name = ${`${name} Studio`}`);
     expect((await redirect(salon.path, "salons")).status).toBe(404);
+  });
+});
+
+describe("a state's code in an address (D-74)", () => {
+  it("answers with the state's name, keeping the rest", async () => {
+    const app = createTestApp();
+    const suburb = testSuburb();
+    const { owner, salon } = await salonOwner(app, { suburb });
+    const job = await postJob(owner, { suburb });
+    expect(job.path).toMatch(/^\/jobs\/new-south-wales\//);
+    const [, , , suburbSlug, slug] = job.path.split("/");
+    const at = async (path: string) =>
+      (
+        await get<{ kind: string; redirect?: string }>(
+          app,
+          `/v1/${path.split("/")[1]}/by-path?path=${encodeURIComponent(path)}`,
+        )
+      ).body;
+
+    const moved: [string, string][] = [
+      ["/jobs/nsw", "/jobs/new-south-wales"],
+      [`/jobs/nsw/${suburbSlug}?page=2`, `/jobs/new-south-wales/${suburbSlug}?page=2`],
+      ["/jobs/barber/vic", "/jobs/barber/victoria"],
+      [`/jobs/nsw/${suburbSlug}/${slug}`, job.path],
+      ["/salons/act", "/salons/australian-capital-territory"],
+      [salon.path.replace("/new-south-wales/", "/nsw/"), salon.path],
+    ];
+    for (const [old, now] of moved) {
+      expect(await at(old), old).toEqual({ kind: "redirect", redirect: now });
+    }
+    expect((await at(job.path)).kind).toBe("job");
+    expect((await at(salon.path)).kind).toBe("salon");
   });
 });

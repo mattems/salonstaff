@@ -193,7 +193,7 @@ directoryRoutes.openapi(
     tags: TAGS,
     request: {
       query: z.object({
-        path: z.string().max(300).openapi({ example: "/salons/vic/fitzroy/the-fade-room" }),
+        path: z.string().max(300).openapi({ example: "/salons/victoria/fitzroy/the-fade-room" }),
         page: PageQuery,
       }),
     },
@@ -218,6 +218,11 @@ directoryRoutes.openapi(
     if (pathname !== "/salons" && !pathname.startsWith("/salons/")) throw nothing;
     const route = parseSalonsPath(pathname.split("/").slice(2).filter(Boolean));
     if (!route) throw nothing;
+    // A state's code (/salons/vic/…), as addresses had until D-74: the page is at its name now.
+    const here = route.kind === "salon" ? salonPath(route) : salonsLandingPath(route);
+    if (here !== pathname) {
+      return c.json({ kind: "redirect" as const, redirect: `${here}${url.search}` }, 200);
+    }
     const site = publicSite(await c.get("db")());
 
     if (route.kind === "salon") {

@@ -123,7 +123,7 @@ describe("a directory of salons on Salon Staff (D-62)", () => {
         { type: "system" },
       ),
     );
-    const path = `/salons/vic/${listing.suburbSlug}/${listing.slug}`;
+    const path = `/salons/victoria/${listing.suburbSlug}/${listing.slug}`;
     expect((await app.call(`/v1/salons/by-path?path=${path}`)).status).toBe(404);
     const search = await app.call(`/v1/salons?q=${encodeURIComponent(name)}`);
     expect(JSON.stringify(await search.json())).not.toContain(name);

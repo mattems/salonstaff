@@ -79,7 +79,7 @@ function WhyWeBuilt() {
               <li>Says you're qualified, but nobody has checked</li>
             </ul>
           </div>
-          <div className="rounded-2xl bg-sage-tile p-5 sm:p-6">
+          <div className="rounded-2xl bg-teal-soft p-5 sm:p-6">
             <p className="font-semibold text-stone-900">Your {BRAND.name} profile</p>
             <p className="text-sm text-stone-700">Always up to date</p>
             <ul className="mt-4 list-disc space-y-2 pl-5 text-[15px] text-stone-800 leading-normal">

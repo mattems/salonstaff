@@ -31,22 +31,28 @@ export type SalonsSearch = {
 export type SalonClaimPage = { kind: "claim"; page: SalonPage };
 export type SalonsPageData = SalonsLanding | SalonPage | SalonsSearch | SalonClaimPage;
 
-export async function loadSalonsPath(path: string, page = 1): Promise<SalonsLanding | SalonPage> {
+/** `then`: what follows the salon's path on the page asked for (its claim page's `/claim`). */
+export async function loadSalonsPath(
+  path: string,
+  page = 1,
+  then = "",
+): Promise<SalonsLanding | SalonPage> {
   const { data, error, response } = await api.GET("/v1/salons/by-path", {
     params: { query: { path, page } },
   });
   if (response.status === 404 || response.status === 400) throw notFound();
   if (!data) throw new ApiProblem(response.status, error);
-  if (data.kind === "redirect") throw redirect({ href: data.redirect, statusCode: 301 });
+  if (data.kind === "redirect")
+    throw redirect({ href: `${data.redirect}${then}`, statusCode: 301 });
   if (data.kind === "landing" && page > 1 && page > data.salons.pageCount) throw notFound();
   return data;
 }
 
 /** `/salons/{state}/{suburb}/{salon}/claim`: the salon's page, to claim. */
 export async function loadClaimPage(salonPath: string): Promise<SalonClaimPage> {
-  const page = await loadSalonsPath(salonPath);
+  // A renamed salon's claim page follows it, as does one with a state's code (D-74).
+  const page = await loadSalonsPath(salonPath, 1, "/claim");
   if (page.kind !== "salon") throw notFound();
-  // A renamed salon's claim page follows it.
   if (page.salon.path !== salonPath) {
     throw redirect({ href: `${page.salon.path}/claim`, statusCode: 301 });
   }

@@ -1,7 +1,7 @@
 /**
  * A job in a list on the public pages (D-63), as the app's job card (D-45): a white card with a
  * soft shadow, the salon small at the top, the title, where and what it pays, the job type as a
- * soft tag and how long ago it was posted. A featured job (D-32) sits on the sage tile with a teal
+ * soft tag and how long ago it was posted. A featured job (D-32) sits on the pale teal with a teal
  * Featured label. On hover it lifts a little, its shadow deepens and the title turns teal (only
  * the shadow and colour with reduced motion).
  */
@@ -47,7 +47,7 @@ export function JobCard({ job, showSalon = true }: { job: ListedJob; showSalon?:
     <article
       className={cn(
         "group relative flex flex-col gap-3 rounded-2xl px-[18px] py-4 transition-[translate,box-shadow] duration-200 ease-out hover:shadow-[0_14px_32px_rgba(28,25,23,0.12)] motion-safe:hover:-translate-y-1",
-        featured ? "bg-sage-tile" : "bg-white shadow-[0_2px_12px_rgba(28,25,23,0.06)]",
+        featured ? "bg-teal-soft" : "bg-white shadow-[0_2px_12px_rgba(28,25,23,0.06)]",
       )}
     >
       {(showSalon || featured) && (

@@ -87,7 +87,7 @@ export function SalonPageView({ page }: { page: SalonPage }) {
     <>
       <div className={cn(FRAME, "pt-3 sm:pt-5")}>
         <Breadcrumbs crumbs={page.breadcrumbs} className="mb-4" />
-        <div className="relative h-[200px] overflow-hidden rounded-[20px] bg-sage-tile sm:h-[300px] sm:rounded-3xl">
+        <div className="relative h-[200px] overflow-hidden rounded-[20px] bg-teal-soft sm:h-[300px] sm:rounded-3xl">
           {salon.heroUrl && (
             <img src={salon.heroUrl} alt="" className="absolute inset-0 size-full object-cover" />
           )}
@@ -222,7 +222,7 @@ export function SalonPageView({ page }: { page: SalonPage }) {
                   )}
                   {contact.phone && (
                     <Fact icon={<Phone />} label="Phone">
-                      <a href={`tel:${contact.phone}`} className="text-teal hover:text-[#173c43]">
+                      <a href={`tel:${contact.phone}`} className="text-teal hover:text-teal-dark">
                         {contact.phone}
                       </a>
                     </Fact>
@@ -231,7 +231,7 @@ export function SalonPageView({ page }: { page: SalonPage }) {
                     <Fact icon={<Mail />} label="Email">
                       <a
                         href={`mailto:${contact.email}`}
-                        className="break-all text-teal hover:text-[#173c43]"
+                        className="break-all text-teal hover:text-teal-dark"
                       >
                         {contact.email}
                       </a>
@@ -243,7 +243,7 @@ export function SalonPageView({ page }: { page: SalonPage }) {
                         href={salon.website}
                         rel="nofollow noopener"
                         target="_blank"
-                        className="break-all text-teal hover:text-[#173c43]"
+                        className="break-all text-teal hover:text-teal-dark"
                       >
                         {bareHost(salon.website)}
                       </a>
@@ -274,7 +274,7 @@ export function SalonPageView({ page }: { page: SalonPage }) {
                   runs it.{" "}
                   <AppLink
                     href="/how-we-verify"
-                    className="font-semibold text-teal hover:text-[#173c43]"
+                    className="font-semibold text-teal hover:text-teal-dark"
                   >
                     How we verify
                   </AppLink>
@@ -286,7 +286,7 @@ export function SalonPageView({ page }: { page: SalonPage }) {
             {page.claimable ? "Is this your business?" : "Taken over this business?"}{" "}
             <AppLink
               href={`${salon.path}/claim`}
-              className="font-semibold text-teal hover:text-[#173c43]"
+              className="font-semibold text-teal hover:text-teal-dark"
             >
               Claim it
             </AppLink>
