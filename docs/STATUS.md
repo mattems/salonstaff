@@ -8,6 +8,20 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- Terms and privacy checked against SEEK's (terms of 20 Jul 2026, privacy of 30 Nov 2026), both
+  now dated 15 December 2026. Terms add: keeping details current, no sharing accounts, suspension
+  of a misused account, scraping and AI training, harmful code and getting round limits, AI-made
+  or someone else's work, applying for someone else, fake jobs and paying to get a job, salons'
+  limits, feedback, an AI section (Catch me up too), featured jobs come first, outside links,
+  indirect losses, a narrow indemnity, our name and content, keeping using after a change, and
+  "The legal bits" (transfer, severability, waiver, events beyond our control). Privacy adds:
+  "Decisions made by software" (`#automated-decisions`, for APP 1.7–1.9, in force since
+  10 Dec 2026), profile views and share-link visitors, team invites, sensitive and unasked-for
+  information, no AI training or marketing, what a salon keeps, Twilio's number check, advisers
+  and a sale of the business, Stripe's payment records, the limits of security, browsing without
+  an account, and how access, correction and complaints are handled. Both open by naming Studio 372
+  Pty Ltd with its ABN and ACN, Salon Staff being its registered business name (`BRAND.company`,
+  `abn`, `acn`). Still needed from **M:** the state whose law governs the terms. Not yet deployed.
 - No small capitals label over a page's title (2026-12-15): gone from the pages of writing
   (`DocPage`), the email-link pages (`FormPage`), sign-in, For salons and the share page's two
   cards at the bottom. The labels that are a section's own heading (a job ad's About the role,

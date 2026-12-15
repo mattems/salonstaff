@@ -5,6 +5,10 @@ export const BRAND = {
   slug: "salonstaff",
   domain: "salonstaff.com.au",
   supportEmail: "support@salonstaff.com.au",
+  /** The company that runs it: Salon Staff is its registered business name. */
+  company: "Studio 372 Pty Ltd",
+  abn: "12 143 221 514",
+  acn: "143 221 514",
 } as const;
 
 /** People who sign up by mobile get an address at this domain until they add a real one. */
