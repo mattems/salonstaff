@@ -19,7 +19,11 @@ logo and the year, and the name huge along the bottom), and the credits out of t
   - "Salon Staff" in the serif, as wide as the frame (up to 342px), in the hairline colour, cut
     off by the bottom of the page. Decoration, so hidden from screen readers. It's the serif's
     second moment on a page (D-63 keeps it to one), allowed here because it's the footer's
-    backdrop, not text to read.
+    backdrop, not text to read. It follows the scroll (`FooterWordmark`): faint, blurred, a
+    little low and twice its size (from its bottom centre, its ends cut off by the footer's sides)
+    as it comes into view, shrinking to its size and sharp and in place only at the very bottom,
+    and back again on the way up. It sits behind the links and the © line, so while it's big it
+    never covers them. On a page too short to scroll, or with reduced motion, it's simply there.
 - **The data credits move to `/data-sources`**, a plain page (D-63's rule for pages not yet
   redesigned) linked from both footers. The licences (CC BY 4.0, CC BY 3.0 AU, CDLA Permissive
   2.0) ask for credit, and a linked page is a reasonable place for it; dropping it altogether

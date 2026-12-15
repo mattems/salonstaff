@@ -36,7 +36,9 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
 - A new footer, and the data credits on their own page (D-69, 2026-12-14). The redesigned pages'
   footer is now four columns of links (Salon Staff, The app with the store links, Hiring by who's
   signed in, Help), a rule with the S and "© year Salon Staff. All rights reserved.", and "Salon
-  Staff" in the serif across the frame, cut off by the page's edge. The Overture, ABS and ABR
+  Staff" in the serif across the frame, cut off by the page's edge, coming into focus, rising and
+  shrinking from twice its size with the scroll, behind the links, sharp and its own size only at
+  the very bottom (not with reduced motion). The Overture, ABS and ABR
   credits left both footers for `/data-sources` (a plain page; their licences still need credit),
   linked from both. No API change. Not yet deployed.
 - Photos on the home page (D-68, 2026-12-14): on a wide screen (`xl`) a teal panel beside the

@@ -21,7 +21,7 @@ import { cn } from "@salonstaff/ui/lib/utils";
 import { Logomark } from "@salonstaff/ui/logomark";
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, Menu } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { initials } from "@/lib/format";
 import { salonCtas } from "@/lib/salon-cta";
 import type { Me } from "@/lib/session";
@@ -273,7 +273,7 @@ function FooterColumn({ title, children }: { title: string; children: ReactNode 
 export function PublicFooter({ me }: { me: Me | null }) {
   const forSalons = me?.kind !== "seeker";
   return (
-    <footer className="overflow-hidden border-hairline border-t bg-bone-muted">
+    <footer className="isolate overflow-hidden border-hairline border-t bg-bone-muted">
       <div className={cn(FRAME, "pt-14 sm:pt-[72px]")}>
         <div className="grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-4">
           <FooterColumn title={BRAND.name}>
@@ -337,19 +337,91 @@ export function PublicFooter({ me }: { me: Me | null }) {
             © {new Date().getFullYear()} {BRAND.name}. All rights reserved.
           </p>
         </div>
-        {/* The name as a backdrop, its letters as wide as the frame's content and cut off by the
-            page's edge, so hidden from screen readers. Sized to the box it's in (`cqw`): the
-            serif's "Salon Staff" is 3.5 times as wide as its size, from the left of the S, which
-            starts 0.041em into its first letter, to the right of the f, which overhangs its own. */}
-        <div className="@container mt-6">
-          <p
-            aria-hidden
-            className="-mb-[0.2em] ml-[-0.041em] select-none whitespace-nowrap font-display text-[calc(100cqw/3.5)] text-hairline leading-[0.85] tracking-[-0.02em] [text-shadow:0_1px_0_rgba(255,255,255,0.8)]"
-          >
-            {BRAND.name}
-          </p>
-        </div>
+        <FooterWordmark />
       </div>
     </footer>
   );
+}
+
+/**
+ * The name as a backdrop, its letters as wide as the frame's content and cut off by the page's
+ * edge, so hidden from screen readers. Sized to the box it's in (`cqw`): the serif's "Salon Staff"
+ * is 3.5 times as wide as its size, from the left of the S, which starts 0.041em into its first
+ * letter, to the right of the f, which overhangs its own.
+ *
+ * It comes into focus as the page scrolls down to it: faint, blurred, a little low and twice its
+ * size as it comes into view, shrinking to its size and sharp and in place only at the very bottom,
+ * and back again on the way up. It sits behind the rest of the footer (the footer is `isolate`),
+ * so while it's big it never covers the links. With reduced motion, or before the page's script
+ * runs, it's just there.
+ */
+function FooterWordmark() {
+  const ref = useWordmarkReveal();
+  return (
+    <div ref={ref} className="@container relative -z-10 mt-6">
+      <p
+        aria-hidden
+        className="pointer-events-none -mb-[0.2em] ml-[-0.041em] origin-bottom select-none whitespace-nowrap font-display text-[calc(100cqw/3.5)] text-hairline leading-[0.85] tracking-[-0.02em] transition-[opacity,filter,translate,scale] duration-300 ease-out [text-shadow:0_1px_0_rgba(255,255,255,0.8)]"
+        style={WORDMARK_REVEAL}
+      >
+        {BRAND.name}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * The wordmark by `--reveal`, from 0 (just coming into view) to 1 (scrolled to the end): 0.35em
+ * low, blurred and twice its size at 0 (growing from its bottom centre, its ends cut off by the
+ * footer's sides), rising, sharpening and shrinking all the way to 1, and fully opaque from 0.6.
+ * Unset, it's 1. The short transition smooths the steps of a mouse wheel.
+ */
+const WORDMARK_REVEAL = {
+  opacity: "calc(var(--reveal, 1) / 0.6)",
+  filter: "blur(calc((1 - var(--reveal, 1)) * 0.08em))",
+  translate: "0 calc((1 - var(--reveal, 1)) * 0.35em)",
+  scale: "calc(2 - var(--reveal, 1))",
+};
+
+/**
+ * Sets `--reveal` on the wordmark's box from the scroll position: how much of the box is on screen
+ * against how much will be once the page is scrolled to its end. On a page too short to scroll
+ * it's 1. Kept up to date when the page's length changes (a new page, a list loading) as well as
+ * on scrolling. Not with reduced motion.
+ */
+function useWordmarkReveal() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = ref.current;
+    if (!box || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let frame = 0;
+    let set = "";
+    const update = () => {
+      frame = 0;
+      const showing = window.innerHeight - box.getBoundingClientRect().top;
+      const left = document.documentElement.scrollHeight - window.scrollY - window.innerHeight;
+      // Within a pixel of the end counts as the end (fractional scrolling, phones' toolbars).
+      const reveal = showing <= 0 ? 0 : left < 1 ? 1 : showing / (showing + left);
+      const value = reveal.toFixed(3);
+      if (value === set) return;
+      set = value;
+      box.style.setProperty("--reveal", value);
+    };
+    const schedule = () => {
+      frame ||= requestAnimationFrame(update);
+    };
+    update();
+    const resize = new ResizeObserver(schedule);
+    resize.observe(document.body);
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule, { passive: true });
+    return () => {
+      resize.disconnect();
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      cancelAnimationFrame(frame);
+      box.style.removeProperty("--reveal");
+    };
+  }, []);
+  return ref;
 }
