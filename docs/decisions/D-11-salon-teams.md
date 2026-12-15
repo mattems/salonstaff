@@ -1,7 +1,8 @@
 # D-11 Several salons per account, and salon teams
 
 **Status:** Accepted (2026-11-25). The website's per-salon area with a switcher is replaced by one
-salon area for all your salons (D-20); teams, roles and per-salon billing stay as here. Joining a
+salon area for all your salons (D-20). Teams and billing are now a business's, not a salon's
+(D-76): one team with owners and managers, managers reaching all salons or some, and one bill. Joining a
 team no longer makes an account an employer. Only a salon's account can join a team; a job seeker
 who also works on a salon's team has a second, salon account (D-61, replacing D-41's two sides).
 

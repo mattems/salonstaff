@@ -593,10 +593,32 @@ export const userFlags = pgTable(
 
 export type SalonStatus = "active" | "suspended" | "removed";
 
+/**
+ * A business (D-76): one team and one bill for one or more salons. Made with its first salon,
+ * added or claimed, and named after it. An account is on at most one business's team.
+ */
+export const businesses = pgTable("businesses", {
+  id: id(),
+  /** What invoices and invites are made out to. Owners can rename it. */
+  name: text("name").notNull(),
+  /** A free period staff gave the business (D-32). */
+  freeUntil: ts("free_until"),
+  /** Listings bought, or given by staff, not used yet: any of its salons' jobs can use one. */
+  listingCredits: integer("listing_credits").notNull().default(0),
+  /** One Stripe customer for every salon: its saved card, its invoices. */
+  stripeCustomerId: text("stripe_customer_id"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export type Business = typeof businesses.$inferSelect;
+
 export const salons = pgTable(
   "salons",
   {
     id: id(),
+    /** Its business (D-76). Null: an unclaimed directory listing. */
+    businessId: uuid("business_id").references(() => businesses.id, { onDelete: "set null" }),
     /**
      * Deprecated (D-11): who manages a salon is `salonMembers`. Never read or written; migration
      * 0004 copied it there. Dropped by a later migration.
@@ -627,7 +649,10 @@ export const salons = pgTable(
     heroKey: text("hero_key"),
     /** No longer read or written (D-32); drop later. */
     founding: boolean("founding").notNull().default(false),
-    /** A free period staff gave the salon (D-32). */
+    /**
+     * These three are no longer read or written (D-76): a business's free period, listings and
+     * Stripe customer are on `businesses`. Migration 0036 copied them there. Drop later.
+     */
     freeUntil: ts("free_until"),
     listingCredits: integer("listing_credits").notNull().default(0),
     stripeCustomerId: text("stripe_customer_id"),
@@ -668,14 +693,69 @@ export const salons = pgTable(
     index("salons_abn_idx").on(table.abn),
     index("salons_directory_idx").on(table.status, table.state, table.suburbSlug),
     index("salons_location_idx").on(table.latitude, table.longitude),
+    index("salons_business_idx").on(table.businessId),
   ],
 );
 
 export type SalonRole = "owner" | "manager";
 
 /**
- * Who manages a salon (D-11). Owners do everything; managers handle jobs and applicants. A salon
- * with an owner is claimed; one with nobody is an unclaimed directory listing.
+ * A business's team (D-76). Owners reach every salon, run the team and billing and can always pay;
+ * a manager reaches every salon (`allSalons`) or the ones in `salon_members`, and pays only with
+ * `canPay`. One row per account: an account is on one business's team.
+ */
+export const businessMembers = pgTable(
+  "business_members",
+  {
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    role: text("role").$type<SalonRole>().notNull(),
+    /** Every salon, including ones added later. Always true for an owner. */
+    allSalons: boolean("all_salons").notNull().default(true),
+    /** May pay with the business's card. Owners always may, whatever this says. */
+    canPay: boolean("can_pay").notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.businessId, table.userId] }),
+    uniqueIndex("business_members_user_uq").on(table.userId),
+  ],
+);
+
+/** An owner's emailed invitation to join a business's team (D-76). Gone once accepted or cancelled. */
+export const businessInvites = pgTable(
+  "business_invites",
+  {
+    id: id(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    role: text("role").$type<SalonRole>().notNull(),
+    /** The salons a manager will reach. Null: all of them, including ones added later. */
+    salonIds: uuid("salon_ids").array(),
+    canPay: boolean("can_pay").notNull().default(false),
+    /** SHA-256 of the token in the emailed link. */
+    tokenHash: text("token_hash").notNull(),
+    expiresAt: ts("expires_at").notNull(),
+    invitedBy: uuid("invited_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex("business_invites_token_uq").on(table.tokenHash),
+    uniqueIndex("business_invites_email_uq").on(table.businessId, table.email),
+  ],
+);
+
+/**
+ * Which salons each person on a business's team reaches, with their role in the business (D-76;
+ * D-11 before it). Every access check reads this. Only `team.ts` writes it (`syncAccess`): owners
+ * and all-salons managers get every salon of the business, other managers the ones chosen.
+ * A salon with an owner is claimed; one with nobody is an unclaimed directory listing.
  */
 export const salonMembers = pgTable(
   "salon_members",
@@ -695,7 +775,10 @@ export const salonMembers = pgTable(
   ],
 );
 
-/** An owner's emailed invitation to join a salon's team (D-11). Gone once accepted or cancelled. */
+/**
+ * No longer read or written (D-76): invites are to a business, `business_invites`. Migration 0036
+ * copied the open ones there. Drop later.
+ */
 export const salonInvites = pgTable(
   "salon_invites",
   {
@@ -1112,6 +1195,12 @@ export const savedJobs = pgTable(
 
 export const payments = pgTable("payments", {
   id: id(),
+  /**
+   * Whose bill it's on (D-76). Set on every payment; null before migration 0036 filled it, or once
+   * the business is gone (the payment stays as a record, with its salon).
+   */
+  businessId: uuid("business_id").references(() => businesses.id, { onDelete: "set null" }),
+  /** The salon it was for. */
   salonId: uuid("salon_id")
     .notNull()
     .references(() => salons.id, { onDelete: "cascade" }),
@@ -1129,6 +1218,40 @@ export const payments = pgTable("payments", {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
+
+export type PaymentRequestStatus = "pending" | "paid" | "declined" | "withdrawn";
+export type PaymentRequestKind = "single_listing" | "featured";
+
+/**
+ * Someone who can't pay asking the owners to (D-76): a listing to publish a job, or featuring it.
+ * One waits per job and kind. Paid when a payment for it is; declined by an owner (with a note), or
+ * withdrawn by who asked (or when the job or its salon goes elsewhere).
+ */
+export const paymentRequests = pgTable(
+  "payment_requests",
+  {
+    id: id(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    jobId: uuid("job_id")
+      .notNull()
+      .references(() => jobs.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<PaymentRequestKind>().notNull(),
+    requestedBy: uuid("requested_by").references(() => users.id, { onDelete: "set null" }),
+    status: text("status").$type<PaymentRequestStatus>().notNull().default("pending"),
+    decidedBy: uuid("decided_by").references(() => users.id, { onDelete: "set null" }),
+    note: text("note"),
+    createdAt: createdAt(),
+    decidedAt: ts("decided_at"),
+  },
+  (table) => [
+    uniqueIndex("payment_requests_waiting_uq")
+      .on(table.jobId, table.kind)
+      .where(sql`${table.status} = 'pending'`),
+    index("payment_requests_business_idx").on(table.businessId, table.status),
+  ],
+);
 
 // ---------------------------------------------------------------------------
 // The admin portal (from kaybee). Staff are not users: Cloudflare Access

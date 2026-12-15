@@ -6,6 +6,7 @@ import {
   jobInputSchema,
   offeredRoles,
   PAY_PERIODS,
+  payPathOf,
   salonSchema,
 } from "@salonstaff/shared";
 import { Badge } from "@salonstaff/ui/components/badge";
@@ -16,7 +17,6 @@ import type { z } from "zod";
 import type { Schemas } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { useJobRoles } from "@/lib/job-roles";
-import { AppLink } from "./app-link";
 import {
   CheckboxField,
   CheckboxGroup,
@@ -62,18 +62,27 @@ export function SalonStatusBanner({
   );
 }
 
-/** How the salon can publish right now (D-32). */
+/**
+ * What publishing a job comes to for you at this salon (D-76): `publish` (free, or a listing the
+ * business has), `pay` (Pay and publish), `ask` (ask an owner to pay) or `blocked` (suspended).
+ */
+export function payPath(salon: Pick<Salon, "entitlement" | "role" | "canPay">) {
+  const { entitlement } = salon;
+  return payPathOf(
+    entitlement.ok
+      ? { ok: true, via: entitlement.via ?? "free" }
+      : { ok: false, reason: entitlement.reason ?? "needs_listing" },
+    salon,
+  );
+}
+
+/** How the salon can publish right now (D-32, D-76): the business's free period or listings. */
 export function EntitlementSummary({
-  salonId,
-  entitlement,
-  freeUntil,
-  listingCredits,
+  salon,
 }: {
-  salonId: string;
-  entitlement: Schemas["Entitlement"];
-  freeUntil: string | null;
-  listingCredits: number;
+  salon: Pick<Salon, "entitlement" | "role" | "canPay" | "freeUntil" | "listingCredits">;
 }): ReactNode {
+  const { entitlement, freeUntil, listingCredits } = salon;
   if (entitlement.via === "free") return "Posting jobs is free for now.";
   if (entitlement.via === "free_period") {
     return `Free listings until ${formatDate(freeUntil)}.`;
@@ -82,15 +91,9 @@ export function EntitlementSummary({
     return `${listingCredits} listing${listingCredits === 1 ? "" : "s"} left.`;
   }
   if (entitlement.reason === "suspended") return "You can't publish while the salon is suspended.";
-  return (
-    <>
-      To publish a job,{" "}
-      <AppLink href={`/employer/${salonId}/billing`} className="underline">
-        buy a listing
-      </AppLink>
-      .
-    </>
-  );
+  return payPath(salon) === "pay"
+    ? "Each job is paid for as you publish it."
+    : "An owner pays for each job: ask them from the job's page.";
 }
 
 const ABN_STATUS: Record<string, string> = {

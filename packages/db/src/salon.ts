@@ -1,7 +1,8 @@
 /**
- * Salons. `salonsFor(db)` finds and creates them; `salonScope(db, salonId)` is everything one
- * salon's team may read and change: settings, jobs, publishing, applicants and billing (who on the
- * team may do what is decided by the API, D-11). A salon sees only people who applied to its own jobs.
+ * Salons. `salonsFor(db)` finds and creates them; `salonScope(db, salonId)` is everything the people
+ * who reach one salon may read and change: settings, jobs, publishing and applicants (who may do
+ * what is decided by the API, D-76). Billing and the team are the business's (`business.ts`,
+ * `team.ts`). A salon sees only people who applied to its own jobs.
  */
 import {
   ApiError,
@@ -26,6 +27,7 @@ import {
 } from "@salonstaff/shared";
 import { and, count, desc, eq, gt, inArray, isNull, ne, type SQL, sql } from "drizzle-orm";
 import { type Actor, type Executor, recordAudit } from "./audit";
+import type { Payment, PaymentKind } from "./business";
 import { type CheckSummary, summariesFor } from "./checks";
 import {
   addMessage,
@@ -38,8 +40,11 @@ import {
 import type { Db } from "./index";
 import {
   applications,
+  type Business,
+  businesses,
+  businessMembers,
   jobs,
-  payments,
+  paymentRequests,
   profileContacts,
   profileViews,
   type SalonRole,
@@ -57,11 +62,10 @@ import {
   type SeekerProfile,
 } from "./seeker";
 import { placeSlug, retryOnSlugClash, samePlace, writeRedirect } from "./slugs";
-import { addMember } from "./team";
+import { businessToAddTo, syncAccess } from "./team";
 import { isLive, type Job, type Salon, unclaimed } from "./visibility";
 
-export type Payment = typeof payments.$inferSelect;
-export type PaymentKind = Payment["kind"];
+export type { Payment, PaymentKind };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -193,16 +197,28 @@ export async function salonAccessOf(
   };
 }
 
-/** A salon someone is on the team of, with their role there. */
+/** A salon someone reaches, with their role in its business and the business (D-76). */
 export interface MySalon {
   salon: Salon;
   role: SalonRole;
+  /** May pay with the business's card: an owner, or a manager with Can pay. */
+  canPay: boolean;
+  /** Its business: listings left, free period. */
+  business: Business;
   /** Its owners besides this person: what `salonOnAccountDeletion` needs. */
   otherOwners: number;
 }
 
 /** The owners of the salon in the current row of `salon_members`, not counting that member. */
 const otherOwnersSql = sql<number>`(select count(*)::int from salon_members o where o.salon_id = "salon_members"."salon_id" and o.role = 'owner' and o.user_id <> "salon_members"."user_id")`;
+
+const mySalonColumns = {
+  salon: salons,
+  role: salonMembers.role,
+  canPay: sql<boolean>`(${salonMembers.role} = 'owner' or coalesce(${businessMembers.canPay}, false))`,
+  business: businesses,
+  otherOwners: otherOwnersSql,
+};
 
 export interface SalonJob extends Job {
   applicants: number;
@@ -262,22 +278,26 @@ export function salonsFor(db: Db) {
       return row ?? null;
     },
 
-    /** The salons a person is on the team of, in the order they joined. */
+    /** The salons a person reaches, oldest first. */
     async ofUser(userId: string): Promise<MySalon[]> {
       return db
-        .select({ salon: salons, role: salonMembers.role, otherOwners: otherOwnersSql })
+        .select(mySalonColumns)
         .from(salonMembers)
         .innerJoin(salons, eq(salons.id, salonMembers.salonId))
+        .innerJoin(businesses, eq(businesses.id, salons.businessId))
+        .leftJoin(businessMembers, eq(businessMembers.userId, salonMembers.userId))
         .where(eq(salonMembers.userId, userId))
-        .orderBy(salonMembers.createdAt, salons.name);
+        .orderBy(salons.createdAt, salons.name);
     },
 
-    /** The salon, if the person is on its team. */
+    /** The salon, if the person reaches it. */
     async membership(userId: string, salonId: string): Promise<MySalon | null> {
       const [row] = await db
-        .select({ salon: salons, role: salonMembers.role, otherOwners: otherOwnersSql })
+        .select(mySalonColumns)
         .from(salonMembers)
         .innerJoin(salons, eq(salons.id, salonMembers.salonId))
+        .innerJoin(businesses, eq(businesses.id, salons.businessId))
+        .leftJoin(businessMembers, eq(businessMembers.userId, salonMembers.userId))
         .where(and(eq(salonMembers.userId, userId), eq(salonMembers.salonId, salonId)));
       return row ?? null;
     },
@@ -299,7 +319,6 @@ export function salonsFor(db: Db) {
       return row ?? null;
     },
 
-    /** A new salon, owned by the person who makes it. An account can make any number (D-11). */
     /** Whether this person owns a salon with this ABN that's already verified (another location). */
     async ownsVerifiedWithAbn(userId: string, abn: string, exceptSalonId?: string) {
       const [row] = await db
@@ -319,25 +338,30 @@ export function salonsFor(db: Db) {
       return Boolean(row);
     },
 
+    /**
+     * A new salon, in the business of the owner who makes it (a new business named after it when
+     * they have none, D-76). A manager can't add salons. A business can make up to
+     * `LIMITS.salonsPerBusiness`; staff move more in for chains.
+     */
     async create(ownerId: string, input: SalonInput, abn: AbnCheck, actor: Actor): Promise<Salon> {
       return retryOnSlugClash(() =>
         db.transaction(async (tx) => {
           // One person's creates happen one at a time, so two at once can't both pass the cap.
           await tx.select({ id: users.id }).from(users).where(eq(users.id, ownerId)).for("update");
+          const businessId = await businessToAddTo(tx, ownerId, input.name, actor);
+          // And one business's, for two owners adding at once.
+          await tx
+            .select({ id: businesses.id })
+            .from(businesses)
+            .where(eq(businesses.id, businessId))
+            .for("update");
           const [made] = await tx
             .select({ n: count() })
-            .from(salonMembers)
-            .innerJoin(salons, eq(salons.id, salonMembers.salonId))
-            .where(
-              and(
-                eq(salonMembers.userId, ownerId),
-                eq(salonMembers.role, "owner"),
-                eq(salons.source, "owner"),
-              ),
-            );
-          if ((made?.n ?? 0) >= LIMITS.salonsPerAccount) {
+            .from(salons)
+            .where(and(eq(salons.businessId, businessId), eq(salons.source, "owner")));
+          if ((made?.n ?? 0) >= LIMITS.salonsPerBusiness) {
             throw new ApiError("conflict", {
-              detail: `One account can create up to ${LIMITS.salonsPerAccount} salons`,
+              detail: `A business can create up to ${LIMITS.salonsPerBusiness} salons`,
               hint: `Running more locations than that? Contact ${BRAND.supportEmail} and we'll add them.`,
             });
           }
@@ -354,6 +378,7 @@ export function salonsFor(db: Db) {
               abnStatus: abn.status,
               abnEntityName: abn.entityName,
               source: "owner",
+              businessId,
             })
             .returning();
           const salon = row as Salon;
@@ -361,9 +386,10 @@ export function salonsFor(db: Db) {
             action: "salon.created",
             targetType: "salon",
             targetId: salon.id,
-            after: { name: salon.name },
+            after: { name: salon.name, businessId },
           });
-          await addMember(tx, salon.id, ownerId, "owner", actor);
+          // Its owners, and managers who reach every salon, reach it too.
+          await syncAccess(tx, businessId);
           return salon;
         }),
       );
@@ -528,6 +554,19 @@ export function salonScope(db: Db, salonId: string) {
             .where(eq(salons.id, salonId))
             .returning();
           const salon = row as Salon;
+          if (name !== before.name && before.businessId) {
+            // A business named after its only salon follows the salon's name (D-76).
+            const [only] = await tx
+              .select({ n: count() })
+              .from(salons)
+              .where(eq(salons.businessId, before.businessId));
+            if (only?.n === 1) {
+              await tx
+                .update(businesses)
+                .set({ name })
+                .where(and(eq(businesses.id, before.businessId), eq(businesses.name, before.name)));
+            }
+          }
           if (name !== before.name) {
             for (const job of await tx.select().from(jobs).where(eq(jobs.salonId, salonId))) {
               await moveJob(tx, job, {
@@ -647,6 +686,14 @@ export function salonScope(db: Db, salonId: string) {
       return db.transaction(async (tx) => {
         const salon = await salonRow(tx, true);
         const job = await jobRow(tx, jobId, true);
+        // Its business's listings and free period (D-76), locked while one is used.
+        const [business] = salon.businessId
+          ? await tx
+              .select()
+              .from(businesses)
+              .where(eq(businesses.id, salon.businessId))
+              .for("update")
+          : [];
         // (Security audit T-02, 2026-12-11) Staff took it down: only staff can bring it back.
         if (job.removedAt) {
           throw new ApiError("forbidden", {
@@ -655,7 +702,14 @@ export function salonScope(db: Db, salonId: string) {
           });
         }
         if (isLive(job)) return { job, charged: false, first: false };
-        const entitlement = entitlementOf(salon, freeListings);
+        const entitlement = entitlementOf(
+          {
+            status: salon.status,
+            freeUntil: business?.freeUntil ?? null,
+            listingCredits: business?.listingCredits ?? 0,
+          },
+          freeListings,
+        );
         if (!entitlement.ok) {
           if (entitlement.reason === "suspended") {
             throw new ApiError("salon_suspended", {
@@ -665,19 +719,19 @@ export function salonScope(db: Db, salonId: string) {
           }
           throw new ApiError("listing_needed", {
             detail: "You need a listing to publish this job",
-            hint: "Buy a listing with POST /v1/employer/salons/{salonId}/billing/checkout, then publish again.",
+            hint: "Pay and publish with POST /v1/employer/salons/{salonId}/jobs/{id}/checkout, or ask an owner to pay with POST …/jobs/{id}/payment-requests.",
           });
         }
-        if (entitlement.via === "credit") {
+        if (entitlement.via === "credit" && business) {
           const used = await tx
-            .update(salons)
-            .set({ listingCredits: sql`${salons.listingCredits} - 1` })
-            .where(and(eq(salons.id, salonId), gt(salons.listingCredits, 0)))
-            .returning({ id: salons.id });
+            .update(businesses)
+            .set({ listingCredits: sql`${businesses.listingCredits} - 1` })
+            .where(and(eq(businesses.id, business.id), gt(businesses.listingCredits, 0)))
+            .returning({ id: businesses.id });
           if (used.length === 0) {
             throw new ApiError("listing_needed", {
-              detail: "You have no listings left",
-              hint: "Buy a single listing with POST /v1/employer/salons/{salonId}/billing/checkout, then publish again.",
+              detail: "Your business has no listings left",
+              hint: "Pay and publish with POST /v1/employer/salons/{salonId}/jobs/{id}/checkout.",
             });
           }
         }
@@ -700,6 +754,17 @@ export function salonScope(db: Db, salonId: string) {
           before: { status: job.status },
           after: { status: "published", paidVia: entitlement.via },
         });
+        // A request to pay for its listing is settled: it's live, by whatever means (D-76).
+        await tx
+          .update(paymentRequests)
+          .set({ status: "paid", decidedAt: now })
+          .where(
+            and(
+              eq(paymentRequests.jobId, jobId),
+              eq(paymentRequests.kind, "single_listing"),
+              eq(paymentRequests.status, "pending"),
+            ),
+          );
         return {
           job: row as Job,
           charged: entitlement.via === "credit",
@@ -1165,124 +1230,6 @@ export function salonScope(db: Db, salonId: string) {
             chosen ? inArray(salonMembers.userId, chosen) : undefined,
           ),
         );
-    },
-
-    // ---------- Billing ----------
-
-    async payments(limit = 20): Promise<Payment[]> {
-      return db
-        .select()
-        .from(payments)
-        .where(eq(payments.salonId, salonId))
-        .orderBy(desc(payments.createdAt))
-        .limit(limit);
-    },
-
-    /** One of the salon's payments; another salon's isn't found. */
-    async payment(paymentId: string): Promise<Payment> {
-      const [row] = await db
-        .select()
-        .from(payments)
-        .where(and(eq(payments.salonId, salonId), eq(payments.id, paymentId)));
-      if (!row) {
-        throw new ApiError("not_found", {
-          detail: "Your salon has no payment with that ID",
-          hint: "List your payments with GET /v1/employer/salons/{salonId}/billing and use an `id` from there.",
-        });
-      }
-      return row;
-    },
-
-    async setStripeCustomer(customerId: string, actor: Actor): Promise<void> {
-      await db.transaction(async (tx) => {
-        await tx.update(salons).set({ stripeCustomerId: customerId }).where(eq(salons.id, salonId));
-        await recordAudit(tx, actor, {
-          action: "salon.stripe_customer_set",
-          targetType: "salon",
-          targetId: salonId,
-        });
-      });
-    },
-
-    /** A purchase waiting for checkout. `checkoutRef` can be set later, once Stripe has given one. */
-    async startPayment(
-      input: {
-        kind: PaymentKind;
-        amountCents: number;
-        provider: "stripe" | "mock";
-        checkoutRef?: string;
-        /** The job a `featured` payment features. */
-        jobId?: string;
-      },
-      actor: Actor,
-    ): Promise<Payment> {
-      return db.transaction(async (tx) => {
-        const [row] = await tx
-          .insert(payments)
-          .values({
-            salonId,
-            ...input,
-            checkoutRef: input.checkoutRef ?? null,
-            jobId: input.jobId ?? null,
-          })
-          .returning();
-        const payment = row as Payment;
-        await recordAudit(tx, actor, {
-          action: "payment.started",
-          targetType: "payment",
-          targetId: payment.id,
-          after: { kind: input.kind, amountCents: input.amountCents, provider: input.provider },
-        });
-        return payment;
-      });
-    },
-
-    /** Checkouts to feature this job that were started and not finished. */
-    async openFeaturedCheckouts(
-      jobId: string,
-    ): Promise<{ id: string; checkoutRef: string | null }[]> {
-      return db
-        .select({ id: payments.id, checkoutRef: payments.checkoutRef })
-        .from(payments)
-        .where(
-          and(
-            eq(payments.salonId, salonId),
-            eq(payments.status, "pending"),
-            eq(payments.kind, "featured"),
-            eq(payments.jobId, jobId),
-          ),
-        );
-    },
-
-    /** Marks an unfinished checkout failed, once it can no longer be paid: a new one replaces it. */
-    async endCheckout(paymentId: string, actor: Actor): Promise<void> {
-      await db.transaction(async (tx) => {
-        const [row] = await tx
-          .update(payments)
-          .set({ status: "failed" })
-          .where(
-            and(
-              eq(payments.id, paymentId),
-              eq(payments.salonId, salonId),
-              eq(payments.status, "pending"),
-            ),
-          )
-          .returning({ id: payments.id });
-        if (!row) return;
-        await recordAudit(tx, actor, {
-          action: "payment.failed",
-          targetType: "payment",
-          targetId: row.id,
-          reason: "Replaced by a new checkout",
-        });
-      });
-    },
-
-    async setCheckoutRef(paymentId: string, checkoutRef: string): Promise<void> {
-      await db
-        .update(payments)
-        .set({ checkoutRef })
-        .where(and(eq(payments.id, paymentId), eq(payments.salonId, salonId)));
     },
   };
 }

@@ -159,8 +159,37 @@ const SalonDetail = z
       .string()
       .nullable()
       .openapi({ description: "The registered name the ABR gave." }),
-    free_until: z.string().nullable(),
-    listing_credits: z.number().int(),
+    free_until: z
+      .string()
+      .nullable()
+      .openapi({ description: "Its business's free period (D-76)." }),
+    listing_credits: z
+      .number()
+      .int()
+      .openapi({ description: "Its business's listings left (D-76)." }),
+    business: z
+      .object({
+        id: z.string(),
+        name: z.string(),
+        salons: z.array(
+          z.object({ id: z.string(), name: z.string(), suburb: z.string(), state: z.string() }),
+        ),
+        team: z.array(
+          z.object({
+            id: z.string(),
+            name: z.string(),
+            email: z.string().nullable(),
+            role: z.enum(["owner", "manager"]),
+            salon_ids: z.array(z.string()).nullable(),
+            can_pay: z.boolean(),
+          }),
+        ),
+      })
+      .nullable()
+      .openapi({
+        description:
+          "The business that runs it (D-76): its salons and team. Null for a listing nobody runs.",
+      }),
     entitlement: z.object({
       ok: z.boolean(),
       via: z.enum(["free", "free_period", "credit"]).nullable(),
@@ -258,6 +287,18 @@ async function findSalon(c: Context<AppEnv>, data: BackOffice): Promise<AdminSal
   return salon ?? missing("salon", LIST);
 }
 
+/** The salon's business (D-76), or a 409: a listing nobody runs has no listings or free period. */
+async function businessOrConflict(data: BackOffice, salon: AdminSalon) {
+  const found = await data.salons.business(salon);
+  if (!found) {
+    throw new ApiError("conflict", {
+      detail: "Nobody runs this salon",
+      hint: "Listings and free periods belong to a business: give them once someone claims it.",
+    });
+  }
+  return found.business;
+}
+
 /** The salon as the list shows it, after a change. */
 async function salonRow(data: BackOffice, salon: AdminSalon) {
   const { owner, liveJobs } = await data.salons.summary(salon);
@@ -317,9 +358,13 @@ admin.openapi(
     const { data } = await requireStaff(c, "salons:read");
     const d = await data.salons.detail(pathId(c, "salon", LIST));
     if (!d) missing("salon", LIST);
-    const { salon, owner } = d;
+    const { salon, owner, business } = d;
     const entitlement = entitlementOf(
-      salon,
+      {
+        status: salon.status,
+        freeUntil: business?.business.freeUntil ?? null,
+        listingCredits: business?.business.listingCredits ?? 0,
+      },
       (await siteSettings(await c.get("db")()).get()).freeListings,
     );
     const jobs = d.jobs.map(({ job, applicants }) => ({
@@ -352,8 +397,26 @@ admin.openapi(
         logo_url: mediaUrl(c.env, salon.logoKey),
         hero_url: mediaUrl(c.env, salon.heroKey),
         abn_entity_name: salon.abnEntityName,
-        free_until: iso(salon.freeUntil),
-        listing_credits: salon.listingCredits,
+        free_until: iso(business?.business.freeUntil ?? null),
+        listing_credits: business?.business.listingCredits ?? 0,
+        business: business
+          ? {
+              id: encodeId("business", business.business.id),
+              name: business.business.name,
+              salons: business.salons.map((s) => ({ ...s, id: encodeId("salon", s.id) })),
+              team: business.members.map((m) => ({
+                id: encodeId("user", m.userId),
+                name: m.name,
+                email: realEmail(m.email),
+                role: m.role,
+                salon_ids:
+                  m.role === "owner"
+                    ? null
+                    : (m.salonIds?.map((id) => encodeId("salon", id)) ?? null),
+                can_pay: m.role === "owner" || m.canPay,
+              })),
+            }
+          : null,
         entitlement: entitlement.ok
           ? { ok: true, via: entitlement.via, reason: null }
           : { ok: false, via: null, reason: entitlement.reason },
@@ -589,9 +652,9 @@ admin.openapi(
   createRoute({
     method: "post",
     path: `${LIST}/{id}/free-period`,
-    summary: "Extend or end a salon's free period",
+    summary: "Extend or end a salon's business's free period",
     description:
-      "`days` adds that many days, from today if it has already ended. `end: true` ends it now. Confirmed with a passkey (action `salon.free_period`, target `confirmationTargets.freePeriod`: the salon's ID and the change).",
+      "Every salon of its business shares it (D-76). `days` adds that many days, from today if it has already ended. `end: true` ends it now. A listing nobody runs has none: 409. Confirmed with a passkey (action `salon.free_period`, target `confirmationTargets.freePeriod`: the salon's ID and the change).",
     tags: ["Admin"],
     request: {
       params: IdParams,
@@ -606,12 +669,14 @@ admin.openapi(
       200: ok(z.object({ free_until: z.string().nullable() }), "When the free period ends"),
       ...errors,
       ...notFound,
+      409: problemResponse("Nobody runs it"),
     },
   }),
   async (c) => {
     const ctx = await requireStaff(c, "salons:credits");
     const { data } = ctx;
     const salon = await findSalon(c, data);
+    const business = await businessOrConflict(data, salon);
     const { confirmation, ...given } = c.req.valid("json");
     const change = "end" in given ? { end: true as const } : { days: given.days };
     const actor = await requireConfirmation(
@@ -623,12 +688,11 @@ admin.openapi(
     );
     if (c.get("dryRun")) {
       const now = Date.now();
-      const from =
-        salon.freeUntil && salon.freeUntil.getTime() > now ? salon.freeUntil.getTime() : now;
+      const from = Math.max(business.freeUntil?.getTime() ?? 0, now);
       const until = "end" in change ? now : from + change.days * 24 * 60 * 60 * 1000;
       return c.json({ free_until: new Date(until).toISOString() }, 200);
     }
-    const changed = await data.salons.setFreePeriod(salon, change, actor);
+    const changed = await data.salons.setFreePeriod(business, change, actor);
     return c.json({ free_until: iso(changed.freeUntil) }, 200);
   },
 );
@@ -639,7 +703,7 @@ admin.openapi(
     path: `${LIST}/{id}/credits`,
     summary: "Give or take away listing credits",
     description:
-      "A positive `delta` gives free listings (goodwill, a partner deal); a negative one takes them away. Never below zero. Confirmed with a passkey (action `salon.credits`, target `confirmationTargets.credits`: the salon's ID and the delta).",
+      "On the salon's business, for any of its salons (D-76). A positive `delta` gives free listings (goodwill, a partner deal); a negative one takes them away. Never below zero. A listing nobody runs has none: 409. Confirmed with a passkey (action `salon.credits`, target `confirmationTargets.credits`: the salon's ID and the delta).",
     tags: ["Admin"],
     request: {
       params: IdParams,
@@ -657,15 +721,17 @@ admin.openapi(
       ),
     },
     responses: {
-      200: ok(z.object({ listing_credits: z.number().int() }), "The salon's credits now"),
+      200: ok(z.object({ listing_credits: z.number().int() }), "The business's credits now"),
       ...errors,
       ...notFound,
+      409: problemResponse("Nobody runs it"),
     },
   }),
   async (c) => {
     const ctx = await requireStaff(c, "salons:credits");
     const { data } = ctx;
     const salon = await findSalon(c, data);
+    const business = await businessOrConflict(data, salon);
     const { delta, reason, confirmation } = c.req.valid("json");
     const actor = await requireConfirmation(
       c,
@@ -675,8 +741,8 @@ admin.openapi(
       confirmation,
     );
     if (c.get("dryRun"))
-      return c.json({ listing_credits: Math.max(salon.listingCredits + delta, 0) }, 200);
-    const changed = await data.salons.adjustCredits(salon, delta, reason, actor);
+      return c.json({ listing_credits: Math.max(business.listingCredits + delta, 0) }, 200);
+    const changed = await data.salons.adjustCredits(business, delta, reason, actor);
     return c.json({ listing_credits: changed.listingCredits }, 200);
   },
 );
@@ -685,9 +751,9 @@ admin.openapi(
   createRoute({
     method: "post",
     path: `${LIST}/{id}/unclaim`,
-    summary: "Detach a salon's team",
+    summary: "Detach a salon from its business",
     description:
-      "Takes everyone (owners and managers) off the salon and cancels its invites: it becomes an unclaimed directory listing, which anyone can claim. Their accounts stay. Confirmed with a passkey (action `salon.unclaim`, target the salon's ID).",
+      "Takes the salon out of its business (D-76): nobody reaches it, its requests to pay are withdrawn, and it becomes an unclaimed directory listing, which anyone can claim. The business, its team and its other salons stay. Confirmed with a passkey (action `salon.unclaim`, target the salon's ID).",
     tags: ["Admin"],
     request: { params: IdParams, body: body(z.object({ confirmation: Confirmation })) },
     responses: {
@@ -718,6 +784,56 @@ admin.openapi(
     );
     const row = await data.salons.unclaim(salon, actor);
     return c.json(await salonRow(data, row), 200);
+  },
+);
+
+admin.openapi(
+  createRoute({
+    method: "post",
+    path: `${LIST}/{id}/move`,
+    summary: "Move a salon to another business",
+    description:
+      "For a salon that changed hands, or one joining a chain (D-76). It goes to the business of the salon account with `owner_email`: theirs if they own one, else a new one named after the salon with them as its owner. A manager's email is refused. Its jobs, applicants and messages go with it; who reaches it is now the new business's team; requests to pay for its jobs are withdrawn. Confirmed with a passkey (action `salon.move`, target `confirmationTargets.move`: the salon's ID and the email).",
+    tags: ["Admin"],
+    request: {
+      params: IdParams,
+      body: body(
+        z.object({
+          owner_email: z.string().trim().toLowerCase().email().max(254),
+          confirmation: Confirmation,
+        }),
+      ),
+    },
+    responses: {
+      200: ok(
+        z.object({ salon: Salon, business: z.object({ id: z.string(), name: z.string() }) }),
+        "The salon in its new business",
+      ),
+      ...errors,
+      ...notFound,
+      409: problemResponse("That email is a manager's"),
+    },
+  }),
+  async (c) => {
+    const ctx = await requireStaff(c, "salons:moderate");
+    const { data } = ctx;
+    const salon = await findSalon(c, data);
+    const { owner_email: ownerEmail, confirmation } = c.req.valid("json");
+    const actor = await requireConfirmation(
+      c,
+      ctx,
+      "salon.move",
+      confirmationTargets.move(encodeId("salon", salon.id), ownerEmail),
+      confirmation,
+    );
+    const moved = await data.salons.move(salon, ownerEmail, actor, c.get("dryRun"));
+    return c.json(
+      {
+        salon: await salonRow(data, moved.salon),
+        business: { id: encodeId("business", moved.business.id), name: moved.business.name },
+      },
+      200,
+    );
   },
 );
 

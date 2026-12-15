@@ -29,9 +29,10 @@ import { useSalons } from '@/lib/salons';
 const ROLE: Record<SalonRole, string> = { owner: 'Owner', manager: 'Manager' };
 
 /**
- * A salon's team (D-11), as on the website: who's on it and in what role, invites waiting, and
- * people asking to be owners (D-62), whom an owner approves or declines. Owners change roles, take
- * people off and invite; anyone can leave.
+ * The business's team (D-11, D-76), as on the website: who's on it, in what role, the salons each
+ * reaches and who can pay; invites waiting; and people asking to be owners (D-62), whom an owner
+ * approves or declines. Owners change roles, salons and Can pay, take people off and invite;
+ * anyone can leave. Opened from one salon, whose name the salon choices use.
  */
 export default function TeamScreen() {
   const { salonId } = useLocalSearchParams<{ salonId: string }>();
@@ -39,11 +40,29 @@ export default function TeamScreen() {
   const { salons, refreshSalons } = useSalons();
   const [busy, setBusy] = useState(false);
   const { data, error, loading, refreshing, reload, refresh } = useRequest(
-    () => api.salon.team(salonId),
-    { key: salonId, refetchOnFocus: true },
+    () => api.salon.team(),
+    { key: 'team', refetchOnFocus: true },
   );
   const salon = salons.find((s) => s.id === salonId);
   const owner = salon?.role === 'owner';
+  const several = salons.length > 1;
+
+  /** The salons someone reaches, in words. */
+  function reach(ids: string[] | null): string {
+    if (ids === null) return 'All salons';
+    const names = ids.map((i) => salons.find((s) => s.id === i)?.name).filter(Boolean);
+    return names.length === ids.length
+      ? names.join(', ')
+      : `${ids.length} salon${ids.length === 1 ? '' : 's'}`;
+  }
+  const about = (item: { role: SalonRole; salonIds: string[] | null; canPay: boolean }) =>
+    [
+      ROLE[item.role],
+      several && item.role === 'manager' ? reach(item.salonIds) : null,
+      item.role === 'manager' && item.canPay ? 'Can pay' : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
 
   if (loading && !data) return <LoadingView />;
   if (error && !data) return <ErrorView message={error} onRetry={reload} />;
@@ -68,10 +87,10 @@ export default function TeamScreen() {
   function remove(member: TeamMember) {
     const leaving = member.you;
     Alert.alert(
-      leaving ? 'Leave this salon?' : `Take ${member.name} off the team?`,
+      leaving ? 'Leave this business?' : `Take ${member.name} off the team?`,
       leaving
-        ? 'You won’t see its jobs, applicants or messages any more.'
-        : 'They won’t see its jobs, applicants or messages any more.',
+        ? 'You won’t see its salons’ jobs, applicants or messages any more.'
+        : 'They won’t see its salons’ jobs, applicants or messages any more.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -79,7 +98,7 @@ export default function TeamScreen() {
           style: 'destructive',
           onPress: () =>
             void run(
-              () => api.salon.removeMember(salonId, member.userId),
+              () => api.salon.removeMember(member.userId),
               leaving
                 ? () => {
                     void refreshSalons();
@@ -94,21 +113,45 @@ export default function TeamScreen() {
 
   const owners = data.members.filter((m) => m.role === 'owner').length;
 
-  /** What you can do to someone; nothing that would leave the salon without an owner. */
+  /** What you can do to someone; nothing that would leave the business without an owner. */
   function actionsFor(member: TeamMember): SheetAction[] {
     const lastOwner = member.role === 'owner' && owners === 1;
     if (lastOwner) return [];
     const actions: SheetAction[] = [];
+    const change = (body: Parameters<typeof api.salon.changeMember>[1]) => () =>
+      void run(() => api.salon.changeMember(member.userId, body));
     if (owner) {
       const role = member.role === 'owner' ? 'manager' : 'owner';
       actions.push({
         label: role === 'owner' ? 'Make owner' : 'Make manager',
-        onPress: () => void run(() => api.salon.setMemberRole(salonId, member.userId, role)),
+        onPress: change({ role }),
       });
+    }
+    if (owner && member.role === 'manager') {
+      actions.push({
+        label: member.canPay ? 'Stop them paying for jobs' : 'Let them pay for jobs',
+        onPress: change({ canPay: !member.canPay }),
+      });
+      const here = salon?.name ?? 'this salon';
+      const ids = member.salonIds;
+      if (several && ids === null) {
+        actions.push({ label: `Only ${here}`, onPress: change({ salonIds: [salonId] }) });
+      }
+      if (several && ids !== null) {
+        actions.push({ label: 'All salons', onPress: change({ salonIds: null }) });
+        if (!ids.includes(salonId)) {
+          actions.push({ label: `Add ${here}`, onPress: change({ salonIds: [...ids, salonId] }) });
+        } else if (ids.length > 1) {
+          actions.push({
+            label: `Take off ${here}`,
+            onPress: change({ salonIds: ids.filter((i) => i !== salonId) }),
+          });
+        }
+      }
     }
     if (owner || member.you) {
       actions.push({
-        label: member.you ? 'Leave the salon' : 'Take off the team',
+        label: member.you ? 'Leave the business' : 'Take off the team',
         destructive: true,
         onPress: () => remove(member),
       });
@@ -120,12 +163,12 @@ export default function TeamScreen() {
     showActions(claim.name, [
       {
         label: `Approve: make ${claim.name} an owner`,
-        onPress: () => void run(() => api.salon.answerClaim(salonId, claim.id, 'approve')),
+        onPress: () => void run(() => api.salon.answerClaim(claim.id, 'approve')),
       },
       {
         label: 'Decline',
         destructive: true,
-        onPress: () => void run(() => api.salon.answerClaim(salonId, claim.id, 'decline')),
+        onPress: () => void run(() => api.salon.answerClaim(claim.id, 'decline')),
       },
     ]);
   }
@@ -135,7 +178,7 @@ export default function TeamScreen() {
       {
         label: 'Withdraw the invite',
         destructive: true,
-        onPress: () => void run(() => api.salon.cancelInvite(salonId, item.id)),
+        onPress: () => void run(() => api.salon.cancelInvite(item.id)),
       },
     ]);
   }
@@ -143,7 +186,8 @@ export default function TeamScreen() {
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>
       <Text variant="small" color="textSecondary">
-        Managers handle jobs and applicants. Owners also run the salon’s details, billing and team.
+        Managers handle jobs and applicants at the salons they reach. Owners also run the salons,
+        the team and billing.
       </Text>
 
       {data.claims?.length ? (
@@ -158,7 +202,7 @@ export default function TeamScreen() {
                 <PersonRow
                   photo={<ProfilePhoto photoUrl={null} {...splitName(claim.name)} size={40} />}
                   title={claim.name}
-                  subtitle={[claim.email, claim.phone].filter(Boolean).join(' · ')}
+                  subtitle={[claim.salon.name, claim.email, claim.phone].filter(Boolean).join(' · ')}
                   disabled={busy}
                   onPress={() => claimActions(claim)}
                 />
@@ -166,8 +210,8 @@ export default function TeamScreen() {
             ))}
           </Card>
           <Text variant="caption" color="textMuted" style={styles.label}>
-            Approve them only if they run the salon with you. If nobody answers in a week, Salon
-            Staff decide.
+            Approve them only if they run the business with you: they’ll own every salon. If nobody
+            answers in a week, Salon Staff decide.
           </Text>
         </View>
       ) : null}
@@ -190,7 +234,7 @@ export default function TeamScreen() {
                 }
                 title={member.name || member.email || 'Someone'}
                 you={member.you}
-                subtitle={`${ROLE[member.role]} · ${member.email ?? 'Mobile only'}`}
+                subtitle={`${about(member)} · ${member.email ?? 'Mobile only'}`}
                 disabled={busy}
                 onPress={
                   actionsFor(member).length
@@ -215,7 +259,7 @@ export default function TeamScreen() {
                 <PersonRow
                   photo={<InviteIcon />}
                   title={item.email}
-                  subtitle={`${ROLE[item.role]} · until ${formatDate(item.expiresAt)}`}
+                  subtitle={`${about(item)} · until ${formatDate(item.expiresAt)}`}
                   disabled={busy}
                   onPress={owner ? () => inviteActions(item) : undefined}
                 />
@@ -235,7 +279,7 @@ export default function TeamScreen() {
         <Button title="Invite someone" icon="personAdd" variant="outline" onPress={invite} />
       ) : (
         <Text variant="caption" color="textMuted">
-          Only owners invite people or change roles.
+          Only owners invite people or change what they can do.
         </Text>
       )}
     </Screen>

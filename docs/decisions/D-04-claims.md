@@ -2,7 +2,8 @@
 
 **Status:** Accepted (2026-11-25). Amended by D-62: unclaimed listings have no public page, so claims
 start from Add your salon; a claim on a salon that has owners needs an owner's yes; a first claim
-proven by a code makes the salon checked.
+proven by a code makes the salon checked. Amended by D-76: a claim adds the salon to the claimant's
+business, and only an owner claims for one.
 
 **Decision.** Staff add salons to a public directory (CSV import or one at a time). An owner claims a listing by
 entering the ABN (it must match the listing, or be active on the ABR when the listing has none) **and** proving

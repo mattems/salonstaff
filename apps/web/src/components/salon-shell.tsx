@@ -1,7 +1,8 @@
 /**
- * The salon management area's frame (D-20): a sidebar down the left with hiring across every salon
- * you're on (overview, jobs, applicants, messages), each salon's own pages, and your account; the
- * current page on the right. On a phone the sidebar is a sheet behind the menu button.
+ * The salon management area's frame (D-20, D-76): a sidebar down the left with hiring across every
+ * salon you reach (overview, jobs, applicants, messages), your salons, your business's team and
+ * billing, and your account; the current page on the right. On a phone the sidebar is a sheet
+ * behind the menu button.
  */
 import { BRAND } from "@salonstaff/shared";
 import { Badge } from "@salonstaff/ui/components/badge";
@@ -13,11 +14,6 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@salonstaff/ui/components/breadcrumb";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@salonstaff/ui/components/collapsible";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -40,9 +36,6 @@ import {
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarMenuSub,
-  SidebarMenuSubButton,
-  SidebarMenuSubItem,
   SidebarProvider,
   SidebarRail,
   SidebarTrigger,
@@ -54,8 +47,8 @@ import { useNoSidebarShortcut } from "@salonstaff/ui/sidebar-shortcut";
 import { Link, useLocation } from "@tanstack/react-router";
 import {
   Briefcase,
-  ChevronRight,
   ChevronsUpDown,
+  CreditCard,
   ExternalLink,
   LayoutDashboard,
   LogOut,
@@ -65,6 +58,7 @@ import {
   Store,
   UserRound,
   Users,
+  UsersRound,
 } from "lucide-react";
 import { Fragment, type ReactNode, useEffect } from "react";
 import { PersonAvatar } from "@/components/person-avatar";
@@ -74,8 +68,17 @@ import type { Me } from "@/lib/session";
 import { useShownPathname } from "@/lib/shown-page";
 
 export type SalonSummary = Schemas["MySalonWithInbox"];
+export type BusinessSummary = Schemas["Business"];
 
-type Section = "overview" | "jobs" | "applicants" | "messages" | "account" | "onboarding";
+type Section =
+  | "overview"
+  | "jobs"
+  | "applicants"
+  | "messages"
+  | "team"
+  | "billing"
+  | "account"
+  | "onboarding";
 
 interface HiringItem {
   section: Section;
@@ -96,19 +99,12 @@ const SECTION_LABEL: Record<Section, string> = {
   jobs: "Jobs",
   applicants: "Applicants",
   messages: "Messages",
+  team: "Team",
+  billing: "Billing",
   account: "Your account",
   onboarding: "Add a salon",
 };
 
-/** One salon's own pages, under its name in the sidebar. */
-const SALON_PAGES = [
-  { page: "", to: "/employer/$salonId", label: "Overview" },
-  { page: "team", to: "/employer/$salonId/team", label: "Team" },
-  { page: "billing", to: "/employer/$salonId/billing", label: "Billing", owners: true },
-  { page: "settings", to: "/employer/$salonId/settings", label: "Salon details", owners: true },
-] as const;
-
-/** Where the address is: a page across all salons, or one of a salon's own. */
 /**
  * Pages that use the whole width beside the sidebar instead of a centred column: the applicants
  * list, on its own page and on each job's (D-40).
@@ -136,10 +132,12 @@ function placeOf(pathname: string): { section: Section | null; salonId?: string;
 export function SalonShell({
   me,
   salons,
+  business,
   children,
 }: {
   me: Me;
   salons: SalonSummary[];
+  business: BusinessSummary | null;
   children: ReactNode;
 }) {
   useNoSidebarShortcut();
@@ -150,6 +148,9 @@ export function SalonShell({
   const current = salons.find((s) => s.id === place.salonId);
   const unread = salons.reduce((sum, s) => sum + s.unreadMessages, 0);
   const canPost = salons.some((s) => s.status === "active");
+  // Only an owner adds salons to a business (D-76); without one yet, anyone can start one.
+  const canAdd = !business || business.role === "owner";
+  const waiting = business?.canPay ? business.waitingRequests : 0;
 
   return (
     <SidebarProvider>
@@ -230,22 +231,28 @@ export function SalonShell({
             <SidebarGroupLabel>
               {salons.length === 1 ? "Your salon" : "Your salons"}
             </SidebarGroupLabel>
-            <SidebarGroupAction asChild title="Add a salon">
-              <Link to="/employer/onboarding">
-                <Plus />
-                <span className="sr-only">Add a salon</span>
-              </Link>
-            </SidebarGroupAction>
+            {canAdd && (
+              <SidebarGroupAction asChild title="Add a salon">
+                <Link to="/employer/onboarding">
+                  <Plus />
+                  <span className="sr-only">Add a salon</span>
+                </Link>
+              </SidebarGroupAction>
+            )}
             <SidebarMenu>
               {salons.map((salon) => (
-                <SalonItem
-                  key={salon.id}
-                  salon={salon}
-                  open={salon.id === place.salonId || salons.length === 1}
-                  activePage={
-                    salon.id === place.salonId && place.section === null ? place.page : undefined
-                  }
-                />
+                <SidebarMenuItem key={salon.id}>
+                  <SidebarMenuButton
+                    asChild
+                    tooltip={salon.name}
+                    isActive={salon.id === place.salonId && place.section === null}
+                  >
+                    <Link to="/employer/$salonId" params={{ salonId: salon.id }}>
+                      <Store />
+                      <span className="truncate">{salon.name}</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
               ))}
               {salons.length === 0 && (
                 <SidebarMenuItem>
@@ -259,10 +266,50 @@ export function SalonShell({
               )}
             </SidebarMenu>
           </SidebarGroup>
+
+          {business && (
+            <SidebarGroup>
+              <SidebarGroupLabel className="truncate">{business.name}</SidebarGroupLabel>
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton asChild tooltip="Team" isActive={place.section === "team"}>
+                    <Link to="/employer/team">
+                      <UsersRound />
+                      <span>Team</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+                {business.canPay && (
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      asChild
+                      tooltip={waiting > 0 ? `Billing (${waiting} asked to pay)` : "Billing"}
+                      isActive={place.section === "billing"}
+                    >
+                      <Link to="/employer/billing" search={{}}>
+                        <CreditCard />
+                        <span>Billing</span>
+                      </Link>
+                    </SidebarMenuButton>
+                    {waiting > 0 && (
+                      <SidebarMenuBadge aria-label={`${waiting} asked to pay`}>
+                        <Badge className="h-5 min-w-5 px-1 tabular-nums">{waiting}</Badge>
+                      </SidebarMenuBadge>
+                    )}
+                  </SidebarMenuItem>
+                )}
+              </SidebarMenu>
+              {business.role === "manager" && (
+                <p className="px-2 py-1 text-muted-foreground text-xs group-data-[collapsible=icon]:hidden">
+                  You're a manager here
+                </p>
+              )}
+            </SidebarGroup>
+          )}
         </SidebarContent>
 
         <SidebarFooter>
-          <AccountMenu me={me} />
+          <AccountMenu me={me} canAdd={canAdd} />
         </SidebarFooter>
         <SidebarRail />
       </Sidebar>
@@ -290,54 +337,7 @@ export function SalonShell({
   );
 }
 
-/** A salon in the sidebar: its name, opening onto its own pages. */
-function SalonItem({
-  salon,
-  open,
-  activePage,
-}: {
-  salon: SalonSummary;
-  open: boolean;
-  activePage: string | undefined;
-}) {
-  const { state, setOpen, isMobile } = useSidebar();
-  return (
-    <Collapsible asChild defaultOpen={open} className="group/collapsible">
-      <SidebarMenuItem>
-        <CollapsibleTrigger asChild>
-          <SidebarMenuButton
-            tooltip={salon.name}
-            isActive={activePage !== undefined && state === "collapsed" && !isMobile}
-            // Collapsed to icons there's no room for its pages: open the sidebar to show them.
-            onClick={() => state === "collapsed" && !isMobile && setOpen(true)}
-          >
-            <Store />
-            <span className="truncate">{salon.name}</span>
-            <ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
-          </SidebarMenuButton>
-        </CollapsibleTrigger>
-        <CollapsibleContent>
-          <SidebarMenuSub>
-            {SALON_PAGES.filter((p) => !("owners" in p) || salon.role === "owner").map((p) => (
-              <SidebarMenuSubItem key={p.page}>
-                <SidebarMenuSubButton asChild isActive={activePage === p.page}>
-                  <Link to={p.to} params={{ salonId: salon.id }}>
-                    <span>{p.label}</span>
-                  </Link>
-                </SidebarMenuSubButton>
-              </SidebarMenuSubItem>
-            ))}
-            {salon.role === "manager" && (
-              <li className="px-2 py-1 text-muted-foreground text-xs">You're a manager here</li>
-            )}
-          </SidebarMenuSub>
-        </CollapsibleContent>
-      </SidebarMenuItem>
-    </Collapsible>
-  );
-}
-
-function AccountMenu({ me }: { me: Me }) {
+function AccountMenu({ me, canAdd }: { me: Me; canAdd: boolean }) {
   const signOut = useSignOut();
   const name = me.name || me.email || "Your account";
   return (
@@ -364,12 +364,14 @@ function AccountMenu({ me }: { me: Me }) {
                 Your account
               </Link>
             </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <Link to="/employer/onboarding">
-                <Plus />
-                Add a salon
-              </Link>
-            </DropdownMenuItem>
+            {canAdd && (
+              <DropdownMenuItem asChild>
+                <Link to="/employer/onboarding">
+                  <Plus />
+                  Add a salon
+                </Link>
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem asChild>
               <Link to="/">
                 <ExternalLink />
@@ -389,8 +391,6 @@ function AccountMenu({ me }: { me: Me }) {
 }
 
 const SALON_PAGE_LABEL: Record<string, string> = {
-  team: "Team",
-  billing: "Billing",
   settings: "Salon details",
   applications: "Application",
   candidates: "Profile",

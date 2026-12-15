@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
   APPLY,
+  businessOf,
   checkSalon,
   jobInput,
   type MySalon,
@@ -210,16 +211,17 @@ describe("posting and publishing", () => {
       reason: "needs_listing",
     });
 
-    // A free period staff gave the salon.
+    // A free period staff gave its business (D-76).
+    const business = await businessOf(salon.id);
     await query(
-      sql`update salons set free_until = now() + interval '1 day' where name = ${salon.name}`,
+      sql`update businesses set free_until = now() + interval '1 day' where id = ${business}`,
     );
     const first = await postJob(owner, {}, true);
     expect(first.paidVia).toBe("free_period");
 
     // The free period is over, with one credit left.
     await query(
-      sql`update salons set free_until = now() - interval '1 day', listing_credits = 1 where name = ${salon.name}`,
+      sql`update businesses set free_until = now() - interval '1 day', listing_credits = 1 where id = ${business}`,
     );
     const second = await postJob(owner, {}, true);
     expect(second.paidVia).toBe("credit");
@@ -235,7 +237,7 @@ describe("posting and publishing", () => {
     );
     expect(refused.status).toBe(402);
     expect(refused.body.code).toBe("listing_needed");
-    expect(refused.body.hint).toContain("/billing/checkout");
+    expect(refused.body.hint).toContain("/checkout");
     // Posting with `publish: true` saves nothing when it can't publish.
     const before = (await owner.api<{ items: unknown[] }>("GET", owner.at("/jobs"))).body.items
       .length;
@@ -248,26 +250,27 @@ describe("posting and publishing", () => {
       (await owner.api<{ items: unknown[] }>("GET", owner.at("/jobs"))).body.items,
     ).toHaveLength(before);
 
-    // A mock checkout (local only) gives a credit.
-    const checkout = await owner.api<{ url: string }>("POST", owner.at("/billing/checkout"), {
-      kind: "single_listing",
-    });
+    // A mock checkout (local only) pays for its listing and publishes it (D-76).
+    const checkout = await owner.api<{ url: string }>(
+      "POST",
+      owner.at(`/jobs/${third.id}/checkout`),
+      { kind: "single_listing" },
+    );
     expect(checkout.status).toBe(200);
     const ref = new URL(checkout.body.url).searchParams.get("ref") as string;
     expect((await owner.api("POST", `/v1/dev/checkout/${ref}`, { outcome: "paid" })).status).toBe(
       200,
     );
-    // Fulfilling twice gives one credit.
+    // Fulfilling twice publishes it once, using the listing it bought.
     await owner.api("POST", `/v1/dev/checkout/${ref}`, { outcome: "paid" });
     const billing = await owner.api<{ listingCredits: number; payments: { status: string }[] }>(
       "GET",
-      owner.at("/billing"),
+      "/v1/employer/billing",
     );
-    expect(billing.body.listingCredits).toBe(1);
+    expect(billing.body.listingCredits).toBe(0);
     expect(billing.body.payments[0]?.status).toBe("paid");
-    expect(
-      (await owner.api<SalonJob>("POST", owner.at(`/jobs/${third.id}/publish`))).body.paidVia,
-    ).toBe("credit");
+    const published = await owner.api<SalonJob>("GET", owner.at(`/jobs/${third.id}`));
+    expect(published.body).toMatchObject({ status: "published", paidVia: "credit" });
   });
 
   it("keeps salons to their own jobs", async () => {

@@ -253,6 +253,13 @@
       "when": 1797315565695,
       "tag": "0035_state-names-in-addresses",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797335300607,
+      "tag": "0036_businesses",
+      "breakpoints": true
     }
   ]
 }

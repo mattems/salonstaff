@@ -620,9 +620,15 @@ async function provenJson(c: Context<AppEnv>, proven: ProvenClaim) {
     return { claim: claimJson(proven.claim, proven.salon), salon: null };
   }
   tellOwnersAboutClaim(c, proven.otherOwners, proven.salon, proven.claim.contactName);
+  // An approved claimant owns the salon's business (D-76).
+  const mine = await salonsFor(await c.get("db")()).membership(
+    proven.claim.userId,
+    proven.salon.id,
+  );
+  if (!mine) throw new Error("An approved claim makes its claimant an owner");
   return {
     claim: claimJson(proven.claim, proven.salon),
-    salon: mySalonJson(c.env, await freeListingsOf(c), proven.salon, "owner"),
+    salon: mySalonJson(c.env, await freeListingsOf(c), mine),
   };
 }
 

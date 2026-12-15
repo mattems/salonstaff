@@ -95,6 +95,8 @@ export type Team = Schemas['Team'];
 export type TeamMember = Schemas['TeamMember'];
 export type TeamInvite = Schemas['TeamInvite'];
 export type OwnerClaim = Schemas['OwnerClaim'];
+export type Business = Schemas['Business'];
+export type PaymentRequest = Schemas['PaymentRequest'];
 export type SalonRole = Schemas['SalonRole'];
 export type SignInMethods = Schemas['SignInMethods'];
 export type AccountChanges = Schemas['AccountChanges'];
@@ -682,44 +684,79 @@ export const api = {
               params: { path: { salonId } },
             }),
       ),
-    /** The salon's team and invites waiting (D-11). */
-    team: async (salonId: string) =>
+    /** Your business (D-76): its name, your role, whether you can pay, requests waiting. */
+    business: async (): Promise<Business | null> => {
+      const result = await client.GET('/v1/employer/business');
+      if (result.response.status === 404) return null;
+      return unwrap(result);
+    },
+    /** Who reaches one salon (D-76): who a job's `notifyUserIds` can name. */
+    salonTeam: async (salonId: string) =>
       unwrap(
         await client.GET('/v1/employer/salons/{salonId}/team', { params: { path: { salonId } } }),
       ),
-    invite: async (salonId: string, body: { email: string; role: SalonRole }) =>
+    /** The business's team and invites waiting (D-76): the salons each reaches, who can pay. */
+    team: async () => unwrap(await client.GET('/v1/employer/team')),
+    /** Owners only. A manager reaches `salonIds` (null: every salon) and pays with `canPay`. */
+    invite: async (body: {
+      email: string;
+      role: SalonRole;
+      salonIds: string[] | null;
+      canPay: boolean;
+    }) => unwrap(await client.POST('/v1/employer/team/invites', { body })),
+    /** Owners only (D-62): someone asking to be an owner, approved or declined. */
+    answerClaim: async (claimId: string, answer: 'approve' | 'decline') =>
       unwrap(
-        await client.POST('/v1/employer/salons/{salonId}/team/invites', {
-          params: { path: { salonId } },
+        await client.POST(`/v1/employer/team/claims/{claimId}/${answer}`, {
+          params: { path: { claimId } },
+        }),
+      ),
+    cancelInvite: async (inviteId: string) =>
+      unwrap(
+        await client.DELETE('/v1/employer/team/invites/{inviteId}', {
+          params: { path: { inviteId } },
+        }),
+      ),
+    /** Owners only: role, salons, Can pay; left out keeps it. A business keeps one owner. */
+    changeMember: async (
+      userId: string,
+      body: { role?: SalonRole; salonIds?: string[] | null; canPay?: boolean },
+    ) =>
+      unwrap(
+        await client.PATCH('/v1/employer/team/{userId}', {
+          params: { path: { userId } },
           body,
         }),
       ),
-    /** Owners only (D-62): someone asking to be an owner, approved or declined. */
-    answerClaim: async (salonId: string, claimId: string, answer: 'approve' | 'decline') =>
-      unwrap(
-        await client.POST(`/v1/employer/salons/{salonId}/team/claims/{claimId}/${answer}`, {
-          params: { path: { salonId, claimId } },
-        }),
-      ),
-    cancelInvite: async (salonId: string, inviteId: string) =>
-      unwrap(
-        await client.DELETE('/v1/employer/salons/{salonId}/team/invites/{inviteId}', {
-          params: { path: { salonId, inviteId } },
-        }),
-      ),
-    /** Owners only; a salon keeps at least one owner. */
-    setMemberRole: async (salonId: string, userId: string, role: SalonRole) =>
-      unwrap(
-        await client.PATCH('/v1/employer/salons/{salonId}/team/{userId}', {
-          params: { path: { salonId, userId } },
-          body: { role },
-        }),
-      ),
     /** Takes someone off the team, or, with your own ID, leaves. */
-    removeMember: async (salonId: string, userId: string) =>
+    removeMember: async (userId: string) =>
       unwrap(
-        await client.DELETE('/v1/employer/salons/{salonId}/team/{userId}', {
-          params: { path: { salonId, userId } },
+        await client.DELETE('/v1/employer/team/{userId}', { params: { path: { userId } } }),
+      ),
+    /**
+     * Asks the business's owners to pay (D-76): a listing to publish the job, or featuring it.
+     * Owners pay on the website: the app takes no payments (D-55).
+     */
+    askToPay: async (salonId: string, id: string, kind: 'single_listing' | 'featured') =>
+      unwrap(
+        await client.POST('/v1/employer/salons/{salonId}/jobs/{id}/payment-requests', {
+          params: { path: { salonId, id } },
+          body: { kind },
+        }),
+      ),
+    /** Who asked takes their request back. */
+    withdrawRequest: async (requestId: string) =>
+      unwrap(
+        await client.DELETE('/v1/employer/payment-requests/{id}', {
+          params: { path: { id: requestId } },
+        }),
+      ),
+    /** Someone who can pay says no, with an optional note for who asked. */
+    declineRequest: async (requestId: string, note: string | null) =>
+      unwrap(
+        await client.POST('/v1/employer/payment-requests/{id}/decline', {
+          params: { path: { id: requestId } },
+          body: { note },
         }),
       ),
     jobs: async (salonId?: string) =>

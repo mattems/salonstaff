@@ -51,13 +51,22 @@ function Dashboard() {
           </>
         }
         actions={
-          salon.status === "active" && (
-            <Button asChild>
-              <Link to="/employer/jobs/new" search={{ salon: salonId }}>
-                Post a job
-              </Link>
-            </Button>
-          )
+          <div className="flex flex-wrap gap-2">
+            {owner && (
+              <Button asChild variant="outline">
+                <Link to="/employer/$salonId/settings" params={{ salonId }}>
+                  Salon details
+                </Link>
+              </Button>
+            )}
+            {salon.status === "active" && (
+              <Button asChild>
+                <Link to="/employer/jobs/new" search={{ salon: salonId }}>
+                  Post a job
+                </Link>
+              </Button>
+            )}
+          </div>
         }
       />
       <SalonStatusBanner salon={salon} />
@@ -66,18 +75,13 @@ function Dashboard() {
           <CardHeader>
             <CardTitle>Listings</CardTitle>
             <CardDescription>
-              <EntitlementSummary
-                salonId={salonId}
-                entitlement={salon.entitlement}
-                freeUntil={salon.freeUntil}
-                listingCredits={salon.listingCredits}
-              />
+              <EntitlementSummary salon={salon} />
             </CardDescription>
           </CardHeader>
-          {owner && (
+          {salon.canPay && (
             <CardContent>
               <Button asChild size="sm" variant="outline">
-                <Link to="/employer/$salonId/billing" params={{ salonId }} search={{}}>
+                <Link to="/employer/billing" search={{}}>
                   Billing
                 </Link>
               </Button>

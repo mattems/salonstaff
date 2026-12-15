@@ -1,6 +1,8 @@
 # D-32 Pay per job, free until Matt says
 
-**Status:** Accepted (2026-12-04). Replaces D-05.
+**Status:** Accepted (2026-12-04). Replaces D-05. Amended by D-76: listings, free periods and
+payments are a business's, shared by its salons, and a listing is paid for on the job ("Pay and
+publish") instead of bought ahead.
 
 **Decision.**
 - **Free for now.** Every salon publishes jobs free while the site-wide switch "Free job listings"

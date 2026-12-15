@@ -1,12 +1,12 @@
 /**
- * Payments across salons, for the Stripe webhook and the local mock checkout. A salon's own view
- * of its billing is in `salonScope`.
+ * Payments across businesses, for the Stripe webhook and the local mock checkout. A business's own
+ * view of its billing is in `businessScope`.
  */
 import { and, eq, gt, sql } from "drizzle-orm";
 import { type Actor, recordAudit } from "./audit";
+import type { Payment } from "./business";
 import type { Db } from "./index";
-import type { Payment } from "./salon";
-import { jobs, payments, salons } from "./schema";
+import { businesses, jobs, paymentRequests, payments } from "./schema";
 
 /** Why what Stripe says was paid doesn't match the payment, or null when it does. */
 function mismatchOf(
@@ -33,8 +33,10 @@ export function billing(db: Db) {
     },
 
     /**
-     * Marks a checkout paid and grants what was bought: a listing credit, or its job featured
-     * (D-32). Safe to call more than once (Stripe retries webhooks): only a pending payment is
+     * Marks a checkout paid and grants what was bought: a listing for the business, or its job
+     * featured (D-32, D-76). A request to pay for the same job and kind is paid with it, and
+     * `requestedBy` says who asked, to tell them. A listing for a job is then the caller's to
+     * publish it with. Safe to call more than once (Stripe retries webhooks): only a pending payment is
      * fulfilled. A job that went while its checkout was open stays as it is; the payment is
      * marked paid, and its audit entry says the job wasn't featured, for staff to refund.
      *
@@ -46,7 +48,7 @@ export function billing(db: Db) {
       checkoutRef: string,
       actor: Actor = { type: "system" },
       paid?: { amountCents: number | null; currency: string | null; paymentId: string | null },
-    ): Promise<(Payment & { mismatch?: string }) | null> {
+    ): Promise<(Payment & { mismatch?: string; requestedBy?: string | null | undefined }) | null> {
       return db.transaction(async (tx) => {
         const [payment] = await tx
           .select()
@@ -67,11 +69,11 @@ export function billing(db: Db) {
           return { ...payment, status: "failed" as const, mismatch };
         }
         await tx.update(payments).set({ status: "paid" }).where(eq(payments.id, payment.id));
-        if (payment.kind === "single_listing") {
+        if (payment.kind === "single_listing" && payment.businessId) {
           await tx
-            .update(salons)
-            .set({ listingCredits: sql`${salons.listingCredits} + 1` })
-            .where(eq(salons.id, payment.salonId));
+            .update(businesses)
+            .set({ listingCredits: sql`${businesses.listingCredits} + 1` })
+            .where(eq(businesses.id, payment.businessId));
         }
         let featured: boolean | undefined;
         if (payment.kind === "featured") {
@@ -99,6 +101,29 @@ export function billing(db: Db) {
             });
           }
         }
+        let requestedBy: string | null | undefined;
+        if (payment.jobId && (payment.kind === "single_listing" || payment.kind === "featured")) {
+          const [request] = await tx
+            .update(paymentRequests)
+            .set({ status: "paid", decidedAt: new Date() })
+            .where(
+              and(
+                eq(paymentRequests.jobId, payment.jobId),
+                eq(paymentRequests.kind, payment.kind),
+                eq(paymentRequests.status, "pending"),
+              ),
+            )
+            .returning({ id: paymentRequests.id, requestedBy: paymentRequests.requestedBy });
+          if (request) {
+            requestedBy = request.requestedBy;
+            await recordAudit(tx, actor, {
+              action: "payment_request.paid",
+              targetType: "payment_request",
+              targetId: request.id,
+              after: { paymentId: payment.id },
+            });
+          }
+        }
         await recordAudit(tx, actor, {
           action: "payment.paid",
           targetType: "payment",
@@ -110,7 +135,7 @@ export function billing(db: Db) {
             ...(payment.kind === "featured" ? { jobId: payment.jobId, featured } : {}),
           },
         });
-        return { ...payment, status: "paid" as const };
+        return { ...payment, status: "paid" as const, requestedBy };
       });
     },
 

@@ -27,6 +27,7 @@ import {
   maskEmail,
   maskPhone,
   matchesNewJob,
+  mayPay,
   messageBlockerOf,
   NAME_MATCH_MIN,
   nameChangeExpiresIdentity,
@@ -37,6 +38,7 @@ import {
   nextApplicationStatus,
   noteBody,
   PROFILE_PARTS,
+  payPathOf,
   plainLine,
   profileIsStale,
   profileStrength,
@@ -69,6 +71,34 @@ const salon = {
   freeUntil: null as Date | null,
   listingCredits: 0,
 };
+
+describe("mayPay", () => {
+  it.each([
+    [{ role: "owner", canPay: false }, true],
+    [{ role: "owner", canPay: true }, true],
+    [{ role: "manager", canPay: true }, true],
+    [{ role: "manager", canPay: false }, false],
+  ] as const)("%o → %s", (member, expected) => {
+    expect(mayPay(member)).toBe(expected);
+  });
+});
+
+describe("payPathOf", () => {
+  const owner = { role: "owner", canPay: false } as const;
+  const manager = { role: "manager", canPay: false } as const;
+  const payer = { role: "manager", canPay: true } as const;
+  it.each([
+    [{ ok: true, via: "free" }, manager, "publish"],
+    [{ ok: true, via: "credit" }, manager, "publish"],
+    [{ ok: true, via: "free_period" }, owner, "publish"],
+    [{ ok: false, reason: "suspended" }, owner, "blocked"],
+    [{ ok: false, reason: "needs_listing" }, owner, "pay"],
+    [{ ok: false, reason: "needs_listing" }, payer, "pay"],
+    [{ ok: false, reason: "needs_listing" }, manager, "ask"],
+  ] as const)("%o for %o → %s", (entitlement, member, expected) => {
+    expect(payPathOf(entitlement, member)).toBe(expected);
+  });
+});
 
 describe("entitlementOf", () => {
   it.each([

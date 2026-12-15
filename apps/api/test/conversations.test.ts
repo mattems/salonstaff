@@ -434,7 +434,7 @@ describe("a suspended salon (T-05)", () => {
     // Its own settings, team and billing still open, so its owners can see why.
     expect((await owner.api("GET", owner.at())).status).toBe(200);
     expect((await owner.api("GET", owner.at("/team"))).status).toBe(200);
-    expect((await owner.api("GET", owner.at("/billing"))).status).toBe(200);
+    expect((await owner.api("GET", "/v1/employer/billing")).status).toBe(200);
   });
 });
 

@@ -338,8 +338,8 @@ export const LIMITS = {
   applicationsPerDay: 20,
   /** Identity checks one person can start a day: each is a paid check at the provider. */
   identityChecksPerDay: 3,
-  /** Salons one account may create itself. A bigger group asks support. */
-  salonsPerAccount: 5,
+  /** Salons one business may create itself (D-76). A bigger group asks support, who move more in. */
+  salonsPerBusiness: 5,
   /** Sign-in codes one caller (IP address) may have sent to one email or mobile. */
   otpRequestsPerHour: 5,
   otpRequestsPerDay: 15,

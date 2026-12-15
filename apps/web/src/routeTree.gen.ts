@@ -48,8 +48,10 @@ import { Route as EmployerIndexRouteImport } from './routes/employer.index'
 import { Route as EmployerSalonIdRouteImport } from './routes/employer.$salonId'
 import { Route as EmployerAccountRouteImport } from './routes/employer.account'
 import { Route as EmployerApplicantsRouteImport } from './routes/employer.applicants'
+import { Route as EmployerBillingRouteImport } from './routes/employer.billing'
 import { Route as EmployerMessagesRouteImport } from './routes/employer.messages'
 import { Route as EmployerOnboardingRouteImport } from './routes/employer.onboarding'
+import { Route as EmployerTeamRouteImport } from './routes/employer.team'
 import { Route as EndorseTokenRouteImport } from './routes/endorse.$token'
 import { Route as JobsIndexRouteImport } from './routes/jobs.index'
 import { Route as JobsSplatRouteImport } from './routes/jobs.$'
@@ -270,6 +272,11 @@ const EmployerApplicantsRoute = EmployerApplicantsRouteImport.update({
   path: '/applicants',
   getParentRoute: () => EmployerRoute,
 } as any)
+const EmployerBillingRoute = EmployerBillingRouteImport.update({
+  id: '/billing',
+  path: '/billing',
+  getParentRoute: () => EmployerRoute,
+} as any)
 const EmployerMessagesRoute = EmployerMessagesRouteImport.update({
   id: '/messages',
   path: '/messages',
@@ -278,6 +285,11 @@ const EmployerMessagesRoute = EmployerMessagesRouteImport.update({
 const EmployerOnboardingRoute = EmployerOnboardingRouteImport.update({
   id: '/onboarding',
   path: '/onboarding',
+  getParentRoute: () => EmployerRoute,
+} as any)
+const EmployerTeamRoute = EmployerTeamRouteImport.update({
+  id: '/team',
+  path: '/team',
   getParentRoute: () => EmployerRoute,
 } as any)
 const EndorseTokenRoute = EndorseTokenRouteImport.update({
@@ -438,8 +450,10 @@ export interface FileRoutesByFullPath {
   '/employer/$salonId': typeof EmployerSalonIdRouteWithChildren
   '/employer/account': typeof EmployerAccountRoute
   '/employer/applicants': typeof EmployerApplicantsRoute
+  '/employer/billing': typeof EmployerBillingRoute
   '/employer/messages': typeof EmployerMessagesRoute
   '/employer/onboarding': typeof EmployerOnboardingRoute
+  '/employer/team': typeof EmployerTeamRoute
   '/endorse/$token': typeof EndorseTokenRoute
   '/jobs/$': typeof JobsSplatRoute
   '/p/$code': typeof PCodeRoute
@@ -499,8 +513,10 @@ export interface FileRoutesByTo {
   '/dev/mock-identity': typeof DevMockIdentityRoute
   '/employer/account': typeof EmployerAccountRoute
   '/employer/applicants': typeof EmployerApplicantsRoute
+  '/employer/billing': typeof EmployerBillingRoute
   '/employer/messages': typeof EmployerMessagesRoute
   '/employer/onboarding': typeof EmployerOnboardingRoute
+  '/employer/team': typeof EmployerTeamRoute
   '/endorse/$token': typeof EndorseTokenRoute
   '/jobs/$': typeof JobsSplatRoute
   '/p/$code': typeof PCodeRoute
@@ -566,8 +582,10 @@ export interface FileRoutesById {
   '/employer/$salonId': typeof EmployerSalonIdRouteWithChildren
   '/employer/account': typeof EmployerAccountRoute
   '/employer/applicants': typeof EmployerApplicantsRoute
+  '/employer/billing': typeof EmployerBillingRoute
   '/employer/messages': typeof EmployerMessagesRoute
   '/employer/onboarding': typeof EmployerOnboardingRoute
+  '/employer/team': typeof EmployerTeamRoute
   '/endorse/$token': typeof EndorseTokenRoute
   '/jobs/$': typeof JobsSplatRoute
   '/p/$code': typeof PCodeRoute
@@ -633,8 +651,10 @@ export interface FileRouteTypes {
     | '/employer/$salonId'
     | '/employer/account'
     | '/employer/applicants'
+    | '/employer/billing'
     | '/employer/messages'
     | '/employer/onboarding'
+    | '/employer/team'
     | '/endorse/$token'
     | '/jobs/$'
     | '/p/$code'
@@ -694,8 +714,10 @@ export interface FileRouteTypes {
     | '/dev/mock-identity'
     | '/employer/account'
     | '/employer/applicants'
+    | '/employer/billing'
     | '/employer/messages'
     | '/employer/onboarding'
+    | '/employer/team'
     | '/endorse/$token'
     | '/jobs/$'
     | '/p/$code'
@@ -760,8 +782,10 @@ export interface FileRouteTypes {
     | '/employer/$salonId'
     | '/employer/account'
     | '/employer/applicants'
+    | '/employer/billing'
     | '/employer/messages'
     | '/employer/onboarding'
+    | '/employer/team'
     | '/endorse/$token'
     | '/jobs/$'
     | '/p/$code'
@@ -1095,6 +1119,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EmployerApplicantsRouteImport
       parentRoute: typeof EmployerRoute
     }
+    '/employer/billing': {
+      id: '/employer/billing'
+      path: '/billing'
+      fullPath: '/employer/billing'
+      preLoaderRoute: typeof EmployerBillingRouteImport
+      parentRoute: typeof EmployerRoute
+    }
     '/employer/messages': {
       id: '/employer/messages'
       path: '/messages'
@@ -1107,6 +1138,13 @@ declare module '@tanstack/react-router' {
       path: '/onboarding'
       fullPath: '/employer/onboarding'
       preLoaderRoute: typeof EmployerOnboardingRouteImport
+      parentRoute: typeof EmployerRoute
+    }
+    '/employer/team': {
+      id: '/employer/team'
+      path: '/team'
+      fullPath: '/employer/team'
+      preLoaderRoute: typeof EmployerTeamRouteImport
       parentRoute: typeof EmployerRoute
     }
     '/endorse/$token': {
@@ -1370,8 +1408,10 @@ interface EmployerRouteChildren {
   EmployerSalonIdRoute: typeof EmployerSalonIdRouteWithChildren
   EmployerAccountRoute: typeof EmployerAccountRoute
   EmployerApplicantsRoute: typeof EmployerApplicantsRoute
+  EmployerBillingRoute: typeof EmployerBillingRoute
   EmployerMessagesRoute: typeof EmployerMessagesRoute
   EmployerOnboardingRoute: typeof EmployerOnboardingRoute
+  EmployerTeamRoute: typeof EmployerTeamRoute
   EmployerIndexRoute: typeof EmployerIndexRoute
   EmployerJobsNewRoute: typeof EmployerJobsNewRoute
   EmployerJobsIndexRoute: typeof EmployerJobsIndexRoute
@@ -1381,8 +1421,10 @@ const EmployerRouteChildren: EmployerRouteChildren = {
   EmployerSalonIdRoute: EmployerSalonIdRouteWithChildren,
   EmployerAccountRoute: EmployerAccountRoute,
   EmployerApplicantsRoute: EmployerApplicantsRoute,
+  EmployerBillingRoute: EmployerBillingRoute,
   EmployerMessagesRoute: EmployerMessagesRoute,
   EmployerOnboardingRoute: EmployerOnboardingRoute,
+  EmployerTeamRoute: EmployerTeamRoute,
   EmployerIndexRoute: EmployerIndexRoute,
   EmployerJobsNewRoute: EmployerJobsNewRoute,
   EmployerJobsIndexRoute: EmployerJobsIndexRoute,

@@ -8,6 +8,23 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- One business, one team, one bill (D-76, 2026-12-15): every salon on Salon Staff belongs to one
+  business, made with its first salon. The business holds the team (owners reach every salon;
+  managers reach all salons or the ones ticked, and pay only with Can pay), the listings, a free
+  period and one Stripe customer, so one saved card for every salon. One business per account.
+  Paying is on the job: "Pay $49 and publish" (the listing is bought and used once Stripe confirms)
+  and "Feature for $29"; someone who can't pay saves the job and asks an owner, who pays or
+  declines from the job (both emailed and pushed). Website: Team and Billing under the business's
+  name in the sidebar (`/employer/team`, `/employer/billing`; the per-salon pages redirect), a
+  Waiting for payment card on the Overview. App: the team and invites are the business's; asking,
+  withdrawing and declining are on the job, paying stays on the website (D-55). Admin: a salon
+  shows its business and team; credits and free periods go to the business; Move to another
+  business (passkey). Migration 0036 groups today's salons into businesses by who shares them,
+  sums their listings and copies open invites. The seed adds `manager1@salonstaff.test`, a
+  manager of one of Willow & Ash's two salons. 15 new API tests. **M:** run the migration and
+  re-seed; the app needs a new build for the business team and requests (older builds keep
+  working through the per-salon team routes). Not yet tried in a browser or the simulator. Not
+  yet deployed.
 - Addresses name the state (D-74, 2026-12-15): `/jobs/victoria`, `/salons/new-south-wales/…`,
   where they had the code (`/jobs/vic`). The old ones 301 to the new, keeping the rest (a claim
   page its `/claim`); a role's slug can't be a state's name or code. Migration 0035 copies the
@@ -1148,6 +1165,8 @@ deploy, testing on a phone, growth).
 - Drop the Salon Plan's leftovers in a later migration (D-32): `salons.founding`,
   `stripe_subscription_id`, `subscription_status`, `subscription_current_period_end` and the
   `launch_terms` table.
+- Drop the salon billing columns (`salons.listing_credits`, `free_until`, `stripe_customer_id`) and
+  the `salon_invites` table in a later migration, once D-76 is deployed.
 - Drop `salons.owner_id` in a later migration, once deployed code no longer reads it (D-11). Likewise
   `seeker_profiles.phone`, `pay_expectation` and `qualifications` (D-13), and `application_messages`,
   `applications.last_message_at`/`salon_read_at`/`seeker_read_at` and `profile_contacts.message`/`read_at`

@@ -5,6 +5,7 @@
  */
 import {
   type AccountKind,
+  ApiError,
   AU_STATE_VALUES,
   type AuState,
   isValidAbn,
@@ -49,6 +50,8 @@ import {
   accounts,
   applications,
   auditLog,
+  type Business,
+  businesses,
   conversationReports,
   jobs,
   payments,
@@ -68,7 +71,15 @@ import {
 import { fullProfileOf } from "./seeker";
 import { readSiteSettings } from "./site-settings";
 import { staffOffice } from "./staff-office";
-import { releaseSalonsOf, salonTeam, unclaimSalon } from "./team";
+import {
+  businessTeam,
+  businessToAddTo,
+  membershipOf,
+  moveSalon,
+  releaseSalonsOf,
+  salonTeam,
+  unclaimSalon,
+} from "./team";
 import { claimed, unclaimed } from "./visibility";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -397,6 +408,24 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
       .orderBy(salonMembers.createdAt)
       .limit(1);
     return row?.user ?? null;
+  }
+
+  async function businessOf(salon: Pick<AdminSalon, "businessId">) {
+    if (!salon.businessId) return null;
+    const [business] = await db
+      .select()
+      .from(businesses)
+      .where(eq(businesses.id, salon.businessId));
+    if (!business) return null;
+    const [members, theirSalons] = await Promise.all([
+      businessTeam(db, business.id).members(),
+      db
+        .select({ id: salons.id, name: salons.name, suburb: salons.suburb, state: salons.state })
+        .from(salons)
+        .where(eq(salons.businessId, business.id))
+        .orderBy(salons.createdAt),
+    ]);
+    return { business, members, salons: theirSalons };
   }
 
   async function salonById(id: string): Promise<AdminSalon | null> {
@@ -1095,7 +1124,7 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
       async detail(id: string) {
         const salon = await salonById(id);
         if (!salon) return null;
-        const [owner, team, salonJobs, salonPayments, claims] = await Promise.all([
+        const [owner, team, salonJobs, salonPayments, claims, business] = await Promise.all([
           firstOwnerOf(id),
           salonTeam(db, id).members(),
           db
@@ -1117,8 +1146,9 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
             .innerJoin(users, eq(users.id, salonClaims.userId))
             .where(eq(salonClaims.salonId, id))
             .orderBy(desc(salonClaims.createdAt)),
+          businessOf(salon),
         ]);
-        return { salon, owner, team, jobs: salonJobs, payments: salonPayments, claims };
+        return { salon, owner, team, jobs: salonJobs, payments: salonPayments, claims, business };
       },
 
       /**
@@ -1249,57 +1279,130 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
         });
       },
 
-      /** Extends the free period by `days` (from today if it has ended), or ends it now. */
+      /** The salon's business (D-76): its free period and listings. Null for an unclaimed listing. */
+      business: businessOf,
+
+      /**
+       * Extends the salon's business's free period by `days` (from today if it has ended), or ends
+       * it now (D-76: every salon of the business shares it).
+       */
       async setFreePeriod(
-        salon: AdminSalon,
+        business: Business,
         change: { days: number } | { end: true },
         actor: Actor,
-      ): Promise<AdminSalon> {
+      ): Promise<Business> {
         const now = new Date();
-        const from = salon.freeUntil && salon.freeUntil > now ? salon.freeUntil : now;
+        const from = business.freeUntil && business.freeUntil > now ? business.freeUntil : now;
         const freeUntil = "end" in change ? now : new Date(from.getTime() + change.days * DAY_MS);
         return db.transaction(async (tx) => {
           const [row] = await tx
-            .update(salons)
+            .update(businesses)
             .set({ freeUntil })
-            .where(eq(salons.id, salon.id))
+            .where(eq(businesses.id, business.id))
             .returning();
           await recordAudit(tx, actor, {
-            action: "end" in change ? "salon.free_period_ended" : "salon.free_period_extended",
-            targetType: "salon",
-            targetId: salon.id,
-            before: { free_until: salon.freeUntil?.toISOString() ?? null },
+            action:
+              "end" in change ? "business.free_period_ended" : "business.free_period_extended",
+            targetType: "business",
+            targetId: business.id,
+            before: { free_until: business.freeUntil?.toISOString() ?? null },
             after: {
               free_until: freeUntil.toISOString(),
               ...("days" in change ? { days: change.days } : {}),
             },
           });
-          return row as AdminSalon;
+          return row as Business;
         });
       },
 
-      /** Gives (or with a negative `delta`, takes away) listing credits. Never below zero. */
+      /**
+       * Gives (or with a negative `delta`, takes away) listings from the salon's business, for
+       * every salon of it to use (D-76). Never below zero.
+       */
       async adjustCredits(
-        salon: AdminSalon,
+        business: Business,
         delta: number,
         reason: string,
         actor: Actor,
-      ): Promise<AdminSalon> {
+      ): Promise<Business> {
         return db.transaction(async (tx) => {
           const [row] = await tx
-            .update(salons)
-            .set({ listingCredits: sql`greatest(${salons.listingCredits} + ${delta}, 0)` })
-            .where(eq(salons.id, salon.id))
+            .update(businesses)
+            .set({ listingCredits: sql`greatest(${businesses.listingCredits} + ${delta}, 0)` })
+            .where(eq(businesses.id, business.id))
             .returning();
           await recordAudit(tx, actor, {
-            action: "salon.credits_changed",
-            targetType: "salon",
-            targetId: salon.id,
-            before: { credits: salon.listingCredits },
+            action: "business.credits_changed",
+            targetType: "business",
+            targetId: business.id,
+            before: { credits: business.listingCredits },
             after: { credits: row?.listingCredits, delta },
             reason,
           });
-          return row as AdminSalon;
+          return row as Business;
+        });
+      },
+
+      /**
+       * Moves the salon into the business of the salon account with this email (D-76): theirs if
+       * they own one, else a new one named after the salon with them as its owner. For a salon that
+       * changed hands, or listings added to a chain. Returns the salon and its new business.
+       */
+      async move(
+        salon: AdminSalon,
+        ownerEmail: string,
+        actor: Actor,
+        dryRun = false,
+      ): Promise<{ salon: AdminSalon; business: Business }> {
+        return db.transaction(async (tx) => {
+          const [person] = await tx
+            .select()
+            .from(users)
+            .where(
+              and(
+                eq(users.kind, "salon"),
+                sql`lower(${users.email}) = ${ownerEmail.trim().toLowerCase()}`,
+              ),
+            );
+          if (!person) {
+            throw new ApiError("not_found", {
+              detail: "No salon account with that email",
+              hint: "They sign up as a salon first (email code, Google or Apple), then move the salon.",
+            });
+          }
+          const member = await membershipOf(tx, person.id);
+          if (member && member.role !== "owner") {
+            throw new ApiError("conflict", {
+              detail: `${person.email} is a manager, not an owner, of their business`,
+              hint: "Move it to one of that business's owners.",
+            });
+          }
+          if (dryRun) {
+            const [current] = member
+              ? await tx.select().from(businesses).where(eq(businesses.id, member.businessId))
+              : [];
+            return {
+              salon,
+              business:
+                current ??
+                ({
+                  id: "00000000-0000-0000-0000-000000000000",
+                  name: salon.name,
+                  freeUntil: null,
+                  listingCredits: 0,
+                  stripeCustomerId: null,
+                  createdAt: new Date(),
+                  updatedAt: new Date(),
+                } as Business),
+            };
+          }
+          const businessId = await businessToAddTo(tx, person.id, salon.name, actor);
+          const moved = await moveSalon(tx, salon.id, businessId, actor, `To ${person.email}`);
+          const [business] = await tx
+            .select()
+            .from(businesses)
+            .where(eq(businesses.id, businessId));
+          return { salon: moved as AdminSalon, business: business as Business };
         });
       },
 
@@ -1316,8 +1419,9 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
       },
 
       /**
-       * Detaches the whole team (owners and managers): the salon becomes an unclaimed directory
-       * listing anyone can claim.
+       * Takes the salon out of its business (D-76), so nobody on its team reaches it: it becomes an
+       * unclaimed directory listing anyone can claim. The business keeps its team, listings and
+       * card.
        */
       async unclaim(salon: AdminSalon, actor: Actor): Promise<AdminSalon> {
         return db.transaction(async (tx) => {

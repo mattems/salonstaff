@@ -165,9 +165,38 @@ export async function seedSalon(
 ): Promise<typeof schema.salons.$inferSelect> {
   const t = tag();
   // `ownerId` here means "on the team as its owner" (D-11): the column itself is no longer used.
-  const { ownerId, ...rest } = values;
-  const [row] = await withDb((db) =>
-    db
+  // The free period and listings are the business's now (D-76).
+  const { ownerId, freeUntil, listingCredits, ...rest } = values;
+  return withDb(async (db) => {
+    // A salon someone made, or runs, has a business: the owner's own if they have one. An
+    // unclaimed directory listing has none.
+    let businessId: string | null = null;
+    if (ownerId || rest.source !== "directory") {
+      const [mine] = ownerId
+        ? await db
+            .select({ id: schema.businessMembers.businessId })
+            .from(schema.businessMembers)
+            .where(eq(schema.businessMembers.userId, ownerId))
+        : [];
+      businessId = mine?.id ?? null;
+      if (!businessId) {
+        const [made] = await db
+          .insert(schema.businesses)
+          .values({
+            name: `Business ${t}`,
+            freeUntil: freeUntil ?? null,
+            listingCredits: listingCredits ?? 0,
+          })
+          .returning({ id: schema.businesses.id });
+        businessId = made?.id ?? null;
+        if (ownerId && businessId) {
+          await db
+            .insert(schema.businessMembers)
+            .values({ businessId, userId: ownerId, role: "owner", canPay: true });
+        }
+      }
+    }
+    const [row] = await db
       .insert(schema.salons)
       .values({
         name: `Salon ${t}`,
@@ -177,16 +206,17 @@ export async function seedSalon(
         state: "NSW",
         postcode: "2000",
         ...rest,
+        businessId,
       })
-      .returning(),
-  );
-  const salon = row as typeof schema.salons.$inferSelect;
-  if (ownerId) {
-    await withDb((db) =>
-      db.insert(schema.salonMembers).values({ salonId: salon.id, userId: ownerId, role: "owner" }),
-    );
-  }
-  return salon;
+      .returning();
+    const salon = row as typeof schema.salons.$inferSelect;
+    if (ownerId) {
+      await db
+        .insert(schema.salonMembers)
+        .values({ salonId: salon.id, userId: ownerId, role: "owner" });
+    }
+    return salon;
+  });
 }
 
 export async function seedJob(

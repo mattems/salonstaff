@@ -103,7 +103,10 @@ function draftOf(job: SalonJob | undefined, salon: MySalonDetail | undefined): D
 
 const same = (a: Draft, b: Draft) => JSON.stringify(a) === JSON.stringify(b);
 
-/** How the salon can publish right now (D-32), in a line. */
+/**
+ * How the salon can publish right now (D-32, D-76), in a line: its business's free period or
+ * listings, or how a job gets paid for. The app takes no payments (D-55): that's the website.
+ */
 export function entitlementLine(salon: MySalonDetail): string {
   const e = salon.entitlement;
   if (e.via === 'free') return 'Posting jobs is free for now.';
@@ -114,7 +117,9 @@ export function entitlementLine(salon: MySalonDetail): string {
     return `${salon.listingCredits} listing${salon.listingCredits === 1 ? '' : 's'} left.`;
   }
   if (e.reason === 'suspended') return 'You can’t publish while the salon is suspended.';
-  return 'You need a listing to publish. Listings are bought on the website; you can save a draft now.';
+  return salon.role === 'owner' || salon.canPay
+    ? 'Each job is paid for as it’s published, on the website. Save it as a draft here, then pay and publish it there.'
+    : 'An owner pays for each job. Save it and we’ll ask them to pay.';
 }
 
 /**
@@ -144,7 +149,7 @@ export function JobForm({
   const [draft, setDraft] = useState(initial);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [problem, setProblem] = useState<string | null>(null);
-  const [saving, setSaving] = useState<'publish' | 'draft' | 'save' | null>(null);
+  const [saving, setSaving] = useState<'publish' | 'draft' | 'save' | 'ask' | null>(null);
 
   const changed = !same(draft, initial) || (!editing && !!salonId && salons.length > 1);
   const leave = useDiscardPrompt(changed && saving === null);
@@ -188,7 +193,7 @@ export function JobForm({
     return parsed.data;
   }
 
-  async function submit(kind: 'publish' | 'draft' | 'save') {
+  async function submit(kind: 'publish' | 'draft' | 'save' | 'ask') {
     if (!salonId) {
       setProblem('Choose the salon it’s for.');
       return;
@@ -212,6 +217,8 @@ export function JobForm({
             notifyUserIds: draft.notifyUserIds,
             publish: kind === 'publish',
           });
+      // Saved as a draft, then the owners are asked to pay for its listing (D-76).
+      if (kind === 'ask') await api.salon.askToPay(salonId, saved.id, 'single_listing');
       leave();
       onSaved(saved);
     } catch (err) {
@@ -224,6 +231,13 @@ export function JobForm({
   }
 
   const canPublish = !!salon?.entitlement.ok;
+  // Someone who can't pay, at a salon whose business needs a listing: they ask an owner (D-76).
+  const mustAsk =
+    !!salon &&
+    !canPublish &&
+    salon.entitlement.reason === 'needs_listing' &&
+    salon.role !== 'owner' &&
+    !salon.canPay;
   return (
     <Screen>
       {editing ? (
@@ -455,12 +469,21 @@ export function JobForm({
               <Text variant="small" color="textSecondary">
                 {entitlementLine(salon)}
               </Text>
-              <Button
-                title="Publish"
-                loading={saving === 'publish'}
-                disabled={!canPublish || saving !== null}
-                onPress={() => void submit('publish')}
-              />
+              {mustAsk ? (
+                <Button
+                  title="Save and ask an owner to pay"
+                  loading={saving === 'ask'}
+                  disabled={saving !== null}
+                  onPress={() => void submit('ask')}
+                />
+              ) : (
+                <Button
+                  title="Publish"
+                  loading={saving === 'publish'}
+                  disabled={!canPublish || saving !== null}
+                  onPress={() => void submit('publish')}
+                />
+              )}
               <Button
                 title="Save as draft"
                 variant="outline"
@@ -519,7 +542,7 @@ function NotifyCard({
   onChange: (value: string[] | null) => void;
 }) {
   const theme = useTheme();
-  const { data, loading } = useRequest(() => api.salon.team(salonId), { key: salonId });
+  const { data, loading } = useRequest(() => api.salon.salonTeam(salonId), { key: salonId });
   const members = data?.members ?? [];
   const you = members.find((m) => m.you);
 

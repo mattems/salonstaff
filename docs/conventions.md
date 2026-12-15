@@ -18,6 +18,10 @@ Short rules per area. `CLAUDE.md` has the ones that apply everywhere.
   not on the team → `not_found`, a manager doing an owner's job → `forbidden` (D-11). Lists across all your
   salons (`/v1/employer/jobs`, `/applicants`, `/conversations`, D-20) only read; anything they show is acted
   on through its own salon's route, so the role is always checked there.
+- The business's own routes (`/v1/employer/business`, `/team…`, `/billing…`, `/payment-requests/…`, D-76)
+  start with `requireBusiness(c, "manager" | "owner" | "payer")`: on no team → `not_found`; not an owner, or
+  can't pay → `forbidden`. Paying for a job is on the job (`…/jobs/{id}/checkout`), behind `requireSalon`
+  and `canPay`.
 - Every change: `recordAudit` in the same transaction. Honour `c.get("dryRun")`. `Idempotency-Key` works on any `POST`.
 - Notifications never fail a request: log and carry on. People without an email get an SMS.
 - A job list a job seeker may see gets its `applied` and `saved` from `jobMarksFor(c, rows)` (two reads
@@ -27,6 +31,7 @@ Short rules per area. `CLAUDE.md` has the ones that apply everywhere.
 ## Data (`packages/db`)
 - No table imports outside `packages/db`. Scopes: `publicSite`, `publicProfiles` (share links and
   referees' links), `seeker(db, userId)`, `signIns(db, userId)`, `salonScope(db, salonId)`,
+  `businessScope(db, businessId)` (billing and requests to pay, D-76), `businessTeam(db, businessId)`,
   `salonTeam(db, salonId)`, `employerDesk(db, userId)` (lists across the salons someone is on, D-20),
   `invites`, `claims`, `checks`, `jobRoles` (reading the job roles, D-72), `backOffice` (behind
   `requireStaff` only), `housekeeping` (the cron only).
@@ -34,7 +39,9 @@ Short rules per area. `CLAUDE.md` has the ones that apply everywhere.
   never changes; its `slug` can, so links to a role's page come from the role (`role.slug`). Pickers
   offer `offeredRoles(roles, chosen)`: retired roles only where already chosen. The API checks a
   job's or profile's roles with `requireOfferedRoles`.
-- Who manages a salon is `salon_members` (D-11); `salons.owner_id` is deprecated, never read or written.
+- Who reaches a salon is `salon_members` (D-11), kept from the business's team by `syncAccess` in
+  `team.ts`, the only code that writes it (D-76). Billing and the team are the business's; a salon
+  keeps only its own details. `salons.owner_id` and the salon billing columns are deprecated.
   Claimed means `isClaimed`/`claimed()` (made by its owner, or `claimed_at` set).
 - Migrations: `bun db:generate -- --name <name>`; forward only, expand then contract.
 - `latitude`/`longitude` on salons and jobs are set by the database (trigger `set_coordinates`, D-10) from

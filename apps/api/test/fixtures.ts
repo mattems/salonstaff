@@ -143,6 +143,8 @@ export interface MySalon {
   freeUntil: string | null;
   listingCredits: number;
   role: "owner" | "manager";
+  /** Pays for its business's jobs: owners, and managers allowed to (D-76). */
+  canPay: boolean;
   entitlement: { ok: boolean; via: string | null; reason: string | null };
   /** We've checked that its owners run it (D-62). */
   checked: boolean;
@@ -176,6 +178,45 @@ export async function salonOwner(app: App, overrides: Record<string, unknown> = 
   const created = await person.api<MySalon>("POST", "/v1/employer/salons", salonInput(overrides));
   expect(created.status).toBe(201);
   return { owner: asSalon(person, created.body.id), salon: created.body };
+}
+
+/** The business a salon belongs to (D-76), its ID as stored. */
+export async function businessOf(salonId: string): Promise<string> {
+  const [row] = await query<{ business_id: string }>(
+    sql`select business_id from salons where id = ${decodeId("salon", salonId)}`,
+  );
+  return row?.business_id as string;
+}
+
+/** The token in the last invite emailed to `to`. */
+export function inviteToken(app: App, to: string): string {
+  const message = [...app.sent].reverse().find((m) => m.to === to);
+  expect(message?.subject).toContain("Join ");
+  return new URL(message?.text.match(/https?:\/\/\S+/)?.[0] as string).searchParams.get(
+    "token",
+  ) as string;
+}
+
+/**
+ * Someone an owner invited to their business's team, who accepted (D-76): a manager reaching
+ * every salon who can't pay, unless `access` says otherwise. `at()` points at the owner's salon.
+ */
+export async function teamMember(
+  app: App,
+  owner: SalonPerson,
+  access: { role?: "owner" | "manager"; salonIds?: string[] | null; canPay?: boolean } = {},
+) {
+  const person = await app.person("Member", { kind: "salon" });
+  const invited = await owner.api("POST", "/v1/employer/team/invites", {
+    email: person.email,
+    role: access.role ?? "manager",
+    salonIds: access.salonIds ?? null,
+    canPay: access.canPay ?? false,
+  });
+  expect(invited.status).toBe(201);
+  const accepted = await person.api("POST", `/v1/invites/${inviteToken(app, person.email)}/accept`);
+  expect(accepted.status).toBe(200);
+  return asSalon(person, owner.salonId);
 }
 
 /** Marks a salon checked (D-62), as staff would: it sees numbers and can reach anyone. */
