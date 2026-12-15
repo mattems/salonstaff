@@ -13,7 +13,10 @@ interface InviteSearch {
   token?: string | undefined;
 }
 
-/** The link in a team invite email (D-11): see what it's for, sign in, accept. In the brand (D-71). */
+/**
+ * The link in a team invite email (D-11, D-76): see the business and salons it's for, sign in,
+ * accept. In the brand (D-71).
+ */
 export const Route = createFileRoute("/invite")({
   validateSearch: (search: Record<string, unknown>): InviteSearch => ({
     token: typeof search.token === "string" ? search.token.slice(0, 200) : undefined,
@@ -32,6 +35,17 @@ export const Route = createFileRoute("/invite")({
 
 const ROLE = { owner: "an owner", manager: "a manager" } as const;
 
+type Invite = NonNullable<ReturnType<typeof Route.useLoaderData>>;
+
+/** The salons the invite reaches (D-76), in words. */
+function reachOf({ salons, allSalons }: Pick<Invite, "salons" | "allSalons">): string {
+  const place = (s: Invite["salons"][number]) => `${s.name} (${s.suburb} ${s.state})`;
+  const [first] = salons;
+  if (salons.length === 1 && first) return `running ${place(first)}`;
+  if (allSalons) return `at all ${salons.length} of its salons`;
+  return `at ${salons.map(place).join(", ")}`;
+}
+
 function AcceptInvite() {
   const invite = Route.useLoaderData();
   const { token } = Route.useSearch();
@@ -43,18 +57,19 @@ function AcceptInvite() {
     return (
       <FormPage title="Join a salon">
         <BrandNotice tone="destructive" title="This invite is invalid or has expired">
-          Ask the salon's owner to invite you again.
+          Ask the business's owner to invite you again.
         </BrandNotice>
       </FormPage>
     );
   }
   return (
     <FormPage
-      title={`Join ${invite.salon.name}`}
+      title={`Join ${invite.business.name}`}
       lead={
         <>
-          {invite.invitedBy ?? "The salon's owner"} invited {invite.email} to help run{" "}
-          {invite.salon.name} ({invite.salon.suburb} {invite.salon.state}) as {ROLE[invite.role]}.
+          {invite.invitedBy ?? "The owner"} invited {invite.email} to join {invite.business.name} as{" "}
+          {ROLE[invite.role]}, {reachOf(invite)}
+          {invite.role === "manager" && invite.canPay && ", and to pay for jobs"}.
         </>
       }
     >

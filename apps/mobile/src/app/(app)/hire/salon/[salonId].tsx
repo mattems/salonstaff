@@ -54,7 +54,7 @@ export default function SalonScreen() {
     async () => {
       const [salon, team, jobs] = await Promise.all([
         api.salon.salon(salonId),
-        api.salon.team(salonId),
+        api.salon.team(),
         api.salon.jobs(salonId),
       ]);
       return { salon, team, jobs: jobs.items };

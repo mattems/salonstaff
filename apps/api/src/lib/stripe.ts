@@ -44,8 +44,8 @@ export async function createCustomer(
     address: { line1: string | null; suburb: string; state: string; postcode: string };
     /** Only a valid ABN: Stripe refuses the customer over a malformed one. */
     abn: string | null;
-    /** Prefixed (`sln_…`), so the salon can be found from Stripe. */
-    salonId: string;
+    /** Prefixed (`biz_…`), so the business can be found from Stripe (D-76). */
+    businessId: string;
   },
 ): Promise<string> {
   const { address } = input;
@@ -62,7 +62,7 @@ export async function createCustomer(
       country: "AU",
     },
     ...(input.abn ? { tax_id_data: [{ type: "au_abn" as const, value: input.abn }] } : {}),
-    metadata: { salonId: input.salonId },
+    metadata: { businessId: input.businessId },
   });
   return customer.id;
 }
@@ -102,6 +102,12 @@ export async function createCheckout(
     // A paid invoice for each purchase: emailed with the receipt, and listed on the Billing page.
     // Stripe charges a fee for each one. No memo: the line item already says what it was for.
     invoice_creation: { enabled: true, invoice_data: { metadata: input.metadata } },
+    // The business's card (D-76): whoever pays can keep it for next time, and it's offered to
+    // anyone else at the business who pays, until someone removes it.
+    saved_payment_method_options: {
+      payment_method_save: "enabled",
+      payment_method_remove: "enabled",
+    },
     success_url: input.successUrl,
     cancel_url: input.cancelUrl,
   });

@@ -1,6 +1,9 @@
 import type { CurrentSession } from "@salonstaff/auth";
 import {
+  businessScope,
+  businessTeam,
   type JobMarks,
+  membershipOf,
   NO_JOB_MARKS,
   type Salon,
   salonScope,
@@ -84,8 +87,50 @@ export async function requireSalonAccount(c: Context<AppEnv>): Promise<CurrentSe
 }
 
 /**
- * One of the signed-in person's salons (D-11), with the scope for it, their role there and their
- * audit actor. Someone not on its team gets a 404; a manager asking for an owner's job, a 403.
+ * The signed-in person's business (D-76), with its scope and team, their place on it and their
+ * audit actor. Someone on no business's team gets a 404 that says to add or claim a salon; a
+ * manager asking for an owner's job, or one who can't pay for paying, a 403.
+ */
+export async function requireBusiness(
+  c: Context<AppEnv>,
+  need: "manager" | "owner" | "payer" = "manager",
+) {
+  const session = await requireSalonAccount(c);
+  const db = await c.get("db")();
+  const membership = await membershipOf(db, session.user.id);
+  if (!membership) {
+    throw new ApiError("not_found", {
+      detail: "You're not on a business's team yet",
+      hint: "Add your salon with POST /v1/employer/salons, or find and claim your business's listing with GET /v1/salons/matches.",
+    });
+  }
+  const canPay = membership.role === "owner" || membership.canPay;
+  if (need === "owner" && membership.role !== "owner") {
+    throw new ApiError("forbidden", {
+      detail: "Only the business's owners can do this",
+      hint: "Ask an owner to do it, or to make you an owner.",
+    });
+  }
+  if (need === "payer" && !canPay) {
+    throw new ApiError("forbidden", {
+      detail: "You can't pay for your business",
+      hint: "Ask an owner to pay (POST /v1/employer/salons/{salonId}/jobs/{id}/payment-requests), or to let you pay.",
+    });
+  }
+  return {
+    session,
+    membership,
+    canPay,
+    business: businessScope(db, membership.businessId),
+    team: businessTeam(db, membership.businessId),
+    actor: userActor(c, session.user.id),
+  };
+}
+
+/**
+ * One of the salons the signed-in person reaches (D-11, D-76), with the scope for it, their role
+ * in its business, whether they can pay, and their audit actor. Someone who doesn't reach it gets a
+ * 404; a manager asking for an owner's job, a 403.
  */
 export async function requireSalon(
   c: Context<AppEnv>,
@@ -103,16 +148,21 @@ export async function requireSalon(
   }
   if (need === "owner" && membership.role !== "owner") {
     throw new ApiError("forbidden", {
-      detail: "Only the salon's owners can do this",
-      hint: "Ask an owner of the salon to do it, or to make you an owner.",
+      detail: "Only the business's owners can do this",
+      hint: "Ask an owner to do it, or to make you an owner.",
     });
   }
   return {
     session,
     salon: membership.salon as Salon,
     role: membership.role,
+    canPay: membership.canPay,
+    businessRow: membership.business,
+    membership,
     scope: salonScope(db, salonId),
+    business: businessScope(db, membership.business.id),
     team: salonTeam(db, salonId),
+    businessTeam: businessTeam(db, membership.business.id),
     actor: userActor(c, session.user.id),
   };
 }

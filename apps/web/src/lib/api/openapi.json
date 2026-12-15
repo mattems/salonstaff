@@ -2154,10 +2154,12 @@
           "freeUntil": {
             "type": ["string", "null"],
             "format": "date-time",
-            "example": "2026-11-25T03:00:00.000Z"
+            "example": "2026-11-25T03:00:00.000Z",
+            "description": "The end of a free period we gave your business (D-76)."
           },
           "listingCredits": {
-            "type": "integer"
+            "type": "integer",
+            "description": "Your business's listings left, for any of its salons' jobs (D-76)."
           },
           "claimedAt": {
             "type": ["string", "null"],
@@ -2175,7 +2177,11 @@
           "role": {
             "type": "string",
             "enum": ["owner", "manager"],
-            "description": "Your role. Managers handle jobs and applicants; owners also change the salon's details, billing and team."
+            "description": "Your role in its business (D-76). Managers handle jobs and applicants; owners also change the salons' details, the team and billing."
+          },
+          "canPay": {
+            "type": "boolean",
+            "description": "You can pay with the business's card (D-76): an owner, or a manager an owner let pay. Otherwise you ask an owner to (`POST …/jobs/{id}/payment-requests`)."
           }
         },
         "required": [
@@ -2209,7 +2215,8 @@
           "claimedAt",
           "createdAt",
           "entitlement",
-          "role"
+          "role",
+          "canPay"
         ]
       },
       "Entitlement": {
@@ -2222,7 +2229,7 @@
           "via": {
             "type": ["string", "null"],
             "enum": ["free", "free_period", "credit", null],
-            "description": "`free`: every salon publishes free for now. `free_period`: a free period we gave your salon (`freeUntil`). `credit`: a listing credit is used."
+            "description": "`free`: every salon publishes free for now. `free_period`: a free period we gave your business (`freeUntil`). `credit`: one of your business's listings is used."
           },
           "reason": {
             "type": ["string", "null"],
@@ -2317,6 +2324,13 @@
                 },
                 "description": "Who on the team is emailed about new applications. Null: everyone, including people who join later."
               },
+              "paymentRequests": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PaymentRequest"
+                },
+                "description": "Requests to pay for this job waiting for an owner (D-76): a listing to publish it, or featuring it."
+              },
               "createdAt": {
                 "type": "string",
                 "format": "date-time",
@@ -2338,10 +2352,91 @@
               "applicants",
               "newApplicants",
               "notifyUserIds",
+              "paymentRequests",
               "createdAt",
               "updatedAt"
             ]
           }
+        ]
+      },
+      "PaymentRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "prq_01k6q2x8h4f7tbn3m9vz5cdr0e"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["single_listing", "featured"],
+            "description": "`single_listing`: a listing to publish the job. `featured`: featuring it."
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "paid", "declined", "withdrawn"]
+          },
+          "note": {
+            "type": ["string", "null"],
+            "description": "Why an owner declined, if they said."
+          },
+          "job": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "title"]
+          },
+          "salon": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "name"]
+          },
+          "requestedBy": {
+            "type": ["object", "null"],
+            "properties": {
+              "userId": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": ["userId", "name"],
+            "description": "Who asked. Null if their account is gone."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-11-25T03:00:00.000Z"
+          },
+          "decidedAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "example": "2026-11-25T03:00:00.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "note",
+          "job",
+          "salon",
+          "requestedBy",
+          "createdAt",
+          "decidedAt"
         ]
       },
       "NewJob": {
@@ -2456,7 +2551,7 @@
                   "type": "string"
                 },
                 "maxItems": 100,
-                "description": "Who on the team is emailed about new applications: their `userId`s from GET /v1/employer/salons/{salonId}/team. Null (the default) is everyone, including people who join later."
+                "description": "Who is emailed about new applications: `userId`s of people who reach the salon, from GET /v1/employer/salons/{salonId}/team. Null (the default) is everyone who reaches it, including people who join later."
               }
             }
           }
@@ -2547,7 +2642,7 @@
               "type": "string"
             },
             "maxItems": 100,
-            "description": "Who on the team is emailed about new applications: their `userId`s from GET /v1/employer/salons/{salonId}/team. Null (the default) is everyone, including people who join later."
+            "description": "Who is emailed about new applications: `userId`s of people who reach the salon, from GET /v1/employer/salons/{salonId}/team. Null (the default) is everyone who reaches it, including people who join later."
           }
         }
       },
@@ -3555,6 +3650,79 @@
         },
         "required": ["items"]
       },
+      "Business": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "biz_01k6q2x8h4f7tbn3m9vz5cdr0e"
+          },
+          "name": {
+            "type": "string",
+            "description": "What invoices and invites are made out to."
+          },
+          "role": {
+            "$ref": "#/components/schemas/SalonRole"
+          },
+          "canPay": {
+            "type": "boolean",
+            "description": "You can pay with its card."
+          },
+          "salonIds": {
+            "type": ["array", "null"],
+            "items": {
+              "type": "string"
+            },
+            "description": "The salons you reach. Null: every one of them.",
+            "example": ["sln_01k6q2x8h4f7tbn3m9vz5cdr0e"]
+          },
+          "salons": {
+            "type": "integer",
+            "description": "How many salons it has."
+          },
+          "listingCredits": {
+            "type": "integer",
+            "description": "Listings left, for any of its salons' jobs."
+          },
+          "freeUntil": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "example": "2026-11-25T03:00:00.000Z",
+            "description": "The end of a free period we gave it."
+          },
+          "waitingRequests": {
+            "type": "integer",
+            "description": "Requests to pay waiting for an owner: all of them for someone who can pay, else your own."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role",
+          "canPay",
+          "salonIds",
+          "salons",
+          "listingCredits",
+          "freeUntil",
+          "waitingRequests"
+        ]
+      },
+      "SalonRole": {
+        "type": "string",
+        "enum": ["owner", "manager"],
+        "description": "Your role in it."
+      },
+      "BusinessChanges": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          }
+        },
+        "required": ["name"]
+      },
       "Team": {
         "type": "object",
         "properties": {
@@ -3577,7 +3745,7 @@
             "items": {
               "$ref": "#/components/schemas/OwnerClaim"
             },
-            "description": "People asking to be owners (D-62), for an owner to approve or decline with POST …/team/claims/{claimId}/approve or /decline. After 7 days with no answer, Salon Staff decide. Empty for managers."
+            "description": "People asking to be owners (D-62), for an owner to approve or decline with POST /v1/employer/team/claims/{claimId}/approve or /decline. Approved, they own the whole business (D-76). After 7 days with no answer, Salon Staff decide. Empty for managers."
           }
         },
         "required": ["members", "invites", "claims"]
@@ -3602,6 +3770,18 @@
           "role": {
             "$ref": "#/components/schemas/SalonRole"
           },
+          "salonIds": {
+            "type": ["array", "null"],
+            "items": {
+              "type": "string"
+            },
+            "description": "The salons they reach (D-76). Null: every salon of the business, including ones added later. Always null for an owner.",
+            "example": ["sln_01k6q2x8h4f7tbn3m9vz5cdr0e"]
+          },
+          "canPay": {
+            "type": "boolean",
+            "description": "They can pay with the business's card. Always true for an owner."
+          },
           "joinedAt": {
             "type": "string",
             "format": "date-time",
@@ -3611,11 +3791,17 @@
             "type": "boolean"
           }
         },
-        "required": ["userId", "name", "email", "photoUrl", "role", "joinedAt", "you"]
-      },
-      "SalonRole": {
-        "type": "string",
-        "enum": ["owner", "manager"]
+        "required": [
+          "userId",
+          "name",
+          "email",
+          "photoUrl",
+          "role",
+          "salonIds",
+          "canPay",
+          "joinedAt",
+          "you"
+        ]
       },
       "TeamInvite": {
         "type": "object",
@@ -3630,6 +3816,18 @@
           "role": {
             "$ref": "#/components/schemas/SalonRole"
           },
+          "salonIds": {
+            "type": ["array", "null"],
+            "items": {
+              "type": "string"
+            },
+            "description": "The salons they reach (D-76). Null: every salon of the business, including ones added later. Always null for an owner.",
+            "example": ["sln_01k6q2x8h4f7tbn3m9vz5cdr0e"]
+          },
+          "canPay": {
+            "type": "boolean",
+            "description": "They can pay with the business's card. Always true for an owner."
+          },
           "expiresAt": {
             "type": "string",
             "format": "date-time",
@@ -3641,7 +3839,7 @@
             "example": "2026-11-25T03:00:00.000Z"
           }
         },
-        "required": ["id", "email", "role", "expiresAt", "createdAt"]
+        "required": ["id", "email", "role", "salonIds", "canPay", "expiresAt", "createdAt"]
       },
       "OwnerClaim": {
         "type": "object",
@@ -3661,13 +3859,26 @@
             "type": "string",
             "description": "The phone they gave, as typed (unverified)."
           },
+          "salon": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "name"],
+            "description": "The salon they claimed."
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
             "example": "2026-11-25T03:00:00.000Z"
           }
         },
-        "required": ["id", "name", "email", "phone", "createdAt"]
+        "required": ["id", "name", "email", "phone", "salon", "createdAt"]
       },
       "NewInvite": {
         "type": "object",
@@ -3679,6 +3890,21 @@
           },
           "role": {
             "$ref": "#/components/schemas/SalonRole"
+          },
+          "salonIds": {
+            "type": ["array", "null"],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 500,
+            "default": null,
+            "description": "For a manager: the salons they'll reach (IDs from GET /v1/employer/salons). Null: every salon, including ones added later. Owners always reach every salon.",
+            "example": ["sln_01k6q2x8h4f7tbn3m9vz5cdr0e"]
+          },
+          "canPay": {
+            "type": "boolean",
+            "default": false,
+            "description": "For a manager: they can pay with the business's card. Owners always can. Without it they ask an owner to pay."
           }
         },
         "required": ["email", "role"]
@@ -3693,14 +3919,26 @@
         },
         "required": ["cancelled"]
       },
-      "RoleChange": {
+      "MemberChanges": {
         "type": "object",
         "properties": {
           "role": {
             "$ref": "#/components/schemas/SalonRole"
+          },
+          "salonIds": {
+            "type": ["array", "null"],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 500,
+            "description": "For a manager: the salons they'll reach (IDs from GET /v1/employer/salons). Null: every salon, including ones added later. Owners always reach every salon.",
+            "example": ["sln_01k6q2x8h4f7tbn3m9vz5cdr0e"]
+          },
+          "canPay": {
+            "type": "boolean",
+            "description": "For a manager: they can pay with the business's card. Owners always can. Without it they ask an owner to pay."
           }
-        },
-        "required": ["role"]
+        }
       },
       "MemberRemoved": {
         "type": "object",
@@ -3712,9 +3950,41 @@
         },
         "required": ["removed"]
       },
+      "NewSalonInvite": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "format": "email"
+          },
+          "role": {
+            "$ref": "#/components/schemas/SalonRole"
+          }
+        },
+        "required": ["email", "role"]
+      },
+      "RoleChange": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/SalonRole"
+          }
+        },
+        "required": ["role"]
+      },
       "InvitePreview": {
         "type": "object",
         "properties": {
+          "business": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": ["name"]
+          },
           "salon": {
             "type": "object",
             "properties": {
@@ -3730,8 +4000,34 @@
             },
             "required": ["name", "suburb", "state"]
           },
+          "salons": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "suburb": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                }
+              },
+              "required": ["name", "suburb", "state"]
+            },
+            "description": "The salons they'll reach."
+          },
+          "allSalons": {
+            "type": "boolean",
+            "description": "Every salon of the business, including ones added later."
+          },
           "role": {
             "$ref": "#/components/schemas/SalonRole"
+          },
+          "canPay": {
+            "type": "boolean"
           },
           "invitedBy": {
             "type": ["string", "null"]
@@ -3743,7 +4039,17 @@
             "type": "string"
           }
         },
-        "required": ["salon", "role", "invitedBy", "email", "expiresAt"]
+        "required": [
+          "business",
+          "salon",
+          "salons",
+          "allSalons",
+          "role",
+          "canPay",
+          "invitedBy",
+          "email",
+          "expiresAt"
+        ]
       },
       "SalonList": {
         "type": "object",
@@ -4464,12 +4770,21 @@
       "Billing": {
         "type": "object",
         "properties": {
+          "business": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "name"]
+          },
           "billingOn": {
             "type": "boolean",
             "description": "Real payments are switched on here."
-          },
-          "entitlement": {
-            "$ref": "#/components/schemas/Entitlement"
           },
           "freeListings": {
             "type": "boolean",
@@ -4477,10 +4792,11 @@
           },
           "freeUntil": {
             "type": ["string", "null"],
-            "description": "The end of a free period we gave your salon."
+            "description": "The end of a free period we gave your business."
           },
           "listingCredits": {
-            "type": "integer"
+            "type": "integer",
+            "description": "Listings left, for any of the business's salons' jobs."
           },
           "prices": {
             "type": "object",
@@ -4498,6 +4814,13 @@
             },
             "required": ["singleListingCents", "featuredCents", "listingDays"]
           },
+          "requests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PaymentRequest"
+            },
+            "description": "Requests to pay waiting for you, oldest first: at the salons you reach."
+          },
           "payments": {
             "type": "array",
             "items": {
@@ -4510,9 +4833,35 @@
                   "type": "string",
                   "enum": ["single_listing", "featured", "salon_plan", "founding_plan"]
                 },
+                "salon": {
+                  "type": ["object", "null"],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["id", "name"],
+                  "description": "The salon it was for. Null if it's gone."
+                },
+                "job": {
+                  "type": ["object", "null"],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["id", "title"],
+                  "description": "The job it published or featured, if any."
+                },
                 "jobId": {
                   "type": ["string", "null"],
-                  "description": "The job a `featured` payment features."
+                  "description": "`job.id`, kept for older pages."
                 },
                 "amountCents": {
                   "type": "integer"
@@ -4523,23 +4872,34 @@
                 },
                 "invoice": {
                   "type": "boolean",
-                  "description": "Paid through Stripe, so it may have an invoice: GET /v1/employer/salons/{salonId}/billing/payments/{paymentId}/invoice."
+                  "description": "Paid through Stripe, so it may have an invoice: GET /v1/employer/billing/payments/{paymentId}/invoice."
                 },
                 "createdAt": {
                   "type": "string"
                 }
               },
-              "required": ["id", "kind", "jobId", "amountCents", "status", "invoice", "createdAt"]
+              "required": [
+                "id",
+                "kind",
+                "salon",
+                "job",
+                "jobId",
+                "amountCents",
+                "status",
+                "invoice",
+                "createdAt"
+              ]
             }
           }
         },
         "required": [
+          "business",
           "billingOn",
-          "entitlement",
           "freeListings",
           "freeUntil",
           "listingCredits",
           "prices",
+          "requests",
           "payments"
         ]
       },
@@ -4552,21 +4912,6 @@
           }
         },
         "required": ["url"]
-      },
-      "Checkout": {
-        "type": "object",
-        "properties": {
-          "kind": {
-            "type": "string",
-            "enum": ["single_listing", "featured"]
-          },
-          "jobId": {
-            "type": "string",
-            "description": "With `featured`: the live job to feature.",
-            "example": "job_01k6q2x8h4f7tbn3m9vz5cdr0e"
-          }
-        },
-        "required": ["kind"]
       },
       "InvoiceLinks": {
         "type": "object",
@@ -4581,6 +4926,48 @@
           }
         },
         "required": ["url", "pdfUrl"]
+      },
+      "JobCheckout": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["single_listing", "featured"],
+            "description": "`single_listing`: a listing that publishes the job. `featured`: featuring it."
+          }
+        },
+        "required": ["kind"]
+      },
+      "NewPaymentRequest": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["single_listing", "featured"],
+            "description": "`single_listing`: a listing that publishes the job. `featured`: featuring it."
+          }
+        },
+        "required": ["kind"]
+      },
+      "RequestWithdrawn": {
+        "type": "object",
+        "properties": {
+          "withdrawn": {
+            "type": "boolean",
+            "enum": [true]
+          }
+        },
+        "required": ["withdrawn"]
+      },
+      "DeclineRequest": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": ["string", "null"],
+            "maxLength": 500,
+            "default": null
+          }
+        }
       },
       "WebhookReceived": {
         "type": "object",
@@ -8804,7 +9191,7 @@
     "/v1/employer/salons": {
       "post": {
         "summary": "Add a salon",
-        "description": "You become its owner; an account can have any number of salons (a group's locations). The ABN is checksum-checked, then looked up on the Australian Business Register. If the business is already in the directory (an unclaimed listing with that ABN), claim it instead: the 409's `hint` names the listing's ID (`sln_…`); GET /v1/salons/{id}/claim-options shows it. A new salon isn't checked yet (D-62): its jobs go live, but it can't see applicants' numbers or reach people who haven't applied until Salon Staff check it, usually within a working day of its first job. Needs a salon's account (D-61).",
+        "description": "It joins your business, or a new one named after it with you as its owner (D-76); only an owner adds salons to a business, up to 5 it makes itself. The ABN is checksum-checked, then looked up on the Australian Business Register. If the business is already in the directory (an unclaimed listing with that ABN), claim it instead: the 409's `hint` names the listing's ID (`sln_…`); GET /v1/salons/{id}/claim-options shows it. A new salon isn't checked yet (D-62): its jobs go live, but it can't see applicants' numbers or reach people who haven't applied until Salon Staff check it, usually within a working day of its first job. Needs a salon's account (D-61).",
         "tags": ["Salon"],
         "requestBody": {
           "required": true,
@@ -8911,7 +9298,7 @@
       },
       "get": {
         "summary": "Your salons",
-        "description": "Every salon you're on the team of, with your role there and how many conversations have messages its team hasn't read, in the order you joined.",
+        "description": "Every salon you reach (D-76), oldest first, with your role in its business, whether you can pay, and how many conversations have messages its team hasn't read.",
         "tags": ["Salon"],
         "responses": {
           "200": {
@@ -9500,7 +9887,7 @@
       },
       "post": {
         "summary": "Post a job",
-        "description": "Saved as a draft, or published for 30 days with `publish: true`. Publishing is free while listings are free; otherwise it uses a free period we gave the salon, then a listing credit. With none of those it's refused (`listing_needed`) and nothing is saved. `description` and `requirements` are formatted text (D-54; see `JobDetail`). The title, description and requirements may not hold a phone number, email address, link or social media handle: people apply through Salon Staff, and it's refused (`validation_failed`, the field in `errors`).",
+        "description": "Saved as a draft, or published for 30 days with `publish: true`. Publishing is free while listings are free; otherwise it uses a free period we gave the business, then one of its listings (D-76). With none of those it's refused (`listing_needed`) and nothing is saved. `description` and `requirements` are formatted text (D-54; see `JobDetail`). The title, description and requirements may not hold a phone number, email address, link or social media handle: people apply through Salon Staff, and it's refused (`validation_failed`, the field in `errors`).",
         "tags": ["Salon"],
         "parameters": [
           {
@@ -9725,7 +10112,7 @@
     "/v1/employer/salons/{salonId}/jobs/{id}/publish": {
       "post": {
         "summary": "Publish or relist a job",
-        "description": "Live for 30 days from now. Free while listings are free; otherwise uses a free period we gave the salon, then a listing credit (taken in the same step). A job that's already live is left alone and nothing is charged. Relisting starts it unfeatured.",
+        "description": "Live for 30 days from now. Free while listings are free; otherwise uses a free period we gave the business, then one of its listings (taken in the same step, D-76). With none, pay and publish (POST …/jobs/{id}/checkout) or ask an owner to pay (POST …/jobs/{id}/payment-requests). A job that's already live is left alone and nothing is charged. Relisting starts it unfeatured.",
         "tags": ["Salon"],
         "parameters": [
           {
@@ -11949,10 +12336,592 @@
         }
       }
     },
+    "/v1/employer/business": {
+      "get": {
+        "summary": "Your business",
+        "description": "The business your salons belong to (D-76): its name, your role in it and whether you can pay, the salons you reach, its listings left and free period, and how many requests to pay are waiting.",
+        "tags": ["Salon"],
+        "responses": {
+          "200": {
+            "description": "Your business",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Business"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "You're not on a business's team yet",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Rename your business",
+        "description": "Owners only. What invoices and invites are made out to. A business named after its only salon follows that salon's name until it's renamed here.",
+        "tags": ["Salon"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BusinessChanges"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Your business",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Business"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only owners rename the business",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "You're not on a business's team yet",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/employer/team": {
+      "get": {
+        "summary": "Your business's team",
+        "description": "Its owners and managers (with the salons each reaches and whether they can pay), invites not yet accepted, and (for owners) people asking to be owners of one of its salons (D-62). Owners run the salons' details, the team and billing, and can always pay; managers handle jobs and applicants at the salons they reach.",
+        "tags": ["Salon"],
+        "responses": {
+          "200": {
+            "description": "The team",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Team"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "You're not on a business's team yet",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/employer/team/invites": {
+      "post": {
+        "summary": "Invite someone to the team",
+        "description": "Owners only. Emails them a link that lasts 7 days; they sign in or sign up with a salon's account and accept it. A manager reaches the salons in `salonIds` (null: all of them) and pays only with `canPay`. Inviting the same address again replaces the earlier invite. Someone already on another business's team can't accept.",
+        "tags": ["Salon"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewInvite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The invite",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamInvite"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only owners invite people",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not one of your business's salons",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "They're already on the team",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/employer/team/invites/{inviteId}": {
+      "delete": {
+        "summary": "Cancel an invite",
+        "description": "Owners only. The emailed link stops working.",
+        "tags": ["Salon"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "inv_01k6q2x8h4f7tbn3m9vz5cdr0e"
+            },
+            "required": true,
+            "name": "inviteId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Gone",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteCancelled"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only owners cancel invites",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/employer/team/{userId}": {
+      "patch": {
+        "summary": "Change what someone can do",
+        "description": "Owners only. Their role, the salons a manager reaches (`salonIds`, null for all) and whether they can pay (`canPay`). Left out keeps it. A business keeps at least one owner.",
+        "tags": ["Salon"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "usr_01k6q2x8h4f7tbn3m9vz5cdr0e"
+            },
+            "required": true,
+            "name": "userId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberChanges"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The team",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Team"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only owners change what people can do",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "That would leave the business without an owner",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Take someone off the team, or leave",
+        "description": "Owners can take anyone off; anyone can take themselves off (leave). A business's last owner can't go: make someone else an owner first.",
+        "tags": ["Salon"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "usr_01k6q2x8h4f7tbn3m9vz5cdr0e"
+            },
+            "required": true,
+            "name": "userId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Gone",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberRemoved"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only owners take other people off",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "That would leave the business without an owner",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/employer/team/claims/{claimId}/approve": {
+      "post": {
+        "summary": "Approve someone asking to be an owner",
+        "description": "Owners only (D-62). They become an owner of the business (every salon, the team and billing, D-76), and are told, as are its other owners.",
+        "tags": ["Salon"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "clm_01k6q2x8h4f7tbn3m9vz5cdr0e"
+            },
+            "required": true,
+            "name": "claimId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The claim, answered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerClaim"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only owners answer claims",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It isn't waiting for an answer any more",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/employer/team/claims/{claimId}/decline": {
+      "post": {
+        "summary": "Decline a claim",
+        "description": "Owners only (D-62). They're told one of the salon's owners said no.",
+        "tags": ["Salon"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "clm_01k6q2x8h4f7tbn3m9vz5cdr0e"
+            },
+            "required": true,
+            "name": "claimId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The claim, answered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerClaim"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only owners answer claims",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It isn't waiting for an answer any more",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/employer/salons/{salonId}/team": {
       "get": {
-        "summary": "A salon's team",
-        "description": "Its owners and managers, invites not yet accepted, and (for owners) people asking to be owners (D-62). Owners change the salon's details, billing and team; managers handle jobs and applicants.",
+        "summary": "Who reaches a salon",
+        "description": "The people of its business who reach the salon (D-76): who a job's `notifyUserIds` can name. Also the business's invites, and (for owners) claims on the salon, for app builds from before D-76; the whole team is GET /v1/employer/team.",
         "tags": ["Salon"],
         "parameters": [
           {
@@ -12002,8 +12971,9 @@
     "/v1/employer/salons/{salonId}/team/claims/{claimId}/approve": {
       "post": {
         "summary": "Approve someone asking to be an owner",
-        "description": "Owners only (D-62). They become an owner of the salon, and are told, as are its other owners.",
+        "description": "Owners only. Kept for app builds from before D-76; use the matching /v1/employer/team route.",
         "tags": ["Salon"],
+        "deprecated": true,
         "parameters": [
           {
             "schema": {
@@ -12081,8 +13051,9 @@
     "/v1/employer/salons/{salonId}/team/claims/{claimId}/decline": {
       "post": {
         "summary": "Decline a claim",
-        "description": "Owners only (D-62). They're told one of the salon's owners said no.",
+        "description": "Owners only. Kept for app builds from before D-76; use the matching /v1/employer/team route.",
         "tags": ["Salon"],
+        "deprecated": true,
         "parameters": [
           {
             "schema": {
@@ -12160,8 +13131,9 @@
     "/v1/employer/salons/{salonId}/team/invites": {
       "post": {
         "summary": "Invite someone to the team",
-        "description": "Owners only. Emails them a link that lasts 7 days; they sign in or sign up however they like and accept it. Inviting the same address again replaces the earlier invite.",
+        "description": "Owners only. An owner reaches every salon of the business; a manager this salon (every salon when the business has one), and can't pay. Kept for app builds from before D-76; use the matching /v1/employer/team route.",
         "tags": ["Salon"],
+        "deprecated": true,
         "parameters": [
           {
             "schema": {
@@ -12178,7 +13150,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NewInvite"
+                "$ref": "#/components/schemas/NewSalonInvite"
               }
             }
           }
@@ -12250,8 +13222,9 @@
     "/v1/employer/salons/{salonId}/team/invites/{inviteId}": {
       "delete": {
         "summary": "Cancel an invite",
-        "description": "Owners only. The emailed link stops working.",
+        "description": "Owners only. Kept for app builds from before D-76; use the matching /v1/employer/team route.",
         "tags": ["Salon"],
+        "deprecated": true,
         "parameters": [
           {
             "schema": {
@@ -12278,7 +13251,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/InviteCancelled"
+                  "type": "object",
+                  "properties": {
+                    "cancelled": {
+                      "type": "boolean",
+                      "enum": [true]
+                    }
+                  },
+                  "required": ["cancelled"]
                 }
               }
             }
@@ -12319,8 +13299,9 @@
     "/v1/employer/salons/{salonId}/team/{userId}": {
       "patch": {
         "summary": "Change someone's role",
-        "description": "Owners only. A salon keeps at least one owner.",
+        "description": "Owners only. Their role in the business. Kept for app builds from before D-76; use the matching /v1/employer/team route.",
         "tags": ["Salon"],
+        "deprecated": true,
         "parameters": [
           {
             "schema": {
@@ -12403,7 +13384,7 @@
             }
           },
           "409": {
-            "description": "That would leave the salon without an owner",
+            "description": "That would leave the business without an owner",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12416,8 +13397,9 @@
       },
       "delete": {
         "summary": "Take someone off the team, or leave",
-        "description": "Owners can take anyone off; anyone can take themselves off (leave). A salon's last owner can't go: make someone else an owner first.",
+        "description": "Off the business's team. Kept for app builds from before D-76; use the matching /v1/employer/team route.",
         "tags": ["Salon"],
+        "deprecated": true,
         "parameters": [
           {
             "schema": {
@@ -12444,7 +13426,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MemberRemoved"
+                  "type": "object",
+                  "properties": {
+                    "removed": {
+                      "type": "boolean",
+                      "enum": [true]
+                    }
+                  },
+                  "required": ["removed"]
                 }
               }
             }
@@ -12480,7 +13469,7 @@
             }
           },
           "409": {
-            "description": "That would leave the salon without an owner",
+            "description": "That would leave the business without an owner",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12495,7 +13484,7 @@
     "/v1/invites/{token}": {
       "get": {
         "summary": "What an invite is for",
-        "description": "The salon and role an emailed invite link offers, to show before accepting.",
+        "description": "The business, the salons and the role an emailed invite link offers, to show before accepting. `salon` is the first of `salons`.",
         "tags": ["Salon"],
         "parameters": [
           {
@@ -12535,7 +13524,7 @@
     "/v1/invites/{token}/accept": {
       "post": {
         "summary": "Accept an invite",
-        "description": "Sign in first, with a salon's account (D-61): a job seeker's account is refused, as job seekers have their own. You join the salon's team (a manager invited as an owner becomes one). The link is then used up.",
+        "description": "Sign in first, with a salon's account (D-61): a job seeker's account is refused, as job seekers have their own. You join the business's team with what the invite gives, added to anything you had there (D-76); an account on another business's team gets a 409. The link is then used up. Returns the first salon it gives you.",
         "tags": ["Salon"],
         "parameters": [
           {
@@ -12550,7 +13539,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The salon you joined",
+            "description": "The first salon you reach",
             "content": {
               "application/json": {
                 "schema": {
@@ -12571,6 +13560,16 @@
           },
           "401": {
             "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "You're on another business's team",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13475,22 +14474,11 @@
         }
       }
     },
-    "/v1/employer/salons/{salonId}/billing": {
+    "/v1/employer/billing": {
       "get": {
-        "summary": "Your salon's billing",
-        "description": "Owners only. Whether you can publish now and how (free for everyone, a free period we gave you, or credits), your prices and recent payments.",
+        "summary": "Your business's billing",
+        "description": "For owners and anyone who can pay (D-76). The business's listings left and free period, today's prices, requests to pay waiting, and recent payments with the salon and job each was for.",
         "tags": ["Billing"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "example": "sln_01k6q2x8h4f7tbn3m9vz5cdr0e"
-            },
-            "required": true,
-            "name": "salonId",
-            "in": "path"
-          }
-        ],
         "responses": {
           "200": {
             "description": "Billing",
@@ -13513,7 +14501,7 @@
             }
           },
           "403": {
-            "description": "Managers can't see billing",
+            "description": "You can't pay for your business",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13523,7 +14511,7 @@
             }
           },
           "404": {
-            "description": "Not one of your salons",
+            "description": "You're not on a business's team yet",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13535,10 +14523,129 @@
         }
       }
     },
-    "/v1/employer/salons/{salonId}/billing/checkout": {
+    "/v1/employer/billing/portal": {
       "post": {
-        "summary": "Buy a listing or feature a job",
-        "description": "Owners only. Returns a checkout `url` (Stripe Checkout; locally a mock page), at the prices in `prices` on GET /v1/employer/salons/{salonId}/billing (GST included). A listing adds one credit that publishes a job for 30 days. Featured (`jobId` needed) shows a live job first for the rest of its listing; relisting it starts it unfeatured. What you bought arrives once the payment is confirmed.",
+        "summary": "Your invoices and saved card",
+        "description": "Owners only. Returns a Stripe billing portal `url`: the business's invoices and receipts, its billing details and its saved card.",
+        "tags": ["Billing"],
+        "responses": {
+          "200": {
+            "description": "The billing portal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedirectUrl"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only owners manage billing",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "You're not on a business's team, or billing is off",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Nothing paid for yet",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/employer/billing/payments/{paymentId}/invoice": {
+      "get": {
+        "summary": "A payment's invoice",
+        "description": "For owners and anyone who can pay. Links to a paid payment's invoice: Stripe's page for it, where it and its receipt can be downloaded, and the invoice as a PDF. Only payments with `invoice` in GET /v1/employer/billing.",
+        "tags": ["Billing"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "pay_01k6q2x8h4f7tbn3m9vz5cdr0e"
+            },
+            "required": true,
+            "name": "paymentId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The invoice",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceLinks"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "You can't pay for your business",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not one of your business's payments, or it has no invoice",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/employer/salons/{salonId}/jobs/{id}/checkout": {
+      "post": {
+        "summary": "Pay and publish, or feature, a job",
+        "description": "For owners and anyone who can pay (D-76); anyone else asks an owner with POST …/payment-requests. Returns a checkout `url` (Stripe Checkout; locally a mock page) at the prices on GET /v1/employer/billing (GST included), with the business's saved card offered. `single_listing` publishes a draft or ended job for 30 days once the payment is confirmed (only when the business has no listing or free period to publish it with). `featured` shows a live job first for the rest of its listing. Either one also settles a request to pay for it.",
         "tags": ["Billing"],
         "parameters": [
           {
@@ -13549,6 +14656,15 @@
             "required": true,
             "name": "salonId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "job_01k6q2x8h4f7tbn3m9vz5cdr0e"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
           }
         ],
         "requestBody": {
@@ -13556,7 +14672,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Checkout"
+                "$ref": "#/components/schemas/JobCheckout"
               }
             }
           }
@@ -13593,7 +14709,7 @@
             }
           },
           "403": {
-            "description": "Only owners buy listings",
+            "description": "You can't pay, the salon is suspended, or the job was taken down",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13603,7 +14719,7 @@
             }
           },
           "404": {
-            "description": "Not one of your salons or jobs, or billing is off",
+            "description": "Not one of your jobs, or billing is off",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13613,7 +14729,7 @@
             }
           },
           "409": {
-            "description": "The job isn't live, or is already featured",
+            "description": "Nothing to pay for: it's live, featured or can publish free",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13625,10 +14741,10 @@
         }
       }
     },
-    "/v1/employer/salons/{salonId}/billing/portal": {
+    "/v1/employer/salons/{salonId}/jobs/{id}/payment-requests": {
       "post": {
-        "summary": "Your invoices",
-        "description": "Owners only. Returns a Stripe billing portal `url`: invoices and receipts.",
+        "summary": "Ask an owner to pay",
+        "description": "For someone who can't pay (D-76): asks the business's owners to pay for a listing that publishes the job, or for featuring it. They're emailed and pushed a link to the job. One request waits per job and kind; it's settled when anyone pays for it, and who asked is told.",
         "tags": ["Billing"],
         "parameters": [
           {
@@ -13639,15 +14755,44 @@
             "required": true,
             "name": "salonId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "job_01k6q2x8h4f7tbn3m9vz5cdr0e"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPaymentRequest"
+              }
+            }
+          }
+        },
         "responses": {
-          "200": {
-            "description": "The billing portal",
+          "201": {
+            "description": "The request",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RedirectUrl"
+                  "$ref": "#/components/schemas/PaymentRequest"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -13663,7 +14808,7 @@
             }
           },
           "403": {
-            "description": "Only owners buy listings",
+            "description": "The salon is suspended, or the job was taken down",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13673,7 +14818,7 @@
             }
           },
           "404": {
-            "description": "Not one of your salons, or billing is off",
+            "description": "Not found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13683,7 +14828,7 @@
             }
           },
           "409": {
-            "description": "Nothing bought yet",
+            "description": "You can pay yourself, it's already asked, or there's nothing to pay for",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13695,38 +14840,29 @@
         }
       }
     },
-    "/v1/employer/salons/{salonId}/billing/payments/{paymentId}/invoice": {
-      "get": {
-        "summary": "A payment's invoice",
-        "description": "Owners only. Links to a paid payment's invoice: Stripe's page for it, where it and its receipt can be downloaded, and the invoice as a PDF. Only payments with `invoice` in GET /v1/employer/salons/{salonId}/billing.",
+    "/v1/employer/payment-requests/{id}": {
+      "delete": {
+        "summary": "Withdraw your request to pay",
+        "description": "Only who asked, while it waits.",
         "tags": ["Billing"],
         "parameters": [
           {
             "schema": {
               "type": "string",
-              "example": "sln_01k6q2x8h4f7tbn3m9vz5cdr0e"
+              "example": "prq_01k6q2x8h4f7tbn3m9vz5cdr0e"
             },
             "required": true,
-            "name": "salonId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "example": "pay_01k6q2x8h4f7tbn3m9vz5cdr0e"
-            },
-            "required": true,
-            "name": "paymentId",
+            "name": "id",
             "in": "path"
           }
         ],
         "responses": {
           "200": {
-            "description": "The invoice",
+            "description": "Gone",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/InvoiceLinks"
+                  "$ref": "#/components/schemas/RequestWithdrawn"
                 }
               }
             }
@@ -13742,7 +14878,7 @@
             }
           },
           "403": {
-            "description": "Only owners see invoices",
+            "description": "Only who asked can withdraw it",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13752,7 +14888,107 @@
             }
           },
           "404": {
-            "description": "Not one of your salon's payments, or it has no invoice",
+            "description": "Not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It isn't waiting any more",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/employer/payment-requests/{id}/decline": {
+      "post": {
+        "summary": "Decline a request to pay",
+        "description": "For owners and anyone who can pay, at the salons they reach. Who asked is told, with your note if you give one.",
+        "tags": ["Billing"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "prq_01k6q2x8h4f7tbn3m9vz5cdr0e"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeclineRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The request, declined",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentRequest"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "You can't pay for your business",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It isn't waiting any more",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14069,7 +15305,7 @@
     "/v1/dev/checkout/{ref}": {
       "post": {
         "summary": "Finish a mock checkout (local only)",
-        "description": "What Stripe's checkout webhook does deployed: `paid` grants what was bought.",
+        "description": "What Stripe's checkout webhook does deployed: `paid` grants what was bought, and a listing paid for a job publishes it.",
         "tags": ["Development"],
         "parameters": [
           {

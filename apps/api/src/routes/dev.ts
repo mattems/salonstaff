@@ -9,6 +9,7 @@ import { problemResponse } from "../lib/openapi";
 import { createRouter } from "../lib/router";
 import { json, jsonBody, pathParam } from "../lib/schemas";
 import { billingOn } from "../lib/stripe";
+import { afterPayment } from "./billing";
 
 /**
  * Local stand-ins: the website's mock identity page (when there's no Vericheck key) and mock
@@ -118,7 +119,8 @@ devRoutes.openapi(
     method: "post",
     path: "/v1/dev/checkout/{ref}",
     summary: "Finish a mock checkout (local only)",
-    description: "What Stripe's checkout webhook does deployed: `paid` grants what was bought.",
+    description:
+      "What Stripe's checkout webhook does deployed: `paid` grants what was bought, and a listing paid for a job publishes it.",
     tags: ["Development"],
     request: {
       params: z.object({ ref: pathParam("ref", "mock_4fQ9…") }),
@@ -137,12 +139,13 @@ devRoutes.openapi(
     if (payment?.provider !== "mock" || billingOn(c.env)) {
       throw new ApiError("not_found", {
         detail: "No mock checkout with that reference",
-        hint: "Start one with POST /v1/employer/salons/{salonId}/billing/checkout and use the `ref` in its URL.",
+        hint: "Start one with POST /v1/employer/salons/{salonId}/jobs/{id}/checkout and use the `ref` in its URL.",
       });
     }
     if (c.get("dryRun")) return c.json({ status: outcome }, 200);
     const actor = { type: "system" as const, requestId: c.get("requestId") };
     const done = outcome === "paid" ? await data.fulfil(ref, actor) : await data.fail(ref, actor);
+    if (outcome === "paid") await afterPayment(c, done);
     return c.json({ status: done?.status ?? payment.status }, 200);
   },
 );

@@ -44,7 +44,7 @@ function entitlementText(d: SalonDetail): string {
   if (d.entitlement.ok) return `Can publish (${VIA[d.entitlement.via ?? ""] ?? d.entitlement.via})`;
   return d.entitlement.reason === "suspended"
     ? "Can't publish: not active"
-    : "Needs a listing credit or the Salon Plan";
+    : "Needs a listing: paid for on the job (D-76)";
 }
 
 function Panel(props: { title: string; description?: ReactNode; children: ReactNode }) {
@@ -209,6 +209,7 @@ function Actions({ d }: { d: SalonDetail }) {
   const path = { params: { path: { id: salon.id } } };
   const [days, setDays] = useState("30");
   const [delta, setDelta] = useState("1");
+  const [moveTo, setMoveTo] = useState("");
   const moderate = can(me, "salons:moderate");
   const credits = can(me, "salons:credits");
 
@@ -276,9 +277,9 @@ function Actions({ d }: { d: SalonDetail }) {
           )}
           {salon.owner ? (
             <ActionDialog
-              label="Detach team"
-              title="Detach the whole team"
-              description="Takes its owners and managers off and cancels its invites: it becomes an unclaimed directory listing anyone can claim. Their accounts stay."
+              label="Detach from its business"
+              title="Detach from its business"
+              description="Takes the salon out of its business, so nobody on the team reaches it, and withdraws requests to pay for its jobs: it becomes an unclaimed directory listing anyone can claim. The business, its team and its other salons stay."
               run={async () => {
                 const confirmation = await confirmWithPasskey("salon.unclaim", salon.id);
                 return unwrap(
@@ -288,9 +289,48 @@ function Actions({ d }: { d: SalonDetail }) {
                   }),
                 );
               }}
-              done="Team detached"
+              done="Detached"
             />
           ) : null}
+        </Panel>
+      ) : null}
+
+      {moderate ? (
+        <Panel
+          title="Move to another business"
+          description="For a salon that changed hands, or one joining a chain (D-76). It joins the business of the salon account with this email: theirs if they own one, else a new one with them as owner. Its jobs and applicants go with it; requests to pay are withdrawn."
+        >
+          <ActionDialog
+            label="Move salon"
+            title={`Move ${salon.name}`}
+            description="Who reaches it becomes the new business's team. Asks for your passkey."
+            confirm="Move"
+            run={async () => {
+              const email = moveTo.trim().toLowerCase();
+              const confirmation = await confirmWithPasskey(
+                "salon.move",
+                confirmationTargets.move(salon.id, email),
+              );
+              return unwrap(
+                await api.POST("/admin/v1/salons/{id}/move", {
+                  ...path,
+                  body: { owner_email: email, confirmation },
+                }),
+              );
+            }}
+            done="Salon moved"
+          >
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="move-to">New owner's email</Label>
+              <Input
+                id="move-to"
+                type="email"
+                value={moveTo}
+                onChange={(event) => setMoveTo(event.target.value)}
+                placeholder="owner@example.com"
+              />
+            </div>
+          </ActionDialog>
         </Panel>
       ) : null}
 
@@ -396,11 +436,11 @@ function Actions({ d }: { d: SalonDetail }) {
         </Panel>
       ) : null}
 
-      {credits ? (
+      {credits && d.business ? (
         <>
           <Panel
             title="Free listing period"
-            description={d.free_until ? `Free until ${formatDate(d.free_until)}` : "No free period"}
+            description={`${d.free_until ? `Free until ${formatDate(d.free_until)}` : "No free period"}, for every salon of ${d.business.name}.`}
           >
             <ActionDialog
               label="Extend"
@@ -434,7 +474,7 @@ function Actions({ d }: { d: SalonDetail }) {
             <ActionDialog
               label="End now"
               title="End the free period now"
-              description="From now on a job needs a listing credit or the Salon Plan. Asks for your passkey."
+              description="From now on its business pays for each job, or uses its listing credits. Asks for your passkey."
               run={async () => {
                 const confirmation = await confirmWithPasskey(
                   "salon.free_period",
@@ -452,7 +492,7 @@ function Actions({ d }: { d: SalonDetail }) {
           </Panel>
           <Panel
             title="Listing credits"
-            description={`${d.listing_credits} left. Give free listings, or take them away with a negative number.`}
+            description={`${d.listing_credits} left, for any salon of ${d.business.name}. Give free listings, or take them away with a negative number.`}
           >
             <ActionDialog
               label="Adjust credits"
@@ -590,8 +630,57 @@ export function SalonPage() {
             <DetailList
               items={[
                 [
+                  "Business",
+                  d.business ? (
+                    <span key="business" className="flex flex-col gap-0.5">
+                      <span>
+                        {d.business.name}
+                        {d.business.salons.length > 1 ? (
+                          <span className="text-muted-foreground">
+                            {" "}
+                            · {d.business.salons.length} salons
+                          </span>
+                        ) : null}
+                      </span>
+                      {d.business.salons
+                        .filter((other) => other.id !== salon.id)
+                        .map((other) => (
+                          <Link
+                            key={other.id}
+                            to="/salons/$salonId"
+                            params={{ salonId: other.id }}
+                            className="underline underline-offset-4"
+                          >
+                            {other.name}, {other.suburb}
+                          </Link>
+                        ))}
+                    </span>
+                  ) : null,
+                ],
+                [
                   "Team",
-                  d.team.length > 0 ? (
+                  d.business && d.business.team.length > 0 ? (
+                    <span key="team" className="flex flex-col gap-0.5">
+                      {d.business.team.map((member) => (
+                        <span key={member.id}>
+                          <Link
+                            to="/users/$userId"
+                            params={{ userId: member.id }}
+                            className="underline underline-offset-4"
+                          >
+                            {member.email ?? member.name}
+                          </Link>{" "}
+                          <span className="text-muted-foreground">
+                            {member.role === "owner" ? "owner" : "manager"}
+                            {member.role === "manager" && member.salon_ids
+                              ? `, ${member.salon_ids.length} salon${member.salon_ids.length === 1 ? "" : "s"}`
+                              : ""}
+                            {member.role === "manager" && member.can_pay ? ", can pay" : ""}
+                          </span>
+                        </span>
+                      ))}
+                    </span>
+                  ) : d.team.length > 0 ? (
                     <span key="team" className="flex flex-col gap-0.5">
                       {d.team.map((member) => (
                         <span key={member.id}>

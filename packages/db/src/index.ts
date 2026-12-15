@@ -59,6 +59,7 @@ export async function ping(db: Db): Promise<void> {
 export * from "./audit";
 export * from "./back-office";
 export * from "./billing";
+export * from "./business";
 export * from "./checks";
 export * from "./claims";
 export * from "./code-limits";

@@ -2,13 +2,14 @@ import { Button } from "@salonstaff/ui/components/button";
 import { Card, CardContent } from "@salonstaff/ui/components/card";
 import { Label } from "@salonstaff/ui/components/label";
 import { cn } from "@salonstaff/ui/lib/utils";
-import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useRef } from "react";
 import { toast } from "sonner";
 import {
   EntitlementSummary,
   JobFields,
   NotifyFields,
+  payPath,
   readJobForm,
   readNotify,
   SalonStatusBanner,
@@ -16,6 +17,8 @@ import {
 import { FormMessage, SubmitButton, selectClass, useAction } from "@/components/form";
 import { PageHeader } from "@/components/page";
 import { api, unwrap } from "@/lib/api";
+import { useFeatures } from "@/lib/features";
+import { dollars } from "@/lib/format";
 import { layoutData, useSalons } from "@/lib/salon-area";
 import { privatePage } from "@/lib/seo";
 
@@ -30,7 +33,7 @@ export const Route = createFileRoute("/employer/jobs/new")({
   loaderDeps: ({ search }) => ({ salon: search.salon }),
   loader: async ({ deps, parentMatchPromise }) => {
     const path = { salonId: deps.salon ?? "" };
-    const [salons, salon, team] = await Promise.all([
+    const [{ salons }, salon, team] = await Promise.all([
       layoutData(parentMatchPromise),
       deps.salon ? api.GET("/v1/employer/salons/{salonId}", { params: { path } }) : null,
       deps.salon ? api.GET("/v1/employer/salons/{salonId}/team", { params: { path } }) : null,
@@ -57,16 +60,7 @@ function NewJob() {
       <PageHeader
         title="Post a job"
         description={
-          chosen ? (
-            <EntitlementSummary
-              salonId={chosen.salon.id}
-              entitlement={chosen.salon.entitlement}
-              freeUntil={chosen.salon.freeUntil}
-              listingCredits={chosen.salon.listingCredits}
-            />
-          ) : (
-            "Choose the salon it's for."
-          )
+          chosen ? <EntitlementSummary salon={chosen.salon} /> : "Choose the salon it's for."
         }
       />
       {salons.length > 1 && (
@@ -108,9 +102,11 @@ function JobForm({
   const salonId = salon.id;
   const navigate = useNavigate();
   const action = useAction();
+  const { listingPriceCents } = useFeatures();
   /** Which button sent the form. */
   const publish = useRef(true);
-  const needsListing = action.problem?.code === "listing_needed";
+  // Publishing straight away, paying first (D-76), or asking an owner to pay.
+  const route = payPath(salon);
   return (
     <>
       <SalonStatusBanner salon={salon} />
@@ -119,10 +115,12 @@ function JobForm({
           <form
             className="space-y-4"
             onSubmit={action.submit(async (form) => {
+              // Paying or asking: saved as a draft first, then paid for or asked about.
+              const then = publish.current && route !== "publish" ? route : null;
               const body = {
                 ...readJobForm(form),
                 notifyUserIds: readNotify(form),
-                publish: publish.current,
+                publish: publish.current && route === "publish",
               };
               const job = unwrap(
                 await api.POST("/v1/employer/salons/{salonId}/jobs", {
@@ -130,7 +128,32 @@ function JobForm({
                   body,
                 }),
               );
-              toast.success(job.status === "published" ? "Your job is live" : "Draft saved");
+              const path = { params: { path: { salonId, id: job.id } } };
+              if (then === "pay") {
+                const { url } = unwrap(
+                  await api.POST("/v1/employer/salons/{salonId}/jobs/{id}/checkout", {
+                    ...path,
+                    body: { kind: "single_listing" },
+                  }),
+                );
+                window.location.href = url;
+                return;
+              }
+              if (then === "ask") {
+                unwrap(
+                  await api.POST("/v1/employer/salons/{salonId}/jobs/{id}/payment-requests", {
+                    ...path,
+                    body: { kind: "single_listing" },
+                  }),
+                );
+              }
+              toast.success(
+                job.status === "published"
+                  ? "Your job is live"
+                  : then === "ask"
+                    ? "Saved: we've asked your business's owners to pay"
+                    : "Draft saved",
+              );
               await navigate({
                 to: "/employer/$salonId/jobs/$id",
                 params: { salonId, id: job.id },
@@ -139,30 +162,20 @@ function JobForm({
           >
             <JobFields salon={salon} errors={action.errors} />
             <NotifyFields team={team} />
-            <FormMessage message={action.message}>
-              {needsListing && salon.role === "owner" && (
-                <>
-                  {" "}
-                  <Link
-                    to="/employer/$salonId/billing"
-                    params={{ salonId }}
-                    className="font-medium underline"
-                  >
-                    Buy a listing
-                  </Link>
-                  , or save a draft for now.
-                </>
-              )}
-            </FormMessage>
+            <FormMessage message={action.message} />
             <div className="flex flex-wrap gap-2">
               <SubmitButton
                 pending={action.pending}
-                disabled={!salon.entitlement.ok}
+                disabled={route === "blocked"}
                 onClick={() => {
                   publish.current = true;
                 }}
               >
-                Publish now
+                {route === "pay"
+                  ? `Pay ${dollars(listingPriceCents)} and publish`
+                  : route === "ask"
+                    ? "Save and ask an owner to pay"
+                    : "Publish now"}
               </SubmitButton>
               <Button
                 type="submit"

@@ -10,7 +10,6 @@ import {
 } from "@salonstaff/ui/components/card";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { CardTable } from "@/components/card-table";
-import { EntitlementSummary } from "@/components/employer";
 import { EmptyState, Notice, PageHeader } from "@/components/page";
 import { JobsTable } from "@/components/salon-jobs";
 import { api, unwrap } from "@/lib/api";
@@ -46,7 +45,10 @@ function Overview() {
   const live = jobs.filter((job) => job.status === "published");
   const newApplicants = jobs.reduce((sum, job) => sum + job.newApplicants, 0);
   const waiting = conversations.filter((c) => c.unreadMessages > 0);
-  const stuck = salons.filter((salon) => salon.status !== "active" || !salon.entitlement.ok);
+  const stuck = salons.filter((salon) => salon.status !== "active");
+  // Requests to pay waiting for an owner (D-76): for whoever can pay, or who asked.
+  const requests = jobs.flatMap((job) => job.paymentRequests);
+  const canPay = salons.some((salon) => salon.canPay);
   return (
     <div className="space-y-6">
       <PageHeader
@@ -60,38 +62,55 @@ function Overview() {
       />
 
       {stuck.map((salon) => (
-        <Notice
-          key={salon.id}
-          tone={salon.status === "active" ? "default" : "destructive"}
-          title={
-            salon.status === "active"
-              ? `${salon.name} can't publish jobs`
-              : `${salon.name} is ${salon.status}`
-          }
-        >
-          {salon.status === "active" ? (
-            <>
-              <EntitlementSummary
-                salonId={salon.id}
-                entitlement={salon.entitlement}
-                freeUntil={salon.freeUntil}
-                listingCredits={salon.listingCredits}
-              />{" "}
-              {salon.role === "owner" && (
-                <Link
-                  to="/employer/$salonId/billing"
-                  params={{ salonId: salon.id }}
-                  className="font-medium underline"
-                >
-                  Billing
-                </Link>
-              )}
-            </>
-          ) : (
-            (salon.statusReason ?? "Its jobs aren't shown. Contact support@salonstaff.com.au.")
-          )}
+        <Notice key={salon.id} tone="destructive" title={`${salon.name} is ${salon.status}`}>
+          {salon.statusReason ?? "Its jobs aren't shown. Contact support@salonstaff.com.au."}
         </Notice>
       ))}
+
+      {requests.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Waiting for payment</CardTitle>
+            <CardDescription>
+              {canPay
+                ? "Your team asked an owner to pay for these."
+                : "You asked an owner to pay for these."}
+            </CardDescription>
+            {canPay && (
+              <CardAction>
+                <Button asChild size="sm" variant="outline">
+                  <Link to="/employer/billing" search={{}}>
+                    Billing
+                  </Link>
+                </Button>
+              </CardAction>
+            )}
+          </CardHeader>
+          <CardContent>
+            <ul className="divide-y">
+              {requests.map((request) => (
+                <li key={request.id}>
+                  <Link
+                    to="/employer/$salonId/jobs/$id"
+                    params={{ salonId: request.salon.id, id: request.job.id }}
+                    className="flex items-center gap-2 py-2 text-sm hover:underline"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">{request.job.title}</span>
+                      <span className="block truncate text-muted-foreground text-xs">
+                        {request.kind === "featured" ? "Featuring" : "A listing"}
+                        {several && ` · ${request.salon.name}`}
+                        {request.requestedBy && ` · asked by ${request.requestedBy.name}`} ·{" "}
+                        {formatDate(request.createdAt)}
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Live jobs" value={live.length} to="/employer/jobs" />

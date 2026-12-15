@@ -84,6 +84,8 @@ export const STAFF_CONFIRMED_ACTIONS = [
   // claim codes are sent to (D-22). A change to both is confirmed once, as `salon.change_email`.
   "claim.approve",
   "salon.unclaim",
+  // Moving a salon to another business (D-76): one that changed hands, or joined a chain.
+  "salon.move",
   "salon.change_email",
   "salon.change_phone",
   // Money and trust: a free period, listing credits, an ABN marked checked by hand, a job relisted
@@ -122,6 +124,7 @@ export const confirmationTargets = {
   freePeriod: (salonId: string, change: { days: number } | { end: true }) =>
     `${salonId} ${"end" in change ? "end" : `days=${change.days}`}`,
   credits: (salonId: string, delta: number) => `${salonId} delta=${delta}`,
+  move: (salonId: string, ownerEmail: string) => `${salonId} to=${ownerEmail.trim().toLowerCase()}`,
   abnStatus: (salonId: string, status: "verified" | "failed") => `${salonId} ${status}`,
   salonCheck: (salonId: string, checked: boolean) =>
     `${salonId} ${checked ? "checked" : "not_checked"}`,

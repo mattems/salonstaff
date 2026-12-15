@@ -4221,7 +4221,7 @@ export interface paths {
     };
     /**
      * Your salons
-     * @description Every salon you're on the team of, with your role there and how many conversations have messages its team hasn't read, in the order you joined.
+     * @description Every salon you reach (D-76), oldest first, with your role in its business, whether you can pay, and how many conversations have messages its team hasn't read.
      */
     get: {
       parameters: {
@@ -4255,7 +4255,7 @@ export interface paths {
     put?: never;
     /**
      * Add a salon
-     * @description You become its owner; an account can have any number of salons (a group's locations). The ABN is checksum-checked, then looked up on the Australian Business Register. If the business is already in the directory (an unclaimed listing with that ABN), claim it instead: the 409's `hint` names the listing's ID (`sln_…`); GET /v1/salons/{id}/claim-options shows it. A new salon isn't checked yet (D-62): its jobs go live, but it can't see applicants' numbers or reach people who haven't applied until Salon Staff check it, usually within a working day of its first job. Needs a salon's account (D-61).
+     * @description It joins your business, or a new one named after it with you as its owner (D-76); only an owner adds salons to a business, up to 5 it makes itself. The ABN is checksum-checked, then looked up on the Australian Business Register. If the business is already in the directory (an unclaimed listing with that ABN), claim it instead: the 409's `hint` names the listing's ID (`sln_…`); GET /v1/salons/{id}/claim-options shows it. A new salon isn't checked yet (D-62): its jobs go live, but it can't see applicants' numbers or reach people who haven't applied until Salon Staff check it, usually within a working day of its first job. Needs a salon's account (D-61).
      */
     post: {
       parameters: {
@@ -4833,7 +4833,7 @@ export interface paths {
     put?: never;
     /**
      * Post a job
-     * @description Saved as a draft, or published for 30 days with `publish: true`. Publishing is free while listings are free; otherwise it uses a free period we gave the salon, then a listing credit. With none of those it's refused (`listing_needed`) and nothing is saved. `description` and `requirements` are formatted text (D-54; see `JobDetail`). The title, description and requirements may not hold a phone number, email address, link or social media handle: people apply through Salon Staff, and it's refused (`validation_failed`, the field in `errors`).
+     * @description Saved as a draft, or published for 30 days with `publish: true`. Publishing is free while listings are free; otherwise it uses a free period we gave the business, then one of its listings (D-76). With none of those it's refused (`listing_needed`) and nothing is saved. `description` and `requirements` are formatted text (D-54; see `JobDetail`). The title, description and requirements may not hold a phone number, email address, link or social media handle: people apply through Salon Staff, and it's refused (`validation_failed`, the field in `errors`).
      */
     post: {
       parameters: {
@@ -5037,7 +5037,7 @@ export interface paths {
     put?: never;
     /**
      * Publish or relist a job
-     * @description Live for 30 days from now. Free while listings are free; otherwise uses a free period we gave the salon, then a listing credit (taken in the same step). A job that's already live is left alone and nothing is charged. Relisting starts it unfeatured.
+     * @description Live for 30 days from now. Free while listings are free; otherwise uses a free period we gave the business, then one of its listings (taken in the same step, D-76). With none, pay and publish (POST …/jobs/{id}/checkout) or ask an owner to pay (POST …/jobs/{id}/payment-requests). A job that's already live is left alone and nothing is charged. Relisting starts it unfeatured.
      */
     post: {
       parameters: {
@@ -7065,6 +7065,644 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/employer/business": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Your business
+     * @description The business your salons belong to (D-76): its name, your role in it and whether you can pay, the salons you reach, its listings left and free period, and how many requests to pay are waiting.
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Your business */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Business"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description You're not on a business's team yet */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Rename your business
+     * @description Owners only. What invoices and invites are made out to. A business named after its only salon follows that salon's name until it's renamed here.
+     */
+    patch: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": components["schemas"]["BusinessChanges"];
+        };
+      };
+      responses: {
+        /** @description Your business */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Business"];
+          };
+        };
+        /** @description The request is not valid */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Only owners rename the business */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description You're not on a business's team yet */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+    trace?: never;
+  };
+  "/v1/employer/team": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Your business's team
+     * @description Its owners and managers (with the salons each reaches and whether they can pay), invites not yet accepted, and (for owners) people asking to be owners of one of its salons (D-62). Owners run the salons' details, the team and billing, and can always pay; managers handle jobs and applicants at the salons they reach.
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description The team */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Team"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description You're not on a business's team yet */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/employer/team/invites": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Invite someone to the team
+     * @description Owners only. Emails them a link that lasts 7 days; they sign in or sign up with a salon's account and accept it. A manager reaches the salons in `salonIds` (null: all of them) and pays only with `canPay`. Inviting the same address again replaces the earlier invite. Someone already on another business's team can't accept.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": components["schemas"]["NewInvite"];
+        };
+      };
+      responses: {
+        /** @description The invite */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["TeamInvite"];
+          };
+        };
+        /** @description The request is not valid */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Only owners invite people */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Not one of your business's salons */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description They're already on the team */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/employer/team/invites/{inviteId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Cancel an invite
+     * @description Owners only. The emailed link stops working.
+     */
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          inviteId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Gone */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["InviteCancelled"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Only owners cancel invites */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Not found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/employer/team/{userId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Take someone off the team, or leave
+     * @description Owners can take anyone off; anyone can take themselves off (leave). A business's last owner can't go: make someone else an owner first.
+     */
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          userId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Gone */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["MemberRemoved"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Only owners take other people off */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Not found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description That would leave the business without an owner */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+    options?: never;
+    head?: never;
+    /**
+     * Change what someone can do
+     * @description Owners only. Their role, the salons a manager reaches (`salonIds`, null for all) and whether they can pay (`canPay`). Left out keeps it. A business keeps at least one owner.
+     */
+    patch: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          userId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": components["schemas"]["MemberChanges"];
+        };
+      };
+      responses: {
+        /** @description The team */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Team"];
+          };
+        };
+        /** @description The request is not valid */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Only owners change what people can do */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Not found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description That would leave the business without an owner */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+    trace?: never;
+  };
+  "/v1/employer/team/claims/{claimId}/approve": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Approve someone asking to be an owner
+     * @description Owners only (D-62). They become an owner of the business (every salon, the team and billing, D-76), and are told, as are its other owners.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          claimId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description The claim, answered */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["OwnerClaim"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Only owners answer claims */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Not found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description It isn't waiting for an answer any more */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/employer/team/claims/{claimId}/decline": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Decline a claim
+     * @description Owners only (D-62). They're told one of the salon's owners said no.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          claimId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description The claim, answered */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["OwnerClaim"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Only owners answer claims */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Not found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description It isn't waiting for an answer any more */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/employer/salons/{salonId}/team": {
     parameters: {
       query?: never;
@@ -7073,8 +7711,8 @@ export interface paths {
       cookie?: never;
     };
     /**
-     * A salon's team
-     * @description Its owners and managers, invites not yet accepted, and (for owners) people asking to be owners (D-62). Owners change the salon's details, billing and team; managers handle jobs and applicants.
+     * Who reaches a salon
+     * @description The people of its business who reach the salon (D-76): who a job's `notifyUserIds` can name. Also the business's invites, and (for owners) claims on the salon, for app builds from before D-76; the whole team is GET /v1/employer/team.
      */
     get: {
       parameters: {
@@ -7135,7 +7773,8 @@ export interface paths {
     put?: never;
     /**
      * Approve someone asking to be an owner
-     * @description Owners only (D-62). They become an owner of the salon, and are told, as are its other owners.
+     * @deprecated
+     * @description Owners only. Kept for app builds from before D-76; use the matching /v1/employer/team route.
      */
     post: {
       parameters: {
@@ -7213,7 +7852,8 @@ export interface paths {
     put?: never;
     /**
      * Decline a claim
-     * @description Owners only (D-62). They're told one of the salon's owners said no.
+     * @deprecated
+     * @description Owners only. Kept for app builds from before D-76; use the matching /v1/employer/team route.
      */
     post: {
       parameters: {
@@ -7291,7 +7931,8 @@ export interface paths {
     put?: never;
     /**
      * Invite someone to the team
-     * @description Owners only. Emails them a link that lasts 7 days; they sign in or sign up however they like and accept it. Inviting the same address again replaces the earlier invite.
+     * @deprecated
+     * @description Owners only. An owner reaches every salon of the business; a manager this salon (every salon when the business has one), and can't pay. Kept for app builds from before D-76; use the matching /v1/employer/team route.
      */
     post: {
       parameters: {
@@ -7304,7 +7945,7 @@ export interface paths {
       };
       requestBody: {
         content: {
-          "application/json": components["schemas"]["NewInvite"];
+          "application/json": components["schemas"]["NewSalonInvite"];
         };
       };
       responses: {
@@ -7382,7 +8023,8 @@ export interface paths {
     post?: never;
     /**
      * Cancel an invite
-     * @description Owners only. The emailed link stops working.
+     * @deprecated
+     * @description Owners only. Kept for app builds from before D-76; use the matching /v1/employer/team route.
      */
     delete: {
       parameters: {
@@ -7402,7 +8044,10 @@ export interface paths {
             [name: string]: unknown;
           };
           content: {
-            "application/json": components["schemas"]["InviteCancelled"];
+            "application/json": {
+              /** @enum {boolean} */
+              cancelled: true;
+            };
           };
         };
         /** @description Not signed in */
@@ -7451,7 +8096,8 @@ export interface paths {
     post?: never;
     /**
      * Take someone off the team, or leave
-     * @description Owners can take anyone off; anyone can take themselves off (leave). A salon's last owner can't go: make someone else an owner first.
+     * @deprecated
+     * @description Off the business's team. Kept for app builds from before D-76; use the matching /v1/employer/team route.
      */
     delete: {
       parameters: {
@@ -7471,7 +8117,10 @@ export interface paths {
             [name: string]: unknown;
           };
           content: {
-            "application/json": components["schemas"]["MemberRemoved"];
+            "application/json": {
+              /** @enum {boolean} */
+              removed: true;
+            };
           };
         };
         /** @description Not signed in */
@@ -7501,7 +8150,7 @@ export interface paths {
             "application/problem+json": components["schemas"]["Problem"];
           };
         };
-        /** @description That would leave the salon without an owner */
+        /** @description That would leave the business without an owner */
         409: {
           headers: {
             [name: string]: unknown;
@@ -7516,7 +8165,8 @@ export interface paths {
     head?: never;
     /**
      * Change someone's role
-     * @description Owners only. A salon keeps at least one owner.
+     * @deprecated
+     * @description Owners only. Their role in the business. Kept for app builds from before D-76; use the matching /v1/employer/team route.
      */
     patch: {
       parameters: {
@@ -7579,7 +8229,7 @@ export interface paths {
             "application/problem+json": components["schemas"]["Problem"];
           };
         };
-        /** @description That would leave the salon without an owner */
+        /** @description That would leave the business without an owner */
         409: {
           headers: {
             [name: string]: unknown;
@@ -7601,7 +8251,7 @@ export interface paths {
     };
     /**
      * What an invite is for
-     * @description The salon and role an emailed invite link offers, to show before accepting.
+     * @description The business, the salons and the role an emailed invite link offers, to show before accepting. `salon` is the first of `salons`.
      */
     get: {
       parameters: {
@@ -7653,7 +8303,7 @@ export interface paths {
     put?: never;
     /**
      * Accept an invite
-     * @description Sign in first, with a salon's account (D-61): a job seeker's account is refused, as job seekers have their own. You join the salon's team (a manager invited as an owner becomes one). The link is then used up.
+     * @description Sign in first, with a salon's account (D-61): a job seeker's account is refused, as job seekers have their own. You join the business's team with what the invite gives, added to anything you had there (D-76); an account on another business's team gets a 409. The link is then used up. Returns the first salon it gives you.
      */
     post: {
       parameters: {
@@ -7666,7 +8316,7 @@ export interface paths {
       };
       requestBody?: never;
       responses: {
-        /** @description The salon you joined */
+        /** @description The first salon you reach */
         200: {
           headers: {
             [name: string]: unknown;
@@ -7686,6 +8336,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description You're on another business's team */
+        409: {
           headers: {
             [name: string]: unknown;
           };
@@ -8546,7 +9205,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/v1/employer/salons/{salonId}/billing": {
+  "/v1/employer/billing": {
     parameters: {
       query?: never;
       header?: never;
@@ -8554,16 +9213,14 @@ export interface paths {
       cookie?: never;
     };
     /**
-     * Your salon's billing
-     * @description Owners only. Whether you can publish now and how (free for everyone, a free period we gave you, or credits), your prices and recent payments.
+     * Your business's billing
+     * @description For owners and anyone who can pay (D-76). The business's listings left and free period, today's prices, requests to pay waiting, and recent payments with the salon and job each was for.
      */
     get: {
       parameters: {
         query?: never;
         header?: never;
-        path: {
-          salonId: string;
-        };
+        path?: never;
         cookie?: never;
       };
       requestBody?: never;
@@ -8586,7 +9243,7 @@ export interface paths {
             "application/problem+json": components["schemas"]["Problem"];
           };
         };
-        /** @description Managers can't see billing */
+        /** @description You can't pay for your business */
         403: {
           headers: {
             [name: string]: unknown;
@@ -8595,7 +9252,7 @@ export interface paths {
             "application/problem+json": components["schemas"]["Problem"];
           };
         };
-        /** @description Not one of your salons */
+        /** @description You're not on a business's team yet */
         404: {
           headers: {
             [name: string]: unknown;
@@ -8614,7 +9271,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/v1/employer/salons/{salonId}/billing/checkout": {
+  "/v1/employer/billing/portal": {
     parameters: {
       query?: never;
       header?: never;
@@ -8624,8 +9281,151 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Buy a listing or feature a job
-     * @description Owners only. Returns a checkout `url` (Stripe Checkout; locally a mock page), at the prices in `prices` on GET /v1/employer/salons/{salonId}/billing (GST included). A listing adds one credit that publishes a job for 30 days. Featured (`jobId` needed) shows a live job first for the rest of its listing; relisting it starts it unfeatured. What you bought arrives once the payment is confirmed.
+     * Your invoices and saved card
+     * @description Owners only. Returns a Stripe billing portal `url`: the business's invoices and receipts, its billing details and its saved card.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description The billing portal */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["RedirectUrl"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Only owners manage billing */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description You're not on a business's team, or billing is off */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Nothing paid for yet */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/employer/billing/payments/{paymentId}/invoice": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * A payment's invoice
+     * @description For owners and anyone who can pay. Links to a paid payment's invoice: Stripe's page for it, where it and its receipt can be downloaded, and the invoice as a PDF. Only payments with `invoice` in GET /v1/employer/billing.
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          paymentId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description The invoice */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["InvoiceLinks"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description You can't pay for your business */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Not one of your business's payments, or it has no invoice */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/employer/salons/{salonId}/jobs/{id}/checkout": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Pay and publish, or feature, a job
+     * @description For owners and anyone who can pay (D-76); anyone else asks an owner with POST …/payment-requests. Returns a checkout `url` (Stripe Checkout; locally a mock page) at the prices on GET /v1/employer/billing (GST included), with the business's saved card offered. `single_listing` publishes a draft or ended job for 30 days once the payment is confirmed (only when the business has no listing or free period to publish it with). `featured` shows a live job first for the rest of its listing. Either one also settles a request to pay for it.
      */
     post: {
       parameters: {
@@ -8633,12 +9433,13 @@ export interface paths {
         header?: never;
         path: {
           salonId: string;
+          id: string;
         };
         cookie?: never;
       };
       requestBody: {
         content: {
-          "application/json": components["schemas"]["Checkout"];
+          "application/json": components["schemas"]["JobCheckout"];
         };
       };
       responses: {
@@ -8669,7 +9470,7 @@ export interface paths {
             "application/problem+json": components["schemas"]["Problem"];
           };
         };
-        /** @description Only owners buy listings */
+        /** @description You can't pay, the salon is suspended, or the job was taken down */
         403: {
           headers: {
             [name: string]: unknown;
@@ -8678,7 +9479,7 @@ export interface paths {
             "application/problem+json": components["schemas"]["Problem"];
           };
         };
-        /** @description Not one of your salons or jobs, or billing is off */
+        /** @description Not one of your jobs, or billing is off */
         404: {
           headers: {
             [name: string]: unknown;
@@ -8687,7 +9488,7 @@ export interface paths {
             "application/problem+json": components["schemas"]["Problem"];
           };
         };
-        /** @description The job isn't live, or is already featured */
+        /** @description Nothing to pay for: it's live, featured or can publish free */
         409: {
           headers: {
             [name: string]: unknown;
@@ -8704,7 +9505,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/v1/employer/salons/{salonId}/billing/portal": {
+  "/v1/employer/salons/{salonId}/jobs/{id}/payment-requests": {
     parameters: {
       query?: never;
       header?: never;
@@ -8714,8 +9515,8 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Your invoices
-     * @description Owners only. Returns a Stripe billing portal `url`: invoices and receipts.
+     * Ask an owner to pay
+     * @description For someone who can't pay (D-76): asks the business's owners to pay for a listing that publishes the job, or for featuring it. They're emailed and pushed a link to the job. One request waits per job and kind; it's settled when anyone pays for it, and who asked is told.
      */
     post: {
       parameters: {
@@ -8723,18 +9524,32 @@ export interface paths {
         header?: never;
         path: {
           salonId: string;
+          id: string;
         };
         cookie?: never;
       };
-      requestBody?: never;
+      requestBody: {
+        content: {
+          "application/json": components["schemas"]["NewPaymentRequest"];
+        };
+      };
       responses: {
-        /** @description The billing portal */
-        200: {
+        /** @description The request */
+        201: {
           headers: {
             [name: string]: unknown;
           };
           content: {
-            "application/json": components["schemas"]["RedirectUrl"];
+            "application/json": components["schemas"]["PaymentRequest"];
+          };
+        };
+        /** @description The request is not valid */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
         /** @description Not signed in */
@@ -8746,7 +9561,7 @@ export interface paths {
             "application/problem+json": components["schemas"]["Problem"];
           };
         };
-        /** @description Only owners buy listings */
+        /** @description The salon is suspended, or the job was taken down */
         403: {
           headers: {
             [name: string]: unknown;
@@ -8755,7 +9570,7 @@ export interface paths {
             "application/problem+json": components["schemas"]["Problem"];
           };
         };
-        /** @description Not one of your salons, or billing is off */
+        /** @description Not found */
         404: {
           headers: {
             [name: string]: unknown;
@@ -8764,7 +9579,7 @@ export interface paths {
             "application/problem+json": components["schemas"]["Problem"];
           };
         };
-        /** @description Nothing bought yet */
+        /** @description You can pay yourself, it's already asked, or there's nothing to pay for */
         409: {
           headers: {
             [name: string]: unknown;
@@ -8781,36 +9596,38 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/v1/employer/salons/{salonId}/billing/payments/{paymentId}/invoice": {
+  "/v1/employer/payment-requests/{id}": {
     parameters: {
       query?: never;
       header?: never;
       path?: never;
       cookie?: never;
     };
+    get?: never;
+    put?: never;
+    post?: never;
     /**
-     * A payment's invoice
-     * @description Owners only. Links to a paid payment's invoice: Stripe's page for it, where it and its receipt can be downloaded, and the invoice as a PDF. Only payments with `invoice` in GET /v1/employer/salons/{salonId}/billing.
+     * Withdraw your request to pay
+     * @description Only who asked, while it waits.
      */
-    get: {
+    delete: {
       parameters: {
         query?: never;
         header?: never;
         path: {
-          salonId: string;
-          paymentId: string;
+          id: string;
         };
         cookie?: never;
       };
       requestBody?: never;
       responses: {
-        /** @description The invoice */
+        /** @description Gone */
         200: {
           headers: {
             [name: string]: unknown;
           };
           content: {
-            "application/json": components["schemas"]["InvoiceLinks"];
+            "application/json": components["schemas"]["RequestWithdrawn"];
           };
         };
         /** @description Not signed in */
@@ -8822,7 +9639,7 @@ export interface paths {
             "application/problem+json": components["schemas"]["Problem"];
           };
         };
-        /** @description Only owners see invoices */
+        /** @description Only who asked can withdraw it */
         403: {
           headers: {
             [name: string]: unknown;
@@ -8831,8 +9648,17 @@ export interface paths {
             "application/problem+json": components["schemas"]["Problem"];
           };
         };
-        /** @description Not one of your salon's payments, or it has no invoice */
+        /** @description Not found */
         404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description It isn't waiting any more */
+        409: {
           headers: {
             [name: string]: unknown;
           };
@@ -8842,8 +9668,95 @@ export interface paths {
         };
       };
     };
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/employer/payment-requests/{id}/decline": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
     put?: never;
-    post?: never;
+    /**
+     * Decline a request to pay
+     * @description For owners and anyone who can pay, at the salons they reach. Who asked is told, with your note if you give one.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": components["schemas"]["DeclineRequest"];
+        };
+      };
+      responses: {
+        /** @description The request, declined */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["PaymentRequest"];
+          };
+        };
+        /** @description The request is not valid */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description You can't pay for your business */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Not found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description It isn't waiting any more */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
     delete?: never;
     options?: never;
     head?: never;
@@ -9241,7 +10154,7 @@ export interface paths {
     put?: never;
     /**
      * Finish a mock checkout (local only)
-     * @description What Stripe's checkout webhook does deployed: `paid` grants what was bought.
+     * @description What Stripe's checkout webhook does deployed: `paid` grants what was bought, and a listing paid for a job publishes it.
      */
     post: {
       parameters: {
@@ -10210,9 +11123,11 @@ export interface components {
       source: "owner" | "directory";
       /**
        * Format: date-time
+       * @description The end of a free period we gave your business (D-76).
        * @example 2026-11-25T03:00:00.000Z
        */
       freeUntil: string | null;
+      /** @description Your business's listings left, for any of its salons' jobs (D-76). */
       listingCredits: number;
       /**
        * Format: date-time
@@ -10226,16 +11141,18 @@ export interface components {
       createdAt: string;
       entitlement: components["schemas"]["Entitlement"];
       /**
-       * @description Your role. Managers handle jobs and applicants; owners also change the salon's details, billing and team.
+       * @description Your role in its business (D-76). Managers handle jobs and applicants; owners also change the salons' details, the team and billing.
        * @enum {string}
        */
       role: "owner" | "manager";
+      /** @description You can pay with the business's card (D-76): an owner, or a manager an owner let pay. Otherwise you ask an owner to (`POST …/jobs/{id}/payment-requests`). */
+      canPay: boolean;
     };
     Entitlement: {
       /** @description Whether a job can be published right now. */
       ok: boolean;
       /**
-       * @description `free`: every salon publishes free for now. `free_period`: a free period we gave your salon (`freeUntil`). `credit`: a listing credit is used.
+       * @description `free`: every salon publishes free for now. `free_period`: a free period we gave your business (`freeUntil`). `credit`: one of your business's listings is used.
        * @enum {string|null}
        */
       via: "free" | "free_period" | "credit" | null;
@@ -10271,6 +11188,8 @@ export interface components {
       newApplicants: number;
       /** @description Who on the team is emailed about new applications. Null: everyone, including people who join later. */
       notifyUserIds: string[] | null;
+      /** @description Requests to pay for this job waiting for an owner (D-76): a listing to publish it, or featuring it. */
+      paymentRequests: components["schemas"]["PaymentRequest"][];
       /**
        * Format: date-time
        * @example 2026-11-25T03:00:00.000Z
@@ -10281,6 +11200,42 @@ export interface components {
        * @example 2026-11-25T03:00:00.000Z
        */
       updatedAt: string;
+    };
+    PaymentRequest: {
+      /** @example prq_01k6q2x8h4f7tbn3m9vz5cdr0e */
+      id: string;
+      /**
+       * @description `single_listing`: a listing to publish the job. `featured`: featuring it.
+       * @enum {string}
+       */
+      kind: "single_listing" | "featured";
+      /** @enum {string} */
+      status: "pending" | "paid" | "declined" | "withdrawn";
+      /** @description Why an owner declined, if they said. */
+      note: string | null;
+      job: {
+        id: string;
+        title: string;
+      };
+      salon: {
+        id: string;
+        name: string;
+      };
+      /** @description Who asked. Null if their account is gone. */
+      requestedBy: {
+        userId: string;
+        name: string;
+      } | null;
+      /**
+       * Format: date-time
+       * @example 2026-11-25T03:00:00.000Z
+       */
+      createdAt: string;
+      /**
+       * Format: date-time
+       * @example 2026-11-25T03:00:00.000Z
+       */
+      decidedAt: string | null;
     };
     NewJob: {
       title: string;
@@ -10323,7 +11278,7 @@ export interface components {
        * @default false
        */
       publish: boolean;
-      /** @description Who on the team is emailed about new applications: their `userId`s from GET /v1/employer/salons/{salonId}/team. Null (the default) is everyone, including people who join later. */
+      /** @description Who is emailed about new applications: `userId`s of people who reach the salon, from GET /v1/employer/salons/{salonId}/team. Null (the default) is everyone who reaches it, including people who join later. */
       notifyUserIds?: string[] | null;
     };
     JobChanges: {
@@ -10353,7 +11308,7 @@ export interface components {
       description?: string;
       requirements?: string | null;
       requireQualification?: boolean;
-      /** @description Who on the team is emailed about new applications: their `userId`s from GET /v1/employer/salons/{salonId}/team. Null (the default) is everyone, including people who join later. */
+      /** @description Who is emailed about new applications: `userId`s of people who reach the salon, from GET /v1/employer/salons/{salonId}/team. Null (the default) is everyone who reaches it, including people who join later. */
       notifyUserIds?: string[] | null;
     };
     Applicants: {
@@ -10757,12 +11712,48 @@ export interface components {
     AllSalonConversations: {
       items: components["schemas"]["SalonConversationSummary"][];
     };
+    Business: {
+      /** @example biz_01k6q2x8h4f7tbn3m9vz5cdr0e */
+      id: string;
+      /** @description What invoices and invites are made out to. */
+      name: string;
+      role: components["schemas"]["SalonRole"];
+      /** @description You can pay with its card. */
+      canPay: boolean;
+      /**
+       * @description The salons you reach. Null: every one of them.
+       * @example [
+       *       "sln_01k6q2x8h4f7tbn3m9vz5cdr0e"
+       *     ]
+       */
+      salonIds: string[] | null;
+      /** @description How many salons it has. */
+      salons: number;
+      /** @description Listings left, for any of its salons' jobs. */
+      listingCredits: number;
+      /**
+       * Format: date-time
+       * @description The end of a free period we gave it.
+       * @example 2026-11-25T03:00:00.000Z
+       */
+      freeUntil: string | null;
+      /** @description Requests to pay waiting for an owner: all of them for someone who can pay, else your own. */
+      waitingRequests: number;
+    };
+    /**
+     * @description Your role in it.
+     * @enum {string}
+     */
+    SalonRole: "owner" | "manager";
+    BusinessChanges: {
+      name: string;
+    };
     Team: {
       /** @description Owners first. */
       members: components["schemas"]["TeamMember"][];
       /** @description Sent and not yet accepted. */
       invites: components["schemas"]["TeamInvite"][];
-      /** @description People asking to be owners (D-62), for an owner to approve or decline with POST …/team/claims/{claimId}/approve or /decline. After 7 days with no answer, Salon Staff decide. Empty for managers. */
+      /** @description People asking to be owners (D-62), for an owner to approve or decline with POST /v1/employer/team/claims/{claimId}/approve or /decline. Approved, they own the whole business (D-76). After 7 days with no answer, Salon Staff decide. Empty for managers. */
       claims: components["schemas"]["OwnerClaim"][];
     };
     TeamMember: {
@@ -10774,19 +11765,35 @@ export interface components {
       photoUrl: string | null;
       role: components["schemas"]["SalonRole"];
       /**
+       * @description The salons they reach (D-76). Null: every salon of the business, including ones added later. Always null for an owner.
+       * @example [
+       *       "sln_01k6q2x8h4f7tbn3m9vz5cdr0e"
+       *     ]
+       */
+      salonIds: string[] | null;
+      /** @description They can pay with the business's card. Always true for an owner. */
+      canPay: boolean;
+      /**
        * Format: date-time
        * @example 2026-11-25T03:00:00.000Z
        */
       joinedAt: string;
       you: boolean;
     };
-    /** @enum {string} */
-    SalonRole: "owner" | "manager";
     TeamInvite: {
       /** @example inv_01k6q2x8h4f7tbn3m9vz5cdr0e */
       id: string;
       email: string;
       role: components["schemas"]["SalonRole"];
+      /**
+       * @description The salons they reach (D-76). Null: every salon of the business, including ones added later. Always null for an owner.
+       * @example [
+       *       "sln_01k6q2x8h4f7tbn3m9vz5cdr0e"
+       *     ]
+       */
+      salonIds: string[] | null;
+      /** @description They can pay with the business's card. Always true for an owner. */
+      canPay: boolean;
       /**
        * Format: date-time
        * @example 2026-11-25T03:00:00.000Z
@@ -10806,6 +11813,11 @@ export interface components {
       email: string | null;
       /** @description The phone they gave, as typed (unverified). */
       phone: string;
+      /** @description The salon they claimed. */
+      salon: {
+        id: string;
+        name: string;
+      };
       /**
        * Format: date-time
        * @example 2026-11-25T03:00:00.000Z
@@ -10816,25 +11828,67 @@ export interface components {
       /** Format: email */
       email: string;
       role: components["schemas"]["SalonRole"];
+      /**
+       * @description For a manager: the salons they'll reach (IDs from GET /v1/employer/salons). Null: every salon, including ones added later. Owners always reach every salon.
+       * @default null
+       * @example [
+       *       "sln_01k6q2x8h4f7tbn3m9vz5cdr0e"
+       *     ]
+       */
+      salonIds: string[] | null;
+      /**
+       * @description For a manager: they can pay with the business's card. Owners always can. Without it they ask an owner to pay.
+       * @default false
+       */
+      canPay: boolean;
     };
     InviteCancelled: {
       /** @enum {boolean} */
       cancelled: true;
     };
-    RoleChange: {
-      role: components["schemas"]["SalonRole"];
+    MemberChanges: {
+      role?: components["schemas"]["SalonRole"];
+      /**
+       * @description For a manager: the salons they'll reach (IDs from GET /v1/employer/salons). Null: every salon, including ones added later. Owners always reach every salon.
+       * @example [
+       *       "sln_01k6q2x8h4f7tbn3m9vz5cdr0e"
+       *     ]
+       */
+      salonIds?: string[] | null;
+      /** @description For a manager: they can pay with the business's card. Owners always can. Without it they ask an owner to pay. */
+      canPay?: boolean;
     };
     MemberRemoved: {
       /** @enum {boolean} */
       removed: true;
     };
+    NewSalonInvite: {
+      /** Format: email */
+      email: string;
+      role: components["schemas"]["SalonRole"];
+    };
+    RoleChange: {
+      role: components["schemas"]["SalonRole"];
+    };
     InvitePreview: {
+      business: {
+        name: string;
+      };
       salon: {
         name: string;
         suburb: string;
         state: string;
       };
+      /** @description The salons they'll reach. */
+      salons: {
+        name: string;
+        suburb: string;
+        state: string;
+      }[];
+      /** @description Every salon of the business, including ones added later. */
+      allSalons: boolean;
       role: components["schemas"]["SalonRole"];
+      canPay: boolean;
       invitedBy: string | null;
       email: string;
       expiresAt: string;
@@ -11112,13 +12166,17 @@ export interface components {
       written: true;
     };
     Billing: {
+      business: {
+        id: string;
+        name: string;
+      };
       /** @description Real payments are switched on here. */
       billingOn: boolean;
-      entitlement: components["schemas"]["Entitlement"];
       /** @description Every salon publishes jobs free right now. */
       freeListings: boolean;
-      /** @description The end of a free period we gave your salon. */
+      /** @description The end of a free period we gave your business. */
       freeUntil: string | null;
+      /** @description Listings left, for any of the business's salons' jobs. */
       listingCredits: number;
       prices: {
         singleListingCents: number;
@@ -11126,16 +12184,28 @@ export interface components {
         featuredCents: number;
         listingDays: number;
       };
+      /** @description Requests to pay waiting for you, oldest first: at the salons you reach. */
+      requests: components["schemas"]["PaymentRequest"][];
       payments: {
         id: string;
         /** @enum {string} */
         kind: "single_listing" | "featured" | "salon_plan" | "founding_plan";
-        /** @description The job a `featured` payment features. */
+        /** @description The salon it was for. Null if it's gone. */
+        salon: {
+          id: string;
+          name: string;
+        } | null;
+        /** @description The job it published or featured, if any. */
+        job: {
+          id: string;
+          title: string;
+        } | null;
+        /** @description `job.id`, kept for older pages. */
         jobId: string | null;
         amountCents: number;
         /** @enum {string} */
         status: "pending" | "paid" | "failed";
-        /** @description Paid through Stripe, so it may have an invoice: GET /v1/employer/salons/{salonId}/billing/payments/{paymentId}/invoice. */
+        /** @description Paid through Stripe, so it may have an invoice: GET /v1/employer/billing/payments/{paymentId}/invoice. */
         invoice: boolean;
         createdAt: string;
       }[];
@@ -11144,20 +12214,33 @@ export interface components {
       /** @description Send the person here. */
       url: string;
     };
-    Checkout: {
-      /** @enum {string} */
-      kind: "single_listing" | "featured";
-      /**
-       * @description With `featured`: the live job to feature.
-       * @example job_01k6q2x8h4f7tbn3m9vz5cdr0e
-       */
-      jobId?: string;
-    };
     InvoiceLinks: {
       /** @description Stripe's page for the invoice, where it and its receipt can be downloaded. */
       url: string;
       /** @description The invoice as a PDF. */
       pdfUrl: string;
+    };
+    JobCheckout: {
+      /**
+       * @description `single_listing`: a listing that publishes the job. `featured`: featuring it.
+       * @enum {string}
+       */
+      kind: "single_listing" | "featured";
+    };
+    NewPaymentRequest: {
+      /**
+       * @description `single_listing`: a listing that publishes the job. `featured`: featuring it.
+       * @enum {string}
+       */
+      kind: "single_listing" | "featured";
+    };
+    RequestWithdrawn: {
+      /** @enum {boolean} */
+      withdrawn: true;
+    };
+    DeclineRequest: {
+      /** @default null */
+      note: string | null;
     };
     WebhookReceived: {
       /** @enum {boolean} */

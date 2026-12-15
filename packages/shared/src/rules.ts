@@ -47,9 +47,11 @@ export function formatAbn(abn: string | null | undefined): string {
 // ---------- Listing entitlements ----------
 
 export interface EntitlementInput {
+  /** The salon's. */
   status: "active" | "suspended" | "removed";
-  /** A free period staff gave this salon. */
+  /** A free period staff gave the salon's business (D-76). */
   freeUntil: Date | null;
+  /** Its business's listings left (D-76). */
   listingCredits: number;
 }
 
@@ -71,6 +73,23 @@ export function entitlementOf(
   if (salon.freeUntil && salon.freeUntil > now) return { ok: true, via: "free_period" };
   if (salon.listingCredits > 0) return { ok: true, via: "credit" };
   return { ok: false, reason: "needs_listing" };
+}
+
+/** Owners can always pay with the business's card; a manager only with Can pay (D-76). */
+export const mayPay = (member: { role: "owner" | "manager"; canPay: boolean }) =>
+  member.role === "owner" || member.canPay;
+
+/**
+ * What publishing a job comes to for this person (D-76): `publish` (free, or a listing the business
+ * has), `pay` (Pay and publish), `ask` (Ask an owner to pay), or `blocked` (the salon is suspended).
+ */
+export function payPathOf(
+  entitlement: Entitlement,
+  member: { role: "owner" | "manager"; canPay: boolean },
+): "publish" | "pay" | "ask" | "blocked" {
+  if (entitlement.ok) return "publish";
+  if (entitlement.reason === "suspended") return "blocked";
+  return mayPay(member) ? "pay" : "ask";
 }
 
 // ---------- Mobiles ----------

@@ -2,8 +2,10 @@
  * Demo data for local development (`bun run db:seed`, also run by `bun run setup`). Safe to run
  * again: anything already there is left alone. Refuses to run against a database that isn't local.
  *
- * - Six salons with live jobs, owned by owner1@salonstaff.test … owner6@salonstaff.test; owner1
- *   also owns owner2's salon, as a group with two locations would (D-20)
+ * - Six salons with live jobs, owned by owner1@salonstaff.test … owner6@salonstaff.test; owner1's
+ *   and owner2's salons are one business with both as owners, as a group with two locations would
+ *   be (D-76), and manager1@salonstaff.test manages only its second salon and can't pay
+
  * - Unclaimed directory listings (some with a business email, to try claiming by link)
  * - A job seeker, seeker@salonstaff.test, with a public profile, a verified mobile and an
  *   endorsement from owner1 (not yet ID-verified, to try the check)
@@ -32,13 +34,16 @@ import { and, eq, isNull } from "drizzle-orm";
 import {
   connect,
   type Db,
+  joinBusiness,
+  membershipOf,
+  moveSalon,
   publicProfiles,
   salonScope,
   salonsFor,
   seeker,
   staffOffice,
 } from "../src/index";
-import { jobs, salonMembers, salons, users } from "../src/schema";
+import { businesses, jobs, salons, users } from "../src/schema";
 
 const url = process.env.DATABASE_URL;
 if (!url) {
@@ -446,20 +451,52 @@ async function seedSeeker(db: Db): Promise<boolean> {
   return true;
 }
 
-/** owner1 also owns owner2's salon: a group, to try the salon area with several salons. */
+/**
+ * owner1's and owner2's salons are one business, both of them owners: a group, to try the salon area
+ * with several salons (D-76). manager1 reaches only the second salon and can't pay, to try asking
+ * an owner to pay.
+ */
 async function seedGroup(db: Db): Promise<void> {
-  const [first, second] = await Promise.all(
-    ["owner1@salonstaff.test", "owner2@salonstaff.test"].map(async (email) => {
-      const [user] = await db.select().from(users).where(byEmail(email, "salon"));
-      return user ? (await salonsFor(db).ofUser(user.id))[0] : undefined;
-    }),
-  );
   const [owner1] = await db.select().from(users).where(byEmail("owner1@salonstaff.test", "salon"));
-  if (!owner1 || !first || !second) return;
-  await db
-    .insert(salonMembers)
-    .values({ salonId: second.salon.id, userId: owner1.id, role: "owner" })
-    .onConflictDoNothing();
+  const [owner2] = await db.select().from(users).where(byEmail("owner2@salonstaff.test", "salon"));
+  if (!owner1 || !owner2) return;
+  const [first] = await salonsFor(db).ofUser(owner1.id);
+  const second = (await salonsFor(db).ofUser(owner2.id)).find(
+    (s) => s.salon.id !== first?.salon.id,
+  );
+  if (!first) return;
+  const businessId = first.business.id;
+  await db.transaction(async (tx) => {
+    if (second && second.business.id !== businessId) {
+      // owner2's own business goes; its salon joins owner1's, and owner2 with it.
+      await tx.delete(businesses).where(eq(businesses.id, second.business.id));
+      await moveSalon(tx, second.salon.id, businessId, actor);
+      await joinBusiness(
+        tx,
+        businessId,
+        owner2.id,
+        { role: "owner", salonIds: null, canPay: true },
+        actor,
+      );
+    }
+  });
+  const secondSalon = second?.salon ?? (await salonsFor(db).ofUser(owner2.id))[0]?.salon;
+  const { user: manager } = await userByEmail(
+    db,
+    "manager1@salonstaff.test",
+    "Demo Manager",
+    "salon",
+  );
+  if (!secondSalon || (await membershipOf(db, manager.id))) return;
+  await db.transaction((tx) =>
+    joinBusiness(
+      tx,
+      businessId,
+      manager.id,
+      { role: "manager", salonIds: [secondSalon.id], canPay: false },
+      actor,
+    ),
+  );
 }
 
 async function seedStaff(db: Db): Promise<string | null> {

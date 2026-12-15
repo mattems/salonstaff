@@ -3,6 +3,7 @@
 import { isStandInEmail } from "@salonstaff/auth";
 import type {
   Applicant,
+  Business,
   Candidate,
   CatchUp,
   CheckSummary,
@@ -19,6 +20,7 @@ import type {
   JobWithSalon,
   MyApplication,
   PageOf,
+  PaymentRequestRow,
   PortfolioItem,
   Salon,
   SalonApplicant,
@@ -317,7 +319,13 @@ export function effectiveStatus(job: Job): "draft" | "published" | "expired" | "
   return job.status;
 }
 
-export const salonJobJson = (env: Env, salon: Salon, job: SalonJob) => ({
+export const salonJobJson = (
+  env: Env,
+  salon: Salon,
+  job: SalonJob,
+  /** Requests to pay waiting for it (D-76); the caller picks them out for its jobs. */
+  requests: PaymentRequestRow[] = [],
+) => ({
   ...jobDetailJson(env, { job, salon }),
   ...payJson(job),
   hidePay: job.hidePay,
@@ -333,6 +341,7 @@ export const salonJobJson = (env: Env, salon: Salon, job: SalonJob) => ({
   applicants: job.applicants,
   newApplicants: job.newApplicants,
   notifyUserIds: job.notifyUserIds?.map((id) => encodeId("user", id)) ?? null,
+  paymentRequests: requests.filter((r) => r.job.id === job.id).map(paymentRequestJson),
   createdAt: job.createdAt.toISOString(),
   updatedAt: job.updatedAt.toISOString(),
 });
@@ -353,14 +362,38 @@ export async function pricesOf(c: Context<AppEnv>) {
   return { listingPriceCents, featuredPriceCents };
 }
 
-export function entitlementJson(salon: Salon, freeListings: boolean) {
-  const entitlement = entitlementOf(salon, freeListings);
+/** A salon's business's listings and free period (D-76); none for a salon not in one yet. */
+export type BusinessBilling = Pick<Business, "freeUntil" | "listingCredits"> | null;
+
+/** How the salon can publish now: its own status, its business's listings and free period. */
+export const entitlementFor = (salon: Salon, business: BusinessBilling, freeListings: boolean) =>
+  entitlementOf(
+    {
+      status: salon.status,
+      freeUntil: business?.freeUntil ?? null,
+      listingCredits: business?.listingCredits ?? 0,
+    },
+    freeListings,
+  );
+
+export function entitlementJson(salon: Salon, business: BusinessBilling, freeListings: boolean) {
+  const entitlement = entitlementFor(salon, business, freeListings);
   return entitlement.ok
     ? { ok: true, via: entitlement.via, reason: null }
     : { ok: false, via: null, reason: entitlement.reason };
 }
 
-export const mySalonJson = (env: Env, freeListings: boolean, salon: Salon, role: SalonRole) => ({
+/** A salon as the people who reach it see it, with their place in its business (D-76). */
+export const mySalonJson = (
+  env: Env,
+  freeListings: boolean,
+  {
+    salon,
+    role,
+    canPay,
+    business,
+  }: { salon: Salon; role: SalonRole; canPay: boolean; business: BusinessBilling },
+) => ({
   id: encodeId("salon", salon.id),
   name: salon.name,
   slug: salon.slug,
@@ -386,13 +419,16 @@ export const mySalonJson = (env: Env, freeListings: boolean, salon: Salon, role:
   listed: salon.listed,
   checked: salon.checkedAt !== null,
   source: salon.source,
-  freeUntil: iso(salon.freeUntil),
-  listingCredits: salon.listingCredits,
+  freeUntil: iso(business?.freeUntil ?? null),
+  listingCredits: business?.listingCredits ?? 0,
   claimedAt: iso(salon.claimedAt),
   createdAt: salon.createdAt.toISOString(),
-  entitlement: entitlementJson(salon, freeListings),
+  entitlement: entitlementJson(salon, business, freeListings),
   role,
+  canPay: role === "owner" || canPay,
 });
+
+const salonIdsJson = (ids: string[] | null) => ids?.map((id) => encodeId("salon", id)) ?? null;
 
 export const teamMemberJson = (env: Env, member: TeamMember, you: string) => ({
   userId: encodeId("user", member.userId),
@@ -400,6 +436,8 @@ export const teamMemberJson = (env: Env, member: TeamMember, you: string) => ({
   email: realEmail(member.email),
   photoUrl: mediaUrl(env, member.photoKey),
   role: member.role,
+  salonIds: member.role === "owner" ? null : salonIdsJson(member.salonIds),
+  canPay: member.role === "owner" || member.canPay,
   joinedAt: member.joinedAt.toISOString(),
   you: member.userId === you,
 });
@@ -408,8 +446,25 @@ export const teamInviteJson = (invite: Invite) => ({
   id: encodeId("invite", invite.id),
   email: invite.email,
   role: invite.role,
+  salonIds: invite.role === "owner" ? null : salonIdsJson(invite.salonIds),
+  canPay: invite.role === "owner" || invite.canPay,
   expiresAt: invite.expiresAt.toISOString(),
   createdAt: invite.createdAt.toISOString(),
+});
+
+/** A request to pay (D-76), as the job, Billing and the Overview show it. */
+export const paymentRequestJson = ({ request, job, salon, requestedBy }: PaymentRequestRow) => ({
+  id: encodeId("paymentRequest", request.id),
+  kind: request.kind,
+  status: request.status,
+  note: request.note,
+  job: { id: encodeId("job", job.id), title: job.title },
+  salon: { id: encodeId("salon", salon.id), name: salon.name },
+  requestedBy: requestedBy
+    ? { userId: encodeId("user", requestedBy.userId), name: requestedBy.name }
+    : null,
+  createdAt: request.createdAt.toISOString(),
+  decidedAt: iso(request.decidedAt),
 });
 
 export const directorySalonJson = (env: Env, { salon, liveJobs, distanceKm }: DirectoryEntry) => ({

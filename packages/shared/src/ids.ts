@@ -30,6 +30,8 @@ export const ID_PREFIXES = {
   conversation: "cnv",
   catchUp: "cup",
   report: "rpt",
+  business: "biz",
+  paymentRequest: "prq",
 } as const;
 
 export type IdKind = keyof typeof ID_PREFIXES;

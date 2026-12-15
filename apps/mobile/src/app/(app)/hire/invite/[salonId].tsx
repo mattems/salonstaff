@@ -5,9 +5,11 @@ import { z } from 'zod';
 
 import { Card } from '@/components/card';
 import { FormToolbar } from '@/components/form-toolbar';
+import { MenuGroup, MenuRow } from '@/components/menu';
 import { RadioList } from '@/components/radio-list';
 import { Screen } from '@/components/screen';
 import { ErrorBanner } from '@/components/state-views';
+import { Switch } from '@/components/switch';
 import { Text } from '@/components/text';
 import { TextField } from '@/components/text-field';
 import { Spacing } from '@/constants/theme';
@@ -24,13 +26,17 @@ const ROLES = [
   {
     value: 'owner' as const,
     label: 'Owner',
-    description: 'All of that, and the salon’s details, billing and team.',
+    description: 'All of that at every salon, and the salons’ details, the team and billing.',
   },
 ];
 
 const email = z.string().trim().pipe(z.email('Enter an email address'));
 
-/** Invite someone to a salon's team (owners only): they get an email with a link for 7 days. */
+/**
+ * Invite someone to the business's team (owners only, D-76): they get an email with a link for 7
+ * days. A manager reaches every salon or only the one this was opened from, and pays only if
+ * allowed to.
+ */
 export default function InviteScreen() {
   const { salonId } = useLocalSearchParams<{ salonId: string }>();
   const router = useRouter();
@@ -38,6 +44,9 @@ export default function InviteScreen() {
   const salon = salons.find((s) => s.id === salonId);
   const [address, setAddress] = useState('');
   const [role, setRole] = useState<SalonRole>('manager');
+  const [onlyHere, setOnlyHere] = useState(false);
+  const [canPay, setCanPay] = useState(false);
+  const several = salons.length > 1;
   const [error, setError] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -53,7 +62,13 @@ export default function InviteScreen() {
     setError(null);
     setSending(true);
     try {
-      await api.salon.invite(salonId, { email: parsed.data, role });
+      const manager = role === 'manager';
+      await api.salon.invite({
+        email: parsed.data,
+        role,
+        salonIds: manager && several && onlyHere ? [salonId] : null,
+        canPay: manager && canPay,
+      });
       leave();
       router.back();
       Alert.alert('Invite sent', `We’ve emailed ${parsed.data} a link to join.`);
@@ -76,9 +91,7 @@ export default function InviteScreen() {
         onSave={() => void send()}
       />
       <Text variant="small" color="textSecondary">
-        {salon
-          ? `They get an email with a link to join ${salon.name}. It works for 7 days.`
-          : 'They get an email with a link to join. It works for 7 days.'}
+        They get an email with a link to join your business. It works for 7 days.
       </Text>
       <ErrorBanner message={problem} />
       <Card>
@@ -102,6 +115,34 @@ export default function InviteScreen() {
         </Text>
         <RadioList options={ROLES} value={role} onChange={setRole} />
       </View>
+      {role === 'manager' ? (
+        <MenuGroup label="What they can do">
+          {several ? (
+            <MenuRow
+              title={`Only ${salon?.name ?? 'this salon'}`}
+              subtitle={onlyHere ? null : 'Off: every salon, including ones added later'}
+              right={
+                <Switch
+                  value={onlyHere}
+                  onValueChange={setOnlyHere}
+                  accessibilityLabel={`Only ${salon?.name ?? 'this salon'}`}
+                />
+              }
+            />
+          ) : null}
+          <MenuRow
+            title="Can pay for jobs"
+            subtitle="With your business’s card, on the website"
+            right={
+              <Switch
+                value={canPay}
+                onValueChange={setCanPay}
+                accessibilityLabel="Can pay for jobs"
+              />
+            }
+          />
+        </MenuGroup>
+      ) : null}
     </Screen>
   );
 }

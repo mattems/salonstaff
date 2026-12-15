@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { employerDesk } from "@salonstaff/db";
+import { employerDesk, waitingRequestsFor } from "@salonstaff/db";
 import { ApiError } from "@salonstaff/shared";
 import type { Context } from "hono";
 import type { AppEnv } from "../env";
@@ -64,11 +64,15 @@ deskRoutes.openapi(
     const { desk, salonIds } = await deskFor(c, c.req.valid("query").salonId);
     const salons = new Map(desk.salons.map((m) => [m.salon.id, m.salon]));
     const jobs = await desk.jobs(salonIds);
+    const requests = await waitingRequestsFor(
+      await c.get("db")(),
+      jobs.map((job) => job.id),
+    );
     return c.json(
       {
         items: jobs.flatMap((job) => {
           const salon = salons.get(job.salonId);
-          return salon ? [salonJobJson(c.env, salon, job)] : [];
+          return salon ? [salonJobJson(c.env, salon, job, requests)] : [];
         }),
       },
       200,

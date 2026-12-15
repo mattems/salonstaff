@@ -34,6 +34,7 @@ import {
   ne,
   notInArray,
   or,
+  type SQL,
   sql,
 } from "drizzle-orm";
 import { type Actor, type Executor, recordAudit } from "./audit";
@@ -41,6 +42,7 @@ import { codeLimits } from "./code-limits";
 import type { Db } from "./index";
 import type { AbnCheck, Contact } from "./salon";
 import {
+  businesses,
   type ClaimProof,
   type ClaimStatus,
   salonClaims,
@@ -48,7 +50,7 @@ import {
   salons,
   users,
 } from "./schema";
-import { addMember, ownerContacts } from "./team";
+import { businessToAddTo, joinBusiness, membershipOf, ownerContacts, syncAccess } from "./team";
 import { claimableSalon, type Salon } from "./visibility";
 
 export type Claim = typeof salonClaims.$inferSelect;
@@ -101,6 +103,7 @@ export type ProvenClaim =
 export interface ClaimForOwners {
   claim: Claim;
   claimant: { id: string; name: string; email: string | null };
+  salon: { id: string; name: string };
 }
 
 export interface OpenClaim {
@@ -132,6 +135,53 @@ async function roleOn(tx: Executor, userId: string, salonId: string) {
   return row?.role ?? null;
 }
 
+/**
+ * Whether this person can claim this salon (D-76): a listing nobody runs joins the claimant's
+ * business, and only an owner adds salons to one; a salon that's run joins them to its business,
+ * which they can't be in as well as another.
+ */
+async function checkClaimant(tx: Executor, salon: Salon, userId: string): Promise<void> {
+  const member = await membershipOf(tx, userId);
+  if (!member || member.businessId === salon.businessId) return;
+  if (salon.businessId) {
+    const [other] = await tx
+      .select({ name: businesses.name })
+      .from(businesses)
+      .where(eq(businesses.id, member.businessId));
+    throw new ApiError("conflict", {
+      detail: `This salon is run by another business, and you're on ${other?.name ?? "another business"}'s team`,
+      hint: "If the salon has changed hands, contact support@salonstaff.com.au and we'll move it to your business.",
+    });
+  }
+  if (member.role !== "owner") {
+    throw new ApiError("forbidden", {
+      detail: "Only your business's owners can add salons to it",
+      hint: "Ask an owner to claim it, or to make you an owner.",
+    });
+  }
+}
+
+/**
+ * The claimant runs the salon now (D-76): a listing nobody ran joins their business (a new one
+ * named after it when they have none); a salon that's run makes them an owner of its business.
+ */
+async function claimInto(tx: Executor, salon: Salon, userId: string, actor: Actor): Promise<void> {
+  await checkClaimant(tx, salon, userId);
+  if (salon.businessId) {
+    await joinBusiness(
+      tx,
+      salon.businessId,
+      userId,
+      { role: "owner", salonIds: null, canPay: true },
+      actor,
+    );
+    return;
+  }
+  const businessId = await businessToAddTo(tx, userId, salon.name, actor);
+  await tx.update(salons).set({ businessId }).where(eq(salons.id, salon.id));
+  await syncAccess(tx, businessId);
+}
+
 async function hasOwners(tx: Executor, salonId: string): Promise<boolean> {
   const [row] = await tx
     .select({ userId: salonMembers.userId })
@@ -142,6 +192,23 @@ async function hasOwners(tx: Executor, salonId: string): Promise<boolean> {
 }
 
 export function claims(db: Db) {
+  const waiting = async (where: SQL | undefined): Promise<ClaimForOwners[]> => {
+    const rows = await db
+      .select({
+        claim: salonClaims,
+        id: users.id,
+        name: users.name,
+        email: users.email,
+        salon: { id: salons.id, name: salons.name },
+      })
+      .from(salonClaims)
+      .innerJoin(users, eq(users.id, salonClaims.userId))
+      .innerJoin(salons, eq(salons.id, salonClaims.salonId))
+      .where(and(where, eq(salonClaims.status, "pending_owners")))
+      .orderBy(salonClaims.createdAt);
+    return rows.map(({ claim, salon, ...claimant }) => ({ claim, claimant, salon }));
+  };
+
   return {
     async find(claimId: string): Promise<Claim | null> {
       const [row] = await db.select().from(salonClaims).where(eq(salonClaims.id, claimId));
@@ -264,6 +331,7 @@ export function claims(db: Db) {
             hint: "Manage it under GET /v1/employer/salons.",
           });
         }
+        await checkClaimant(tx, salon as Salon, input.userId);
         if (abn && salon.abn && salon.abn !== abn) {
           throw new ApiError("conflict", {
             detail: "That ABN doesn't match the one we have for this business",
@@ -776,13 +844,12 @@ export function claims(db: Db) {
 
     /** Claims on a salon waiting for its owners to answer (D-62), oldest first. */
     async waitingForOwners(salonId: string): Promise<ClaimForOwners[]> {
-      const rows = await db
-        .select({ claim: salonClaims, id: users.id, name: users.name, email: users.email })
-        .from(salonClaims)
-        .innerJoin(users, eq(users.id, salonClaims.userId))
-        .where(and(eq(salonClaims.salonId, salonId), eq(salonClaims.status, "pending_owners")))
-        .orderBy(salonClaims.createdAt);
-      return rows.map(({ claim, ...claimant }) => ({ claim, claimant }));
+      return waiting(eq(salonClaims.salonId, salonId));
+    },
+
+    /** Claims on any of a business's salons waiting for its owners (D-62, D-76), oldest first. */
+    async waitingForBusiness(businessId: string): Promise<ClaimForOwners[]> {
+      return waiting(eq(salons.businessId, businessId));
     },
 
     /**
@@ -944,7 +1011,7 @@ export function claims(db: Db) {
                 ),
               )
               .returning({ id: salonClaims.id });
-        await addMember(tx, salon.id, claim.userId, "owner", actor);
+        await claimInto(tx, updated as Salon, claim.userId, actor);
         await recordAudit(tx, actor, {
           action: "claim.approved",
           targetType: "claim",
@@ -959,9 +1026,11 @@ export function claims(db: Db) {
           targetId: salon.id,
           after: { ownerId: claim.userId, joinedOwners: !first },
         });
+        // As it is now: in the claimant's business.
+        const [claimed] = await tx.select().from(salons).where(eq(salons.id, salon.id));
         return {
           claim: decided as Claim,
-          salon: updated as Salon,
+          salon: claimed as Salon,
           contact: await contactOf(tx, claim.userId),
           otherOwners,
         };

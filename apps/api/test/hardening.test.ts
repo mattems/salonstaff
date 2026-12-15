@@ -1,9 +1,9 @@
 import { createAuth } from "@salonstaff/auth";
-import { salonScope } from "@salonstaff/db";
+import { businessScope } from "@salonstaff/db";
 import { CONTACT_LIMITS, decodeId, LIMITS } from "@salonstaff/shared";
 import { describe, expect, it } from "vitest";
 import { ALLOWED } from "../src/routes/auth";
-import { salonInput, salonOwner, uid } from "./fixtures";
+import { businessOf, salonInput, salonOwner, uid } from "./fixtures";
 import { APP_ORIGIN, createTestApp, withDb } from "./helpers";
 
 describe("the sign-in library's routes", () => {
@@ -41,10 +41,10 @@ describe("the sign-in library's routes", () => {
 });
 
 describe("limits on what one account can set off", () => {
-  it("lets an account create only so many salons", async () => {
+  it("lets a business create only so many salons", async () => {
     const app = createTestApp();
     const person = await app.person("Chain", { role: "employer" });
-    for (let i = 0; i < LIMITS.salonsPerAccount; i++) {
+    for (let i = 0; i < LIMITS.salonsPerBusiness; i++) {
       expect((await person.api("POST", "/v1/employer/salons", salonInput())).status).toBe(201);
     }
     const over = await person.api("POST", "/v1/employer/salons", salonInput());
@@ -107,9 +107,16 @@ describe("a checkout that isn't paid yet", () => {
     const app = createTestApp({ env: STRIPE });
     const { owner, salon } = await salonOwner(app);
     const ref = `cs_test_${uid()}`;
+    const business = await businessOf(salon.id);
     const payment = await withDb((db) =>
-      salonScope(db, decodeId("salon", salon.id) as string).startPayment(
-        { kind: "single_listing", amountCents: 4900, provider: "stripe", checkoutRef: ref },
+      businessScope(db, business).startPayment(
+        {
+          salonId: decodeId("salon", salon.id) as string,
+          kind: "single_listing",
+          amountCents: 4900,
+          provider: "stripe",
+          checkoutRef: ref,
+        },
         { type: "system" },
       ),
     );
@@ -122,7 +129,7 @@ describe("a checkout that isn't paid yet", () => {
       metadata: { paymentId: payment.id },
     };
     const credits = async () =>
-      (await owner.api<{ listingCredits: number }>("GET", owner.at("/billing"))).body
+      (await owner.api<{ listingCredits: number }>("GET", "/v1/employer/billing")).body
         .listingCredits;
 
     const unpaid = await app.call(

@@ -1,7 +1,8 @@
 # D-62 Checking that someone runs a salon, and a private directory
 
-**Status:** Accepted and built (2026-12-12). Research for Matt after D-61, revised the same day at
-his request:
+**Status:** Accepted and built (2026-12-12). Amended by D-76: a claimed salon joins the claimant's
+business, and an approved claimant joins the salon's business as an owner. Research for Matt after
+D-61, revised the same day at his request:
 - salons never wait for us before posting;
 - the directory stops being public.
 

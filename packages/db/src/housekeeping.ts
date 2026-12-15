@@ -8,9 +8,9 @@ import { claims } from "./claims";
 import { codeLimits } from "./code-limits";
 import type { Db } from "./index";
 import {
+  businessInvites,
   idempotencyKeys,
   profileViews,
-  salonInvites,
   sessions,
   shareLinkVisits,
   staffConfirmations,
@@ -48,8 +48,8 @@ export function housekeeping(db: Db) {
           id: verifications.id,
         }),
         db.delete(sessions).where(lt(sessions.expiresAt, now)).returning({ id: sessions.id }),
-        db.delete(salonInvites).where(lt(salonInvites.expiresAt, now)).returning({
-          id: salonInvites.id,
+        db.delete(businessInvites).where(lt(businessInvites.expiresAt, now)).returning({
+          id: businessInvites.id,
         }),
         db.delete(staffConfirmations).where(lt(staffConfirmations.expiresAt, now)).returning({
           id: staffConfirmations.id,

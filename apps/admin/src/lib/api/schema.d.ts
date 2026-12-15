@@ -555,6 +555,7 @@ export interface paths {
               | "salon.delete"
               | "claim.approve"
               | "salon.unclaim"
+              | "salon.move"
               | "salon.change_email"
               | "salon.change_phone"
               | "salon.free_period"
@@ -2419,8 +2420,8 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Extend or end a salon's free period
-     * @description `days` adds that many days, from today if it has already ended. `end: true` ends it now. Confirmed with a passkey (action `salon.free_period`, target `confirmationTargets.freePeriod`: the salon's ID and the change).
+     * Extend or end a salon's business's free period
+     * @description Every salon of its business shares it (D-76). `days` adds that many days, from today if it has already ended. `end: true` ends it now. A listing nobody runs has none: 409. Confirmed with a passkey (action `salon.free_period`, target `confirmationTargets.freePeriod`: the salon's ID and the change).
      */
     post: {
       parameters: {
@@ -2489,6 +2490,15 @@ export interface paths {
             "application/problem+json": components["schemas"]["Problem"];
           };
         };
+        /** @description Nobody runs it */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
       };
     };
     delete?: never;
@@ -2508,7 +2518,7 @@ export interface paths {
     put?: never;
     /**
      * Give or take away listing credits
-     * @description A positive `delta` gives free listings (goodwill, a partner deal); a negative one takes them away. Never below zero. Confirmed with a passkey (action `salon.credits`, target `confirmationTargets.credits`: the salon's ID and the delta).
+     * @description On the salon's business, for any of its salons (D-76). A positive `delta` gives free listings (goodwill, a partner deal); a negative one takes them away. Never below zero. A listing nobody runs has none: 409. Confirmed with a passkey (action `salon.credits`, target `confirmationTargets.credits`: the salon's ID and the delta).
      */
     post: {
       parameters: {
@@ -2536,7 +2546,7 @@ export interface paths {
         };
       };
       responses: {
-        /** @description The salon's credits now */
+        /** @description The business's credits now */
         200: {
           headers: {
             [name: string]: unknown;
@@ -2565,6 +2575,15 @@ export interface paths {
             "application/problem+json": components["schemas"]["Problem"];
           };
         };
+        /** @description Nobody runs it */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
       };
     };
     delete?: never;
@@ -2583,8 +2602,8 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Detach a salon's team
-     * @description Takes everyone (owners and managers) off the salon and cancels its invites: it becomes an unclaimed directory listing, which anyone can claim. Their accounts stay. Confirmed with a passkey (action `salon.unclaim`, target the salon's ID).
+     * Detach a salon from its business
+     * @description Takes the salon out of its business (D-76): nobody reaches it, its requests to pay are withdrawn, and it becomes an unclaimed directory listing, which anyone can claim. The business, its team and its other salons stay. Confirmed with a passkey (action `salon.unclaim`, target the salon's ID).
      */
     post: {
       parameters: {
@@ -2638,6 +2657,95 @@ export interface paths {
           };
         };
         /** @description Nobody owns it */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/v1/salons/{id}/move": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Move a salon to another business
+     * @description For a salon that changed hands, or one joining a chain (D-76). It goes to the business of the salon account with `owner_email`: theirs if they own one, else a new one named after the salon with them as its owner. A manager's email is refused. Its jobs, applicants and messages go with it; who reaches it is now the new business's team; requests to pay for its jobs are withdrawn. Confirmed with a passkey (action `salon.move`, target `confirmationTargets.move`: the salon's ID and the email).
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            /** Format: email */
+            owner_email: string;
+            /** @description `id` and `response`: from `POST /admin/v1/confirmations` for this action and target, answered by your passkey. Not needed for a dry run. `skip: true` is accepted only in local development. */
+            confirmation?: {
+              id?: string;
+              response?: {
+                [key: string]: unknown;
+              };
+              skip?: boolean;
+            };
+          };
+        };
+      };
+      responses: {
+        /** @description The salon in its new business */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              salon: components["schemas"]["AdminSalon"];
+              business: {
+                id: string;
+                name: string;
+              };
+            };
+          };
+        };
+        /** @description Not through Cloudflare Access, not staff, the staff role does not allow this, or it needs confirming with a passkey (`confirmation_required`) */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Nothing with that ID */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description That email is a manager's */
         409: {
           headers: {
             [name: string]: unknown;
@@ -4696,9 +4804,11 @@ export interface components {
       source: "owner" | "directory";
       /**
        * Format: date-time
+       * @description The end of a free period we gave your business (D-76).
        * @example 2026-11-25T03:00:00.000Z
        */
       freeUntil: string | null;
+      /** @description Your business's listings left, for any of its salons' jobs (D-76). */
       listingCredits: number;
       /**
        * Format: date-time
@@ -4712,16 +4822,18 @@ export interface components {
       createdAt: string;
       entitlement: components["schemas"]["Entitlement"];
       /**
-       * @description Your role. Managers handle jobs and applicants; owners also change the salon's details, billing and team.
+       * @description Your role in its business (D-76). Managers handle jobs and applicants; owners also change the salons' details, the team and billing.
        * @enum {string}
        */
       role: "owner" | "manager";
+      /** @description You can pay with the business's card (D-76): an owner, or a manager an owner let pay. Otherwise you ask an owner to (`POST …/jobs/{id}/payment-requests`). */
+      canPay: boolean;
     };
     Entitlement: {
       /** @description Whether a job can be published right now. */
       ok: boolean;
       /**
-       * @description `free`: every salon publishes free for now. `free_period`: a free period we gave your salon (`freeUntil`). `credit`: a listing credit is used.
+       * @description `free`: every salon publishes free for now. `free_period`: a free period we gave your business (`freeUntil`). `credit`: one of your business's listings is used.
        * @enum {string|null}
        */
       via: "free" | "free_period" | "credit" | null;
@@ -4757,6 +4869,8 @@ export interface components {
       newApplicants: number;
       /** @description Who on the team is emailed about new applications. Null: everyone, including people who join later. */
       notifyUserIds: string[] | null;
+      /** @description Requests to pay for this job waiting for an owner (D-76): a listing to publish it, or featuring it. */
+      paymentRequests: components["schemas"]["PaymentRequest"][];
       /**
        * Format: date-time
        * @example 2026-11-25T03:00:00.000Z
@@ -4767,6 +4881,42 @@ export interface components {
        * @example 2026-11-25T03:00:00.000Z
        */
       updatedAt: string;
+    };
+    PaymentRequest: {
+      /** @example prq_01k6q2x8h4f7tbn3m9vz5cdr0e */
+      id: string;
+      /**
+       * @description `single_listing`: a listing to publish the job. `featured`: featuring it.
+       * @enum {string}
+       */
+      kind: "single_listing" | "featured";
+      /** @enum {string} */
+      status: "pending" | "paid" | "declined" | "withdrawn";
+      /** @description Why an owner declined, if they said. */
+      note: string | null;
+      job: {
+        id: string;
+        title: string;
+      };
+      salon: {
+        id: string;
+        name: string;
+      };
+      /** @description Who asked. Null if their account is gone. */
+      requestedBy: {
+        userId: string;
+        name: string;
+      } | null;
+      /**
+       * Format: date-time
+       * @example 2026-11-25T03:00:00.000Z
+       */
+      createdAt: string;
+      /**
+       * Format: date-time
+       * @example 2026-11-25T03:00:00.000Z
+       */
+      decidedAt: string | null;
     };
     NewJob: {
       title: string;
@@ -4809,7 +4959,7 @@ export interface components {
        * @default false
        */
       publish: boolean;
-      /** @description Who on the team is emailed about new applications: their `userId`s from GET /v1/employer/salons/{salonId}/team. Null (the default) is everyone, including people who join later. */
+      /** @description Who is emailed about new applications: `userId`s of people who reach the salon, from GET /v1/employer/salons/{salonId}/team. Null (the default) is everyone who reaches it, including people who join later. */
       notifyUserIds?: string[] | null;
     };
     JobChanges: {
@@ -4839,7 +4989,7 @@ export interface components {
       description?: string;
       requirements?: string | null;
       requireQualification?: boolean;
-      /** @description Who on the team is emailed about new applications: their `userId`s from GET /v1/employer/salons/{salonId}/team. Null (the default) is everyone, including people who join later. */
+      /** @description Who is emailed about new applications: `userId`s of people who reach the salon, from GET /v1/employer/salons/{salonId}/team. Null (the default) is everyone who reaches it, including people who join later. */
       notifyUserIds?: string[] | null;
     };
     Applicants: {
@@ -5243,12 +5393,48 @@ export interface components {
     AllSalonConversations: {
       items: components["schemas"]["SalonConversationSummary"][];
     };
+    Business: {
+      /** @example biz_01k6q2x8h4f7tbn3m9vz5cdr0e */
+      id: string;
+      /** @description What invoices and invites are made out to. */
+      name: string;
+      role: components["schemas"]["SalonRole"];
+      /** @description You can pay with its card. */
+      canPay: boolean;
+      /**
+       * @description The salons you reach. Null: every one of them.
+       * @example [
+       *       "sln_01k6q2x8h4f7tbn3m9vz5cdr0e"
+       *     ]
+       */
+      salonIds: string[] | null;
+      /** @description How many salons it has. */
+      salons: number;
+      /** @description Listings left, for any of its salons' jobs. */
+      listingCredits: number;
+      /**
+       * Format: date-time
+       * @description The end of a free period we gave it.
+       * @example 2026-11-25T03:00:00.000Z
+       */
+      freeUntil: string | null;
+      /** @description Requests to pay waiting for an owner: all of them for someone who can pay, else your own. */
+      waitingRequests: number;
+    };
+    /**
+     * @description Your role in it.
+     * @enum {string}
+     */
+    SalonRole: "owner" | "manager";
+    BusinessChanges: {
+      name: string;
+    };
     Team: {
       /** @description Owners first. */
       members: components["schemas"]["TeamMember"][];
       /** @description Sent and not yet accepted. */
       invites: components["schemas"]["TeamInvite"][];
-      /** @description People asking to be owners (D-62), for an owner to approve or decline with POST …/team/claims/{claimId}/approve or /decline. After 7 days with no answer, Salon Staff decide. Empty for managers. */
+      /** @description People asking to be owners (D-62), for an owner to approve or decline with POST /v1/employer/team/claims/{claimId}/approve or /decline. Approved, they own the whole business (D-76). After 7 days with no answer, Salon Staff decide. Empty for managers. */
       claims: components["schemas"]["OwnerClaim"][];
     };
     TeamMember: {
@@ -5260,19 +5446,35 @@ export interface components {
       photoUrl: string | null;
       role: components["schemas"]["SalonRole"];
       /**
+       * @description The salons they reach (D-76). Null: every salon of the business, including ones added later. Always null for an owner.
+       * @example [
+       *       "sln_01k6q2x8h4f7tbn3m9vz5cdr0e"
+       *     ]
+       */
+      salonIds: string[] | null;
+      /** @description They can pay with the business's card. Always true for an owner. */
+      canPay: boolean;
+      /**
        * Format: date-time
        * @example 2026-11-25T03:00:00.000Z
        */
       joinedAt: string;
       you: boolean;
     };
-    /** @enum {string} */
-    SalonRole: "owner" | "manager";
     TeamInvite: {
       /** @example inv_01k6q2x8h4f7tbn3m9vz5cdr0e */
       id: string;
       email: string;
       role: components["schemas"]["SalonRole"];
+      /**
+       * @description The salons they reach (D-76). Null: every salon of the business, including ones added later. Always null for an owner.
+       * @example [
+       *       "sln_01k6q2x8h4f7tbn3m9vz5cdr0e"
+       *     ]
+       */
+      salonIds: string[] | null;
+      /** @description They can pay with the business's card. Always true for an owner. */
+      canPay: boolean;
       /**
        * Format: date-time
        * @example 2026-11-25T03:00:00.000Z
@@ -5292,6 +5494,11 @@ export interface components {
       email: string | null;
       /** @description The phone they gave, as typed (unverified). */
       phone: string;
+      /** @description The salon they claimed. */
+      salon: {
+        id: string;
+        name: string;
+      };
       /**
        * Format: date-time
        * @example 2026-11-25T03:00:00.000Z
@@ -5302,25 +5509,67 @@ export interface components {
       /** Format: email */
       email: string;
       role: components["schemas"]["SalonRole"];
+      /**
+       * @description For a manager: the salons they'll reach (IDs from GET /v1/employer/salons). Null: every salon, including ones added later. Owners always reach every salon.
+       * @default null
+       * @example [
+       *       "sln_01k6q2x8h4f7tbn3m9vz5cdr0e"
+       *     ]
+       */
+      salonIds: string[] | null;
+      /**
+       * @description For a manager: they can pay with the business's card. Owners always can. Without it they ask an owner to pay.
+       * @default false
+       */
+      canPay: boolean;
     };
     InviteCancelled: {
       /** @enum {boolean} */
       cancelled: true;
     };
-    RoleChange: {
-      role: components["schemas"]["SalonRole"];
+    MemberChanges: {
+      role?: components["schemas"]["SalonRole"];
+      /**
+       * @description For a manager: the salons they'll reach (IDs from GET /v1/employer/salons). Null: every salon, including ones added later. Owners always reach every salon.
+       * @example [
+       *       "sln_01k6q2x8h4f7tbn3m9vz5cdr0e"
+       *     ]
+       */
+      salonIds?: string[] | null;
+      /** @description For a manager: they can pay with the business's card. Owners always can. Without it they ask an owner to pay. */
+      canPay?: boolean;
     };
     MemberRemoved: {
       /** @enum {boolean} */
       removed: true;
     };
+    NewSalonInvite: {
+      /** Format: email */
+      email: string;
+      role: components["schemas"]["SalonRole"];
+    };
+    RoleChange: {
+      role: components["schemas"]["SalonRole"];
+    };
     InvitePreview: {
+      business: {
+        name: string;
+      };
       salon: {
         name: string;
         suburb: string;
         state: string;
       };
+      /** @description The salons they'll reach. */
+      salons: {
+        name: string;
+        suburb: string;
+        state: string;
+      }[];
+      /** @description Every salon of the business, including ones added later. */
+      allSalons: boolean;
       role: components["schemas"]["SalonRole"];
+      canPay: boolean;
       invitedBy: string | null;
       email: string;
       expiresAt: string;
@@ -5598,13 +5847,17 @@ export interface components {
       written: true;
     };
     Billing: {
+      business: {
+        id: string;
+        name: string;
+      };
       /** @description Real payments are switched on here. */
       billingOn: boolean;
-      entitlement: components["schemas"]["Entitlement"];
       /** @description Every salon publishes jobs free right now. */
       freeListings: boolean;
-      /** @description The end of a free period we gave your salon. */
+      /** @description The end of a free period we gave your business. */
       freeUntil: string | null;
+      /** @description Listings left, for any of the business's salons' jobs. */
       listingCredits: number;
       prices: {
         singleListingCents: number;
@@ -5612,16 +5865,28 @@ export interface components {
         featuredCents: number;
         listingDays: number;
       };
+      /** @description Requests to pay waiting for you, oldest first: at the salons you reach. */
+      requests: components["schemas"]["PaymentRequest"][];
       payments: {
         id: string;
         /** @enum {string} */
         kind: "single_listing" | "featured" | "salon_plan" | "founding_plan";
-        /** @description The job a `featured` payment features. */
+        /** @description The salon it was for. Null if it's gone. */
+        salon: {
+          id: string;
+          name: string;
+        } | null;
+        /** @description The job it published or featured, if any. */
+        job: {
+          id: string;
+          title: string;
+        } | null;
+        /** @description `job.id`, kept for older pages. */
         jobId: string | null;
         amountCents: number;
         /** @enum {string} */
         status: "pending" | "paid" | "failed";
-        /** @description Paid through Stripe, so it may have an invoice: GET /v1/employer/salons/{salonId}/billing/payments/{paymentId}/invoice. */
+        /** @description Paid through Stripe, so it may have an invoice: GET /v1/employer/billing/payments/{paymentId}/invoice. */
         invoice: boolean;
         createdAt: string;
       }[];
@@ -5630,20 +5895,33 @@ export interface components {
       /** @description Send the person here. */
       url: string;
     };
-    Checkout: {
-      /** @enum {string} */
-      kind: "single_listing" | "featured";
-      /**
-       * @description With `featured`: the live job to feature.
-       * @example job_01k6q2x8h4f7tbn3m9vz5cdr0e
-       */
-      jobId?: string;
-    };
     InvoiceLinks: {
       /** @description Stripe's page for the invoice, where it and its receipt can be downloaded. */
       url: string;
       /** @description The invoice as a PDF. */
       pdfUrl: string;
+    };
+    JobCheckout: {
+      /**
+       * @description `single_listing`: a listing that publishes the job. `featured`: featuring it.
+       * @enum {string}
+       */
+      kind: "single_listing" | "featured";
+    };
+    NewPaymentRequest: {
+      /**
+       * @description `single_listing`: a listing that publishes the job. `featured`: featuring it.
+       * @enum {string}
+       */
+      kind: "single_listing" | "featured";
+    };
+    RequestWithdrawn: {
+      /** @enum {boolean} */
+      withdrawn: true;
+    };
+    DeclineRequest: {
+      /** @default null */
+      note: string | null;
     };
     WebhookReceived: {
       /** @enum {boolean} */
@@ -6029,8 +6307,30 @@ export interface components {
       hero_url: string | null;
       /** @description The registered name the ABR gave. */
       abn_entity_name: string | null;
+      /** @description Its business's free period (D-76). */
       free_until: string | null;
+      /** @description Its business's listings left (D-76). */
       listing_credits: number;
+      /** @description The business that runs it (D-76): its salons and team. Null for a listing nobody runs. */
+      business: {
+        id: string;
+        name: string;
+        salons: {
+          id: string;
+          name: string;
+          suburb: string;
+          state: string;
+        }[];
+        team: {
+          id: string;
+          name: string;
+          email: string | null;
+          /** @enum {string} */
+          role: "owner" | "manager";
+          salon_ids: string[] | null;
+          can_pay: boolean;
+        }[];
+      } | null;
       entitlement: {
         ok: boolean;
         /** @enum {string|null} */

@@ -1,9 +1,10 @@
-import { CONTACT_LIMITS, decodeId } from "@salonstaff/shared";
+import { CONTACT_LIMITS } from "@salonstaff/shared";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
   APPLY,
   asSalon,
+  businessOf,
   jobInput,
   type MySalon,
   postJob,
@@ -123,7 +124,7 @@ describe("salon teams (D-11)", () => {
     expect((await manager.api("PATCH", manager.at(), { about: "Managers can't" })).status).toBe(
       403,
     );
-    expect((await manager.api("GET", manager.at("/billing"))).status).toBe(403);
+    expect((await manager.api("GET", "/v1/employer/billing")).status).toBe(403);
     expect(
       (
         await manager.api("POST", manager.at("/team/invites"), {
@@ -316,8 +317,8 @@ describe("salon teams (D-11)", () => {
     expect(told[0]?.text).toContain(invited);
     expect(told[0]?.text).toContain(someoneElse.email);
     const [audit] = await query<{ reason: string | null }>(
-      sql`select reason from audit_log where action = 'salon.invite_accepted'
-        and target_id = ${decodeId("salon", salon.id)}`,
+      sql`select reason from audit_log where action = 'business.invite_accepted'
+        and target_id = ${await businessOf(salon.id)}`,
     );
     expect(audit?.reason).toBe(`Accepted by ${someoneElse.email}, invited ${invited}`);
   });
@@ -329,8 +330,8 @@ describe("salon teams (D-11)", () => {
       app.sent.filter((m) => m.to === owner.email && m.subject.includes("different email")),
     ).toEqual([]);
     const [audit] = await query<{ reason: string | null }>(
-      sql`select reason from audit_log where action = 'salon.invite_accepted'
-        and target_id = ${decodeId("salon", salon.id)}`,
+      sql`select reason from audit_log where action = 'business.invite_accepted'
+        and target_id = ${await businessOf(salon.id)}`,
     );
     expect(audit?.reason).toBeNull();
   });

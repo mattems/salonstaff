@@ -23,8 +23,8 @@ function tokenIn(text: string): string | null {
 }
 
 /**
- * Joining a salon's team (D-11) from the invite an owner emailed: its link, pasted here, says which
- * salon and role. Accepting puts them on the team, so they skip finding and adding a salon.
+ * Joining a business's team (D-11, D-76) from the invite an owner emailed: its link, pasted here,
+ * says which business, salons and role. Accepting puts them on the team, so they skip finding and adding a salon.
  */
 export default function SalonInviteScreen() {
   const router = useRouter();
@@ -79,13 +79,20 @@ export default function SalonInviteScreen() {
     return (
       <SetupFrame
         onBack={() => setInvite(null)}
-        title={`Join ${preview.salon.name}`}
-        subtitle={`${preview.invitedBy ?? 'Its owner'} invited you to help run it as ${role}.`}
-        footer={<Button title={`Join ${preview.salon.name}`} loading={busy} onPress={join} />}>
+        title={`Join ${preview.business.name}`}
+        subtitle={`${preview.invitedBy ?? 'Its owner'} invited you to help run it as ${role}${preview.role === 'manager' && preview.canPay ? ', and to pay for jobs' : ''}.`}
+        footer={
+          <Button title={`Join ${preview.business.name}`} loading={busy} onPress={join} />
+        }>
         <Card>
-          <Text variant="bodyStrong">{preview.salon.name}</Text>
+          <Text variant="bodyStrong">{preview.business.name}</Text>
           <Text variant="small" color="textSecondary">
-            {preview.salon.suburb} {preview.salon.state} · {preview.role === 'owner' ? 'Owner' : 'Manager'}
+            {preview.salons.length === 1
+              ? `${preview.salon.name} · ${preview.salon.suburb} ${preview.salon.state}`
+              : preview.allSalons
+                ? `All ${preview.salons.length} of its salons`
+                : preview.salons.map((s) => s.name).join(', ')}{' '}
+            · {preview.role === 'owner' ? 'Owner' : 'Manager'}
           </Text>
           <Text variant="caption" color="textMuted">
             Sent to {preview.email}. It works until {formatDate(preview.expiresAt)}.

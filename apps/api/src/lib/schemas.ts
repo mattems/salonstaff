@@ -723,7 +723,7 @@ export const EntitlementSchema = z
     ok: z.boolean().openapi({ description: "Whether a job can be published right now." }),
     via: z.enum(["free", "free_period", "credit"]).nullable().openapi({
       description:
-        "`free`: every salon publishes free for now. `free_period`: a free period we gave your salon (`freeUntil`). `credit`: a listing credit is used.",
+        "`free`: every salon publishes free for now. `free_period`: a free period we gave your business (`freeUntil`). `credit`: one of your business's listings is used.",
     }),
     reason: z.enum(["suspended", "needs_listing"]).nullable(),
   })
@@ -764,19 +764,40 @@ export const MySalonSchema = z
         "We've checked that you run the salon (D-62): claimed by a code to its listing's own details, or checked by Salon Staff, usually within a working day of its first job. Until then its jobs go live, but you can't see applicants' numbers or contact people who haven't applied.",
     }),
     source: z.enum(["owner", "directory"]),
-    freeUntil: Timestamp.nullable(),
-    listingCredits: z.number().int(),
+    freeUntil: Timestamp.nullable().openapi({
+      description: "The end of a free period we gave your business (D-76).",
+    }),
+    listingCredits: z.number().int().openapi({
+      description: "Your business's listings left, for any of its salons' jobs (D-76).",
+    }),
     claimedAt: Timestamp.nullable(),
     createdAt: Timestamp,
     entitlement: EntitlementSchema,
     role: z.enum(["owner", "manager"]).openapi({
       description:
-        "Your role. Managers handle jobs and applicants; owners also change the salon's details, billing and team.",
+        "Your role in its business (D-76). Managers handle jobs and applicants; owners also change the salons' details, the team and billing.",
+    }),
+    canPay: z.boolean().openapi({
+      description:
+        "You can pay with the business's card (D-76): an owner, or a manager an owner let pay. Otherwise you ask an owner to (`POST …/jobs/{id}/payment-requests`).",
     }),
   })
   .openapi("MySalon");
 
 export const SalonRoleSchema = z.enum(["owner", "manager"]).openapi("SalonRole");
+
+const SalonIdsField = z
+  .array(z.string())
+  .nullable()
+  .openapi({
+    description:
+      "The salons they reach (D-76). Null: every salon of the business, including ones added later. Always null for an owner.",
+    example: ["sln_01k6q2x8h4f7tbn3m9vz5cdr0e"],
+  });
+
+const CanPayField = z.boolean().openapi({
+  description: "They can pay with the business's card. Always true for an owner.",
+});
 
 export const TeamMemberSchema = z
   .object({
@@ -788,6 +809,8 @@ export const TeamMemberSchema = z
       .nullable()
       .openapi({ description: "Their picture (D-31), or null: show their initials." }),
     role: SalonRoleSchema,
+    salonIds: SalonIdsField,
+    canPay: CanPayField,
     joinedAt: Timestamp,
     you: z.boolean(),
   })
@@ -798,6 +821,8 @@ export const TeamInviteSchema = z
     id: z.string().openapi({ example: "inv_01k6q2x8h4f7tbn3m9vz5cdr0e" }),
     email: z.string(),
     role: SalonRoleSchema,
+    salonIds: SalonIdsField,
+    canPay: CanPayField,
     expiresAt: Timestamp,
     createdAt: Timestamp,
   })
@@ -809,6 +834,9 @@ export const OwnerClaimSchema = z
     name: z.string().openapi({ description: "Who asked, by the name the business is told." }),
     email: z.string().nullable(),
     phone: z.string().openapi({ description: "The phone they gave, as typed (unverified)." }),
+    salon: z
+      .object({ id: z.string(), name: z.string() })
+      .openapi({ description: "The salon they claimed." }),
     createdAt: Timestamp,
   })
   .openapi("OwnerClaim");
@@ -818,10 +846,52 @@ export const TeamSchema = z
     members: z.array(TeamMemberSchema).openapi({ description: "Owners first." }),
     invites: z.array(TeamInviteSchema).openapi({ description: "Sent and not yet accepted." }),
     claims: z.array(OwnerClaimSchema).openapi({
-      description: `People asking to be owners (D-62), for an owner to approve or decline with POST …/team/claims/{claimId}/approve or /decline. After ${CLAIM_OWNER_DAYS} days with no answer, Salon Staff decide. Empty for managers.`,
+      description: `People asking to be owners (D-62), for an owner to approve or decline with POST /v1/employer/team/claims/{claimId}/approve or /decline. Approved, they own the whole business (D-76). After ${CLAIM_OWNER_DAYS} days with no answer, Salon Staff decide. Empty for managers.`,
     }),
   })
   .openapi("Team");
+
+export const PaymentRequestSchema = z
+  .object({
+    id: z.string().openapi({ example: "prq_01k6q2x8h4f7tbn3m9vz5cdr0e" }),
+    kind: z.enum(["single_listing", "featured"]).openapi({
+      description: "`single_listing`: a listing to publish the job. `featured`: featuring it.",
+    }),
+    status: z.enum(["pending", "paid", "declined", "withdrawn"]),
+    note: z.string().nullable().openapi({ description: "Why an owner declined, if they said." }),
+    job: z.object({ id: z.string(), title: z.string() }),
+    salon: z.object({ id: z.string(), name: z.string() }),
+    requestedBy: z
+      .object({ userId: z.string(), name: z.string() })
+      .nullable()
+      .openapi({ description: "Who asked. Null if their account is gone." }),
+    createdAt: Timestamp,
+    decidedAt: Timestamp.nullable(),
+  })
+  .openapi("PaymentRequest");
+
+export const BusinessSchema = z
+  .object({
+    id: z.string().openapi({ example: "biz_01k6q2x8h4f7tbn3m9vz5cdr0e" }),
+    name: z.string().openapi({ description: "What invoices and invites are made out to." }),
+    role: SalonRoleSchema.openapi({ description: "Your role in it." }),
+    canPay: CanPayField.openapi({ description: "You can pay with its card." }),
+    salonIds: SalonIdsField.openapi({
+      description: "The salons you reach. Null: every one of them.",
+    }),
+    salons: z.number().int().openapi({ description: "How many salons it has." }),
+    listingCredits: z.number().int().openapi({
+      description: "Listings left, for any of its salons' jobs.",
+    }),
+    freeUntil: Timestamp.nullable().openapi({
+      description: "The end of a free period we gave it.",
+    }),
+    waitingRequests: z.number().int().openapi({
+      description:
+        "Requests to pay waiting for an owner: all of them for someone who can pay, else your own.",
+    }),
+  })
+  .openapi("Business");
 
 export const SalonJobSchema = JobDetailSchema.extend({
   showOtherJobs: z.boolean().openapi({
@@ -848,6 +918,10 @@ export const SalonJobSchema = JobDetailSchema.extend({
   notifyUserIds: z.array(z.string()).nullable().openapi({
     description:
       "Who on the team is emailed about new applications. Null: everyone, including people who join later.",
+  }),
+  paymentRequests: z.array(PaymentRequestSchema).openapi({
+    description:
+      "Requests to pay for this job waiting for an owner (D-76): a listing to publish it, or featuring it.",
   }),
   createdAt: Timestamp,
   updatedAt: Timestamp,

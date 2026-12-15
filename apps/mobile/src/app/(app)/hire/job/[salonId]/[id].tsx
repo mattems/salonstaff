@@ -16,10 +16,11 @@ import { Switch } from '@/components/switch';
 import { Text } from '@/components/text';
 import { Spacing } from '@/constants/theme';
 import { useRequest } from '@/hooks/use-request';
-import { ApiProblem, api, errorMessage, type SalonJob } from '@/lib/api';
+import { ApiProblem, api, errorMessage, type PaymentRequest, type SalonJob } from '@/lib/api';
 import { useUser } from '@/lib/auth';
 import { siteUrl } from '@/lib/config';
 import { formatDate } from '@/lib/format';
+import { useSalons } from '@/lib/salons';
 
 /** Where a job is up to, in a few words. */
 function statusLine(job: SalonJob): string {
@@ -34,12 +35,16 @@ function statusLine(job: SalonJob): string {
 /**
  * One of your jobs (D-20): its title in the serif, where it's up to, how many applied, and what to
  * do with it: edit it, share it, see the ad as job seekers do, hide the pay or the minimum (D-33,
- * D-35), publish, close or relist it. Then who applied.
+ * D-35), publish, close or relist it. Then who applied. Someone who can't pay asks an owner to
+ * (D-76); an owner sees the request and pays on the website, as the app takes no payments (D-55).
  */
 export default function SalonJobScreen() {
   const { salonId, id } = useLocalSearchParams<{ salonId: string; id: string }>();
   const router = useRouter();
-  const { jobRoles } = useUser();
+  const { jobRoles, id: myId } = useUser();
+  const { salons } = useSalons();
+  const salon = salons.find((s) => s.id === salonId);
+  const canPay = salon?.role === 'owner' || !!salon?.canPay;
   const [busy, setBusy] = useState(false);
   /** The switch's value while it saves, so it moves at once. */
   const [hidingPay, setHidingPay] = useState<boolean | null>(null);
@@ -71,15 +76,54 @@ export default function SalonJobScreen() {
       await reload();
     } catch (err) {
       const listing = err instanceof ApiProblem && err.code === 'listing_needed';
-      Alert.alert(
-        kind === 'publish' ? 'Couldn’t publish it' : 'Couldn’t close it',
-        listing
-          ? 'You need a listing to publish it. Listings are bought on the website.'
-          : errorMessage(err),
-      );
+      if (listing && !canPay) {
+        Alert.alert(
+          'It needs a listing',
+          'An owner pays for each job. Ask them to pay for this one?',
+          [
+            { text: 'Not now', style: 'cancel' },
+            { text: 'Ask an owner', onPress: () => void ask('single_listing') },
+          ],
+        );
+      } else {
+        Alert.alert(
+          kind === 'publish' ? 'Couldn’t publish it' : 'Couldn’t close it',
+          listing
+            ? 'It needs a listing: pay and publish it on the website, where your business pays for jobs.'
+            : errorMessage(err),
+        );
+      }
     } finally {
       setBusy(false);
     }
+  }
+
+  /** Runs a change to a request to pay, then shows the job as it is now. */
+  async function request(change: () => Promise<unknown>, failed: string) {
+    setBusy(true);
+    try {
+      await change();
+      await reload();
+    } catch (err) {
+      Alert.alert(failed, errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const ask = (kind: PaymentRequest['kind']) =>
+    request(() => api.salon.askToPay(salonId, id, kind), 'Couldn’t ask');
+  const withdraw = (item: PaymentRequest) =>
+    request(() => api.salon.withdrawRequest(item.id), 'Couldn’t withdraw it');
+  function decline(item: PaymentRequest) {
+    Alert.alert('Decline this request?', `${item.requestedBy?.name ?? 'They'} will be told.`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Decline',
+        style: 'destructive',
+        onPress: () =>
+          void request(() => api.salon.declineRequest(item.id, null), 'Couldn’t decline it'),
+      },
+    ]);
   }
 
   async function hide(field: 'hidePay' | 'hideMinYearsExperience', value: boolean) {
@@ -141,6 +185,36 @@ export default function SalonJobScreen() {
           </Text>
         ) : null}
       </View>
+
+      {job.paymentRequests.map((item) => (
+        <Card key={item.id} style={styles.request}>
+          <Text variant="bodyStrong">
+            {canPay
+              ? `${item.requestedBy?.userId === myId ? 'You' : (item.requestedBy?.name ?? 'Someone')} asked for ${item.kind === 'featured' ? 'this job to be featured' : 'a listing to publish this job'}`
+              : `Waiting for an owner to pay for ${item.kind === 'featured' ? 'featuring it' : 'its listing'}`}
+          </Text>
+          <Text variant="small" color="textSecondary">
+            {canPay
+              ? `Asked ${formatDate(item.createdAt)}. Pay for it on the Salon Staff website, where your business pays for jobs, or decline it here.`
+              : `Asked ${formatDate(item.createdAt)}. We’ve told your business’s owners.`}
+          </Text>
+          {canPay ? (
+            <Button
+              title="Decline"
+              variant="outline"
+              loading={busy}
+              onPress={() => decline(item)}
+            />
+          ) : item.requestedBy?.userId === myId ? (
+            <Button
+              title="Withdraw"
+              variant="outline"
+              loading={busy}
+              onPress={() => void withdraw(item)}
+            />
+          ) : null}
+        </Card>
+      ))}
 
       {job.status === 'draft' ? null : (
         <StatRow>
@@ -269,6 +343,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.one,
   },
   actions: { flexDirection: 'row', gap: Spacing.three },
+  request: { gap: Spacing.two },
   section: { gap: 0 },
   label: { paddingHorizontal: Spacing.one, paddingBottom: Spacing.two + 2 },
   // Rows run edge to edge; each row has its own padding.

@@ -177,7 +177,8 @@ describe("billing levers", () => {
         })
       ).body.listing_credits,
     ).toBe(0);
-    const audit = await auditFor(salon.id, "salon.credits_changed");
+    // The listings are its business's (D-76).
+    const audit = await auditFor(salon.businessId as string, "business.credits_changed");
     expect(audit.map((row) => row.reason)).toEqual(["Goodwill", "Refunded"]);
     expect(audit[0]).toMatchObject({ before: { credits: 1 }, after: { credits: 4, delta: 3 } });
   });
@@ -201,8 +202,8 @@ describe("billing levers", () => {
       { end: true, confirmation: SKIP },
     );
     expect(new Date(ended.body.free_until).getTime()).toBeLessThanOrEqual(Date.now());
-    const actions = (await auditFor(salon.id)).map((row) => row.action);
-    expect(actions).toEqual(["salon.free_period_extended", "salon.free_period_ended"]);
+    const actions = (await auditFor(salon.businessId as string)).map((row) => row.action);
+    expect(actions).toEqual(["business.free_period_extended", "business.free_period_ended"]);
   });
 
   it("checks an ABN, and detaches an owner", async () => {
