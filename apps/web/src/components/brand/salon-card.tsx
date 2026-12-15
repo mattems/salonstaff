@@ -12,7 +12,7 @@ import { BrandLogo, VerifiedTick } from "./parts";
 export type ListedSalon = Schemas["DirectorySalon"];
 
 /** A salon without a cover gets one of the soft tiles, taking turns down the list. */
-const STRIPS = ["bg-sage-tile", "bg-rose-tile", "bg-teal-soft", "bg-bone-muted"] as const;
+const STRIPS = ["bg-teal-soft", "bg-rose-tile", "bg-bone-muted"] as const;
 
 export function SalonCard({ salon, index = 0 }: { salon: ListedSalon; index?: number }) {
   const away = distanceText(salon.distanceKm);

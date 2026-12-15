@@ -34,7 +34,7 @@ export const redirectSystemPath: NonNullable<NativeIntent['redirectSystemPath']>
     // A link from outside can't open a screen that acts on what the link says: the apply screen
     // shows the job title it's given, and the code screen signs in to the address it's given.
     if (/^(?:[a-z][a-z0-9+.-]*:\/\/)?\/*(?:apply|verify-code)(?:[/?#]|$)/i.test(path)) return '/';
-    // Without the scheme and the website's host: "/jobs/nsw/surry-hills/senior-colourist".
+    // Without the scheme and the website's host: "/jobs/new-south-wales/surry-hills/senior-colourist".
     const pathname = path.replace(/^[a-z][a-z0-9+.-]*:\/\/(?:[^/?#]*\.[^/?#]*)?/i, '').split(/[?#]/)[0];
     const job = jobScreenOf(pathname ?? '');
     if (job) return `/jobs/${job.params.id}?path=${encodeURIComponent(job.params.path)}`;

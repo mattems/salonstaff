@@ -10,6 +10,8 @@ import {
   roleSlugProblem,
   salonPath,
   slugify,
+  stateFromSlug,
+  stateSlug,
 } from "./urls";
 
 describe("slugify", () => {
@@ -28,20 +30,37 @@ describe("paths", () => {
       suburbSlug: "surry-hills",
       slug: jobBaseSlug("Senior Colourist", "Willow & Ash Hair"),
     };
-    expect(jobPath(placed)).toBe("/jobs/nsw/surry-hills/senior-colourist-willow-and-ash-hair");
+    expect(jobPath(placed)).toBe(
+      "/jobs/new-south-wales/surry-hills/senior-colourist-willow-and-ash-hair",
+    );
     expect(salonPath({ state: "VIC", suburbSlug: "fitzroy", slug: "the-fade-room" })).toBe(
-      "/salons/vic/fitzroy/the-fade-room",
+      "/salons/victoria/fitzroy/the-fade-room",
     );
   });
 
   it.each([
+    ["NSW", "new-south-wales"],
+    ["VIC", "victoria"],
+    ["QLD", "queensland"],
+    ["WA", "western-australia"],
+    ["SA", "south-australia"],
+    ["TAS", "tasmania"],
+    ["ACT", "australian-capital-territory"],
+    ["NT", "northern-territory"],
+  ] as const)("names %s %s (D-74), and reads both", (state, slug) => {
+    expect(stateSlug(state)).toBe(slug);
+    expect(stateFromSlug(slug)).toBe(state);
+    expect(stateFromSlug(state.toLowerCase())).toBe(state);
+  });
+
+  it.each([
     [{}, "/jobs"],
-    [{ state: "NSW" as const }, "/jobs/nsw"],
-    [{ state: "NSW" as const, suburbSlug: "bondi" }, "/jobs/nsw/bondi"],
+    [{ state: "NSW" as const }, "/jobs/new-south-wales"],
+    [{ state: "NSW" as const, suburbSlug: "bondi" }, "/jobs/new-south-wales/bondi"],
     [{ roleSlug: "hairdresser" }, "/jobs/hairdresser"],
     [
       { roleSlug: "barber", state: "VIC" as const, suburbSlug: "fitzroy" },
-      "/jobs/barber/vic/fitzroy",
+      "/jobs/barber/victoria/fitzroy",
     ],
   ])("landing %j → %s", (landing, path) => expect(jobsLandingPath(landing)).toBe(path));
 });
@@ -53,6 +72,8 @@ describe("roleSlugProblem", () => {
 
   it.each([
     ["", "Give the role a URL"],
+    ["victoria", "That's a state's URL"],
+    ["new-south-wales", "That's a state's URL"],
     ["vic", "That's a state's URL"],
     ["nt", "That's a state's URL"],
     ["Hairdresser", "Lowercase letters, numbers and single hyphens only (colour-specialist)"],
@@ -66,17 +87,22 @@ describe("roleSlugProblem", () => {
 describe("parseJobsPath", () => {
   it.each([
     [[], { kind: "landing" }],
+    [["new-south-wales"], { kind: "landing", state: "NSW" }],
+    // A state's code, as addresses had until D-74: still read, so the API can send it on.
     [["nsw"], { kind: "landing", state: "NSW" }],
-    [["nsw", "surry-hills"], { kind: "landing", state: "NSW", suburbSlug: "surry-hills" }],
     [
-      ["nsw", "surry-hills", "senior-colourist-willow"],
+      ["new-south-wales", "surry-hills"],
+      { kind: "landing", state: "NSW", suburbSlug: "surry-hills" },
+    ],
+    [
+      ["new-south-wales", "surry-hills", "senior-colourist-willow"],
       { kind: "job", state: "NSW", suburbSlug: "surry-hills", slug: "senior-colourist-willow" },
     ],
     [["hairdresser"], { kind: "landing", roleSlug: "hairdresser" }],
     [["nowhere"], { kind: "landing", roleSlug: "nowhere" }],
-    [["barber", "vic"], { kind: "landing", roleSlug: "barber", state: "VIC" }],
+    [["barber", "victoria"], { kind: "landing", roleSlug: "barber", state: "VIC" }],
     [
-      ["barber", "vic", "fitzroy"],
+      ["barber", "victoria", "fitzroy"],
       { kind: "landing", roleSlug: "barber", state: "VIC", suburbSlug: "fitzroy" },
     ],
   ])("%j", (segments, route) => expect(parseJobsPath(segments)).toEqual(route));
@@ -84,20 +110,22 @@ describe("parseJobsPath", () => {
   it.each([
     [["barber", "fitzroy"]],
     [["nsw", "a", "b", "c"]],
-    [["barber", "vic", "fitzroy", "x"]],
+    [["barber", "victoria", "fitzroy", "x"]],
     [["NSW"]],
+    [["Victoria"]],
     [["nsw", "bad slug"]],
   ])("rejects %j", (segments) => expect(parseJobsPath(segments)).toBeNull());
 });
 
 describe("parseSalonsPath", () => {
   it("reads directory and salon pages", () => {
-    expect(parseSalonsPath(["vic", "fitzroy", "the-fade-room"])).toEqual({
+    expect(parseSalonsPath(["victoria", "fitzroy", "the-fade-room"])).toEqual({
       kind: "salon",
       state: "VIC",
       suburbSlug: "fitzroy",
       slug: "the-fade-room",
     });
+    expect(parseSalonsPath(["queensland"])).toEqual({ kind: "landing", state: "QLD" });
     expect(parseSalonsPath(["qld"])).toEqual({ kind: "landing", state: "QLD" });
     expect(parseSalonsPath(["barber"])).toBeNull();
   });
@@ -126,8 +154,8 @@ describe("openWhileHolding", () => {
   it.each([
     "/",
     "/jobs",
-    "/jobs/nsw/surry-hills/stylist-willow",
-    "/salons/vic/fitzroy/willow",
+    "/jobs/new-south-wales/surry-hills/stylist-willow",
+    "/salons/victoria/fitzroy/willow",
     "/sign-in",
     "/employer/jobs/new",
     "/account/verify",

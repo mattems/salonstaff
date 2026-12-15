@@ -13,8 +13,9 @@ sign-in. Neither the home page nor For salons told anyone there was an app, or s
   in its corner. No new colours or fonts.
 - **Where.** The home page: after Latest jobs, before the two soft tiles. For salons: after How it
   works, before Pricing.
-- **Two sides, by who's looking** (D-61). Job seekers: "Your next job, in your pocket". Salons:
-  "Hire from your phone". The home page shows the salon side to a salon's account and the job
+- **Two sides, by who's looking** (D-61). Job seekers: "Find your perfect role". Salons: "Hire
+  between clients" (in the serif since D-75; "Your next job, in your pocket" and "Hire from your
+  phone" until then). The home page shows the salon side to a salon's account and the job
   seeker's to everyone else; For salons always shows the salon side.
 - **The phone plays a short story of the app**, drawn in HTML to look like the app (D-45: its job
   card, tabs, colours and the serif for numbers), in a 16 second loop:

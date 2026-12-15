@@ -31,9 +31,12 @@ export const Colors = {
     dangerSoft: '#fee2e2',
     info: '#1d4ed8',
     infoSoft: '#dbeafe',
-    /** Soft tiles for what to add next on the Profile tab (D-43). */
+    /**
+     * Soft tiles, as on the website (D-75): rose for job seekers, the brand's pale teal for salons
+     * and featured jobs. Also what to add next on the Profile tab (D-43).
+     */
     tileRose: '#f2dfe3',
-    tileSage: '#dfe8dd',
+    tileTeal: '#dde9eb',
   },
   dark: {
     brand: '#8cc3cc',
@@ -59,7 +62,7 @@ export const Colors = {
     info: '#93c5fd',
     infoSoft: '#172554',
     tileRose: '#3a2229',
-    tileSage: '#223027',
+    tileTeal: '#182a2e',
   },
 } as const;
 

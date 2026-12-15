@@ -13,10 +13,18 @@
 @source "../../../packages/ui/src";
 
 /*
- * The app's brand (D-43, D-45) on the web: bone, ink and deep teal, with Instrument Serif for
- * names, big numbers and headlines. The share page (D-60) and the redesigned public pages (D-63:
- * home and /jobs, `components/brand`) use these; every other page stays plain shadcn until it's
- * redesigned. Ink is `stone-900`, its secondary `stone-600`.
+ * The app's brand (D-43, D-45) on the web, with Instrument Serif for names, big numbers and
+ * headlines. The share page (D-60) and the redesigned public pages (D-63, `components/brand`) use
+ * these; every other page stays plain shadcn until it's redesigned. The palette (D-75), and
+ * nothing else:
+ *
+ * - Neutrals: bone (the ground), white (cards), bone-muted (quiet fills), hairline; ink is
+ *   `stone-900`, its secondary `stone-600`.
+ * - Teal, the brand, in four strengths: teal (panels, links, badges), teal-dark (a link's hover),
+ *   teal-soft (a salon's tile, featured jobs, covers), teal-tint (a row's hover or the one chosen).
+ *   teal-light is teal on a dark ground.
+ * - Rose, the one warm accent: a job seeker's tile and initials.
+ * - Green, red and amber only to say how something stands (Applied, an error, a blocker).
  */
 @theme {
   --font-display: "Instrument Serif", ui-serif, Georgia, serif;
@@ -24,17 +32,16 @@
   --color-bone-muted: #f3eeea;
   --color-hairline: #e7e0da;
   --color-teal: #1f4e57;
+  --color-teal-dark: #173c43;
   --color-teal-soft: #dde9eb;
   --color-teal-tint: #f2f7f8;
   --color-teal-light: #8cc3cc;
   --color-rose-tile: #f2dfe3;
-  --color-sage-tile: #dfe8dd;
   --color-warning-soft: #fef3c7;
   --color-night: #141110;
   --color-night-raised: #1f1b19;
   --color-night-line: #3a3330;
   --color-night-rose: #3a2229;
-  --color-night-sage: #223027;
   --color-night-muted: #2a2522;
   --color-night-soft: #c9c1bb;
   --color-night-text: #f5f1ee;

@@ -337,7 +337,7 @@ export function ApplyDialog({ state }: { state: ApplyState }) {
             <Link
               to="/account/preview"
               target="_blank"
-              className="font-semibold text-sm text-teal hover:text-[#173c43]"
+              className="font-semibold text-sm text-teal hover:text-teal-dark"
             >
               Preview
             </Link>

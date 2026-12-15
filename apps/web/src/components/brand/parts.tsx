@@ -147,18 +147,23 @@ export function RowLink({
       href={href}
       aria-current={current ? "page" : undefined}
       className={cn(
-        "-mb-px flex min-h-[52px] items-center justify-between gap-3 border-hairline border-b px-4 text-stone-900 transition-colors hover:bg-bone-muted",
-        current && "bg-bone-muted font-semibold",
+        "group -mb-px flex min-h-[52px] items-center justify-between gap-3 border-hairline border-b px-4 text-stone-900 transition-colors hover:bg-teal-tint",
+        current && "bg-teal-tint font-semibold",
         className,
       )}
     >
       {children}
-      <ChevronRight className="size-3.5 shrink-0 text-stone-400" strokeWidth={2.4} aria-hidden />
+      <ChevronRight
+        className="size-3.5 shrink-0 text-stone-400 transition-colors group-hover:text-teal"
+        strokeWidth={2.4}
+        aria-hidden
+      />
     </AppLink>
   );
 }
 
-const TILES = { rose: "bg-rose-tile", sage: "bg-sage-tile" } as const;
+/** The warm accent for job seekers, the brand's pale teal for salons. */
+const TILES = { rose: "bg-rose-tile", teal: "bg-teal-soft" } as const;
 
 /** A soft tile for what to do next: a title in the serif, a line, and where it goes. */
 export function SoftTile({

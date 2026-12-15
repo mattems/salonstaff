@@ -47,7 +47,9 @@ describe("salon onboarding", () => {
     expect(created.status).toBe(201);
     expect(created.body.id).toMatch(/^sln_/);
     expect(created.body.role).toBe("owner");
-    expect(created.body.path).toMatch(/^\/salons\/nsw\/testvale-[a-z0-9]+\/test-salon-[a-z0-9]+$/);
+    expect(created.body.path).toMatch(
+      /^\/salons\/new-south-wales\/testvale-[a-z0-9]+\/test-salon-[a-z0-9]+$/,
+    );
     // No ABR_GUID in tests: the ABN waits for staff.
     expect(created.body.abnStatus).toBe("pending");
     // Listings are free for every salon for now (D-32); no free period of its own.

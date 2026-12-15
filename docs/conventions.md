@@ -76,6 +76,9 @@ Short rules per area. `CLAUDE.md` has the ones that apply everywhere.
   salon areas included, is plain shadcn with the default theme and never uses the brand tokens,
   until Matt has it redesigned; a page that is joins `publicFrame`. A piece on pages of both
   looks (the claim form, the 404 page) picks with `useBrandFrame()`.
+- The brand's palette is the one written at the top of `styles.css` (D-75): bone neutrals, teal in
+  its four strengths, rose as the one warm accent, green/red/amber only for a status. No other
+  colour and no hex in the markup; a hover on white is `teal-tint`, a teal link's is `teal-dark`.
 - A salon's calls to action ("Post a job", "Add your salon") come from `lib/salon-cta.ts`, by who is
   signed in: a salon's account goes straight there, never to sign in; signed out, the salon
   sign-in; a job seeker's account gets none (D-61).
@@ -87,7 +90,8 @@ Short rules per area. `CLAUDE.md` has the ones that apply everywhere.
 - A table in a card goes in `<CardTable>` (`components/card-table.tsx`), not `<CardContent>`: its rows
   run the card's full width and the card ends one row's padding after the last row.
 - Public pages are server-rendered with canonical tags, titles, descriptions and JSON-LD (D-07).
-- Links to public pages come from `packages/shared/src/urls.ts`.
+- Links to public pages come from `packages/shared/src/urls.ts`. A state in an address is its name
+  (`victoria`); its old code still reads and 301s (D-74).
 - Job roles come from the root route (`useJobRoles()` in `lib/job-roles.ts`; `roleLabel` and
   `roleSlug` outside components), never from code (D-72).
 - Nothing preloads on hover by default (`router.tsx`): some page reads have effects (opening an

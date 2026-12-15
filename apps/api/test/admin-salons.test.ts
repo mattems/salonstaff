@@ -261,7 +261,7 @@ describe("the directory", () => {
     );
     expect(added.status).toBe(201);
     expect(added.body).toMatchObject({ owner: null, source: "directory" });
-    expect(added.body.path).toMatch(/^\/salons\/nsw\/surry-hills\/willow-and-ash-/);
+    expect(added.body.path).toMatch(/^\/salons\/new-south-wales\/surry-hills\/willow-and-ash-/);
     expect((await admin(support, "POST", "/directory/listings", listing)).status).toBe(409);
     expect(
       (
@@ -308,7 +308,9 @@ describe("the directory", () => {
     );
     expect(changed.status).toBe(200);
     expect(changed.body).toMatchObject({ suburb: "Greenway", postcode: "2900" });
-    expect(changed.body.path).toMatch(/^\/salons\/act\/greenway\/placeholder-/);
+    expect(changed.body.path).toMatch(
+      /^\/salons\/australian-capital-territory\/greenway\/placeholder-/,
+    );
 
     const detail = await admin<Body>(support, "GET", path);
     expect(detail.body).toMatchObject({

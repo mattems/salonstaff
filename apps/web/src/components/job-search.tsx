@@ -1,6 +1,6 @@
 /**
  * The job search forms of the public pages (D-63). Role, state and suburb alone go to their
- * landing page (`/jobs/colourist/nsw/surry-hills`), the address search engines know; a keyword, an
+ * landing page (`/jobs/colourist/new-south-wales/surry-hills`), the address search engines know; a keyword, an
  * employment type, a suburb without a state, or near me searches `/jobs?…`.
  *
  * - `HeroSearch`, on the home page: what, role and where.
@@ -271,7 +271,7 @@ export function NearMeButton({
           type="button"
           onClick={find}
           disabled={locating}
-          className="inline-flex h-11 cursor-pointer items-center gap-1.5 self-start rounded-full px-2 font-semibold text-[15px] text-teal hover:text-[#173c43] disabled:cursor-default disabled:opacity-60"
+          className="inline-flex h-11 cursor-pointer items-center gap-1.5 self-start rounded-full px-2 font-semibold text-[15px] text-teal hover:text-teal-dark disabled:cursor-default disabled:opacity-60"
         >
           {/* The pin is taller than the capitals: centred on them, not on the line, so it doesn't
               hang below the words. */}

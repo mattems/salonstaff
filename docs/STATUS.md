@@ -8,6 +8,19 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- Addresses name the state (D-74, 2026-12-15): `/jobs/victoria`, `/salons/new-south-wales/…`,
+  where they had the code (`/jobs/vic`). The old ones 301 to the new, keeping the rest (a claim
+  page its `/claim`); a role's slug can't be a state's name or code. Migration 0035 copies the
+  rename redirects to the new form. The app's universal links and Android filters list the names;
+  a build from before opens a job ad link in its in-app browser. **M:** run the migration; Android
+  follows with the next app build. Not yet deployed.
+- One palette (D-75, 2026-12-15): sage is gone, its places (the salon tile, featured jobs, empty
+  covers, the dark share page's tile) take the brand's pale teal; the stray hex teals are
+  `teal-dark`; rows and soft pills light with `teal-tint` on hover instead of beige. The palette is
+  written at the top of `styles.css`. The app call to action's title is in the serif: "Find your
+  / *perfect role*" and "Hire / *between clients*", with a shorter line, and the tiles' lines are
+  shorter too. The app's sage is pale teal too (`tileTeal`), with the next app build. Not yet
+  deployed.
 - The app's call to action (D-73, 2026-12-15): a teal panel on the home page (after Latest jobs)
   and For salons (after How it works) with the store badges and a phone playing a 16 second story
   of the app: for job seekers, finding a job, applying and the salon writing back; for salons, a

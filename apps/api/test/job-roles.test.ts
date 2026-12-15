@@ -117,9 +117,14 @@ describe("job roles", () => {
       kind: "redirect",
       redirect: `/jobs/${moved}`,
     });
+    expect((await byPath(app, `/jobs/${role.slug}/new-south-wales`)).body).toEqual({
+      kind: "redirect",
+      redirect: `/jobs/${moved}/new-south-wales`,
+    });
+    // An old slug with a state's code (D-74): straight to both new ones.
     expect((await byPath(app, `/jobs/${role.slug}/nsw`)).body).toEqual({
       kind: "redirect",
-      redirect: `/jobs/${moved}/nsw`,
+      redirect: `/jobs/${moved}/new-south-wales`,
     });
     expect((await byPath(app, `/jobs/${moved}`)).body).toMatchObject({
       kind: "landing",

@@ -111,7 +111,7 @@ export function HeroPanel({ job, className }: { job: ListedJob | undefined; clas
         <Logomark className="block h-[520px] w-auto text-white opacity-[0.12]" />
       </Drift>
       <Drift depth={6} className="relative w-[70%]">
-        <div className="relative aspect-[4/5] overflow-hidden rounded-3xl bg-[#2b6470]">
+        <div className="relative aspect-[4/5] overflow-hidden rounded-3xl bg-white/10">
           {PHOTOS.map((photo) => (
             <img
               key={photo.src}

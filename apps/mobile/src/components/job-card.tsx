@@ -80,7 +80,7 @@ export function JobCard({
   const router = useRouter();
   const { user } = useAuth();
   const { applied, saved } = useJobMark(job);
-  // Salons pay to feature a job (D-32): it sits on the sage tile with a teal "Featured" label.
+  // Salons pay to feature a job (D-32): it sits on the pale teal tile with a teal "Featured" label.
   const featured = job.featured && !job.closed;
   const place = `${job.suburb}, ${job.state}`;
   const pay = payLabel(job);
@@ -131,7 +131,7 @@ export function JobCard({
       style={({ pressed }) => [
         styles.card,
         {
-          backgroundColor: featured ? theme.tileSage : theme.surface,
+          backgroundColor: featured ? theme.tileTeal : theme.surface,
           opacity: pressed ? 0.75 : 1,
         },
         // A soft shadow by day; at night a hairline, as shadows don't show on the dark background.

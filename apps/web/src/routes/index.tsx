@@ -123,7 +123,7 @@ function Home() {
             <AppLink
               preload
               href="/jobs"
-              className="inline-flex items-center gap-1.5 font-semibold text-[15px] text-teal hover:text-[#173c43]"
+              className="inline-flex items-center gap-1.5 font-semibold text-[15px] text-teal hover:text-teal-dark"
             >
               See all{" "}
               <span className="font-display font-normal text-2xl leading-none">{jobs.total}</span>{" "}
@@ -160,18 +160,17 @@ function Home() {
               action={seeker ? "Go to your profile" : "Make your profile"}
               href={seeker ? "/account" : "/sign-in?as=seeker&next=%2Faccount"}
             >
-              Make your profile once, with your work, experience and checks. Every salon you apply
-              to sees it.
+              One profile with your work and checks. Every salon you apply to sees it.
             </SoftTile>
           )}
           {postJob && (
             <SoftTile
-              tone="sage"
+              tone="teal"
               title="Hiring for a salon"
               action={postJob.label}
               href={postJob.href}
             >
-              Post a job and see each applicant’s profile, portfolio and checks. {salonLine}
+              Post a job and see each applicant’s work and checks. {salonLine}
             </SoftTile>
           )}
         </section>

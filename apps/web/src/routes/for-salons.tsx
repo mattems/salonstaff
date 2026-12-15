@@ -130,7 +130,7 @@ function ForSalons() {
               Or email{" "}
               <a
                 href={`mailto:${BRAND.supportEmail}`}
-                className="font-semibold text-teal hover:text-[#173c43]"
+                className="font-semibold text-teal hover:text-teal-dark"
               >
                 {BRAND.supportEmail}
               </a>
@@ -143,8 +143,8 @@ function ForSalons() {
       {post && me?.kind !== "seeker" && (
         <div className="rounded-t-[28px] bg-white shadow-[0_-6px_24px_rgba(28,25,23,0.06)]">
           <section className={cn(FRAME, "flex flex-col gap-3 pt-10 pb-14 sm:flex-row sm:pb-16")}>
-            <SoftTile tone="sage" title="Hiring for a salon" action={post.label} href={post.href}>
-              Post a job and see each applicant’s profile, portfolio and checks.
+            <SoftTile tone="teal" title="Hiring for a salon" action={post.label} href={post.href}>
+              Post a job and see each applicant’s work and checks.
             </SoftTile>
           </section>
         </div>
@@ -205,7 +205,7 @@ function SeekerNote({ me, className }: { me: Me; className?: string | undefined 
   );
 }
 
-/** A price in a hairline box; featuring on the sage tile, as a featured job is (D-63). */
+/** A price in a hairline box; featuring on the pale teal, as a featured job is (D-63). */
 function PriceCard({
   title,
   note,
@@ -223,7 +223,7 @@ function PriceCard({
     <div
       className={cn(
         "flex flex-col rounded-2xl p-5 sm:p-6",
-        featured ? "bg-sage-tile" : "border border-hairline bg-white",
+        featured ? "bg-teal-soft" : "border border-hairline bg-white",
       )}
     >
       <h3 className="font-semibold text-lg leading-6 tracking-[-0.2px]">{title}</h3>

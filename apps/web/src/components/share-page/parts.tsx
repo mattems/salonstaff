@@ -612,7 +612,7 @@ export function ShareFooter({
       body: `List your jobs with ${BRAND.name} and hear from stylists, colourists and therapists near you.`,
       action: "List a job",
       href: "/for-salons",
-      look: dark ? "bg-night-sage" : "bg-sage-tile",
+      look: dark ? "bg-teal-dark" : "bg-teal-soft",
     },
   ].filter((tile) => (tile.action === "List a job" ? me?.kind !== "seeker" : me?.kind !== "salon"));
   return (

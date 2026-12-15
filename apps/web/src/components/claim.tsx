@@ -37,7 +37,7 @@ export function ClaimView({ page, me }: { page: SalonPage; me: Me | null }) {
         <BrandNotice title="You already own this salon">
           <AppLink
             href={`/employer/${salon.id}`}
-            className="font-semibold text-teal hover:text-[#173c43]"
+            className="font-semibold text-teal hover:text-teal-dark"
           >
             Open it in your salon area
           </AppLink>

@@ -4143,7 +4143,7 @@ export interface components {
       /** @example job_01k6q2x8h4f7tbn3m9vz5cdr0e */
       id: string;
       slug: string;
-      /** @example /jobs/nsw/surry-hills/senior-colourist-willow-and-ash-hair */
+      /** @example /jobs/new-south-wales/surry-hills/senior-colourist-willow-and-ash-hair */
       path: string;
       title: string;
       /**
@@ -4199,7 +4199,7 @@ export interface components {
       /** @example sln_01k6q2x8h4f7tbn3m9vz5cdr0e */
       id: string;
       name: string;
-      /** @example /salons/nsw/surry-hills/willow-and-ash-hair */
+      /** @example /salons/new-south-wales/surry-hills/willow-and-ash-hair */
       path: string;
       suburb: string;
       /**

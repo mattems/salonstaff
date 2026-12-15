@@ -441,7 +441,9 @@ export const SalonSummarySchema = z
   .object({
     id: z.string().openapi({ example: "sln_01k6q2x8h4f7tbn3m9vz5cdr0e" }),
     name: z.string(),
-    path: z.string().openapi({ example: "/salons/nsw/surry-hills/willow-and-ash-hair" }),
+    path: z
+      .string()
+      .openapi({ example: "/salons/new-south-wales/surry-hills/willow-and-ash-hair" }),
     suburb: z.string(),
     state: AuStateSchema,
     logoUrl: z.string().nullable(),
@@ -464,9 +466,9 @@ export const JobSummarySchema = z
   .object({
     id: z.string().openapi({ example: "job_01k6q2x8h4f7tbn3m9vz5cdr0e" }),
     slug: z.string(),
-    path: z
-      .string()
-      .openapi({ example: "/jobs/nsw/surry-hills/senior-colourist-willow-and-ash-hair" }),
+    path: z.string().openapi({
+      example: "/jobs/new-south-wales/surry-hills/senior-colourist-willow-and-ash-hair",
+    }),
     title: z.string(),
     role: JobRoleSchema,
     employmentType: EmploymentTypeSchema,

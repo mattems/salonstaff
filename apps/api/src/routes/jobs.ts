@@ -18,6 +18,7 @@ import {
   eligibilityOf,
   encodeId,
   type JobRoleInfo,
+  jobPath,
   jobsLandingPath,
   LIMITS,
   labelFor,
@@ -276,14 +277,13 @@ jobsRoutes.openapi(
     path: "/v1/jobs/by-path",
     summary: "Resolve a /jobs address",
     description:
-      "What the website shows at a `/jobs/...` address (D-07). `kind: landing` is a role and/or place listing (`/jobs/hairdresser/nsw/surry-hills`) with its live jobs, `noindex` when there are none. `kind: job` is a job ad; a closed or expired one still answers, with `closed: true` and up to 5 similar live jobs. `kind: redirect` means the ad or salon was renamed or moved: answer with a 301 to `redirect`. Anything else is a 404.",
+      "What the website shows at a `/jobs/...` address (D-07). `kind: landing` is a role and/or place listing (`/jobs/hairdresser/new-south-wales/surry-hills`) with its live jobs, `noindex` when there are none. `kind: job` is a job ad; a closed or expired one still answers, with `closed: true` and up to 5 similar live jobs. `kind: redirect` means the ad or salon was renamed or moved: answer with a 301 to `redirect`. Anything else is a 404.",
     tags: TAGS,
     request: {
       query: z.object({
-        path: z
-          .string()
-          .max(300)
-          .openapi({ example: "/jobs/nsw/surry-hills/senior-colourist-willow-and-ash-hair" }),
+        path: z.string().max(300).openapi({
+          example: "/jobs/new-south-wales/surry-hills/senior-colourist-willow-and-ash-hair",
+        }),
         page: PageQuery,
       }),
     },
@@ -313,6 +313,13 @@ jobsRoutes.openapi(
     const site = publicSite(db);
 
     if (route.kind === "job") {
+      // A state's code (/jobs/vic/…), as addresses had until D-74: the ad is at its name now.
+      if (jobPath(route) !== pathname) {
+        return c.json(
+          { kind: "redirect" as const, redirect: `${jobPath(route)}${url.search}` },
+          200,
+        );
+      }
       const found = await site.jobByPath(route);
       if (!found) {
         const target = await site.redirect(pathname);
@@ -346,10 +353,11 @@ jobsRoutes.openapi(
     const { state, suburbSlug } = route;
     const role = route.roleSlug ? await jobRoles(db).bySlug(route.roleSlug) : undefined;
     if (role === null) throw nothing;
-    // A role's old slug (D-72): its pages answer at the role's slug now.
-    if (role && role.slug !== route.roleSlug) {
-      const moved = jobsLandingPath({ roleSlug: role.slug, state, suburbSlug });
-      return c.json({ kind: "redirect" as const, redirect: `${moved}${url.search}` }, 200);
+    // A role's old slug (D-72), or a state's code (D-74): the page answers at the role's slug and
+    // the state's name now.
+    const here = jobsLandingPath({ roleSlug: role?.slug, state, suburbSlug });
+    if (here !== pathname) {
+      return c.json({ kind: "redirect" as const, redirect: `${here}${url.search}` }, 200);
     }
     const suburbName = state && suburbSlug ? await site.suburbName(state, suburbSlug) : null;
     // A suburb we've never had a job or salon in isn't a page.

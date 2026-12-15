@@ -55,7 +55,7 @@ export default function HowWeVerifyScreen() {
       </Section>
 
       <View style={styles.tiles}>
-        <Tile tone="tileSage" icon="shield" title="What salons see">
+        <Tile tone="tileTeal" icon="shield" title="What salons see">
           Your score, each check you’ve passed and its verification ID. Never your documents.
         </Tile>
         <Tile tone="tileRose" icon="check" title="Always">

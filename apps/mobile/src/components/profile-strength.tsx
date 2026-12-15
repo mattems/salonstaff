@@ -84,7 +84,7 @@ export function UpNextTile({
   onPress,
 }: {
   todo: ProfileTodo;
-  tone: 'tileRose' | 'tileSage';
+  tone: 'tileRose' | 'tileTeal';
   /** Instead of opening `todo.href`. */
   onPress?: () => void;
 }) {

@@ -3955,7 +3955,7 @@ export interface paths {
     };
     /**
      * Resolve a /jobs address
-     * @description What the website shows at a `/jobs/...` address (D-07). `kind: landing` is a role and/or place listing (`/jobs/hairdresser/nsw/surry-hills`) with its live jobs, `noindex` when there are none. `kind: job` is a job ad; a closed or expired one still answers, with `closed: true` and up to 5 similar live jobs. `kind: redirect` means the ad or salon was renamed or moved: answer with a 301 to `redirect`. Anything else is a 404.
+     * @description What the website shows at a `/jobs/...` address (D-07). `kind: landing` is a role and/or place listing (`/jobs/hairdresser/new-south-wales/surry-hills`) with its live jobs, `noindex` when there are none. `kind: job` is a job ad; a closed or expired one still answers, with `closed: true` and up to 5 similar live jobs. `kind: redirect` means the ad or salon was renamed or moved: answer with a 301 to `redirect`. Anything else is a 404.
      */
     get: {
       parameters: {
@@ -9657,7 +9657,7 @@ export interface components {
       /** @example job_01k6q2x8h4f7tbn3m9vz5cdr0e */
       id: string;
       slug: string;
-      /** @example /jobs/nsw/surry-hills/senior-colourist-willow-and-ash-hair */
+      /** @example /jobs/new-south-wales/surry-hills/senior-colourist-willow-and-ash-hair */
       path: string;
       title: string;
       /**
@@ -9713,7 +9713,7 @@ export interface components {
       /** @example sln_01k6q2x8h4f7tbn3m9vz5cdr0e */
       id: string;
       name: string;
-      /** @example /salons/nsw/surry-hills/willow-and-ash-hair */
+      /** @example /salons/new-south-wales/surry-hills/willow-and-ash-hair */
       path: string;
       suburb: string;
       /**
