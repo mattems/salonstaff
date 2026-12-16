@@ -8,6 +8,13 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- The salon area tidied after D-76 (2026-12-16): the sidebar's Team and Billing are under
+  "Business" (a one-salon owner saw their salon's name three times); a salon's page drops the
+  Listings and Applicants cards (listings are the business's, on Billing and Post a job; the jobs
+  table counts applicants) and shows the ABN on its own line, wrapping rather than cut off; Salon
+  details shows only a suspended or removed notice, "We're checking your salon" staying on the
+  salon's page and Post a job. The app's salon screen drops its Listings line. Tried in a browser
+  and the iOS simulator. Not yet deployed.
 - Several businesses per account, with a switcher (D-76 revised, 2026-12-16): joining a team never
   means leaving one, a manager of one business can own another, and adding or claiming a salon says
   which business it joins (one you own, or a new one; up to 3 started per account). The switcher

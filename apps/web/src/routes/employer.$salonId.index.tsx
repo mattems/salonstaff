@@ -1,15 +1,9 @@
 import { Button } from "@salonstaff/ui/components/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@salonstaff/ui/components/card";
+import { Card, CardDescription, CardHeader, CardTitle } from "@salonstaff/ui/components/card";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppLink } from "@/components/app-link";
 import { CardTable } from "@/components/card-table";
-import { AbnBadge, EntitlementSummary, SalonStatusBanner } from "@/components/employer";
+import { AbnBadge, SalonStatusBanner } from "@/components/employer";
 import { EmptyState, PageHeader } from "@/components/page";
 import { JobsTable } from "@/components/salon-jobs";
 import { api, unwrap } from "@/lib/api";
@@ -70,42 +64,7 @@ function Dashboard() {
         }
       />
       <SalonStatusBanner salon={salon} />
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card size="sm">
-          <CardHeader>
-            <CardTitle>Listings</CardTitle>
-            <CardDescription>
-              <EntitlementSummary salon={salon} />
-            </CardDescription>
-          </CardHeader>
-          {salon.canPay && (
-            <CardContent>
-              <Button asChild size="sm" variant="outline">
-                <Link to="/employer/billing" search={{}}>
-                  Billing
-                </Link>
-              </Button>
-            </CardContent>
-          )}
-        </Card>
-        <Card size="sm">
-          <CardHeader>
-            <CardTitle>ABN</CardTitle>
-            <CardDescription className="space-y-1">
-              <AbnBadge salon={salon} />
-            </CardDescription>
-          </CardHeader>
-        </Card>
-        <Card size="sm">
-          <CardHeader>
-            <CardTitle>Applicants</CardTitle>
-            <CardDescription>
-              {jobs.reduce((sum, job) => sum + job.applicants, 0)} in total,{" "}
-              {jobs.reduce((sum, job) => sum + job.newApplicants, 0)} new
-            </CardDescription>
-          </CardHeader>
-        </Card>
-      </div>
+      <AbnBadge salon={salon} />
 
       {jobs.length === 0 ? (
         <EmptyState

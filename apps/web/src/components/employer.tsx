@@ -107,7 +107,11 @@ const ABN_STATUS: Record<string, string> = {
 export function AbnBadge({ salon }: { salon: Pick<Salon, "abn" | "abnStatus" | "abnEntityName"> }) {
   if (!salon.abn) return null;
   return (
-    <Badge variant={salon.abnStatus === "verified" ? "secondary" : "outline"}>
+    <Badge
+      variant={salon.abnStatus === "verified" ? "secondary" : "outline"}
+      // A long business name wraps on a phone rather than being cut off.
+      className="h-auto max-w-full whitespace-normal"
+    >
       {ABN_STATUS[salon.abnStatus] ?? salon.abnStatus}: {formatAbn(salon.abn)}
       {salon.abnEntityName && ` (${salon.abnEntityName})`}
     </Badge>
