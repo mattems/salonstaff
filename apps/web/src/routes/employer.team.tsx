@@ -1,19 +1,30 @@
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@salonstaff/ui/components/alert-dialog";
 import { Badge } from "@salonstaff/ui/components/badge";
 import { Button } from "@salonstaff/ui/components/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@salonstaff/ui/components/card";
+import { Card, CardDescription, CardHeader, CardTitle } from "@salonstaff/ui/components/card";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
 } from "@salonstaff/ui/components/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@salonstaff/ui/components/dropdown-menu";
 import { Label } from "@salonstaff/ui/components/label";
 import { RadioGroup, RadioGroupItem } from "@salonstaff/ui/components/radio-group";
 import {
@@ -25,6 +36,7 @@ import {
   TableRow,
 } from "@salonstaff/ui/components/table";
 import { createFileRoute, redirect, useNavigate, useRouter } from "@tanstack/react-router";
+import { LogOut, MoreHorizontal, UserCog, UserMinus, UserPlus } from "lucide-react";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import { CardTable } from "@/components/card-table";
@@ -41,6 +53,7 @@ import {
   useAction,
 } from "@/components/form";
 import { PageHeader } from "@/components/page";
+import { PageTabs, tabOf } from "@/components/page-tabs";
 import { PersonAvatar } from "@/components/person-avatar";
 import { api, errorMessage, type Schemas, unwrap } from "@/lib/api";
 import { formatDate } from "@/lib/format";
@@ -53,10 +66,17 @@ import { forgetMe } from "@/lib/session";
  * and who can pay, invites, and people asking to be owners of one of its salons (D-62). Owners
  * change it; anyone can leave.
  */
+/** The team (D-77: in tabs): the people, and invites waiting. Owners invite from a dialog. */
+const TABS = ["people", "invites"] as const;
+type Tab = (typeof TABS)[number];
+
 export const Route = createFileRoute("/employer/team")({
-  validateSearch: (search: Record<string, unknown>): { business?: string | undefined } => ({
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { business?: string | undefined; tab?: Tab | undefined } => ({
     // From an email's link (D-76): the business it's about. The layout makes it the one you're in.
     business: typeof search.business === "string" ? search.business : undefined,
+    tab: tabOf(TABS, search.tab),
   }),
   loader: async (context) => {
     const team = await forBusiness(context, async (businessId) =>
@@ -94,17 +114,12 @@ function Team() {
   const { business, team } = Route.useLoaderData();
   const owner = business.role === "owner";
   const several = business.salons > 1;
-  return (
+  const { tab } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const people = (
     <div className="space-y-6">
-      <PageHeader
-        title="Team"
-        description={`Everyone at ${business.name}. Managers handle jobs and applicants at the salons they reach. Owners also run the salons, the team and billing.`}
-      />
       {team.claims.length > 0 && <ClaimsCard claims={team.claims} />}
-      <Card>
-        <CardHeader>
-          <CardTitle>People</CardTitle>
-        </CardHeader>
+      <Card className="pt-0">
         <CardTable>
           <Table>
             <TableHeader>
@@ -130,12 +145,13 @@ function Team() {
           </Table>
         </CardTable>
       </Card>
-      {owner && <InviteCard />}
+    </div>
+  );
+  const invites = (
+    <div className="space-y-6">
+      {team.invites.length === 0 && <p className="text-muted-foreground">No invites waiting.</p>}
       {team.invites.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Invites waiting</CardTitle>
-          </CardHeader>
+        <Card className="pt-0">
           <CardTable>
             <Table>
               <TableHeader>
@@ -157,6 +173,50 @@ function Team() {
           </CardTable>
         </Card>
       )}
+    </div>
+  );
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Team"
+        description={`Everyone at ${business.name}. Managers look after jobs and applicants; owners can also change salons, the team and billing.`}
+        actions={
+          owner && (
+            <InviteButton
+              onSent={() =>
+                void navigate({ search: (s) => ({ ...s, tab: "invites" }), replace: true })
+              }
+            />
+          )
+        }
+      />
+      <PageTabs
+        value={tab}
+        onChange={(next) => void navigate({ search: (s) => ({ ...s, tab: next }), replace: true })}
+        tabs={[
+          {
+            value: "people",
+            label: (
+              <>
+                People <span className="text-muted-foreground">{team.members.length}</span>
+              </>
+            ),
+            content: people,
+          },
+          {
+            value: "invites",
+            label: (
+              <>
+                Invites
+                {team.invites.length > 0 && (
+                  <span className="text-muted-foreground">{team.invites.length}</span>
+                )}
+              </>
+            ),
+            content: invites,
+          },
+        ]}
+      />
     </div>
   );
 }
@@ -200,13 +260,13 @@ function MemberRow({
   const navigate = useNavigate();
   const { pending, run } = useChange();
   const [editing, setEditing] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const { business } = Route.useLoaderData();
   const path = { ...useBusinessPath(), userId: member.userId };
-  const remove = async () => {
-    const leaving = member.you;
-    if (!window.confirm(leaving ? "Leave this business?" : `Take ${member.name} off the team?`)) {
-      return;
-    }
-    await run(
+  const leaving = member.you;
+  const who = member.name || member.email || "them";
+  const remove = () =>
+    run(
       async () => {
         unwrap(
           await api.DELETE("/v1/employer/businesses/{businessId}/team/{userId}", {
@@ -218,9 +278,9 @@ function MemberRow({
           await navigate({ to: "/employer" });
         }
       },
-      leaving ? "You've left the business" : "Taken off the team",
+      leaving ? "You've left the business" : `${who} is off the team`,
     );
-  };
+  const canRemove = canManage || member.you;
   return (
     <TableRow>
       <TableCell className="font-medium">
@@ -237,21 +297,57 @@ function MemberRow({
         </TableCell>
       )}
       <TableCell>{member.canPay ? "Yes" : "No"}</TableCell>
-      <TableCell>
-        {/* Side by side when there's room, one above the other when the card is narrow. */}
-        <div className="flex flex-wrap justify-end gap-2">
-          {canManage && (
-            <Button size="sm" variant="outline" disabled={pending} onClick={() => setEditing(true)}>
-              Change
-            </Button>
-          )}
-          {(canManage || member.you) && (
-            <Button size="sm" variant="ghost" disabled={pending} onClick={remove}>
-              {member.you ? "Leave" : "Remove"}
-            </Button>
-          )}
-        </div>
+      <TableCell className="text-right">
+        {(canManage || canRemove) && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="size-8"
+                disabled={pending}
+                aria-label={`Options for ${member.you ? "you" : who}`}
+              >
+                <MoreHorizontal />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-auto min-w-48">
+              {canManage && (
+                <DropdownMenuItem onSelect={() => setEditing(true)}>
+                  <UserCog aria-hidden />
+                  Change role…
+                </DropdownMenuItem>
+              )}
+              {canRemove && (
+                <DropdownMenuItem variant="destructive" onSelect={() => setRemoving(true)}>
+                  {leaving ? <LogOut aria-hidden /> : <UserMinus aria-hidden />}
+                  {leaving ? "Leave the business…" : "Remove from team…"}
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
         {canManage && <EditDialog member={member} open={editing} onOpenChange={setEditing} />}
+        <AlertDialog open={removing} onOpenChange={setRemoving}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                {leaving ? `Leave ${business.name}?` : `Remove ${who} from the team?`}
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                {leaving
+                  ? "You'll lose access to its salons, jobs and messages. An owner can invite you back."
+                  : `They'll lose access to ${business.name}'s salons, jobs and messages straight away. You can invite them again later.`}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>{leaving ? "Stay" : "Keep them"}</AlertDialogCancel>
+              <AlertDialogAction variant="destructive" onClick={() => void remove()}>
+                {leaving ? "Leave" : "Remove"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </TableCell>
     </TableRow>
   );
@@ -274,8 +370,17 @@ function EditDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{member.name || member.email || "Team member"}</DialogTitle>
-          <DialogDescription>What they can do at your business.</DialogDescription>
+          <DialogTitle>
+            {member.you
+              ? "Change your role"
+              : member.name
+                ? `Change ${member.name}'s role`
+                : "Change their role"}
+          </DialogTitle>
+          <DialogDescription>
+            {member.you ? "What you can do" : "What they can do"} at your business: owner or
+            manager, which salons, and paying for jobs.
+          </DialogDescription>
         </DialogHeader>
         <form
           className="grid gap-4"
@@ -488,7 +593,7 @@ function InviteRow({
               )
             }
           >
-            Cancel
+            Cancel invite
           </Button>
         )}
       </TableCell>
@@ -496,45 +601,50 @@ function InviteRow({
   );
 }
 
-function InviteCard() {
+/**
+ * "Invite someone" beside the page's title (owners): a dialog asking for their email and what they
+ * can do. Once it's sent, the Invites tab shows it waiting.
+ */
+function InviteButton({ onSent }: { onSent: () => void }) {
   const router = useRouter();
   const action = useAction();
   const business = useBusinessPath();
-  // A new set of fields after each invite: back to a manager at every salon.
-  const [sent, setSent] = useState(0);
+  const [open, setOpen] = useState(false);
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Invite someone</CardTitle>
-        <CardDescription>They get an email with a link that lasts 7 days.</CardDescription>
-      </CardHeader>
-      <CardContent>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button>
+          <UserPlus aria-hidden />
+          Invite someone
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Invite someone</DialogTitle>
+          <DialogDescription>They get an email with a link that lasts 7 days.</DialogDescription>
+        </DialogHeader>
         <form
-          className="grid max-w-lg gap-4"
-          onSubmit={action.submit(
-            async (form) => {
-              const { email = "" } = formText(form);
-              unwrap(
-                await api.POST("/v1/employer/businesses/{businessId}/team/invites", {
-                  params: { path: business },
-                  body: { email, ...accessFrom(form) },
-                }),
-              );
-              toast.success(`Invite sent to ${email}`);
-              setSent((n) => n + 1);
-              await router.invalidate();
-            },
-            { reset: true },
-          )}
+          className="grid gap-4"
+          onSubmit={action.submit(async (form) => {
+            const { email = "" } = formText(form);
+            unwrap(
+              await api.POST("/v1/employer/businesses/{businessId}/team/invites", {
+                params: { path: business },
+                body: { email, ...accessFrom(form) },
+              }),
+            );
+            toast.success(`Invite sent to ${email}`);
+            setOpen(false);
+            onSent();
+            await router.invalidate();
+          })}
         >
           <TextField label="Email" name="email" type="email" required error={action.errors.email} />
-          <AccessFields key={sent} />
+          <AccessFields />
           <FormMessage message={action.message} />
-          <div>
-            <SubmitButton pending={action.pending}>Send invite</SubmitButton>
-          </div>
+          <SubmitButton pending={action.pending}>Send invite</SubmitButton>
         </form>
-      </CardContent>
-    </Card>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -10,6 +10,7 @@ import {
 } from "@salonstaff/ui/components/card";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { CardTable } from "@/components/card-table";
+import { ContactLink } from "@/components/contact";
 import { EmptyState, Notice, PageHeader } from "@/components/page";
 import { JobsTable } from "@/components/salon-jobs";
 import { api, unwrap } from "@/lib/api";
@@ -50,6 +51,8 @@ export const Route = createFileRoute("/employer/")({
 
 function Overview() {
   const { jobs, conversations, salons } = Route.useLoaderData();
+  const { me } = Route.useRouteContext();
+  const firstName = me.name.trim().split(/\s+/)[0];
   const several = salons.length > 1;
   const live = jobs.filter((job) => job.status === "published");
   const newApplicants = jobs.reduce((sum, job) => sum + job.newApplicants, 0);
@@ -61,8 +64,12 @@ function Overview() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Overview"
-        description={several ? `Hiring across your ${salons.length} salons.` : salons[0]?.name}
+        title={firstName ? `Hi ${firstName}` : "Overview"}
+        description={
+          several
+            ? `Here's how hiring is going across your ${salons.length} salons.`
+            : `Here's how hiring is going at ${salons[0]?.name}.`
+        }
         actions={
           <Button asChild>
             <Link to="/employer/jobs/new">Post a job</Link>
@@ -72,7 +79,9 @@ function Overview() {
 
       {stuck.map((salon) => (
         <Notice key={salon.id} tone="destructive" title={`${salon.name} is ${salon.status}`}>
-          {salon.statusReason ?? "Its jobs aren't shown. Contact support@salonstaff.com.au."}
+          {salon.statusReason ?? "Its jobs aren't shown."}{" "}
+          <ContactLink className="underline underline-offset-4">Contact us</ContactLink> and we'll
+          sort it out.
         </Notice>
       ))}
 
@@ -129,7 +138,7 @@ function Overview() {
           to="/employer/applicants"
           search={{ status: "submitted" }}
         />
-        <Stat label="Waiting for a reply" value={waiting.length} to="/employer/messages" />
+        <Stat label="Messages to answer" value={waiting.length} to="/employer/messages" />
         <Stat
           label="Drafts"
           value={jobs.filter((j) => j.status === "draft").length}
@@ -141,7 +150,7 @@ function Overview() {
       {waiting.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle>Waiting for a reply</CardTitle>
+            <CardTitle>Messages to answer</CardTitle>
             <CardAction>
               <Button asChild size="sm" variant="outline">
                 <Link to="/employer/messages">All messages</Link>

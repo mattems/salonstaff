@@ -11,7 +11,6 @@ import {
   openLive,
   withMessage,
 } from "@salonstaff/shared";
-import { Alert, AlertAction, AlertDescription, AlertTitle } from "@salonstaff/ui/components/alert";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -32,7 +31,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@salonstaff/ui/components/dropdown-menu";
-import { Kbd } from "@salonstaff/ui/components/kbd";
 import {
   Message,
   MessageAvatar,
@@ -50,15 +48,9 @@ import {
 } from "@salonstaff/ui/components/message-scroller";
 import { Spinner } from "@salonstaff/ui/components/spinner";
 import { Textarea } from "@salonstaff/ui/components/textarea";
+import { cn } from "@salonstaff/ui/lib/utils";
 import { useMatch, useRouter } from "@tanstack/react-router";
-import {
-  ChevronDownIcon,
-  ChevronRightIcon,
-  SendIcon,
-  SparklesIcon,
-  Trash2Icon,
-  ZapIcon,
-} from "lucide-react";
+import { ChevronDownIcon, SendIcon, SparklesIcon, Trash2Icon, ZapIcon } from "lucide-react";
 import {
   type FormEvent,
   type ReactNode,
@@ -68,10 +60,11 @@ import {
   useRef,
   useState,
 } from "react";
+import { toast } from "sonner";
 import messageTone from "@/assets/message.wav";
 import { FormMessage, useAction } from "@/components/form";
 import { PersonAvatar } from "@/components/person-avatar";
-import type { Schemas } from "@/lib/api";
+import { errorMessage, type Schemas } from "@/lib/api";
 import { ago } from "@/lib/format";
 
 type ChatMessage = Schemas["Message"];
@@ -174,7 +167,6 @@ export function Conversation({
   catchUps,
   pane = false,
   banner,
-  actions,
 }: {
   messages: ChatMessage[];
   /** Which side is reading: their messages sit on the right. */
@@ -201,8 +193,6 @@ export function Conversation({
   pane?: boolean;
   /** Something to say just above the composer: that it's closed, or that they withdrew. */
   banner?: ReactNode;
-  /** More of the conversation's actions, beside Send (closing it). */
-  actions?: ReactNode;
 }) {
   const router = useRouter();
   const action = useAction();
@@ -239,6 +229,19 @@ export function Conversation({
     });
   }
 
+  // Folding a catch-up shows at once and is saved in the background (D-30: it stays folded, for you
+  // only). Nothing else on the page changes, so nothing reloads; a failed save puts it back.
+  const [folded, setFolded] = useState<Record<string, boolean>>({});
+  function toggleCatchUp(item: CatchUp) {
+    if (!catchUps) return;
+    const hidden = !(folded[item.id] ?? item.hidden);
+    setFolded((current) => ({ ...current, [item.id]: hidden }));
+    catchUps.setHidden(item.id, hidden).catch((error: unknown) => {
+      setFolded((current) => ({ ...current, [item.id]: !hidden }));
+      toast.error(errorMessage(error));
+    });
+  }
+
   function changeCatchUp(change: Promise<unknown>) {
     void catching.run(async () => {
       await change;
@@ -246,7 +249,7 @@ export function Conversation({
     });
   }
 
-  // Beside the composer: quick replies, a catch-up with AI, and the page's own actions.
+  // Beside the composer: what helps you write, quick replies and a catch-up with AI.
   const tools = (
     <>
       {quickReplies.length > 0 && canSend && (
@@ -369,9 +372,8 @@ export function Conversation({
                           <CatchUpCard
                             key={item.id}
                             catchUp={item}
-                            onToggle={() =>
-                              changeCatchUp(catchUps.setHidden(item.id, !item.hidden))
-                            }
+                            open={!(folded[item.id] ?? item.hidden)}
+                            onToggle={() => toggleCatchUp(item)}
                             onDelete={() => changeCatchUp(catchUps.remove(item.id))}
                           />
                         ))}
@@ -424,13 +426,15 @@ export function Conversation({
             <div className="flex flex-wrap items-center gap-1">
               {tools}
               <div className="ml-auto flex items-center gap-2">
-                {actions}
-                <Button type="submit" size="sm" disabled={action.pending || !draft.trim()}>
+                {/* The keys that send it are in its tooltip, not on it (D-77). */}
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={action.pending || !draft.trim()}
+                  title={`Send (${sendKeys})`}
+                >
                   {action.pending ? <Spinner /> : <SendIcon />}
                   Send
-                  <Kbd className="hidden bg-primary-foreground/20 text-primary-foreground sm:inline-flex">
-                    {sendKeys}
-                  </Kbd>
                 </Button>
               </div>
             </div>
@@ -439,10 +443,7 @@ export function Conversation({
           <div className="flex flex-wrap items-center gap-2 p-3">
             {sendHint && <p className="text-muted-foreground text-sm">{sendHint}</p>}
             <FormMessage message={catching.message} />
-            <div className="ml-auto flex items-center gap-1">
-              {tools}
-              {actions}
-            </div>
+            <div className="ml-auto flex items-center gap-1">{tools}</div>
           </div>
         )}
       </div>
@@ -470,57 +471,50 @@ function Frame({ pane, children }: { pane: boolean; children: ReactNode }) {
  * sees it, and it's gone when they leave: it isn't saved or sent to the job seeker.
  */
 /**
- * A catch-up written with AI, as a note from the AI assistant in the thread (D-30). The salon's
- * whole team sees it, never the job seeker. Its title folds it to one line for you only; Delete
- * removes it for the team.
+ * An AI catch-up (D-30) in the thread, after the last message it covers: a card with a purple to
+ * green border (`data-catch-up` in styles.css), so it reads as the assistant's and not a message. One line along the top, all centred on it: the sparkle, "AI
+ * catch-up", who asked and when, the fold, and delete.
  */
 function CatchUpCard({
   catchUp,
+  open,
   onToggle,
   onDelete,
 }: {
   catchUp: CatchUp;
+  open: boolean;
   onToggle: () => void;
   onDelete: () => void;
 }) {
-  const open = !catchUp.hidden;
   const asker = catchUp.askedBy ? `Asked by ${catchUp.askedBy.split(" ")[0]}, ` : "";
   return (
-    <Alert className="mt-4 border-dashed" aria-live="polite">
-      <SparklesIcon />
-      <AlertTitle>
+    <section
+      data-catch-up
+      aria-label="AI catch-up"
+      aria-live="polite"
+      className="mt-4 rounded-lg text-sm"
+    >
+      <div className="flex items-center gap-2 py-1.5 pr-1.5 pl-3">
         <button
           type="button"
           onClick={onToggle}
           aria-expanded={open}
-          className="flex items-center gap-1 text-left"
+          className="flex min-w-0 flex-1 items-center gap-2 rounded-sm py-1 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
-          AI catch-up
-          {open ? (
-            <ChevronDownIcon className="size-4 text-muted-foreground" />
-          ) : (
-            <ChevronRightIcon className="size-4 text-muted-foreground" />
-          )}
-          <span className="font-normal text-muted-foreground text-xs">
+          <SparklesIcon className="size-4 shrink-0 text-(--ai-from)" aria-hidden />
+          <span className="font-medium">AI catch-up</span>
+          <span className="truncate text-muted-foreground text-xs">
             {asker}
             {ago(catchUp.createdAt)}
           </span>
+          <ChevronDownIcon
+            aria-hidden
+            className={cn(
+              "size-4 shrink-0 text-muted-foreground transition-transform",
+              !open && "-rotate-90",
+            )}
+          />
         </button>
-      </AlertTitle>
-      {open && (
-        <AlertDescription>
-          <p>{catchUp.summary}</p>
-          {catchUp.points.length > 0 && (
-            <ul className="list-disc space-y-1 pl-4">
-              {catchUp.points.map((point) => (
-                <li key={point}>{point}</li>
-              ))}
-            </ul>
-          )}
-          <p className="text-xs">Only your team sees this. AI can get things wrong.</p>
-        </AlertDescription>
-      )}
-      <AlertAction>
         <AlertDialog>
           <AlertDialogTrigger asChild>
             <Button type="button" size="icon-sm" variant="ghost" aria-label="Delete the catch-up">
@@ -540,8 +534,21 @@ function CatchUpCard({
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-      </AlertAction>
-    </Alert>
+      </div>
+      {open && (
+        <div className="space-y-2 px-3 pb-3 pl-9 text-muted-foreground">
+          <p className="text-foreground">{catchUp.summary}</p>
+          {catchUp.points.length > 0 && (
+            <ul className="list-disc space-y-1 pl-4">
+              {catchUp.points.map((point) => (
+                <li key={point}>{point}</li>
+              ))}
+            </ul>
+          )}
+          <p className="text-xs">Only your team sees this. AI can get things wrong.</p>
+        </div>
+      )}
+    </section>
   );
 }
 

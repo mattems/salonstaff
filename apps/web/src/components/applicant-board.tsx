@@ -8,6 +8,7 @@ import { useState } from "react";
 import {
   type Applicant,
   Checks,
+  experienceOf,
   nameOf,
   needsLabel,
   type PendingMove,
@@ -100,7 +101,8 @@ export function ApplicantBoard({
                       <p className="truncate font-medium">{nameOf(applicant)}</p>
                       <p className="truncate text-muted-foreground text-xs">
                         {showJob ? applicant.job.title : applicant.candidate?.headline}
-                        {applicant.candidate && ` · ${applicant.candidate.yearsExperience} yrs`}
+                        {applicant.candidate &&
+                          ` · ${experienceOf(applicant.candidate.yearsExperience)}`}
                       </p>
                     </div>
                   </div>

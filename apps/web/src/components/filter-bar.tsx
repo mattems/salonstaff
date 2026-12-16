@@ -116,12 +116,12 @@ function Chip(props: {
       ? `${labels.slice(0, 2).join(", ")} +${labels.length - 2}`
       : labels.join(", ");
   return (
-    <div className="flex h-7 items-center rounded-md border text-xs">
+    <div className="flex h-9 items-center rounded-md border text-sm">
       <Popover>
         <PopoverTrigger asChild>
           <button
             type="button"
-            className="h-full max-w-60 truncate rounded-l-md px-2 hover:bg-muted"
+            className="h-full max-w-60 truncate rounded-l-md px-3 hover:bg-accent"
           >
             <span className="text-muted-foreground">{definition.label}:</span> {summary}
           </button>
@@ -133,10 +133,10 @@ function Chip(props: {
       <button
         type="button"
         aria-label={`Remove the ${definition.label.toLowerCase()} filter`}
-        className="grid h-full place-items-center rounded-r-md border-l px-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+        className="grid h-full place-items-center rounded-r-md border-l px-2 text-muted-foreground hover:bg-accent hover:text-foreground"
         onClick={() => props.onChange([])}
       >
-        <X className="size-3" />
+        <X className="size-3.5" />
       </button>
     </div>
   );
@@ -171,8 +171,8 @@ export function FilterBar(props: {
         }}
       >
         <PopoverTrigger asChild>
-          <Button variant="outline" size="sm" className="h-7 gap-1 rounded-md px-2.5 text-xs">
-            <ListFilter className="size-3.5" />
+          <Button variant="outline" className="h-9 gap-1.5 px-3">
+            <ListFilter className="size-4" />
             Filter
           </Button>
         </PopoverTrigger>

@@ -1,13 +1,12 @@
-import { Badge } from "@salonstaff/ui/components/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@salonstaff/ui/components/card";
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { stageLabel } from "@/components/applicant-bits";
-import { ContactActions } from "@/components/contact-actions";
-import { ProfileView, viewable } from "@/components/profile-view";
+import { createFileRoute, notFound } from "@tanstack/react-router";
+import { ApplicantProfile } from "@/components/applicant-profile";
 import { api, unwrap } from "@/lib/api";
-import { formatDate } from "@/lib/format";
 import { privatePage } from "@/lib/seo";
 
+/**
+ * Someone's whole profile on a page of its own: the same as beside the applicants list or a
+ * conversation (D-77), with every application they've made to this salon.
+ */
 export const Route = createFileRoute("/employer/$salonId/candidates/$id")({
   loader: async ({ params }) => {
     const result = await api.GET("/v1/employer/salons/{salonId}/candidates/{userId}", {
@@ -26,47 +25,30 @@ export const Route = createFileRoute("/employer/$salonId/candidates/$id")({
 function Candidate() {
   const candidate = Route.useLoaderData();
   const { salonId } = Route.useParams();
+  const p = candidate.profile;
   return (
-    <ProfileView
-      full={viewable(candidate)}
-      actions={
-        <ContactActions
-          salonId={salonId}
-          candidateId={candidate.id}
-          firstName={candidate.profile.firstName}
-          contact={candidate.contact}
-        />
-      }
-      aside={
-        candidate.applications.length > 0 && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Applied to your salon</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <ul className="space-y-2 text-sm">
-                {candidate.applications.map((application) => (
-                  <li key={application.id} className="flex justify-between gap-3">
-                    <span>
-                      <Link
-                        to="/employer/$salonId/jobs/$id"
-                        params={{ salonId, id: application.jobId }}
-                        className="font-medium hover:underline"
-                      >
-                        {application.jobTitle}
-                      </Link>
-                      <span className="block text-muted-foreground text-xs">
-                        {formatDate(application.createdAt)}
-                      </span>
-                    </span>
-                    <Badge variant="secondary">{stageLabel(application.status)}</Badge>
-                  </li>
-                ))}
-              </ul>
-            </CardContent>
-          </Card>
-        )
-      }
-    />
+    <div className="max-w-3xl">
+      <ApplicantProfile
+        page
+        salonId={salonId}
+        candidateId={candidate.id}
+        name={`${p.firstName} ${p.lastName}`}
+        photoUrl={p.photoUrl}
+        person={{
+          id: candidate.id,
+          firstName: p.firstName,
+          lastName: p.lastName,
+          headline: p.headline,
+          photoUrl: p.photoUrl,
+          suburb: p.suburb,
+          state: p.state,
+          roles: p.roles,
+          yearsExperience: p.yearsExperience,
+          rightToWork: p.rightToWork,
+        }}
+        verification={candidate.verification}
+        full={candidate}
+      />
+    </div>
   );
 }

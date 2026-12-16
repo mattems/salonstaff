@@ -11,8 +11,15 @@ import {
 } from "@salonstaff/shared";
 import { Badge } from "@salonstaff/ui/components/badge";
 import { Checkbox } from "@salonstaff/ui/components/checkbox";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@salonstaff/ui/components/collapsible";
 import { Label } from "@salonstaff/ui/components/label";
-import { type ReactNode, useId, useState } from "react";
+import { cn } from "@salonstaff/ui/lib/utils";
+import { ChevronDown } from "lucide-react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 import type { z } from "zod";
 import type { Schemas } from "@/lib/api";
 import { formatDate } from "@/lib/format";
@@ -43,9 +50,8 @@ export function SalonStatusBanner({
     // D-62: its jobs go live at once; numbers and reaching out wait for our check.
     return (
       <Notice title="We're checking your salon">
-        Your jobs go live as soon as you post them. Until we've checked that you run the salon,
-        usually within a working day of your first job, you can read and answer applications but
-        won't see applicants' numbers or be able to contact people who haven't applied.
+        Your jobs still go live straight away. Until we're done, usually within a working day,
+        applicants' phone numbers stay hidden and you can only message people who've applied.
       </Notice>
     );
   }
@@ -237,150 +243,217 @@ export const readJobForm = (form: FormData): z.output<typeof jobInputSchema> =>
     showOtherJobs: form.get("showOtherJobs") === "on",
   });
 
+/** A titled part of a long form, ruled off from the one before. */
+function FormSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="grid gap-4 border-t pt-6 first:border-t-0 first:pt-0">
+      <h2 className="font-semibold">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+/**
+ * The job, in sections: the job, pay, where, the ad, then "More options" folded away (experience,
+ * qualification, what the ad shows, and `more`: who's emailed). The options open by themselves
+ * when the job already uses them or one has an error; folded, they're still sent with the form.
+ */
 export function JobFields({
   job,
   salon,
   errors: e,
+  more,
 }: {
   job?: Schemas["SalonJob"] | undefined;
   /** New jobs start at the salon's own address. */
   salon?: Pick<Salon, "suburb" | "state" | "postcode"> | undefined;
   errors: FieldErrors;
+  /** Last in "More options": who hears about applications. */
+  more?: ReactNode;
 }) {
   // A job keeps a role that's since been retired (D-72); new jobs get those still offered.
   const roles = offeredRoles(useJobRoles(), job ? [job.role] : []);
+  const used =
+    !!job &&
+    (job.minYearsExperience != null ||
+      job.requireQualification ||
+      !job.showSalonLink ||
+      !job.showOtherJobs ||
+      job.notifyUserIds != null);
+  const [open, setOpen] = useState(used);
+  const failed = !!e.minYearsExperience;
+  useEffect(() => {
+    if (failed) setOpen(true);
+  }, [failed]);
   return (
-    <div className="grid gap-4">
-      <TextField
-        label="Job title"
-        name="title"
-        defaultValue={job?.title}
-        placeholder="Senior colourist"
-        required
-        error={e.title}
-      />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <SelectField
-          label="Role"
-          name="role"
-          options={roles}
-          defaultValue={job?.role ?? ""}
-          placeholder="Choose"
-          error={e.role}
-        />
-        <SelectField
-          label="Employment type"
-          name="employmentType"
-          options={EMPLOYMENT_TYPES}
-          defaultValue={job?.employmentType ?? ""}
-          placeholder="Choose"
-          error={e.employmentType}
-        />
-      </div>
-      <div className="grid gap-4 sm:grid-cols-3">
+    <div className="grid gap-6">
+      <FormSection title="The job">
         <TextField
-          label="Pay from ($)"
-          name="payMin"
-          type="number"
-          min={0}
-          step="0.01"
-          defaultValue={job?.payMin ?? ""}
-          error={e.payMin}
-        />
-        <TextField
-          label="Pay to ($)"
-          name="payMax"
-          type="number"
-          min={0}
-          step="0.01"
-          defaultValue={job?.payMax ?? ""}
-          error={e.payMax}
-        />
-        <SelectField
-          label="Per"
-          name="payPeriod"
-          options={PAY_PERIODS}
-          defaultValue={job?.payPeriod ?? "hour"}
-          error={e.payPeriod}
-        />
-      </div>
-      <CheckboxField
-        label="Hide the pay on the ad"
-        name="hidePay"
-        defaultChecked={job?.hidePay ?? false}
-      />
-      <div className="grid gap-4 sm:grid-cols-3">
-        <TextField
-          label="Suburb"
-          name="suburb"
-          defaultValue={job?.suburb ?? salon?.suburb}
+          label="Job title"
+          name="title"
+          defaultValue={job?.title}
+          placeholder="Senior colourist"
+          hint="The heading of your ad."
           required
-          error={e.suburb}
+          error={e.title}
         />
-        <SelectField
-          label="State"
-          name="state"
-          options={STATE_OPTIONS}
-          defaultValue={job?.state ?? salon?.state ?? ""}
-          placeholder="Choose"
-          error={e.state}
-        />
-        <TextField
-          label="Postcode"
-          name="postcode"
-          inputMode="numeric"
-          maxLength={4}
-          defaultValue={job?.postcode ?? salon?.postcode}
-          required
-          error={e.postcode}
-        />
-      </div>
-      <RichTextField
-        label="About the role"
-        name="description"
-        defaultValue={job?.description}
-        hint="The job, your team, hours and perks. No contact details: people apply here."
-        error={e.description}
-      />
-      <RichTextField
-        label="What you need (optional)"
-        name="requirements"
-        defaultValue={job?.requirements ?? ""}
-        error={e.requirements}
-      />
-      <div className="grid gap-2">
-        <TextField
-          label="Minimum years of experience (optional)"
-          name="minYearsExperience"
-          type="number"
-          min={1}
-          max={40}
-          step={1}
-          className="sm:max-w-xs"
-          defaultValue={job?.minYearsExperience ?? ""}
-          error={e.minYearsExperience}
-        />
+        <div className="grid items-start gap-4 sm:grid-cols-2">
+          <SelectField
+            label="Role"
+            name="role"
+            options={roles}
+            defaultValue={job?.role ?? ""}
+            placeholder="Choose"
+            hint="What job seekers search by."
+            error={e.role}
+          />
+          <SelectField
+            label="Job type"
+            name="employmentType"
+            options={EMPLOYMENT_TYPES}
+            defaultValue={job?.employmentType ?? ""}
+            placeholder="Choose"
+            error={e.employmentType}
+          />
+        </div>
+      </FormSection>
+
+      <FormSection title="Pay">
+        <div className="grid gap-4 sm:grid-cols-3">
+          <TextField
+            label="From ($)"
+            name="payMin"
+            type="number"
+            min={0}
+            step="0.01"
+            defaultValue={job?.payMin ?? ""}
+            error={e.payMin}
+          />
+          <TextField
+            label="To ($)"
+            name="payMax"
+            type="number"
+            min={0}
+            step="0.01"
+            defaultValue={job?.payMax ?? ""}
+            error={e.payMax}
+          />
+          <SelectField
+            label="Per"
+            name="payPeriod"
+            options={PAY_PERIODS}
+            defaultValue={job?.payPeriod ?? "hour"}
+            error={e.payPeriod}
+          />
+        </div>
         <CheckboxField
-          label="Hide the minimum on the ad"
-          name="hideMinYearsExperience"
-          defaultChecked={job?.hideMinYearsExperience ?? false}
+          label="Don't show the pay on the ad"
+          name="hidePay"
+          defaultChecked={job?.hidePay ?? false}
         />
-      </div>
-      <CheckboxField
-        label="Applicants need a verified qualification"
-        name="requireQualification"
-        defaultChecked={job?.requireQualification ?? false}
-      />
-      <CheckboxField
-        label="Link to your salon's page from the ad"
-        name="showSalonLink"
-        defaultChecked={job?.showSalonLink ?? true}
-      />
-      <CheckboxField
-        label="Show your salon's other jobs on the ad"
-        name="showOtherJobs"
-        defaultChecked={job?.showOtherJobs ?? true}
-      />
+      </FormSection>
+
+      <FormSection title="Where">
+        <div className="grid gap-4 sm:grid-cols-3">
+          <TextField
+            label="Suburb"
+            name="suburb"
+            defaultValue={job?.suburb ?? salon?.suburb}
+            required
+            error={e.suburb}
+          />
+          <SelectField
+            label="State"
+            name="state"
+            options={STATE_OPTIONS}
+            defaultValue={job?.state ?? salon?.state ?? ""}
+            placeholder="Choose"
+            error={e.state}
+          />
+          <TextField
+            label="Postcode"
+            name="postcode"
+            inputMode="numeric"
+            maxLength={4}
+            defaultValue={job?.postcode ?? salon?.postcode}
+            required
+            error={e.postcode}
+          />
+        </div>
+      </FormSection>
+
+      <FormSection title="The ad">
+        <RichTextField
+          label="About the role"
+          name="description"
+          defaultValue={job?.description}
+          hint="The job, your team, hours and perks. No contact details: people apply here."
+          error={e.description}
+        />
+        <RichTextField
+          label="What you'll need (optional)"
+          hint="Skills, qualifications or experience. It shows under this heading on the ad."
+          name="requirements"
+          defaultValue={job?.requirements ?? ""}
+          error={e.requirements}
+        />
+      </FormSection>
+
+      <Collapsible open={open} onOpenChange={setOpen} className="border-t pt-4">
+        <CollapsibleTrigger className="flex w-full items-center justify-between gap-2 rounded-md py-2 text-left">
+          <span>
+            <span className="block font-semibold">More options</span>
+            <span className="block text-muted-foreground text-sm">
+              Experience, qualifications, what the ad shows and who's emailed.
+            </span>
+          </span>
+          <ChevronDown
+            aria-hidden
+            className={cn("size-4 shrink-0 transition-transform", open && "rotate-180")}
+          />
+        </CollapsibleTrigger>
+        {/* Kept in the page while folded, so its fields are still sent. */}
+        <CollapsibleContent forceMount className="grid gap-6 pt-4 data-[state=closed]:hidden">
+          <div className="grid gap-3">
+            <TextField
+              label="Minimum years of experience"
+              name="minYearsExperience"
+              type="number"
+              min={1}
+              max={40}
+              step={1}
+              className="sm:max-w-xs"
+              defaultValue={job?.minYearsExperience ?? ""}
+              hint="Leave empty if anyone can apply."
+              error={e.minYearsExperience}
+            />
+            <CheckboxField
+              label="Don't show the minimum on the ad"
+              name="hideMinYearsExperience"
+              defaultChecked={job?.hideMinYearsExperience ?? false}
+            />
+            <CheckboxField
+              label="Only people with a verified qualification can apply"
+              name="requireQualification"
+              defaultChecked={job?.requireQualification ?? false}
+            />
+          </div>
+          <fieldset className="grid gap-2">
+            <legend className="mb-1 font-medium text-sm">On the ad</legend>
+            <CheckboxField
+              label="Link to your salon's page"
+              name="showSalonLink"
+              defaultChecked={job?.showSalonLink ?? true}
+            />
+            <CheckboxField
+              label="Show your salon's other jobs"
+              name="showOtherJobs"
+              defaultChecked={job?.showOtherJobs ?? true}
+            />
+          </fieldset>
+          {more}
+        </CollapsibleContent>
+      </Collapsible>
     </div>
   );
 }

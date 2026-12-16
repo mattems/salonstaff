@@ -135,7 +135,7 @@ function Onboarding() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="max-w-3xl space-y-6">
       <PageHeader
         title={first ? "Add your salon" : "Add another salon"}
         description={
@@ -149,7 +149,7 @@ function Onboarding() {
       <Progress current={stepIndex(step)} />
       {owned.length > 0 && step.kind !== "pictures" && (
         <SelectField
-          label="Add it to"
+          label="Which business is it part of?"
           className="max-w-sm"
           value={businessId}
           onChange={(event) => setBusinessId(event.target.value)}

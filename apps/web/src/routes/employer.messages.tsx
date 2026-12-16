@@ -1,6 +1,12 @@
 import { fillQuickReply, QUICK_REPLIES } from "@salonstaff/shared";
 import { Badge } from "@salonstaff/ui/components/badge";
 import { Button } from "@salonstaff/ui/components/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@salonstaff/ui/components/dropdown-menu";
 import { Input } from "@salonstaff/ui/components/input";
 import {
   Sheet,
@@ -12,18 +18,24 @@ import {
 import { ToggleGroup, ToggleGroupItem } from "@salonstaff/ui/components/toggle-group";
 import { cn } from "@salonstaff/ui/lib/utils";
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { ArrowLeft, LockIcon, MessagesSquare, PanelRight, SearchIcon } from "lucide-react";
+import {
+  ArrowLeft,
+  LockIcon,
+  MessagesSquare,
+  MoreHorizontal,
+  PanelRight,
+  SearchIcon,
+} from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useRefresh } from "@/components/account-profile";
-import { Checks, StageBadge, StageMenu, stageLabel } from "@/components/applicant-bits";
-import { ContactActions } from "@/components/contact-actions";
+import { StageBadge } from "@/components/applicant-bits";
+import { ApplicantProfile } from "@/components/applicant-profile";
 import { Conversation } from "@/components/conversation";
 import { ConversationList } from "@/components/conversation-list";
 import { EmptyState } from "@/components/page";
 import { PersonAvatar } from "@/components/person-avatar";
 import { api, errorMessage, type Schemas, unwrap } from "@/lib/api";
-import { ago, rightToWorkLabel, roleLabel } from "@/lib/format";
 import { forBusiness, useSalons } from "@/lib/salon-area";
 import { privatePage } from "@/lib/seo";
 
@@ -81,7 +93,9 @@ function Messages() {
   if (items.length === 0 && !thread) {
     return (
       <div className="p-4 md:p-6">
-        <h1 className="mb-6 font-semibold text-2xl tracking-tight">Messages</h1>
+        <h1 data-slot="page-title" className="mb-6 font-semibold text-2xl tracking-tight">
+          Messages
+        </h1>
         <EmptyState
           title="No conversations yet"
           description="Message an applicant from their application."
@@ -139,7 +153,8 @@ function Inbox({
   return (
     <div className={cn("flex min-h-0 flex-col", className)}>
       <div className="space-y-3 border-b p-4">
-        <h1 className="font-semibold text-lg">Messages</h1>
+        {/* In the brand's serif, as every salon page's title (D-77), sized to the column. */}
+        <h1 className="font-display text-3xl leading-none tracking-[-0.5px]">Messages</h1>
         <div className="relative">
           <SearchIcon
             className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-2.5 size-4 text-muted-foreground"
@@ -215,9 +230,10 @@ function Inbox({
 }
 
 /**
- * One conversation: who it's with along the top, the messages, and the composer with its actions
- * (quick replies, a catch-up, closing it) beside Send. Their details sit on the right on wide
- * screens, and open in a sheet otherwise.
+ * One conversation, organised by what each part is for: who it's with along the top (and closing
+ * it), the messages, then the composer with only what helps you write (quick replies, a catch-up)
+ * beside Send. Their profile, with where their application is up to and the next step, sits on the
+ * right on a wide screen and opens in a sheet otherwise (D-77).
  */
 function ThreadView({ salonId, thread }: { salonId: string; thread: Thread }) {
   const salons = useSalons();
@@ -301,13 +317,15 @@ function ThreadView({ salonId, thread }: { salonId: string; thread: Thread }) {
               <span className="truncate">{thread.name || "Deleted account"}</span>
               {thread.closed && <Badge variant="outline">Closed</Badge>}
             </h2>
-            <p className="truncate text-muted-foreground text-xs">
-              {latest
-                ? `${latest.jobTitle} · ${stageLabel(latest.status)}`
-                : "Hasn't applied to you"}
-              {salons.length > 1 && salon && ` · ${salon.name}`}
+            <p className="flex min-w-0 items-center gap-1.5 text-muted-foreground text-xs">
+              <span className="truncate">
+                {latest ? latest.jobTitle : "Hasn't applied to you"}
+                {salons.length > 1 && salon && ` · ${salon.name}`}
+              </span>
+              {latest && <StageBadge status={latest.status} />}
             </p>
           </div>
+          {/* Their profile is beside the conversation on a wide screen; narrower, a button opens it. */}
           <Button
             variant="outline"
             size="sm"
@@ -315,8 +333,46 @@ function ThreadView({ salonId, thread }: { salonId: string; thread: Thread }) {
             onClick={() => setDetails(true)}
           >
             <PanelRight aria-hidden />
-            Details
+            Profile
           </Button>
+          {/* Closing is about the whole conversation, so it sits with who it's with, not by Send;
+              on a phone, in a menu so their name fits. Once it's closed, the bar above the
+              composer offers to reopen it. */}
+          {!thread.closed && thread.messages.length > 0 && (
+            <>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="hidden sm:inline-flex"
+                disabled={closing.pending}
+                onClick={() => void closing.run(true)}
+              >
+                <LockIcon aria-hidden />
+                Close<span className="sr-only xl:not-sr-only"> conversation</span>
+              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="sm:hidden"
+                    aria-label="More for this conversation"
+                  >
+                    <MoreHorizontal aria-hidden />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-auto min-w-48">
+                  <DropdownMenuItem
+                    disabled={closing.pending}
+                    onSelect={() => void closing.run(true)}
+                  >
+                    <LockIcon aria-hidden />
+                    Close conversation
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </>
+          )}
         </header>
         <Conversation
           pane
@@ -335,34 +391,6 @@ function ThreadView({ salonId, thread }: { salonId: string; thread: Thread }) {
               : `Introduce your salon. Until ${firstName} replies, you can write once a day.`
           }
           banner={banner}
-          actions={
-            <>
-              {latest && (
-                <StageMenu
-                  key={latest.status}
-                  applicant={{
-                    id: latest.id,
-                    status: latest.status,
-                    salon: { id: salonId, name: salon?.name ?? "" },
-                    job: { title: latest.jobTitle },
-                    candidate: { firstName, lastName: thread.name.split(" ").slice(1).join(" ") },
-                  }}
-                />
-              )}
-              {!thread.closed && thread.messages.length > 0 && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  disabled={closing.pending}
-                  onClick={() => void closing.run(true)}
-                >
-                  <LockIcon aria-hidden />
-                  Close<span className="sr-only sm:not-sr-only"> conversation</span>
-                </Button>
-              )}
-            </>
-          }
           catchUps={{
             items: thread.catchUps,
             ask: async () =>
@@ -400,18 +428,21 @@ function ThreadView({ salonId, thread }: { salonId: string; thread: Thread }) {
         />
       </section>
       <aside
-        className="hidden w-80 shrink-0 overflow-y-auto border-l xl:block"
+        className="hidden w-80 shrink-0 overflow-y-auto border-l xl:block 2xl:w-96"
         aria-label={`About ${thread.name}`}
       >
-        <Details salonId={salonId} thread={thread} firstName={firstName} />
+        <Details salonId={salonId} salonName={salon?.name} thread={thread} />
       </aside>
       <Sheet open={details} onOpenChange={setDetails}>
         <SheetContent className="overflow-y-auto xl:hidden">
           <SheetHeader className="sr-only">
             <SheetTitle>About {thread.name}</SheetTitle>
-            <SheetDescription>Their profile, checks and applications.</SheetDescription>
+            <SheetDescription>Their application and profile.</SheetDescription>
           </SheetHeader>
-          <Details salonId={salonId} thread={thread} firstName={firstName} />
+          {/* Below the sheet's close button, not beside their name. */}
+          <div className="pt-6">
+            <Details salonId={salonId} salonName={salon?.name} thread={thread} />
+          </div>
         </SheetContent>
       </Sheet>
     </>
@@ -428,135 +459,44 @@ function Bar({ children }: { children: ReactNode }) {
 }
 
 /**
- * Who they are, how to reach them, their checks and their applications to the salon, each with
- * its stage to change. From the thread itself: no profile view is counted (D-43).
+ * Their whole profile beside the conversation, as everywhere a salon sees one (D-77). Loading it
+ * counts as a profile view, once a day per salon (D-43), as opening their profile always has.
  */
 function Details({
   salonId,
+  salonName,
   thread,
-  firstName,
 }: {
   salonId: string;
+  salonName?: string;
   thread: Thread;
-  firstName: string;
 }) {
-  const person = thread.candidate;
-  // The conversation is about their latest application; the others are a line under it.
-  const [latest, ...others] = thread.applications;
+  // The conversation is about their latest application; any others are a line under it.
+  const latest = thread.applications[0];
   return (
-    <div className="space-y-6 p-4">
-      <div className="flex flex-col items-center gap-2 pt-2 text-center">
-        <PersonAvatar name={thread.name} photoUrl={thread.photoUrl} className="size-16" />
-        <div>
-          <p className="font-semibold">{thread.name || "Deleted account"}</p>
-          {person?.headline && <p className="text-muted-foreground text-sm">{person.headline}</p>}
-        </div>
-        {person && (
-          <p className="text-muted-foreground text-xs">
-            {person.suburb} {person.state} · {person.yearsExperience}{" "}
-            {person.yearsExperience === 1 ? "year" : "years"}
-          </p>
-        )}
-      </div>
-
-      {person ? (
-        <div className="space-y-2">
-          <Button asChild variant="outline" className="w-full">
-            <Link
-              to="/employer/$salonId/candidates/$id"
-              params={{ salonId, id: thread.candidateId }}
-            >
-              View profile
-            </Link>
-          </Button>
-          {thread.contact.phone && (
-            <ContactActions
-              salonId={salonId}
-              candidateId={thread.candidateId}
-              firstName={firstName}
-              contact={{ ...thread.contact, message: false }}
-            />
-          )}
-        </div>
-      ) : (
-        <p className="text-center text-muted-foreground text-sm">
-          You can't see {firstName}'s profile any more.
-        </p>
-      )}
-
-      <DetailSection title="Checks">
-        <Checks applicant={{ verification: thread.verification }} long />
-      </DetailSection>
-
-      {person && (
-        <DetailSection title="About">
-          <dl className="grid gap-2 text-sm">
-            <div>
-              <dt className="text-muted-foreground text-xs">Roles</dt>
-              <dd>{person.roles.map(roleLabel).join(", ") || "Not given"}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground text-xs">Work rights</dt>
-              <dd>{rightToWorkLabel(person.rightToWork)}</dd>
-            </div>
-          </dl>
-        </DetailSection>
-      )}
-
-      <DetailSection title={latest ? "Applied for" : "Application"}>
-        {latest ? (
-          <div className="space-y-2 text-sm">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <Link
-                  to="/employer/$salonId/applications/$id"
-                  params={{ salonId, id: latest.id }}
-                  className="font-medium hover:underline"
-                >
-                  {latest.jobTitle}
-                </Link>
-                <p className="text-muted-foreground text-xs">Applied {ago(latest.createdAt)}</p>
-              </div>
-              <StageBadge status={latest.status} />
-            </div>
-            {latest.coverNote && (
-              <p className="line-clamp-6 whitespace-pre-line text-muted-foreground">
-                {latest.coverNote}
-              </p>
-            )}
-            {others.length > 0 && (
-              <p className="text-muted-foreground text-xs">
-                Also applied for{" "}
-                {others.map((other, i) => (
-                  <span key={other.id}>
-                    {i > 0 && ", "}
-                    <Link
-                      to="/employer/$salonId/applications/$id"
-                      params={{ salonId, id: other.id }}
-                      className="underline"
-                    >
-                      {other.jobTitle}
-                    </Link>
-                  </span>
-                ))}
-                .
-              </p>
-            )}
-          </div>
-        ) : (
-          <p className="text-muted-foreground text-sm">Hasn't applied to you.</p>
-        )}
-      </DetailSection>
+    <div className="p-4">
+      <ApplicantProfile
+        key={thread.candidateId}
+        salonId={salonId}
+        salonName={salonName}
+        candidateId={thread.candidateId}
+        name={thread.name || "Deleted account"}
+        photoUrl={thread.photoUrl}
+        person={thread.candidate}
+        verification={thread.verification}
+        application={
+          latest && {
+            id: latest.id,
+            status: latest.status,
+            jobId: latest.jobId,
+            jobTitle: latest.jobTitle,
+            createdAt: latest.createdAt,
+            coverNote: latest.coverNote,
+          }
+        }
+        inConversation
+      />
     </div>
-  );
-}
-
-function DetailSection({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="space-y-2">
-      <h3 className="font-medium text-muted-foreground text-xs uppercase tracking-wide">{title}</h3>
-      {children}
-    </section>
   );
 }
 

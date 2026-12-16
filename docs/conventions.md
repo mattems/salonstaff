@@ -82,10 +82,13 @@ Short rules per area. `CLAUDE.md` has the ones that apply everywhere.
   `RowBox`, `SoftTile`, `Facts`, `StoreBadges` (the official badges, never redrawn), and
   `BrandField`/`BrandTextArea`/`BrandSelectField`/`BrandCheckbox`/`BrandNotice`/`BrandError`
   for forms, `BrandDialogContent` for a dialog…) and the tokens in
-  `styles.css`. Every other page, the account and
-  salon areas included, is plain shadcn with the default theme and never uses the brand tokens,
-  until Matt has it redesigned; a page that is joins `publicFrame`. A piece on pages of both
-  looks (the claim form, the 404 page) picks with `useBrandFrame()`.
+  `styles.css`. The salon area is shadcn in the brand's colours (D-77): its theme in `styles.css`
+  maps shadcn's tokens to the palette, so its pages use shadcn's components and tokens
+  (`bg-primary`, `text-muted-foreground`, `border`) and get teal, ink and hairlines; its frame may
+  use the brand tokens too. Every other page, the account area included, is plain shadcn with the
+  default theme and never uses the brand tokens, until Matt has it redesigned; a page that is
+  joins `publicFrame`. A piece on pages of both looks (the claim form, the 404 page) picks with
+  `useBrandFrame()`.
 - The brand's palette is the one written at the top of `styles.css` (D-75): bone neutrals, teal in
   its four strengths, rose as the one warm accent, green/red/amber only for a status. No other
   colour and no hex in the markup; a hover on white is `teal-tint`, a teal link's is `teal-dark`.
@@ -94,9 +97,16 @@ Short rules per area. `CLAUDE.md` has the ones that apply everywhere.
   sign-in; a job seeker's account gets none (D-61).
 - To let people reach us, open the contact form (D-66): `<ContactLink subject="billing">` or
   `useContact()?.open()`, or link to `?contact=<subject>`. It takes the page's look by itself.
-- The salon area (`/employer`, D-20) has its own frame, `components/salon-shell.tsx`: shadcn's sidebar
-  (Radix, like every component in `packages/ui`) instead of the site's header and footer. New salon pages
-  go in its sidebar: across all salons under Hiring, or one salon's under its name.
+- The salon area (`/employer`, D-20) has its own frame, `components/salon-shell.tsx`: shadcn's inset
+  sidebar (Radix, like every component in `packages/ui`) on the bone ground instead of the site's
+  header and footer, marked `data-salon-area` for its theme (D-77). New salon pages go in its
+  sidebar: across all salons under Hiring, or one salon's under its name. Their title is
+  `PageHeader`'s (set in the serif there), and they start at the page's left edge, on a wide screen
+  too (the shell's `max-w-6xl` column isn't centred): a form keeps a
+  readable `max-w-3xl`, never `mx-auto`. A page with several parts (settings, mostly) splits them
+  into `PageTabs` (`components/page-tabs.tsx`) rather than stacking every card. An applicant's
+  profile is always `ApplicantProfile` (`components/applicant-profile.tsx`), wherever it shows:
+  add to it rather than writing another summary of them.
 - A table in a card goes in `<CardTable>` (`components/card-table.tsx`), not `<CardContent>`: its rows
   run the card's full width and the card ends one row's padding after the last row.
 - Public pages are server-rendered with canonical tags, titles, descriptions and JSON-LD (D-07).

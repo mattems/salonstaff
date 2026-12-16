@@ -4,6 +4,9 @@
  * billing, and your account; the current page on the right. On a phone the sidebar is a sheet
  * behind the menu button. Someone on several businesses works in one at a time: a menu at the top
  * switches, with the others' unread messages on it.
+ *
+ * In the brand's colours (D-77, `styles.css`): the sidebar on the bone ground, the page a white
+ * sheet beside it, the S in teal, Post a job a teal pill, each salon by its logo or initials.
  */
 import { BRAND } from "@salonstaff/shared";
 import { Badge } from "@salonstaff/ui/components/badge";
@@ -48,23 +51,25 @@ import { useNoSidebarShortcut } from "@salonstaff/ui/sidebar-shortcut";
 import { Link, useLocation, useRouter } from "@tanstack/react-router";
 import {
   Briefcase,
-  Building2,
   Check,
   ChevronsUpDown,
+  CircleHelp,
   CreditCard,
   ExternalLink,
   LayoutDashboard,
   LogOut,
   type LucideIcon,
+  Mail,
   MessageSquare,
   Plus,
-  Store,
   UserRound,
   Users,
   UsersRound,
 } from "lucide-react";
 import { Fragment, type ReactNode, useEffect } from "react";
+import { useContact } from "@/components/contact";
 import { PersonAvatar } from "@/components/person-avatar";
+import { initialsOf } from "@/components/salon-brand";
 import { useSignOut } from "@/components/site-chrome";
 import type { Schemas } from "@/lib/api";
 import { rememberBusiness } from "@/lib/salon-area";
@@ -99,6 +104,16 @@ const HIRING: HiringItem[] = [
   { section: "messages", to: "/employer/messages", label: "Messages", icon: MessageSquare },
 ];
 
+/**
+ * A page's row in the sidebar: ink, its icon quieter; the page you're on in teal on teal-soft
+ * (styles.css).
+ */
+const NAV =
+  "h-9 gap-2.5 rounded-lg px-2.5 [&_svg]:text-stone-500 hover:[&_svg]:text-stone-900 data-active:font-semibold data-active:[&_svg]:text-teal";
+
+/** A group's label: the brand's overline, small. */
+const LABEL = "font-bold text-[11px] text-stone-500 uppercase tracking-[0.8px]";
+
 const SECTION_LABEL: Record<Section, string> = {
   overview: "Overview",
   jobs: "Jobs",
@@ -110,13 +125,13 @@ const SECTION_LABEL: Record<Section, string> = {
   onboarding: "Add a salon",
 };
 
-/**
- * Pages that use the whole width beside the sidebar instead of a centred column: the applicants
- * list, on its own page and on each job's (D-40).
- */
 /** Pages that fill the space below the header edge to edge and scroll inside: Messages. */
 const isFull = (pathname: string) => pathname === "/employer/messages";
 
+/**
+ * Pages that use the whole width beside the sidebar instead of a column of readable width: the
+ * applicants list, on its own page and on each job's (D-40).
+ */
 const isWide = (pathname: string) =>
   pathname === "/employer/applicants" || /^\/employer\/[^/]+\/jobs\/[^/]+\/?$/.test(pathname);
 
@@ -147,21 +162,21 @@ export function SalonShell({ me, area, children }: { me: Me; area: Area; childre
   const waiting = business?.canPay ? business.waitingRequests : 0;
 
   return (
-    <SidebarProvider>
+    <SidebarProvider data-salon-area="">
       <CloseSheetOnNavigate />
-      <Sidebar collapsible="icon">
-        <SidebarHeader>
-          <SidebarMenu>
+      <Sidebar collapsible="icon" variant="inset">
+        <SidebarHeader className="gap-3">
+          <SidebarMenu className="gap-2">
             <SidebarMenuItem>
               <SidebarMenuButton
                 size="lg"
                 asChild
                 tooltip={BRAND.name}
-                className="group-data-[collapsible=icon]:justify-center"
+                className="gap-2.5 hover:bg-transparent active:bg-transparent group-data-[collapsible=icon]:justify-center"
               >
                 <Link to="/employer">
-                  <Logomark className="h-6! w-auto! group-data-[collapsible=icon]:h-5!" />
-                  <span className="truncate font-semibold group-data-[collapsible=icon]:hidden">
+                  <Logomark className="h-7! w-auto! text-teal group-data-[collapsible=icon]:h-5!" />
+                  <span className="truncate font-bold text-[16px] text-stone-900 tracking-[-0.2px] group-data-[collapsible=icon]:hidden">
                     {BRAND.name}
                   </span>
                 </Link>
@@ -175,7 +190,7 @@ export function SalonShell({ me, area, children }: { me: Me; area: Area; childre
                 <SidebarMenuButton
                   asChild
                   tooltip="Post a job"
-                  className="bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground active:bg-primary/90 active:text-primary-foreground"
+                  className="h-10 justify-center rounded-lg bg-primary font-semibold text-primary-foreground shadow-xs hover:bg-primary/90 hover:text-primary-foreground active:bg-primary/90 active:text-primary-foreground"
                 >
                   <Link to="/employer/jobs/new" search={{ salon: current?.id }}>
                     <Plus />
@@ -189,8 +204,8 @@ export function SalonShell({ me, area, children }: { me: Me; area: Area; childre
 
         <SidebarContent>
           <SidebarGroup>
-            <SidebarGroupLabel>Hiring</SidebarGroupLabel>
-            <SidebarMenu>
+            <SidebarGroupLabel className={LABEL}>Hiring</SidebarGroupLabel>
+            <SidebarMenu className="gap-0.5">
               {HIRING.map((item) => (
                 <SidebarMenuItem key={item.section}>
                   <SidebarMenuButton
@@ -201,6 +216,7 @@ export function SalonShell({ me, area, children }: { me: Me; area: Area; childre
                         : item.label
                     }
                     isActive={place.section === item.section}
+                    className={NAV}
                   >
                     <Link to={item.to}>
                       <item.icon />
@@ -209,9 +225,7 @@ export function SalonShell({ me, area, children }: { me: Me; area: Area; childre
                   </SidebarMenuButton>
                   {item.section === "messages" && unread > 0 && (
                     <>
-                      <SidebarMenuBadge aria-label={`${unread} unread`}>
-                        <Badge className="h-5 min-w-5 px-1 tabular-nums">{unread}</Badge>
-                      </SidebarMenuBadge>
+                      <Count n={unread} label={`${unread} unread`} />
                       {/* Collapsed to icons, the count hides: a dot on the icon instead. */}
                       <span
                         aria-hidden
@@ -225,25 +239,30 @@ export function SalonShell({ me, area, children }: { me: Me; area: Area; childre
           </SidebarGroup>
 
           <SidebarGroup>
-            <SidebarGroupLabel>
+            <SidebarGroupLabel className={LABEL}>
               {salons.length === 1 ? "Your salon" : "Your salons"}
             </SidebarGroupLabel>
-            <SidebarGroupAction asChild title="Add a salon">
+            <SidebarGroupAction
+              asChild
+              title="Add a salon"
+              className="top-3.5 right-3 text-stone-500 hover:text-stone-900"
+            >
               <Link to="/employer/onboarding">
                 <Plus />
                 <span className="sr-only">Add a salon</span>
               </Link>
             </SidebarGroupAction>
-            <SidebarMenu>
+            <SidebarMenu className="gap-0.5">
               {salons.map((salon) => (
                 <SidebarMenuItem key={salon.id}>
                   <SidebarMenuButton
                     asChild
-                    tooltip={salon.name}
+                    tooltip={`${salon.name}, ${salon.suburb}`}
                     isActive={salon.id === place.salonId && place.section === null}
+                    className={cn(NAV, "group-data-[collapsible=icon]:p-1.5!")}
                   >
                     <Link to="/employer/$salonId" params={{ salonId: salon.id }}>
-                      <Store />
+                      <SalonMark salon={salon} />
                       <span className="truncate">{salon.name}</span>
                     </Link>
                   </SidebarMenuButton>
@@ -251,7 +270,11 @@ export function SalonShell({ me, area, children }: { me: Me; area: Area; childre
               ))}
               {salons.length === 0 && (
                 <SidebarMenuItem>
-                  <SidebarMenuButton asChild isActive={place.section === "onboarding"}>
+                  <SidebarMenuButton
+                    asChild
+                    isActive={place.section === "onboarding"}
+                    className={NAV}
+                  >
                     <Link to="/employer/onboarding">
                       <Plus />
                       <span>Add your salon</span>
@@ -264,10 +287,15 @@ export function SalonShell({ me, area, children }: { me: Me; area: Area; childre
 
           {business && (
             <SidebarGroup>
-              <SidebarGroupLabel>Business</SidebarGroupLabel>
-              <SidebarMenu>
+              <SidebarGroupLabel className={LABEL}>Business</SidebarGroupLabel>
+              <SidebarMenu className="gap-0.5">
                 <SidebarMenuItem>
-                  <SidebarMenuButton asChild tooltip="Team" isActive={place.section === "team"}>
+                  <SidebarMenuButton
+                    asChild
+                    tooltip="Team"
+                    isActive={place.section === "team"}
+                    className={NAV}
+                  >
                     <Link to="/employer/team">
                       <UsersRound />
                       <span>Team</span>
@@ -280,22 +308,19 @@ export function SalonShell({ me, area, children }: { me: Me; area: Area; childre
                       asChild
                       tooltip={waiting > 0 ? `Billing (${waiting} asked to pay)` : "Billing"}
                       isActive={place.section === "billing"}
+                      className={NAV}
                     >
                       <Link to="/employer/billing" search={{}}>
                         <CreditCard />
                         <span>Billing</span>
                       </Link>
                     </SidebarMenuButton>
-                    {waiting > 0 && (
-                      <SidebarMenuBadge aria-label={`${waiting} asked to pay`}>
-                        <Badge className="h-5 min-w-5 px-1 tabular-nums">{waiting}</Badge>
-                      </SidebarMenuBadge>
-                    )}
+                    {waiting > 0 && <Count n={waiting} label={`${waiting} asked to pay`} />}
                   </SidebarMenuItem>
                 )}
               </SidebarMenu>
               {business.role === "manager" && (
-                <p className="px-2 py-1 text-muted-foreground text-xs group-data-[collapsible=icon]:hidden">
+                <p className="px-2.5 py-1.5 text-muted-foreground text-xs group-data-[collapsible=icon]:hidden">
                   You're a manager here
                 </p>
               )}
@@ -309,12 +334,20 @@ export function SalonShell({ me, area, children }: { me: Me; area: Area; childre
         <SidebarRail />
       </Sidebar>
 
-      <SidebarInset className={cn("min-w-0", isFull(pathname) && "h-svh overflow-hidden")}>
-        <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
-          <SidebarTrigger className="-ml-1" />
+      <SidebarInset
+        className={cn(
+          "min-w-0 md:ring-1 md:ring-hairline",
+          isFull(pathname) && "h-svh overflow-hidden md:h-[calc(100svh-1rem)]",
+        )}
+      >
+        <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4 md:px-6">
+          <SidebarTrigger className="-ml-1.5" />
+          <Link to="/employer" aria-label={BRAND.name} className="text-teal md:hidden">
+            <Logomark className="h-5 w-auto" />
+          </Link>
           <Separator
             orientation="vertical"
-            className="mr-2 data-vertical:h-4 data-vertical:self-center"
+            className="mx-1.5 data-vertical:h-4 data-vertical:self-center"
           />
           <Crumbs place={place} salon={current} />
         </header>
@@ -322,7 +355,8 @@ export function SalonShell({ me, area, children }: { me: Me; area: Area; childre
           className={cn(
             "flex w-full min-w-0 flex-1 flex-col",
             isFull(pathname) ? "min-h-0" : "p-4 md:p-6",
-            !isWide(pathname) && !isFull(pathname) && "mx-auto max-w-6xl",
+            // Kept to a readable width, from the left edge (not centred) on a wide screen (D-77).
+            !isWide(pathname) && !isFull(pathname) && "max-w-6xl",
           )}
         >
           {children}
@@ -399,19 +433,30 @@ function BusinessSwitcher({
             tooltip={
               elsewhere > 0 ? `${current.name} (${elsewhere} unread elsewhere)` : current.name
             }
+            className="gap-2.5 bg-white px-2 shadow-xs ring-1 ring-hairline hover:bg-white data-open:bg-white data-open:hover:bg-white group-data-[collapsible=icon]:ring-0"
           >
-            <Building2 />
+            <span
+              aria-hidden
+              className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-teal font-semibold text-white text-xs"
+            >
+              {initialsOf(current.name)}
+            </span>
             <span className="grid flex-1 text-left leading-tight">
-              <span className="truncate font-medium">{current.name}</span>
-              <span className="truncate text-muted-foreground text-xs">
+              <span className="truncate font-semibold text-stone-900">{current.name}</span>
+              <span
+                className={cn(
+                  "truncate text-xs",
+                  elsewhere > 0 ? "font-medium text-teal" : "text-muted-foreground",
+                )}
+              >
                 {elsewhere > 0 ? `${elsewhere} unread elsewhere` : "Switch business"}
               </span>
             </span>
-            <ChevronsUpDown className="ml-auto" />
+            <ChevronsUpDown className="ml-auto text-stone-500" />
             {elsewhere > 0 && (
               <span
                 aria-hidden
-                className="pointer-events-none absolute top-1 left-6 size-2 rounded-full bg-primary ring-2 ring-sidebar"
+                className="pointer-events-none absolute top-0.5 left-7 size-2.5 rounded-full bg-primary ring-2 ring-white"
               />
             )}
           </SidebarMenuButton>
@@ -424,7 +469,15 @@ function BusinessSwitcher({
             const unread = unreadIn(b.id);
             return (
               <DropdownMenuItem key={b.id} onSelect={() => void switchTo(b)}>
-                <Check className={cn(b.id !== current.id && "invisible")} />
+                <span
+                  aria-hidden
+                  className={cn(
+                    "flex size-7 shrink-0 items-center justify-center rounded-md font-semibold text-[11px]",
+                    b.id === current.id ? "bg-teal text-white" : "bg-teal-soft text-teal",
+                  )}
+                >
+                  {initialsOf(b.name)}
+                </span>
                 <span className="grid flex-1 leading-tight">
                   <span className="truncate">{b.name}</span>
                   <span className="text-muted-foreground text-xs">
@@ -436,6 +489,7 @@ function BusinessSwitcher({
                     {unread}
                   </Badge>
                 )}
+                <Check className={cn("text-teal", b.id !== current.id && "invisible")} />
               </DropdownMenuItem>
             );
           })}
@@ -452,23 +506,75 @@ function BusinessSwitcher({
   );
 }
 
+/**
+ * A count beside a row (unread messages, requests to pay): the brand's teal badge, as on the
+ * public header's Inbox.
+ */
+function Count({ n, label }: { n: number; label: string }) {
+  return (
+    <SidebarMenuBadge
+      aria-label={label}
+      className="right-1.5 peer-data-[size=default]/menu-button:top-2"
+    >
+      <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 font-semibold text-[11px] text-primary-foreground">
+        {n > 99 ? "99+" : n}
+      </span>
+    </SidebarMenuBadge>
+  );
+}
+
+/** A salon's logo, or its initials on the salon's pale teal (as on its public card), icon-sized. */
+function SalonMark({ salon }: { salon: SalonSummary }) {
+  const box = "size-5 shrink-0 rounded-[5px]";
+  if (salon.logoUrl) {
+    return (
+      <img
+        src={salon.logoUrl}
+        alt=""
+        className={cn(box, "bg-white object-cover ring-1 ring-hairline")}
+      />
+    );
+  }
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        box,
+        "flex items-center justify-center bg-teal-soft font-bold text-[9px] text-teal tracking-tight",
+      )}
+    >
+      {initialsOf(salon.name)}
+    </span>
+  );
+}
+
 function AccountMenu({ me }: { me: Me }) {
   const signOut = useSignOut();
+  const contact = useContact();
   const name = me.name || me.email || "Your account";
   return (
     <SidebarMenu>
       <SidebarMenuItem>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <SidebarMenuButton size="lg" tooltip={name}>
-              <PersonAvatar name={name} photoUrl={me.photoUrl} />
+            <SidebarMenuButton
+              size="lg"
+              tooltip={name}
+              className="gap-2.5 px-2 hover:bg-white data-open:bg-white data-open:hover:bg-white"
+            >
+              {/* A salon's account: the initials on teal, as in the public header. */}
+              <PersonAvatar
+                name={name}
+                photoUrl={me.photoUrl}
+                className="[&_[data-slot=avatar-fallback]]:bg-teal-soft [&_[data-slot=avatar-fallback]]:font-semibold [&_[data-slot=avatar-fallback]]:text-teal"
+              />
               <span className="grid flex-1 text-left leading-tight">
-                <span className="truncate font-medium">{name}</span>
+                <span className="truncate font-semibold text-stone-900">{name}</span>
                 {me.email && me.email !== name && (
                   <span className="truncate text-muted-foreground text-xs">{me.email}</span>
                 )}
               </span>
-              <ChevronsUpDown className="ml-auto" />
+              <ChevronsUpDown className="ml-auto text-stone-500" />
             </SidebarMenuButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent side="top" align="start" className="min-w-56">
@@ -491,6 +597,19 @@ function AccountMenu({ me }: { me: Me }) {
                 Go to the website
               </Link>
             </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+              <Link to="/help">
+                <CircleHelp />
+                Help
+              </Link>
+            </DropdownMenuItem>
+            {contact && (
+              <DropdownMenuItem onSelect={() => contact.open()}>
+                <Mail />
+                Contact us
+              </DropdownMenuItem>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => void signOut()}>
               <LogOut />

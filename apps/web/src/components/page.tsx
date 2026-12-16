@@ -39,8 +39,12 @@ export function PageHeader({
 }) {
   return (
     <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-      <div className="min-w-0 space-y-1">
-        <h1 className="font-semibold text-2xl tracking-tight">{title}</h1>
+      {/* Takes the room left, so a long description wraps beside the actions, not above them. */}
+      <div className="min-w-0 flex-1 basis-72 space-y-1">
+        {/* The salon area sets it in the brand's serif (D-77, styles.css). */}
+        <h1 data-slot="page-title" className="font-semibold text-2xl tracking-tight">
+          {title}
+        </h1>
         {description && <p className="text-muted-foreground">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}

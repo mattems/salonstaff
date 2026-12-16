@@ -21,20 +21,28 @@ import { CardTable } from "@/components/card-table";
 import { ContactLink } from "@/components/contact";
 import { FormMessage, formText, SubmitButton, TextField, useAction } from "@/components/form";
 import { Notice, PageHeader } from "@/components/page";
+import { PageTabs, tabOf } from "@/components/page-tabs";
 import { api, type Schemas, unwrap } from "@/lib/api";
 import { dollars, formatDate } from "@/lib/format";
 import { forBusiness, layoutData } from "@/lib/salon-area";
 import { privatePage } from "@/lib/seo";
 
 /**
- * The billing of the business you're working in (D-76), for owners and anyone who can pay: listings left and the free
- * period, requests to pay waiting, payments with the salon and job each was for, and (owners) the
- * name invoices are made out to. Paying happens on each job: Pay and publish, or Feature.
+ * The billing of the business you're working in (D-76), for owners and anyone who can pay, in tabs
+ * (D-77): payments (requests to pay waiting, and what's been paid, with the salon and job each was
+ * for), prices (listings left and the free period), and (owners) the name invoices are made out to.
+ * Paying happens on each job: Pay and publish, or Feature.
  */
+const TABS = ["payments", "prices", "business"] as const;
+type Tab = (typeof TABS)[number];
+
 export const Route = createFileRoute("/employer/billing")({
-  validateSearch: (search: Record<string, unknown>): { business?: string | undefined } => ({
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { business?: string | undefined; tab?: Tab | undefined } => ({
     // From an email's link (D-76): the business it's about. The layout makes it the one you're in.
     business: typeof search.business === "string" ? search.business : undefined,
+    tab: tabOf(TABS, search.tab),
   }),
   loader: async (context) => {
     const billing = await forBusiness(context, async (businessId) =>
@@ -68,21 +76,27 @@ function Billing() {
   const owner = business.role === "owner";
   const staffFree = billing.freeUntil !== null && new Date(billing.freeUntil) > new Date();
   const several = business.salons > 1;
+  // Failed payments aren't listed: a checkout abandoned, expired or declined charged nothing. (One
+  // that paid the wrong amount fails too, B-6; staff refund it, and Stripe's page still shows it.)
+  const payments = billing.payments.filter((p) => p.status !== "failed");
+  const anyPending = payments.some((p) => p.status === "pending");
+  const { tab } = Route.useSearch();
+  const navigate = Route.useNavigate();
 
   const go = (call: () => Promise<{ url: string }>) =>
     action.run(async () => {
       const { url } = await call();
       window.location.href = url;
     });
-  // Stripe's page for the invoice (where it and the receipt can be downloaded), or its PDF.
-  const invoice = (paymentId: string, as: "page" | "pdf") =>
+  // Stripe's page for the invoice, where it and the receipt can be downloaded.
+  const invoice = (paymentId: string) =>
     go(async () => {
       const links = unwrap(
         await api.GET("/v1/employer/businesses/{businessId}/billing/payments/{paymentId}/invoice", {
           params: { path: { businessId: business.id, paymentId } },
         }),
       );
-      return { url: as === "pdf" ? links.pdfUrl : links.url };
+      return { url: links.url };
     });
   const portal = () =>
     go(async () =>
@@ -97,11 +111,11 @@ function Billing() {
     <div className="space-y-6">
       <PageHeader
         title="Billing"
-        description={`${billing.business.name}: one card and one set of listings for ${several ? "all your salons" : "your salon"}. Pay for each job from its page.`}
+        description={`For ${billing.business.name}${several ? ` and its ${business.salons} salons` : ""}. You pay for each job from its page.`}
         actions={
           owner &&
           billing.billingOn &&
-          billing.payments.some((p) => p.invoice) && (
+          payments.some((p) => p.invoice) && (
             <Button variant="outline" disabled={action.pending} onClick={portal}>
               Invoices and saved card
             </Button>
@@ -117,118 +131,143 @@ function Billing() {
         </Notice>
       )}
       <FormMessage message={action.message} />
-      {billing.requests.length > 0 && <RequestsCard requests={billing.requests} />}
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card>
-          <CardHeader>
-            <CardTitle>Job listings</CardTitle>
-            <CardDescription>
-              {billing.freeListings
-                ? `Free for now. Later ${dollars(billing.prices.singleListingCents)} a job, live for ${billing.prices.listingDays} days.`
-                : `${dollars(billing.prices.singleListingCents)} a job, live for ${billing.prices.listingDays} days, paid as you publish it.`}
-              {!billing.freeListings &&
-                staffFree &&
-                ` Free for your business until ${formatDate(billing.freeUntil)}.`}
-              {billing.listingCredits > 0 &&
-                ` You have ${billing.listingCredits} listing${billing.listingCredits === 1 ? "" : "s"} left, for any of your salons.`}
-            </CardDescription>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Featured</CardTitle>
-            <CardDescription>
-              {dollars(billing.prices.featuredCents)} to show a live job first in search until its
-              listing ends. Feature a job from its page.
-            </CardDescription>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Hiring a lot?</CardTitle>
-            <CardDescription>
-              Groups and busy salons can{" "}
-              <ContactLink subject="volume_pricing" className="underline">
-                ask us about volume pricing
-              </ContactLink>
-              , or email{" "}
-              <a href={`mailto:${BRAND.supportEmail}`} className="underline">
-                {BRAND.supportEmail}
-              </a>
-              .
-            </CardDescription>
-          </CardHeader>
-        </Card>
-      </div>
-      {billing.payments.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Payments</CardTitle>
-          </CardHeader>
-          <CardTable>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Date</TableHead>
-                  <TableHead>What</TableHead>
-                  {several && <TableHead>Salon</TableHead>}
-                  <TableHead>Amount</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Invoice</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {billing.payments.map((payment) => (
-                  <TableRow key={payment.id}>
-                    <TableCell>{formatDate(payment.createdAt)}</TableCell>
-                    <TableCell>
-                      {KIND[payment.kind]}
-                      {payment.job && payment.salon && (
-                        <>
-                          {": "}
-                          <Link
-                            to="/employer/$salonId/jobs/$id"
-                            params={{ salonId: payment.salon.id, id: payment.job.id }}
-                            className="underline"
-                          >
-                            {payment.job.title}
-                          </Link>
-                        </>
-                      )}
-                    </TableCell>
-                    {several && <TableCell>{payment.salon?.name ?? "–"}</TableCell>}
-                    <TableCell>{dollars(payment.amountCents)}</TableCell>
-                    <TableCell>{PAYMENT[payment.status]}</TableCell>
-                    <TableCell>
-                      {payment.invoice && (
-                        <div className="flex gap-3">
-                          <Button
-                            variant="link"
-                            className="h-auto p-0"
-                            disabled={action.pending}
-                            onClick={() => invoice(payment.id, "page")}
-                          >
-                            View
-                          </Button>
-                          <Button
-                            variant="link"
-                            className="h-auto p-0"
-                            disabled={action.pending}
-                            onClick={() => invoice(payment.id, "pdf")}
-                          >
-                            Download
-                          </Button>
-                        </div>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardTable>
-        </Card>
-      )}
-      {owner && <BusinessNameCard businessId={business.id} name={billing.business.name} />}
+      <PageTabs
+        value={tab}
+        onChange={(next) => void navigate({ search: (s) => ({ ...s, tab: next }), replace: true })}
+        tabs={[
+          {
+            value: "payments",
+            label: "Payments",
+            content: (
+              <div className="space-y-6">
+                {billing.requests.length > 0 && <RequestsCard requests={billing.requests} />}
+                {payments.length === 0 ? (
+                  <p className="text-muted-foreground">No payments yet.</p>
+                ) : (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>What you've paid</CardTitle>
+                    </CardHeader>
+                    <CardTable>
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Date</TableHead>
+                            <TableHead>What</TableHead>
+                            {several && <TableHead>Salon</TableHead>}
+                            <TableHead>Amount</TableHead>
+                            {anyPending && <TableHead>Status</TableHead>}
+                            <TableHead>
+                              <span className="sr-only">Invoice</span>
+                            </TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {payments.map((payment) => (
+                            <TableRow key={payment.id}>
+                              <TableCell>{formatDate(payment.createdAt)}</TableCell>
+                              <TableCell>
+                                {KIND[payment.kind]}
+                                {payment.job && payment.salon && (
+                                  <>
+                                    {": "}
+                                    <Link
+                                      to="/employer/$salonId/jobs/$id"
+                                      params={{ salonId: payment.salon.id, id: payment.job.id }}
+                                      className="underline"
+                                    >
+                                      {payment.job.title}
+                                    </Link>
+                                  </>
+                                )}
+                              </TableCell>
+                              {several && <TableCell>{payment.salon?.name ?? "–"}</TableCell>}
+                              <TableCell>{dollars(payment.amountCents)}</TableCell>
+                              {anyPending && <TableCell>{PAYMENT[payment.status]}</TableCell>}
+                              <TableCell className="text-right">
+                                {/* Stripe's page for it, where the invoice and receipt download. */}
+                                {payment.invoice && (
+                                  <Button
+                                    variant="link"
+                                    className="h-auto p-0"
+                                    disabled={action.pending}
+                                    onClick={() => invoice(payment.id)}
+                                  >
+                                    Invoice
+                                  </Button>
+                                )}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </CardTable>
+                  </Card>
+                )}
+              </div>
+            ),
+          },
+          {
+            value: "prices",
+            label: "Prices",
+            content: (
+              <div className="grid gap-4 md:grid-cols-3">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Job listings</CardTitle>
+                    <CardDescription>
+                      {billing.freeListings
+                        ? `Free for now. Later ${dollars(billing.prices.singleListingCents)} a job, live for ${billing.prices.listingDays} days.`
+                        : `${dollars(billing.prices.singleListingCents)} a job, live for ${billing.prices.listingDays} days, paid as you publish it.`}
+                      {!billing.freeListings &&
+                        staffFree &&
+                        ` Free for your business until ${formatDate(billing.freeUntil)}.`}
+                      {billing.listingCredits > 0 &&
+                        ` You have ${billing.listingCredits} listing${billing.listingCredits === 1 ? "" : "s"} left, for any of your salons.`}
+                    </CardDescription>
+                  </CardHeader>
+                </Card>
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Featured</CardTitle>
+                    <CardDescription>
+                      {dollars(billing.prices.featuredCents)} to show a live job first in search
+                      until its listing ends. Feature a job from its page.
+                    </CardDescription>
+                  </CardHeader>
+                </Card>
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Hiring a lot?</CardTitle>
+                    <CardDescription>
+                      Groups and busy salons can{" "}
+                      <ContactLink subject="volume_pricing" className="underline">
+                        ask us about volume pricing
+                      </ContactLink>
+                      , or email{" "}
+                      <a href={`mailto:${BRAND.supportEmail}`} className="underline">
+                        {BRAND.supportEmail}
+                      </a>
+                      .
+                    </CardDescription>
+                  </CardHeader>
+                </Card>
+              </div>
+            ),
+          },
+          ...(owner
+            ? [
+                {
+                  value: "business" as const,
+                  label: "Business name",
+                  content: (
+                    <BusinessNameCard businessId={business.id} name={billing.business.name} />
+                  ),
+                },
+              ]
+            : []),
+        ]}
+      />
     </div>
   );
 }

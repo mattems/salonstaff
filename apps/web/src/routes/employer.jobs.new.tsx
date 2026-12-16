@@ -56,16 +56,16 @@ function NewJob() {
   const salons = useSalons();
   const navigate = Route.useNavigate();
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-6">
+    <div className="w-full max-w-3xl space-y-6">
       <PageHeader
         title="Post a job"
         description={
-          chosen ? <EntitlementSummary salon={chosen.salon} /> : "Choose the salon it's for."
+          chosen ? <EntitlementSummary salon={chosen.salon} /> : "First, choose the salon."
         }
       />
       {salons.length > 1 && (
         <div className="grid gap-2">
-          <Label htmlFor="salon">Salon</Label>
+          <Label htmlFor="salon">Which salon is it for?</Label>
           <select
             id="salon"
             className={cn(selectClass)}
@@ -160,8 +160,7 @@ function JobForm({
               });
             })}
           >
-            <JobFields salon={salon} errors={action.errors} />
-            <NotifyFields team={team} />
+            <JobFields salon={salon} errors={action.errors} more={<NotifyFields team={team} />} />
             <FormMessage message={action.message} />
             <div className="flex flex-wrap gap-2">
               <SubmitButton

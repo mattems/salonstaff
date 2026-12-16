@@ -27,7 +27,7 @@ function EditJob() {
   const navigate = useNavigate();
   const action = useAction();
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="max-w-3xl space-y-6">
       <PageHeader title="Edit job" />
       <Card>
         <CardContent>
@@ -57,8 +57,11 @@ function EditJob() {
               });
             })}
           >
-            <JobFields job={job} errors={action.errors} />
-            <NotifyFields team={team} value={job.notifyUserIds} />
+            <JobFields
+              job={job}
+              errors={action.errors}
+              more={<NotifyFields team={team} value={job.notifyUserIds} />}
+            />
             <FormMessage message={action.message} />
             <SubmitButton pending={action.pending}>Save changes</SubmitButton>
           </form>

@@ -2,9 +2,10 @@
  * Applicants (D-17): who's waiting on you, where everyone is in the funnel, and moving them along.
  * Used by the Applicants page (every job at every salon you're on, D-20) and each job's page.
  *
- * A stage menu down the left (it stays put as the list scrolls), a search and filter chips like
- * kaybee's lists, and the applicants as rows; clicking one opens it beside the list. The board
- * shows the same applicants as a column per stage, dragged between them.
+ * The stages as tabs across the top, as on Jobs (D-77; a menu down the left until then), a search
+ * and filter chips like kaybee's lists, and the applicants as rows; clicking one opens it beside
+ * the list. The board shows the same applicants as a column per stage, dragged between them. The
+ * keys (J, K, S, X) still work, unannounced: the people using this are salon owners, not us.
  */
 import {
   APPLICANT_SORTS,
@@ -22,7 +23,6 @@ import {
   DropdownMenuTrigger,
 } from "@salonstaff/ui/components/dropdown-menu";
 import { Input } from "@salonstaff/ui/components/input";
-import { Kbd } from "@salonstaff/ui/components/kbd";
 import {
   Table,
   TableBody,
@@ -31,6 +31,7 @@ import {
   TableHeader,
   TableRow,
 } from "@salonstaff/ui/components/table";
+import { Tabs, TabsList, TabsTrigger } from "@salonstaff/ui/components/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@salonstaff/ui/components/toggle-group";
 import { cn } from "@salonstaff/ui/lib/utils";
 import { Link } from "@tanstack/react-router";
@@ -39,6 +40,7 @@ import { useEffect, useState } from "react";
 import {
   type Applicant,
   Checks,
+  experienceOf,
   MoveDialog,
   NEXT_STEP_LABEL,
   nameOf,
@@ -58,6 +60,7 @@ import { PersonAvatar } from "@/components/person-avatar";
 import { api, type Schemas, unwrap } from "@/lib/api";
 import { useFeatures } from "@/lib/features";
 import { ago } from "@/lib/format";
+import { useMediaQuery } from "@/lib/media";
 
 type Check = "identity" | "right_to_work" | "qualification";
 
@@ -297,16 +300,14 @@ export function ApplicantsBrowser({
   const filtered = Object.values(values).some((v) => v.length > 0) || !!search.q;
   const stage: Stage | "action" = search.status ?? "action";
   const open = (id: string | undefined) => onSearch({ ...search, open: id });
+  // Room for the applicant beside the list (D-77); narrower, it opens over it. Unknown until the
+  // page is in a browser, when it waits.
+  const wide = useMediaQuery("(min-width: 80rem)");
 
   return (
-    <div
-      className={cn(
-        "space-y-4",
-        !board && "md:grid md:grid-cols-[11rem_minmax(0,1fr)] md:items-start md:gap-6 md:space-y-0",
-      )}
-    >
+    <div className="space-y-4">
       {!board && (
-        <StageMenu
+        <StageTabs
           data={data}
           stage={stage}
           onStage={(next) => {
@@ -316,128 +317,133 @@ export function ApplicantsBrowser({
         />
       )}
 
-      <div className="min-w-0 space-y-3">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <div className="relative w-56">
-            <Search className="pointer-events-none absolute top-2 left-2.5 size-3.5 text-muted-foreground" />
-            <Input
-              aria-label="Search by name"
-              placeholder="Search by name"
-              className="h-7 rounded-md pl-7 text-xs md:text-xs"
-              value={q}
-              onChange={(event) => setQ(event.target.value)}
+      <div className="flex items-start gap-6">
+        <div className="min-w-0 flex-1 space-y-3">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <div className="relative w-56">
+              <Search className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-muted-foreground" />
+              <Input
+                aria-label="Search by name"
+                placeholder="Search by name"
+                className="h-9 pl-8"
+                value={q}
+                onChange={(event) => setQ(event.target.value)}
+              />
+            </div>
+            <FilterBar definitions={definitions} values={values} onChange={setFilter} />
+            <div className="ml-auto flex items-center gap-2">
+              <span className="whitespace-nowrap text-muted-foreground text-sm">
+                {items.length} {items.length === 1 ? "applicant" : "applicants"}
+              </span>
+              <select
+                className={cn(selectClass, "h-9 w-auto")}
+                value={search.sort ?? "newest"}
+                onChange={(e) => set({ sort: e.target.value as ApplicantSort })}
+                aria-label="Sort"
+              >
+                {APPLICANT_SORTS.map((s) => (
+                  <option key={s.value} value={s.value}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+              <ToggleGroup
+                type="single"
+                variant="outline"
+                value={board ? "board" : "list"}
+                onValueChange={(value) => {
+                  if (!value) return;
+                  setSelected(new Set());
+                  set({ view: value === "board" ? "board" : undefined });
+                }}
+                aria-label="View"
+              >
+                <ToggleGroupItem value="list" aria-label="List" className="h-9 gap-1.5 px-3">
+                  <List />
+                  <span className="hidden sm:inline">List</span>
+                </ToggleGroupItem>
+                <ToggleGroupItem value="board" aria-label="Board" className="h-9 gap-1.5 px-3">
+                  <Kanban />
+                  <span className="hidden sm:inline">Board</span>
+                </ToggleGroupItem>
+              </ToggleGroup>
+            </div>
+          </div>
+
+          {chosen.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 rounded-lg bg-muted px-3 py-2 text-sm">
+              <span className="font-medium">{chosen.length} selected</span>
+              <MoveMenu label="Move to…" onMove={(to) => setPending({ applicants: chosen, to })} />
+              <Button
+                size="sm"
+                variant="outline"
+                className="text-destructive"
+                onClick={() => setPending({ applicants: chosen, to: "declined" })}
+              >
+                Not progressing…
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="ml-auto"
+                onClick={() => setSelected(new Set())}
+              >
+                Clear
+              </Button>
+            </div>
+          )}
+
+          {items.length === 0 ? (
+            <EmptyState
+              title={
+                stage === "action" && !filtered
+                  ? "You're all caught up"
+                  : filtered || stage !== "all"
+                    ? "Nobody matches"
+                    : "No applicants yet"
+              }
+              description={
+                stage === "action" && !filtered
+                  ? data.total
+                    ? "Nobody is waiting on you. Everyone's under All."
+                    : emptyMessage
+                  : filtered
+                    ? "Try fewer filters."
+                    : stage === "all"
+                      ? emptyMessage
+                      : "Nobody is at this stage."
+              }
             />
-          </div>
-          <FilterBar definitions={definitions} values={values} onChange={setFilter} />
-          <div className="ml-auto flex items-center gap-2">
-            <span className="text-muted-foreground text-xs">
-              {items.length} {items.length === 1 ? "applicant" : "applicants"}
-            </span>
-            <select
-              className={cn(selectClass, "h-7 w-auto py-0 text-xs md:text-xs")}
-              value={search.sort ?? "newest"}
-              onChange={(e) => set({ sort: e.target.value as ApplicantSort })}
-              aria-label="Sort"
-            >
-              {APPLICANT_SORTS.map((s) => (
-                <option key={s.value} value={s.value}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
-            <ToggleGroup
-              type="single"
-              variant="outline"
-              size="sm"
-              value={board ? "board" : "list"}
-              onValueChange={(value) => {
-                if (!value) return;
-                setSelected(new Set());
-                set({ view: value === "board" ? "board" : undefined });
-              }}
-              aria-label="View"
-            >
-              <ToggleGroupItem value="list" aria-label="List" title="List" className="h-7">
-                <List />
-              </ToggleGroupItem>
-              <ToggleGroupItem value="board" aria-label="Board" title="Board" className="h-7">
-                <Kanban />
-              </ToggleGroupItem>
-            </ToggleGroup>
-          </div>
+          ) : board ? (
+            <ApplicantBoard items={items} showJob={!!jobs} onOpen={open} onMove={setPending} />
+          ) : (
+            <ApplicantTable
+              items={items}
+              showJob={!!jobs}
+              showSalon={showSalon}
+              selected={selected}
+              onSelect={setSelected}
+              openId={search.open}
+              onOpen={open}
+              onMove={setPending}
+            />
+          )}
+          {data.truncated && (
+            <p className="text-muted-foreground text-sm">
+              Showing the first {items.length}. Narrow the filters to see the rest.
+            </p>
+          )}
         </div>
-
-        {chosen.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 rounded-lg bg-muted px-3 py-2 text-sm">
-            <span className="font-medium">{chosen.length} selected</span>
-            <MoveMenu label="Move to…" onMove={(to) => setPending({ applicants: chosen, to })} />
-            <Button
-              size="sm"
-              variant="outline"
-              className="text-destructive"
-              onClick={() => setPending({ applicants: chosen, to: "declined" })}
-            >
-              Not progressing…
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="ml-auto"
-              onClick={() => setSelected(new Set())}
-            >
-              Clear
-            </Button>
-          </div>
-        )}
-
-        {items.length === 0 ? (
-          <EmptyState
-            title={
-              stage === "action" && !filtered
-                ? "You're all caught up"
-                : filtered || stage !== "all"
-                  ? "Nobody matches"
-                  : "No applicants yet"
-            }
-            description={
-              stage === "action" && !filtered
-                ? data.total
-                  ? "Nobody is waiting on you. Everyone's under All."
-                  : emptyMessage
-                : filtered
-                  ? "Try fewer filters."
-                  : stage === "all"
-                    ? emptyMessage
-                    : "Nobody is at this stage."
-            }
-          />
-        ) : board ? (
-          <ApplicantBoard items={items} showJob={!!jobs} onOpen={open} onMove={setPending} />
-        ) : (
-          <ApplicantTable
+        {wide !== undefined && (
+          <ApplicantPanel
+            openId={search.open}
             items={items}
-            showJob={!!jobs}
-            showSalon={showSalon}
-            selected={selected}
-            onSelect={setSelected}
             onOpen={open}
-            onMove={setPending}
+            showSalon={showSalon}
+            docked={wide}
           />
-        )}
-        {data.truncated && (
-          <p className="text-muted-foreground text-sm">
-            Showing the first {items.length}. Narrow the filters to see the rest.
-          </p>
-        )}
-        {!board && items.length > 0 && (
-          <p className="hidden text-muted-foreground text-xs md:block">
-            <Kbd>J</Kbd> <Kbd>K</Kbd> to step through, <Kbd>S</Kbd> to move on, <Kbd>X</Kbd> for not
-            progressing.
-          </p>
         )}
       </div>
-
-      <ApplicantPanel openId={search.open} items={items} onOpen={open} showSalon={showSalon} />
       <MoveDialog
         pending={pending}
         onClose={(moved) => {
@@ -449,8 +455,11 @@ export function ApplicantsBrowser({
   );
 }
 
-/** Needs action, everyone, and each stage, with how many: it stays put as the list scrolls. */
-function StageMenu({
+/**
+ * Needs action, everyone, and each stage, with how many: tabs across the top, as on Jobs. They
+ * scroll sideways on a phone rather than wrap.
+ */
+function StageTabs({
   data,
   stage,
   onStage,
@@ -459,40 +468,33 @@ function StageMenu({
   stage: Stage | "action";
   onStage: (stage: Stage | "action") => void;
 }) {
-  const item = (value: Stage | "action", label: string, count: number, strong = false) => {
-    const on = stage === value;
-    return (
-      <Button
-        key={value}
-        size="sm"
-        variant={on ? "secondary" : "ghost"}
-        aria-pressed={on}
-        onClick={() => onStage(value)}
-        className="md:w-full md:justify-between"
+  const tab = (value: Stage | "action", label: string, count: number) => (
+    <TabsTrigger key={value} value={value} className="flex-none gap-1.5">
+      {label}
+      <span
+        className={cn(
+          "text-muted-foreground tabular-nums",
+          value === "action" &&
+            count > 0 &&
+            "rounded-full bg-primary px-1.5 font-semibold text-primary-foreground text-xs",
+        )}
       >
-        {label}
-        <span
-          className={cn(
-            "text-muted-foreground tabular-nums",
-            strong &&
-              count > 0 &&
-              "rounded-full bg-primary px-1.5 font-semibold text-primary-foreground text-xs",
-          )}
-        >
-          {count}
-        </span>
-      </Button>
-    );
-  };
+        {count}
+      </span>
+    </TabsTrigger>
+  );
   return (
-    <nav aria-label="Stage" className="flex flex-wrap gap-1 md:sticky md:top-4 md:flex-col">
-      {item("action", "Needs action", data.needsAction, true)}
-      <hr className="hidden md:my-1 md:block" />
-      {item("all", "All", data.total)}
-      {SALON_APPLICATION_STATUSES.map((s) =>
-        item(s.value, stageLabel(s.value), data.counts[s.value] ?? 0),
-      )}
-    </nav>
+    <Tabs value={stage} onValueChange={(value) => onStage(value as Stage | "action")}>
+      <div className="-mx-1 overflow-x-auto px-1 pb-1">
+        <TabsList aria-label="Stage">
+          {tab("action", "Needs action", data.needsAction)}
+          {tab("all", "All", data.total)}
+          {SALON_APPLICATION_STATUSES.map((s) =>
+            tab(s.value, stageLabel(s.value), data.counts[s.value] ?? 0),
+          )}
+        </TabsList>
+      </div>
+    </Tabs>
   );
 }
 
@@ -522,6 +524,7 @@ function ApplicantTable({
   showSalon,
   selected,
   onSelect,
+  openId,
   onOpen,
   onMove,
 }: {
@@ -530,6 +533,8 @@ function ApplicantTable({
   showSalon: boolean;
   selected: Set<string>;
   onSelect: (ids: Set<string>) => void;
+  /** The applicant open beside the list, marked in it. */
+  openId: string | undefined;
   onOpen: (id: string) => void;
   onMove: (move: PendingMove) => void;
 }) {
@@ -541,12 +546,14 @@ function ApplicantTable({
     else next.delete(id);
     onSelect(next);
   };
+  // Columns drop out by the room the list has beside the sidebar, not the screen's width: each
+  // appears once the columns before it fit (the widest cells are capped), so nothing scrolls.
   return (
-    <div className="overflow-x-auto rounded-lg border">
+    <div className="@container overflow-x-auto rounded-lg border">
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead className="w-0">
+            <TableHead className="hidden w-0 @md:table-cell">
               <Checkbox
                 aria-label="Select everyone shown"
                 checked={all ? true : some ? "indeterminate" : false}
@@ -556,11 +563,10 @@ function ApplicantTable({
               />
             </TableHead>
             <TableHead>Applicant</TableHead>
-            {showJob && <TableHead className="hidden lg:table-cell">Job</TableHead>}
-            <TableHead className="hidden md:table-cell">Exp</TableHead>
-            <TableHead className="hidden xl:table-cell">Checks</TableHead>
+            {showJob && <TableHead className="hidden @3xl:table-cell">Job</TableHead>}
+            <TableHead className="hidden @4xl:table-cell">Verified</TableHead>
             <TableHead>Stage</TableHead>
-            <TableHead className="hidden md:table-cell">Applied</TableHead>
+            <TableHead className="hidden @min-[60rem]:table-cell">Applied</TableHead>
             <TableHead>
               <span className="sr-only">Actions</span>
             </TableHead>
@@ -576,21 +582,22 @@ function ApplicantTable({
               <TableRow
                 key={applicant.id}
                 data-state={selected.has(applicant.id) ? "selected" : undefined}
+                aria-current={applicant.id === openId || undefined}
                 onClick={(event) => {
                   if ((event.target as HTMLElement).closest("button, a, input, [role=checkbox]"))
                     return;
                   onOpen(applicant.id);
                 }}
-                className="cursor-pointer"
+                className="cursor-pointer aria-[current]:bg-teal-tint"
               >
-                <TableCell>
+                <TableCell className="hidden @md:table-cell">
                   <Checkbox
                     aria-label={`Select ${nameOf(applicant)}`}
                     checked={selected.has(applicant.id)}
                     onCheckedChange={(on) => tick(applicant.id, on === true)}
                   />
                 </TableCell>
-                <TableCell className={cn("max-w-72", declined && "opacity-60")}>
+                <TableCell className={cn("max-w-40 @md:max-w-60", declined && "opacity-60")}>
                   <div className="flex items-center gap-3">
                     <div className="relative">
                       <PersonAvatar name={nameOf(applicant)} photoUrl={person?.photoUrl} />
@@ -611,8 +618,13 @@ function ApplicantTable({
                       </button>
                       {person && (
                         <p className="truncate text-muted-foreground text-xs">
-                          {person.headline ? `${person.headline} · ` : ""}
-                          {person.suburb} {person.state}
+                          {experienceOf(person.yearsExperience)} · {person.suburb} {person.state}
+                        </p>
+                      )}
+                      {/* Without the job column, the job under the name. */}
+                      {showJob && (
+                        <p className="truncate text-muted-foreground text-xs @3xl:hidden">
+                          {applicant.job.title}
                         </p>
                       )}
                     </div>
@@ -620,7 +632,7 @@ function ApplicantTable({
                 </TableCell>
                 {showJob && (
                   <TableCell
-                    className={cn("hidden max-w-48 lg:table-cell", declined && "opacity-60")}
+                    className={cn("hidden max-w-44 @3xl:table-cell", declined && "opacity-60")}
                   >
                     <p className="truncate">{applicant.job.title}</p>
                     {showSalon && (
@@ -630,17 +642,14 @@ function ApplicantTable({
                     )}
                   </TableCell>
                 )}
-                <TableCell className="hidden whitespace-nowrap tabular-nums md:table-cell">
-                  {person ? `${person.yearsExperience} yrs` : ""}
-                </TableCell>
-                <TableCell className="hidden xl:table-cell">
+                <TableCell className="hidden max-w-44 @4xl:table-cell">
                   <Checks applicant={applicant} />
                 </TableCell>
                 <TableCell>
                   <StageBadge status={applicant.status} />
                   {needs && <p className="mt-0.5 font-medium text-primary text-xs">{needs}</p>}
                 </TableCell>
-                <TableCell className="hidden whitespace-nowrap text-muted-foreground md:table-cell">
+                <TableCell className="hidden whitespace-nowrap text-muted-foreground @min-[60rem]:table-cell">
                   {ago(applicant.createdAt)}
                 </TableCell>
                 <TableCell>
@@ -649,7 +658,7 @@ function ApplicantTable({
                       <Button
                         size="sm"
                         variant="outline"
-                        className="hidden sm:inline-flex"
+                        className="hidden @xl:inline-flex"
                         onClick={() => onMove({ applicants: [applicant], to: step })}
                       >
                         {NEXT_STEP_LABEL[step]}
@@ -719,59 +728,5 @@ function RowMenu({
         ))}
       </DropdownMenuContent>
     </DropdownMenu>
-  );
-}
-
-/**
- * Where an application is up to, changed in place: picking a stage asks first, with whether to
- * tell them, a message and closing the conversation (D-51).
- */
-export function StatusSelect({
-  salonId,
-  applicationId,
-  status,
-  name,
-  jobTitle,
-  bare = false,
-}: {
-  salonId: string;
-  applicationId: string;
-  /** As the API sends it; salons are never sent withdrawn applications (D-27). */
-  status: Schemas["Applicant"]["status"];
-  /** Their name as the salon sees it: "Jess Smith", or "Jess S.". */
-  name: string;
-  jobTitle: string;
-  /** Without the "Status" label, beside the job's title. */
-  bare?: boolean;
-}) {
-  const [pending, setPending] = useState<PendingMove | null>(null);
-  const [firstName = "", ...rest] = name.split(" ");
-  const movable = {
-    id: applicationId,
-    status,
-    salon: { id: salonId },
-    job: { title: jobTitle },
-    candidate: name ? { firstName, lastName: rest.join(" ") } : null,
-  };
-  return (
-    <>
-      <label className="flex items-center gap-2">
-        <span className={bare ? "sr-only" : "text-muted-foreground"}>Status</span>
-        <select
-          className={cn(selectClass, "w-auto")}
-          value={pending?.to ?? status}
-          onChange={(event) =>
-            setPending({ applicants: [movable], to: event.target.value as Status })
-          }
-        >
-          {SALON_APPLICATION_STATUSES.map((option) => (
-            <option key={option.value} value={option.value}>
-              {stageLabel(option.value)}
-            </option>
-          ))}
-        </select>
-      </label>
-      <MoveDialog pending={pending} onClose={() => setPending(null)} />
-    </>
   );
 }

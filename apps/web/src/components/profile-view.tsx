@@ -18,6 +18,7 @@ import { cn } from "@salonstaff/ui/lib/utils";
 import { BadgeCheck } from "lucide-react";
 import type { ReactNode } from "react";
 import { AppLink } from "@/components/app-link";
+import { experienceOf } from "@/components/applicant-bits";
 import { PortfolioGallery } from "@/components/portfolio-gallery";
 import { VerifiedTick } from "@/components/qualification-check";
 import type { Schemas } from "@/lib/api";
@@ -99,7 +100,7 @@ const NOT_VERIFIED: Record<Status, string> = {
 };
 
 /** The blue tick by the name: ID and right to work both verified by Salon Staff. */
-function FullyVerified() {
+export function FullyVerified() {
   return (
     <span title="ID and right to work verified by Salon Staff" className="inline-flex">
       <BadgeCheck className="size-6 fill-primary text-primary-foreground" aria-hidden />
@@ -112,7 +113,7 @@ function FullyVerified() {
  * What Salon Staff has checked, for the profile's side column: identity, right to work (and on
  * what basis, how), and every qualification on the profile.
  */
-function VerificationPanel({
+export function VerificationPanel({
   verification: v,
   education,
 }: {
@@ -275,7 +276,8 @@ export function VerificationList({
   );
 }
 
-const handleOf = (value: string) => value.replace(/^@/, "");
+/** "jess.cuts" from "@jess.cuts". */
+export const handleOf = (value: string) => value.replace(/^@/, "");
 
 export function ProfileView({
   full,
@@ -321,9 +323,7 @@ export function ProfileView({
                 <span>
                   {p.suburb}, {p.state}
                 </span>
-                <span>
-                  {p.yearsExperience} year{p.yearsExperience === 1 ? "" : "s"} experience
-                </span>
+                <span>{experienceOf(p.yearsExperience)}</span>
                 {p.rightToWork && <span>{rightToWorkLabel(p.rightToWork)}</span>}
                 {p.instagram && (
                   <a
@@ -373,132 +373,22 @@ export function ProfileView({
           )}
           {(p.specialties.length > 0 || p.brands.length > 0) && (
             <Panel title="Specialties and skills">
-              <div className="space-y-4">
-                {p.specialties.length > 0 && (
-                  <div className="flex flex-wrap gap-2">
-                    {p.specialties.map((item) => (
-                      <Badge key={item} variant="secondary">
-                        {item}
-                      </Badge>
-                    ))}
-                  </div>
-                )}
-                {p.brands.length > 0 && (
-                  <div className="space-y-2">
-                    <p className="font-medium text-muted-foreground text-xs uppercase tracking-wide">
-                      Brands and products trained in
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      {p.brands.map((item) => (
-                        <Badge key={item} variant="outline">
-                          {item}
-                        </Badge>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
+              <SkillsList specialties={p.specialties} brands={p.brands} />
             </Panel>
           )}
           {endorsements.length > 0 && (
             <Panel title="Endorsements">
-              <ul className="space-y-6">
-                {endorsements.map((item) => (
-                  <li key={item.id} className="space-y-2">
-                    <blockquote className="whitespace-pre-line border-l-2 pl-4 leading-relaxed">
-                      {item.body}
-                    </blockquote>
-                    <p className="text-sm">
-                      <span className="font-medium">{item.refereeName}</span>
-                      {item.refereeTitle && `, ${item.refereeTitle}`}
-                      {item.salonName && ` · ${item.salonName}`}
-                      {item.relationship && (
-                        <span className="text-muted-foreground">
-                          {" "}
-                          · {labelFor(ENDORSEMENT_RELATIONSHIPS, item.relationship)}
-                        </span>
-                      )}
-                    </p>
-                    <div className="flex flex-wrap items-center gap-2 text-xs">
-                      {item.onSalonStaff?.path ? (
-                        <Badge variant="secondary" asChild>
-                          <AppLink href={item.onSalonStaff.path}>
-                            On Salon Staff: {item.onSalonStaff.name}
-                          </AppLink>
-                        </Badge>
-                      ) : item.onSalonStaff ? (
-                        <Badge variant="secondary">On Salon Staff: {item.onSalonStaff.name}</Badge>
-                      ) : (
-                        <span className="text-muted-foreground">Email address confirmed</span>
-                      )}
-                      <span className="text-muted-foreground">{formatDate(item.writtenAt)}</span>
-                    </div>
-                    {item.contact && (
-                      <p className="text-muted-foreground text-sm">
-                        Happy to be contacted:{" "}
-                        <a href={`mailto:${item.contact.email}`} className="underline">
-                          {item.contact.email}
-                        </a>
-                        {item.contact.phone && (
-                          <>
-                            {" · "}
-                            <a href={`tel:${item.contact.phone}`} className="underline">
-                              {item.contact.phone}
-                            </a>
-                          </>
-                        )}
-                      </p>
-                    )}
-                  </li>
-                ))}
-              </ul>
+              <EndorsementList endorsements={endorsements} />
             </Panel>
           )}
           {experience.length > 0 && (
             <Panel title="Experience">
-              <ol className="space-y-5">
-                {experience.map((item) => (
-                  <li key={item.id} className="border-l-2 pl-4">
-                    <p className="font-medium">{item.title}</p>
-                    <p>
-                      {item.salonName}
-                      {item.location && (
-                        <span className="text-muted-foreground"> · {item.location}</span>
-                      )}
-                    </p>
-                    <p className="text-muted-foreground text-sm">
-                      {formatMonth(item.startMonth)} – {formatMonth(item.endMonth)} ·{" "}
-                      {duration(item.startMonth, item.endMonth)}
-                    </p>
-                    {item.description && (
-                      <p className="mt-2 whitespace-pre-line text-sm leading-relaxed">
-                        {item.description}
-                      </p>
-                    )}
-                  </li>
-                ))}
-              </ol>
+              <WorkHistory experience={experience} />
             </Panel>
           )}
           {education.length > 0 && (
             <Panel title="Qualifications">
-              <ul className="space-y-3">
-                {education.map((item) => (
-                  <li key={item.id}>
-                    <p className="flex flex-wrap items-center gap-2 font-medium">
-                      {item.qualification}
-                      {item.verification?.status === "verified" && (
-                        <VerifiedTick reference={item.verification.reference} />
-                      )}
-                    </p>
-                    {(item.institution || item.year) && (
-                      <p className="text-muted-foreground text-sm">
-                        {[item.institution, item.year].filter(Boolean).join(" · ")}
-                      </p>
-                    )}
-                  </li>
-                ))}
-              </ul>
+              <QualificationList education={education} />
             </Panel>
           )}
         </div>
@@ -570,5 +460,139 @@ export function ProfileView({
         </aside>
       </div>
     </div>
+  );
+}
+
+/** Their specialties as tags, and the brands they're trained in. */
+export function SkillsList({ specialties, brands }: { specialties: string[]; brands: string[] }) {
+  return (
+    <div className="space-y-4">
+      {specialties.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {specialties.map((item) => (
+            <Badge key={item} variant="secondary">
+              {item}
+            </Badge>
+          ))}
+        </div>
+      )}
+      {brands.length > 0 && (
+        <div className="space-y-2">
+          <p className="font-medium text-muted-foreground text-xs uppercase tracking-wide">
+            Brands and products trained in
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {brands.map((item) => (
+              <Badge key={item} variant="outline">
+                {item}
+              </Badge>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** What referees wrote about them (D-14), newest first. */
+export function EndorsementList({ endorsements }: { endorsements: Schemas["Endorsement"][] }) {
+  return (
+    <ul className="space-y-6">
+      {endorsements.map((item) => (
+        <li key={item.id} className="space-y-2">
+          <blockquote className="whitespace-pre-line border-l-2 pl-4 leading-relaxed">
+            {item.body}
+          </blockquote>
+          <p className="text-sm">
+            <span className="font-medium">{item.refereeName}</span>
+            {item.refereeTitle && `, ${item.refereeTitle}`}
+            {item.salonName && ` · ${item.salonName}`}
+            {item.relationship && (
+              <span className="text-muted-foreground">
+                {" "}
+                · {labelFor(ENDORSEMENT_RELATIONSHIPS, item.relationship)}
+              </span>
+            )}
+          </p>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            {item.onSalonStaff?.path ? (
+              <Badge variant="secondary" asChild>
+                <AppLink href={item.onSalonStaff.path}>
+                  On Salon Staff: {item.onSalonStaff.name}
+                </AppLink>
+              </Badge>
+            ) : item.onSalonStaff ? (
+              <Badge variant="secondary">On Salon Staff: {item.onSalonStaff.name}</Badge>
+            ) : (
+              <span className="text-muted-foreground">Email address confirmed</span>
+            )}
+            <span className="text-muted-foreground">{formatDate(item.writtenAt)}</span>
+          </div>
+          {item.contact && (
+            <p className="text-muted-foreground text-sm">
+              Happy to be contacted:{" "}
+              <a href={`mailto:${item.contact.email}`} className="underline">
+                {item.contact.email}
+              </a>
+              {item.contact.phone && (
+                <>
+                  {" · "}
+                  <a href={`tel:${item.contact.phone}`} className="underline">
+                    {item.contact.phone}
+                  </a>
+                </>
+              )}
+            </p>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Where they've worked, most recent first, with how long. */
+export function WorkHistory({ experience }: { experience: Schemas["Experience"][] }) {
+  return (
+    <ol className="space-y-5">
+      {experience.map((item) => (
+        <li key={item.id} className="border-l-2 pl-4">
+          <p className="font-medium">{item.title}</p>
+          <p>
+            {item.salonName}
+            {item.location && <span className="text-muted-foreground"> · {item.location}</span>}
+          </p>
+          <p className="text-muted-foreground text-sm">
+            {formatMonth(item.startMonth)} – {formatMonth(item.endMonth)} ·{" "}
+            {duration(item.startMonth, item.endMonth)}
+          </p>
+          {item.description && (
+            <p className="mt-2 whitespace-pre-line text-sm leading-relaxed">{item.description}</p>
+          )}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Their qualifications, with a tick on those Salon Staff has checked. */
+export function QualificationList({ education }: { education: Schemas["Education"][] }) {
+  return (
+    <ul className="space-y-3">
+      {education.map((item) => (
+        <li key={item.id}>
+          <p className="flex flex-wrap items-center gap-2 font-medium">
+            {item.qualification}
+            {item.verification?.status === "verified" && (
+              <VerifiedTick reference={item.verification.reference} />
+            )}
+          </p>
+          {(item.institution || item.year) && (
+            <p className="text-muted-foreground text-sm">
+              {[item.institution, item.year].filter(Boolean).join(" · ")}
+            </p>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
