@@ -12,6 +12,7 @@ import {
 } from "@salonstaff/ui/components/dropdown-menu";
 import {
   Sheet,
+  SheetClose,
   SheetContent,
   SheetDescription,
   SheetTitle,
@@ -20,33 +21,43 @@ import {
 import { cn } from "@salonstaff/ui/lib/utils";
 import { Logomark } from "@salonstaff/ui/logomark";
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRight, Menu } from "lucide-react";
+import { ArrowUpRight, LogOut, Menu, X } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { initials } from "@/lib/format";
-import { salonCtas } from "@/lib/salon-cta";
+import { postJobCta, salonCtas } from "@/lib/salon-cta";
 import type { Me } from "@/lib/session";
 import { useShownPathname } from "@/lib/shown-page";
 import { AppLink } from "../app-link";
 import { ContactLink } from "../contact";
 import { useSignOut } from "../site-chrome";
+import { Overline, RowBox, RowChevron, rowLook } from "./parts";
 import { pill } from "./pill";
 
 /** The width every public page lines up to: 1200px of content inside 24px sides. */
 export const FRAME = "mx-auto w-full max-w-[1248px] px-6";
 
-const navLink =
-  "rounded-full px-3 py-2 font-medium text-[15px] text-stone-900 underline-offset-8 transition-colors hover:bg-stone-900/5";
+/**
+ * A label trimmed to its capitals and baseline, so centring it in the header centres its letters,
+ * as the S and the pills are: a line of text has more room above its capitals than below its
+ * baseline, which sat each label a little high, the bigger name most.
+ */
+const capitals = "[text-box:trim-both_cap_alphabetic]";
 
-function Brand() {
+/** A word in the header: as tall as the pills beside it, its capitals in the middle. */
+const navLink =
+  "inline-flex h-10 items-center rounded-full px-3 font-medium text-[15px] text-stone-900 underline-offset-8 transition-colors hover:bg-stone-900/5";
+
+function Brand({ onClick }: { onClick?: () => void }) {
   return (
     <Link
       to="/"
       preload="intent"
+      onClick={onClick}
       aria-label={`${BRAND.name} home`}
       className="flex items-center gap-2.5 rounded-md text-stone-900 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-teal/40"
     >
       <Logomark className="h-[30px] w-auto text-teal" />
-      <span className="font-bold text-[17px] tracking-[-0.2px]">{BRAND.name}</span>
+      <span className={cn("font-bold text-[17px] tracking-[-0.2px]", capitals)}>{BRAND.name}</span>
     </Link>
   );
 }
@@ -75,7 +86,7 @@ export function PublicHeader({ me }: { me: Me | null }) {
             aria-current={here(link.to) ? "page" : undefined}
             className={cn(navLink, here(link.to) && "underline decoration-2")}
           >
-            {link.label}
+            <span className={capitals}>{link.label}</span>
           </Link>
         ))}
       </nav>
@@ -93,7 +104,7 @@ function AccountLinks({ me }: { me: Me | null }) {
     return (
       <>
         <Link to="/sign-in" className={navLink}>
-          Sign in
+          <span className={capitals}>Sign in</span>
         </Link>
         <Link
           to="/sign-in"
@@ -117,10 +128,10 @@ function AccountLinks({ me }: { me: Me | null }) {
   return (
     <div className="hidden items-center gap-1 md:flex">
       <Link to="/applications" className={navLink}>
-        Applications
+        <span className={capitals}>Applications</span>
       </Link>
-      <Link to="/inbox" className={cn(navLink, "inline-flex items-center gap-1.5")}>
-        Inbox
+      <Link to="/inbox" className={cn(navLink, "gap-1.5")}>
+        <span className={capitals}>Inbox</span>
         {unread > 0 && (
           <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-teal px-1.5 font-semibold text-white text-xs">
             <span className="sr-only">, </span>
@@ -151,43 +162,97 @@ function AccountLinks({ me }: { me: Me | null }) {
   );
 }
 
+/** The photo, or the initials on the account's tile: rose for a job seeker, teal for a salon. */
 function Avatar({ me }: { me: Me }) {
   const photo = me.profile?.photoUrl ?? me.photoUrl;
   if (photo) {
-    return <img src={photo} alt="" className="size-10 rounded-full object-cover" />;
+    return <img src={photo} alt="" className="size-10 shrink-0 rounded-full object-cover" />;
   }
   return (
-    <span className="flex size-10 items-center justify-center rounded-full bg-rose-tile font-semibold text-sm text-stone-900">
+    <span
+      className={cn(
+        "flex size-10 shrink-0 items-center justify-center rounded-full font-semibold text-sm",
+        me.kind === "salon" ? "bg-teal-soft text-teal" : "bg-rose-tile text-stone-900",
+      )}
+    >
       {initials(me.name)}
     </span>
   );
 }
 
-/** On a phone: everything in the header, in a sheet from the side. */
+/** The account's links in the phone menu, by its kind (D-61): what the header has on a wide screen. */
+function accountLinks(me: Me) {
+  if (me.kind === "salon") {
+    return [
+      { to: "/employer", label: "Dashboard", count: 0 },
+      { to: "/employer/account", label: "Account", count: 0 },
+    ];
+  }
+  return [
+    { to: "/applications", label: "Applications", count: 0 },
+    { to: "/inbox", label: "Inbox", count: me.unreadMessages },
+    { to: "/account", label: "Your profile", count: 0 },
+    { to: "/account/security", label: "Account and sign-in", count: 0 },
+  ];
+}
+
+/** A row of the phone menu: a hairline row with a chevron, and a count before it if there is one. */
+function MenuRow({
+  to,
+  current,
+  count = 0,
+  onClick,
+  children,
+}: {
+  to: string;
+  current: boolean;
+  count?: number;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Link
+      to={to}
+      preload={to === "/jobs" || to === "/salons" ? "intent" : false}
+      onClick={onClick}
+      aria-current={current ? "page" : undefined}
+      className={cn(rowLook(current), "text-base")}
+    >
+      <span>{children}</span>
+      {count > 0 && (
+        <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-teal px-1.5 font-semibold text-white text-xs">
+          <span className="sr-only">, </span>
+          {count > 9 ? "9+" : count}
+          <span className="sr-only"> unread</span>
+        </span>
+      )}
+      <RowChevron />
+    </Link>
+  );
+}
+
+/**
+ * On a phone: everything in the header, in a sheet from the side. The S and the name at its top
+ * beside the close button; signed in, who you are and your account's links, then the site's under
+ * Browse, and Sign out at the bottom; signed out, the site's links, then Post a job and Sign in.
+ */
 function PhoneMenu({ me }: { me: Me | null }) {
   const [open, setOpen] = useState(false);
+  const pathname = useShownPathname();
   const signOut = useSignOut();
   const close = () => setOpen(false);
-  const row =
-    "flex min-h-[52px] items-center border-hairline border-b px-1 text-base text-stone-900";
-  const account: { to: string; label: string; search?: Record<string, string> }[] = !me
-    ? [
-        { to: "/sign-in", label: "Sign in" },
-        { to: "/sign-in", label: "Post a job", search: { as: "employer", next: "/employer" } },
-      ]
-    : me.kind === "salon"
-      ? [
-          { to: "/employer", label: "Dashboard" },
-          { to: "/employer/account", label: "Account" },
-        ]
-      : [
-          { to: "/applications", label: "Applications" },
-          {
-            to: "/inbox",
-            label: me.unreadMessages > 0 ? `Inbox (${me.unreadMessages} unread)` : "Inbox",
-          },
-          { to: "/account", label: "Your profile" },
-        ];
+  const here = (to: string) =>
+    to === "/employer" ? pathname === to : pathname === to || pathname.startsWith(`${to}/`);
+  const post = postJobCta(me);
+  const site = (
+    <RowBox>
+      {siteLinks(me).map((link) => (
+        <MenuRow key={link.to} to={link.to} current={here(link.to)} onClick={close}>
+          {link.label}
+        </MenuRow>
+      ))}
+    </RowBox>
+  );
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger
@@ -196,41 +261,86 @@ function PhoneMenu({ me }: { me: Me | null }) {
       >
         <Menu className="size-[22px]" aria-hidden />
       </SheetTrigger>
-      <SheetContent side="right" className="gap-0 bg-bone px-5 pt-14 text-stone-900">
+      <SheetContent
+        side="right"
+        showCloseButton={false}
+        className="gap-0 border-hairline bg-bone p-0 text-stone-900 data-[side=right]:w-[86%] data-[side=right]:max-w-[360px]"
+      >
         <SheetTitle className="sr-only">Menu</SheetTitle>
         <SheetDescription className="sr-only">Pages on {BRAND.name}</SheetDescription>
-        <nav aria-label="Site" className="flex flex-col border-hairline border-t">
-          {siteLinks(me).map((link) => (
-            <Link key={link.to} to={link.to} onClick={close} className={row}>
-              {link.label}
-            </Link>
-          ))}
-        </nav>
-        <nav aria-label="Account" className="mt-6 flex flex-col border-hairline border-t">
-          {account.map((link) => (
-            <Link
-              key={link.label}
-              to={link.to}
-              search={link.search}
-              onClick={close}
-              className={row}
-            >
-              {link.label}
-            </Link>
-          ))}
-          {me && (
+        <div className="flex h-16 shrink-0 items-center justify-between pr-2.5 pl-5">
+          <Brand onClick={close} />
+          <SheetClose
+            aria-label="Close menu"
+            className="flex size-11 items-center justify-center rounded-full text-stone-900 hover:bg-stone-900/5 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-teal/40"
+          >
+            <X className="size-[22px]" aria-hidden />
+          </SheetClose>
+        </div>
+        <div className="flex flex-1 flex-col gap-7 overflow-y-auto px-5 pt-3 pb-6">
+          {me ? (
+            <>
+              <nav aria-label="Your account" className="flex flex-col gap-3">
+                <div className="flex items-center gap-3 px-1">
+                  <Avatar me={me} />
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-[15px]">{me.name}</p>
+                    <p className="truncate text-sm text-stone-600">
+                      {me.email ?? me.phoneNumber ?? ""}
+                    </p>
+                  </div>
+                </div>
+                <RowBox>
+                  {accountLinks(me).map((link) => (
+                    <MenuRow
+                      key={link.to}
+                      to={link.to}
+                      current={here(link.to)}
+                      count={link.count}
+                      onClick={close}
+                    >
+                      {link.label}
+                    </MenuRow>
+                  ))}
+                </RowBox>
+              </nav>
+              <nav aria-label="Site" className="flex flex-col gap-3">
+                <Overline as="h2" className="px-1">
+                  Browse
+                </Overline>
+                {site}
+              </nav>
+            </>
+          ) : (
+            <nav aria-label="Site">{site}</nav>
+          )}
+        </div>
+        <div className="flex shrink-0 flex-col gap-2.5 border-hairline border-t px-5 pt-4 pb-[max(16px,env(safe-area-inset-bottom))]">
+          {me ? (
             <button
               type="button"
               onClick={() => {
                 close();
                 void signOut();
               }}
-              className={cn(row, "w-full text-left")}
+              className={pill("light", "outline", "md")}
             >
+              <LogOut className="size-4" aria-hidden />
               Sign out
             </button>
+          ) : (
+            <>
+              {post && (
+                <AppLink href={post.href} onClick={close} className={pill("light", "solid", "md")}>
+                  {post.label}
+                </AppLink>
+              )}
+              <Link to="/sign-in" onClick={close} className={pill("light", "outline", "md")}>
+                Sign in
+              </Link>
+            </>
           )}
-        </nav>
+        </div>
       </SheetContent>
     </Sheet>
   );

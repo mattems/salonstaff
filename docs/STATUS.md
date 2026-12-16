@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-15_
+_Last updated: 2026-12-16_
 
 ## Where things stand
 
@@ -8,6 +8,13 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- The phone menu on the brand pages (2026-12-16, D-63): the S and "Salon Staff" at the top beside
+  the close button; signed in, who you are (photo, name, email) over your account's links in a
+  hairline box (with the unread count on Inbox), then the site's under Browse; signed out, the
+  site's links. Sign out, or Post a job and Sign in, as pills at the bottom. The page you're on is
+  the teal-tinted row. In the header, the name and the links are trimmed to their capitals
+  (`text-box`), so each sits on the S's and the pills' centre line; they sat up to 1.5px high.
+  Not yet deployed.
 - One business, one team, one bill (D-76, 2026-12-15): every salon on Salon Staff belongs to one
   business, made with its first salon. The business holds the team (owners reach every salon;
   managers reach all salons or the ones ticked, and pay only with Can pay), the listings, a free

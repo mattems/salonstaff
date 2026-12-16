@@ -129,6 +129,24 @@ export function RowBox({ children, className }: { children: ReactNode; className
   );
 }
 
+/** A row in a `RowBox`: the hairline under it, teal-tint on hover and when it's the one chosen. */
+export const rowLook = (current?: boolean) =>
+  cn(
+    "group -mb-px flex min-h-[52px] items-center justify-between gap-3 border-hairline border-b px-4 text-stone-900 transition-colors hover:bg-teal-tint focus-visible:bg-teal-tint focus-visible:outline-none",
+    current && "bg-teal-tint font-semibold",
+  );
+
+/** The chevron at a row's end, teal when the row is hovered. */
+export function RowChevron() {
+  return (
+    <ChevronRight
+      className="size-3.5 shrink-0 text-stone-400 transition-colors group-hover:text-teal group-focus-visible:text-teal"
+      strokeWidth={2.4}
+      aria-hidden
+    />
+  );
+}
+
 /** One row in a `RowBox`: a link with a chevron. */
 export function RowLink({
   href,
@@ -146,18 +164,10 @@ export function RowLink({
       preload
       href={href}
       aria-current={current ? "page" : undefined}
-      className={cn(
-        "group -mb-px flex min-h-[52px] items-center justify-between gap-3 border-hairline border-b px-4 text-stone-900 transition-colors hover:bg-teal-tint",
-        current && "bg-teal-tint font-semibold",
-        className,
-      )}
+      className={cn(rowLook(current), className)}
     >
       {children}
-      <ChevronRight
-        className="size-3.5 shrink-0 text-stone-400 transition-colors group-hover:text-teal"
-        strokeWidth={2.4}
-        aria-hidden
-      />
+      <RowChevron />
     </AppLink>
   );
 }
