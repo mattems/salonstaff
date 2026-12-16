@@ -17,6 +17,9 @@ Help and the rest follow; the account and salon areas stay plain shadcn for now.
 - **Frame.** A new header: the S and "Salon Staff", Find jobs, Salons, For salons (not for a job
   seeker's account, D-61), then Sign in and Post a job (ink pill) signed out, Applications, Inbox and
   the profile photo for a job seeker, Dashboard for a salon. On a phone, Sign in and a menu button.
+  The phone menu (2026-12-16): the S and the name at its top with the close button; signed in,
+  the account (photo, name, email) and its links, then the site's under Browse, in hairline boxes;
+  Sign out, or Post a job and Sign in, as pills at the bottom.
   The footer keeps its links and the data credits (D-09; since D-69, columns, with the credits on
   `/data-sources`). Only the redesigned pages have this frame
   and the bone ground (Matt, 2026-12-13): `__root.tsx` picks it by address beside `ownFrame` (for
