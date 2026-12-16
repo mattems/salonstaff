@@ -22,20 +22,10 @@ import {
   AlertDialogTitle,
 } from "@salonstaff/ui/components/alert-dialog";
 import { Badge } from "@salonstaff/ui/components/badge";
-import { Button } from "@salonstaff/ui/components/button";
 import { Checkbox } from "@salonstaff/ui/components/checkbox";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from "@salonstaff/ui/components/dropdown-menu";
 import { Label } from "@salonstaff/ui/components/label";
 import { Textarea } from "@salonstaff/ui/components/textarea";
-import { cn } from "@salonstaff/ui/lib/utils";
 import { useRouter } from "@tanstack/react-router";
-import { CheckIcon, ChevronDownIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { api, errorMessage, type Schemas, unwrap } from "@/lib/api";
@@ -65,16 +55,35 @@ export const nameOf = (applicant: Pick<Movable, "candidate">) =>
     ? `${applicant.candidate.firstName} ${applicant.candidate.lastName}`
     : "Deleted account";
 
+/**
+ * Each stage's colour (D-77), from the brand's colours for how something stands (D-75): new in the
+ * brand's teal, viewed plain, shortlisted and interview in amber (on their way), hired in green and
+ * not progressing in red. A withdrawn application is plain too.
+ */
+const STAGE_TONE: Record<string, string> = {
+  submitted: "bg-teal-soft text-teal",
+  viewed: "bg-muted text-muted-foreground",
+  shortlisted: "bg-warning-soft text-amber-800",
+  interview: "bg-warning-soft text-amber-800",
+  hired: "bg-green-100 text-green-800",
+  declined: "bg-red-100 text-red-800",
+};
+
 export function StageBadge({ status }: { status: string }) {
-  return (
-    <Badge
-      variant={status === "submitted" ? "default" : status === "hired" ? "secondary" : "outline"}
-      className={cn(status === "declined" && "text-muted-foreground")}
-    >
-      {stageLabel(status)}
-    </Badge>
-  );
+  return <Badge className={STAGE_TONE[status] ?? STAGE_TONE.viewed}>{stageLabel(status)}</Badge>;
 }
+
+/** "5 years", "1 year", "Under a year": beside an "Experience" label. */
+export const yearsOf = (years: number) =>
+  years === 0 ? "Under a year" : years === 1 ? "1 year" : `${years} years`;
+
+/** "5 years' experience", "1 year's experience", "Under a year's experience". */
+export const experienceOf = (years: number) =>
+  years === 0
+    ? "Under a year's experience"
+    : years === 1
+      ? "1 year's experience"
+      : `${years} years' experience`;
 
 /** What the applicant is waiting on the salon for, if anything: "New · 2 unread replies". */
 export function needsLabel(applicant: Applicant): string | null {
@@ -91,11 +100,14 @@ export function needsLabel(applicant: Applicant): string | null {
 
 const CHECK_LABELS = [
   { key: "identity", short: "ID", long: "ID verified" },
-  { key: "rightToWork", short: "WR", long: "Work rights checked" },
-  { key: "qualification", short: "QL", long: "Qualification verified" },
+  { key: "rightToWork", short: "Work rights", long: "Work rights checked" },
+  { key: "qualification", short: "Qualification", long: "Qualification verified" },
 ] as const;
 
-/** Which checks passed, as small badges: short in lists, spelt out in the panel. */
+/**
+ * How well they're verified (D-52). In lists, the score out of 100 with a bar and the checks they've
+ * passed in words under it ("Work rights · Qualification"); in the panel, badges spelt out.
+ */
 export function Checks({
   applicant,
   long = false,
@@ -105,29 +117,39 @@ export function Checks({
 }) {
   const features = useFeatures();
   const score = applicant.verification.score;
+  const passed = CHECK_LABELS.filter(
+    (c) =>
+      (c.key !== "identity" || features.idCheck) && applicant.verification[c.key] === "verified",
+  );
+  const explained = `Verification score out of 100. ${VERIFICATION_SCORE_PARTS}.`;
+  if (!long) {
+    return (
+      <div className="min-w-0" title={explained}>
+        <div className="flex items-center gap-2">
+          <span className="text-sm tabular-nums">
+            <span className="font-medium">{score}</span>
+            <span className="text-muted-foreground">/100</span>
+          </span>
+          <span aria-hidden className="h-1.5 w-12 overflow-hidden rounded-full bg-muted">
+            <span className="block h-full rounded-full bg-primary" style={{ width: `${score}%` }} />
+          </span>
+        </div>
+        <p className="truncate text-muted-foreground text-xs">
+          {passed.length ? passed.map((c) => c.short).join(" · ") : "Nothing checked yet"}
+        </p>
+      </div>
+    );
+  }
   return (
-    <div className={cn("flex gap-1", long && "flex-wrap")}>
-      <Badge
-        variant="outline"
-        title={`Verification score out of 100. ${VERIFICATION_SCORE_PARTS}.`}
-        className="tabular-nums"
-      >
-        {long ? `Verification score ${score}/100` : `${score}/100`}
+    <div className="flex flex-wrap gap-1">
+      <Badge variant="outline" title={explained} className="tabular-nums">
+        Verification score {score}/100
       </Badge>
-      {CHECK_LABELS.filter((c) => c.key !== "identity" || features.idCheck).map((check) => {
-        const passed = applicant.verification[check.key] === "verified";
-        if (long && !passed) return null;
-        return (
-          <Badge
-            key={check.key}
-            variant={passed ? "secondary" : "outline"}
-            title={`${check.long}${passed ? "" : ": not yet"}`}
-            className={cn(!passed && "text-muted-foreground/60")}
-          >
-            {long ? check.long : check.short}
-          </Badge>
-        );
-      })}
+      {passed.map((check) => (
+        <Badge key={check.key} variant="secondary">
+          {check.long}
+        </Badge>
+      ))}
     </div>
   );
 }
@@ -318,43 +340,5 @@ function MoveForm({
         </AlertDialogAction>
       </AlertDialogFooter>
     </AlertDialogContent>
-  );
-}
-
-/**
- * Where an application is up to, as a button that moves it: pick a stage, then confirm in the move
- * dialog (D-51). Beside Send in a conversation, where the next step usually comes up.
- */
-export function StageMenu({ applicant }: { applicant: Movable }) {
-  const [pending, setPending] = useState<PendingMove | null>(null);
-  return (
-    <>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button type="button" size="sm" variant="outline">
-            <span className="text-muted-foreground">Stage:</span>
-            {stageLabel(applicant.status)}
-            <ChevronDownIcon aria-hidden />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" side="top">
-          <DropdownMenuLabel>Move to</DropdownMenuLabel>
-          {SALON_APPLICATION_STATUSES.map((s) => (
-            <DropdownMenuItem
-              key={s.value}
-              disabled={s.value === applicant.status}
-              variant={s.value === "declined" ? "destructive" : "default"}
-              onSelect={() => setPending({ applicants: [applicant], to: s.value })}
-            >
-              {stageLabel(s.value)}
-              {s.value === applicant.status && (
-                <CheckIcon className="ml-auto" aria-label="Where it is now" />
-              )}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <MoveDialog pending={pending} onClose={() => setPending(null)} />
-    </>
   );
 }

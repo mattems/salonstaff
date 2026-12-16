@@ -1,4 +1,15 @@
 import { formatYearsWanted } from "@salonstaff/shared";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@salonstaff/ui/components/alert-dialog";
 import { Badge } from "@salonstaff/ui/components/badge";
 import { Button } from "@salonstaff/ui/components/button";
 import { createFileRoute, Link, notFound, useRouter } from "@tanstack/react-router";
@@ -49,10 +60,10 @@ const STATUS = { draft: "Draft", published: "Live", expired: "Expired", closed: 
 
 /** How a live job was paid for (`entitlementOf`'s `via`, or staff), as the salon reads it. */
 const PAID_VIA: Record<string, string> = {
-  free: "free",
-  free_period: "free launch period",
-  credit: "one of your business's listings",
-  staff: "added by Salon Staff",
+  free: "Free listing",
+  free_period: "Free during our launch",
+  credit: "Uses one of your business's listings",
+  staff: "Added by Salon Staff",
 };
 
 function JobPage() {
@@ -64,19 +75,30 @@ function JobPage() {
       <PageHeader
         title={job.title}
         description={
+          // Where the job is up to on one line (live until when, how it's paid for), what it is
+          // on the next.
           <>
-            <Badge variant={job.status === "published" ? "default" : "outline"}>
-              {STATUS[job.status]}
-            </Badge>{" "}
-            {job.featured && job.status === "published" && (
-              <>
-                <Badge variant="secondary">Featured</Badge>{" "}
-              </>
-            )}
-            {roleLabel(job.role)} · {employmentLabel(job.employmentType)} · {job.suburb} {job.state}
-            {job.pay && ` · ${job.pay}${job.hidePay ? " (hidden from job seekers)" : ""}`}
-            {job.minYearsExperience &&
-              ` · ${formatYearsWanted(job.minYearsExperience)}${job.hideMinYearsExperience ? " (hidden from job seekers)" : ""}`}
+            <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+              <Badge variant={job.status === "published" ? "default" : "outline"}>
+                {STATUS[job.status]}
+              </Badge>
+              {job.featured && job.status === "published" && (
+                <Badge variant="secondary">Featured</Badge>
+              )}
+              {job.status === "published" && job.expiresAt && (
+                <span className="text-sm">
+                  until {formatDate(job.expiresAt)}
+                  {job.paidVia && PAID_VIA[job.paidVia] && ` · ${PAID_VIA[job.paidVia]}`}
+                </span>
+              )}
+            </span>
+            <span className="mt-1.5 block">
+              {roleLabel(job.role)} · {employmentLabel(job.employmentType)} · {job.suburb}{" "}
+              {job.state}
+              {job.pay && ` · ${job.pay}${job.hidePay ? " (pay hidden on the ad)" : ""}`}
+              {job.minYearsExperience &&
+                ` · ${formatYearsWanted(job.minYearsExperience)}${job.hideMinYearsExperience ? " (hidden on the ad)" : ""}`}
+            </span>
           </>
         }
         actions={<JobActions job={job} />}
@@ -90,12 +112,6 @@ function JobPage() {
       )}
       {search.payment === "cancelled" && (
         <Notice title="Payment cancelled">Nothing was charged.</Notice>
-      )}
-      {job.status === "published" && job.expiresAt && (
-        <p className="text-muted-foreground text-sm">
-          Live until {formatDate(job.expiresAt)}
-          {job.paidVia && PAID_VIA[job.paidVia] && ` (${PAID_VIA[job.paidVia]})`}.
-        </p>
       )}
       <Section title={`Applicants (${applicants.total})`}>
         <ApplicantsBrowser
@@ -210,11 +226,7 @@ function JobActions({ job }: { job: Schemas["SalonJob"] }) {
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
-        {live ? (
-          <Button variant="outline" disabled={pending} onClick={() => act("close")}>
-            Close job
-          </Button>
-        ) : taken ? null : route === "pay" ? (
+        {live || taken ? null : route === "pay" ? (
           <Button disabled={pending} onClick={() => pay("single_listing")}>
             Pay {dollars(listingPriceCents)} and publish
           </Button>
@@ -247,10 +259,11 @@ function JobActions({ job }: { job: Schemas["SalonJob"] }) {
             )
           ))}
         {job.status !== "draft" && (
-          <Button asChild variant="ghost">
+          <Button asChild variant="outline">
             <AppLink href={job.path}>View ad</AppLink>
           </Button>
         )}
+        {live && <CloseJob title={job.title} pending={pending} onClose={() => act("close")} />}
       </div>
       {canFeature && !featureAsked && (
         <p className="text-muted-foreground text-sm">
@@ -277,6 +290,42 @@ function JobActions({ job }: { job: Schemas["SalonJob"] }) {
       )}
       {problem && <Notice tone="destructive">{problem.message}</Notice>}
     </div>
+  );
+}
+
+/** Closing a live job takes its ad down, so it asks first. */
+function CloseJob({
+  title,
+  pending,
+  onClose,
+}: {
+  title: string;
+  pending: boolean;
+  onClose: () => void;
+}) {
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button variant="ghost" disabled={pending} className="text-destructive">
+          Close job
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Close {title}?</AlertDialogTitle>
+          <AlertDialogDescription>
+            The ad comes down and nobody new can apply. You keep everyone who's applied, and you can
+            relist it later.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Keep it live</AlertDialogCancel>
+          <AlertDialogAction variant="destructive" onClick={onClose}>
+            Close job
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 

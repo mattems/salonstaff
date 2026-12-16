@@ -23,7 +23,12 @@ export interface ConversationRow {
   lastMessageAt: string;
   unread: number;
   /** Draws the row's link around its content. */
-  link: (props: { className: string; children: ReactNode }) => ReactNode;
+  link: (props: {
+    className: string;
+    children: ReactNode;
+    "aria-current"?: "page";
+    "data-slot": string;
+  }) => ReactNode;
 }
 
 /** What the last message said, from the reader's side. */
@@ -52,6 +57,9 @@ export function ConversationList({
       {rows.map((row) => (
         <li key={row.key}>
           {row.link({
+            "data-slot": "conversation-row",
+            // The one open is the page you're on; the salon area colours it as its sidebar does.
+            "aria-current": row.key === selected ? "page" : undefined,
             className: cn(
               "flex gap-3 px-4 py-3 text-sm hover:bg-muted",
               row.key === selected && "bg-muted",

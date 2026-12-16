@@ -49,6 +49,7 @@ export async function loadAccountSecurity() {
   return { methods: unwrap(methods), sessions: unwrap(sessions).items };
 }
 
+/** A job seeker's: the cards one after another. The salon area places them itself (D-77). */
 export function AccountSecurity({ methods, sessions }: { methods: Methods; sessions: Session[] }) {
   return (
     <>
@@ -322,7 +323,7 @@ function linkProblem(code: string): string {
   return "That account couldn't be connected. Try again.";
 }
 
-function SignInMethods({ methods }: { methods: Methods }) {
+export function SignInMethods({ methods }: { methods: Methods }) {
   const refresh = useRefresh();
   const [pending, setPending] = useState<string | null>(null);
 
@@ -450,7 +451,14 @@ function MethodRow({
 // Sessions
 // ---------------------------------------------------------------------------
 
-function Sessions({ sessions }: { sessions: Session[] }) {
+export function Sessions({
+  sessions,
+  showIp = true,
+}: {
+  sessions: Session[];
+  /** The devices' IP addresses: left out in the salon area, where they mean nothing to most. */
+  showIp?: boolean;
+}) {
   const refresh = useRefresh();
   const [pending, setPending] = useState<string | null>(null);
 
@@ -498,7 +506,7 @@ function Sessions({ sessions }: { sessions: Session[] }) {
           <TableHeader>
             <TableRow>
               <TableHead>Device</TableHead>
-              <TableHead>IP address</TableHead>
+              {showIp && <TableHead>IP address</TableHead>}
               <TableHead>Last active</TableHead>
               <TableHead />
             </TableRow>
@@ -510,7 +518,9 @@ function Sessions({ sessions }: { sessions: Session[] }) {
                   <span className="mr-2">{session.device}</span>
                   {session.current && <Badge variant="secondary">This device</Badge>}
                 </TableCell>
-                <TableCell className="font-mono text-xs">{session.ipAddress || "–"}</TableCell>
+                {showIp && (
+                  <TableCell className="font-mono text-xs">{session.ipAddress || "–"}</TableCell>
+                )}
                 <TableCell>{session.current ? "Now" : ago(session.lastActiveAt)}</TableCell>
                 <TableCell className="text-right">
                   {!session.current && (

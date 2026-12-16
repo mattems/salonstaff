@@ -17,7 +17,9 @@
   - Saved (`conversation_catch_ups`, migration 0022) and shown to the salon's whole team, owners
     and managers, so a colleague picking up a thread sees it too.
   - **Hide** folds it to one line for you only, and it stays folded
-    (`conversation_catch_up_hides`; `PATCH …/catch-ups/{id}` with `hidden`).
+    (`conversation_catch_up_hides`; `PATCH …/catch-ups/{id}` with `hidden`). On the website it
+    folds at once and is saved in the background, without reloading the conversation; a failed
+    save unfolds it again and says so.
   - **Delete** removes it for the whole team, for good (`DELETE …/catch-ups/{id}`, after a
     confirmation). Both audited.
   - Kept in their own table, not among the messages, so they can't reach the job seeker, unread

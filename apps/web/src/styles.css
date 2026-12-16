@@ -15,8 +15,8 @@
 /*
  * The app's brand (D-43, D-45) on the web, with Instrument Serif for names, big numbers and
  * headlines. The share page (D-60) and the redesigned public pages (D-63, `components/brand`) use
- * these; every other page stays plain shadcn until it's redesigned. The palette (D-75), and
- * nothing else:
+ * these; the salon area keeps shadcn's components in these colours (D-77, below); every other
+ * page stays plain shadcn until it's redesigned. The palette (D-75), and nothing else:
  *
  * - Neutrals: bone (the ground), white (cards), bone-muted (quiet fills), hairline; ink is
  *   `stone-900`, its secondary `stone-600`.
@@ -76,6 +76,80 @@
       opacity: 0;
     }
   }
+}
+
+/*
+ * The salon area (D-77): shadcn's components, in the brand's colours instead of its blue and cool
+ * greys. Teal where shadcn had blue (buttons, badges, ticks, focus, the page you're on), warm ink
+ * and hairlines, white cards on the bone ground beside the sidebar, and a teal-tint hover. Set on
+ * the whole page while the area's frame is on it (`data-salon-area`), so menus, dialogs and the
+ * phone's sidebar, which open outside the frame, take it too.
+ */
+:root:has([data-salon-area]) {
+  --background: var(--color-white);
+  --foreground: var(--color-stone-900);
+  --card: var(--color-white);
+  --card-foreground: var(--color-stone-900);
+  --popover: var(--color-white);
+  --popover-foreground: var(--color-stone-900);
+  --primary: var(--color-teal);
+  --primary-foreground: var(--color-white);
+  --secondary: var(--color-bone-muted);
+  --secondary-foreground: var(--color-stone-900);
+  --muted: var(--color-bone-muted);
+  --muted-foreground: var(--color-stone-500);
+  --accent: var(--color-teal-tint);
+  --accent-foreground: var(--color-stone-900);
+  --border: var(--color-hairline);
+  --input: var(--color-hairline);
+  --ring: var(--color-teal);
+  --sidebar: var(--color-bone);
+  --sidebar-foreground: var(--color-stone-700);
+  /* The page you're on: teal type (extras.css), on teal-soft (below). */
+  --sidebar-primary: var(--color-teal);
+  --sidebar-primary-foreground: var(--color-white);
+  /* A hover in the sidebar: the public header's, ink at 5% on the bone. */
+  --sidebar-accent: color-mix(in oklab, var(--color-stone-900) 5%, transparent);
+  --sidebar-accent-foreground: var(--color-stone-900);
+  --sidebar-border: var(--color-hairline);
+  --sidebar-ring: var(--color-teal);
+}
+
+/* The page you're on in the sidebar: teal type on the salon's pale teal, where a wash read grey on
+   the bone. Over extras.css's wash, which is unlayered too. */
+:root:has([data-salon-area]) [data-sidebar="menu-button"][data-active="true"] {
+  background-color: var(--color-teal-soft);
+}
+/* The conversation open in Messages: teal-soft, as the page you're on in the sidebar, so it never
+   reads as the row under the pointer (that one is muted). */
+:root:has([data-salon-area]) [data-slot="conversation-row"][aria-current="page"] {
+  background-color: var(--color-teal-soft);
+}
+/* An AI catch-up in a conversation (D-30), so it reads as the assistant's: a border from purple to
+   green, blended through blue in oklch, and inside the faintest wash of the same. Outside the
+   brand's palette, for the AI only (Matt, 2026-12-16, D-77). The border is a background showing
+   through a transparent border; `--ai-from` also colours the card's sparkle. */
+:root:has([data-salon-area]) [data-catch-up] {
+  --ai-from: oklch(58% 0.22 295);
+  --ai-to: oklch(68% 0.17 155);
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(
+      in oklch 110deg,
+      color-mix(in oklab, var(--ai-from) 7%, var(--color-white)),
+      var(--color-white) 50%,
+      color-mix(in oklab, var(--ai-to) 7%, var(--color-white))
+    )
+    padding-box,
+    linear-gradient(in oklch 110deg, var(--ai-from), var(--ai-to)) border-box;
+}
+/* A page's title in the brand's serif, as on the public pages (D-77). */
+:root:has([data-salon-area]) [data-slot="page-title"] {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 2.5rem;
+  line-height: 1.05;
+  letter-spacing: -0.5px;
 }
 
 /*

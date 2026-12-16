@@ -8,6 +8,32 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- Every page of the salon area reviewed for hairdressers (D-77, 2026-12-16): plain words ("Hi" and
+  your first name, "Messages to answer", "Job type", "5 years' experience", the verification score with a
+  bar and the checks in words), no keyboard hints or IP addresses on screen. Applicants has its
+  stages as tabs and never scrolls sideways; Post a job is in sections with the rarer settings under
+  "More options"; Close job asks first; Billing lists only what was paid, with one Invoice link.
+  Page titles are in the brand's serif and no page sits centred. Your account, Salon details, Team
+  and Billing are split into tabs, one part at a time (`?tab=`); Team's invite is a dialog. An applicant opens beside the list (not over it), and
+  their whole profile is the same everywhere a salon sees it (beside the list, an application's
+  page, beside a conversation, their profile's page): who they are and how to reach them, then
+  the application and next step, always in view; then sections that fold (about them,
+  verification, portfolio, skills, where they've worked, qualifications, endorsements). In
+  Messages, closing a conversation is beside their name and the composer has only Quick replies,
+  Catch me up and Send. Stages have colours: New teal, Viewed plain, Shortlisted and Interview
+  amber, Hired green, Not progressing red. An AI catch-up has a purple to green border and folds
+  at once, saved in the background rather than reloading the conversation. Live jobs list ending soonest first. Tried in a browser
+  (wide and phone). Not yet
+  deployed.
+- The salon area in the brand's colours, starting with its frame (D-77, 2026-12-16): still shadcn,
+  but teal where it had blue, warm ink and hairlines where it had cool greys, across every page of
+  `/employer` (set in `styles.css` while the frame is on the page, so menus and dialogs follow). The
+  sidebar sits on the bone ground beside the page's white sheet: the teal S, Post a job as a teal
+  pill, overline group labels, the page you're on in teal on `teal-soft`, teal counts, each salon by
+  its logo or initials, the business switcher with the business's initials, and Help and Contact us
+  in the account menu. The teal S beside the menu button on a phone. The pages' own layouts are
+  unchanged. Tried in a browser (wide, collapsed, phone, the switcher, Messages, the contact form).
+  Not yet deployed.
 - The salon area tidied after D-76 (2026-12-16): the sidebar's Team and Billing are under
   "Business" (a one-salon owner saw their salon's name three times); a salon's page drops the
   Listings and Applicants cards (listings are the business's, on Billing and Post a job; the jobs

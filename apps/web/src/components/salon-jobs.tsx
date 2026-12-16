@@ -21,6 +21,16 @@ export const JOB_STATUS = {
   closed: "Closed",
 } as const;
 
+/**
+ * Live jobs first, the one ending soonest at the top (so "Live until" reads in order), then drafts
+ * and those that ended, newest first.
+ */
+const ORDER: Record<string, number> = { published: 0, draft: 1, expired: 2, closed: 2 };
+
+/**
+ * The jobs as rows. A status column only when the list mixes them (a tab of live jobs needn't say
+ * "Live" on each), and "Live until" only when some are live.
+ */
 export function JobsTable({
   jobs,
   showSalon,
@@ -29,19 +39,28 @@ export function JobsTable({
   /** A column saying which salon, when they're from several. */
   showSalon: boolean;
 }) {
+  const sorted = [...jobs].sort(
+    (a, b) =>
+      (ORDER[a.status] ?? 3) - (ORDER[b.status] ?? 3) ||
+      (a.status === "published" && a.expiresAt && b.expiresAt
+        ? a.expiresAt.localeCompare(b.expiresAt)
+        : b.createdAt.localeCompare(a.createdAt)),
+  );
+  const showStatus = new Set(jobs.map((job) => job.status)).size > 1;
+  const showUntil = jobs.some((job) => job.status === "published");
   return (
     <Table>
       <TableHeader>
         <TableRow>
           <TableHead>Job</TableHead>
           {showSalon && <TableHead>Salon</TableHead>}
-          <TableHead>Status</TableHead>
+          {showStatus && <TableHead>Status</TableHead>}
           <TableHead>Applicants</TableHead>
-          <TableHead>Live until</TableHead>
+          {showUntil && <TableHead>Live until</TableHead>}
         </TableRow>
       </TableHeader>
       <TableBody>
-        {jobs.map((job) => (
+        {sorted.map((job) => (
           <TableRow key={job.id}>
             <TableCell>
               <Link
@@ -56,11 +75,13 @@ export function JobsTable({
               </span>
             </TableCell>
             {showSalon && <TableCell className="text-muted-foreground">{job.salon.name}</TableCell>}
-            <TableCell>
-              <Badge variant={job.status === "published" ? "default" : "outline"}>
-                {JOB_STATUS[job.status]}
-              </Badge>
-            </TableCell>
+            {showStatus && (
+              <TableCell>
+                <Badge variant={job.status === "published" ? "default" : "outline"}>
+                  {JOB_STATUS[job.status]}
+                </Badge>
+              </TableCell>
+            )}
             <TableCell>
               <Link
                 to="/employer/applicants"
@@ -75,7 +96,9 @@ export function JobsTable({
                 </Badge>
               )}
             </TableCell>
-            <TableCell>{job.status === "published" ? formatDate(job.expiresAt) : "–"}</TableCell>
+            {showUntil && (
+              <TableCell>{job.status === "published" ? formatDate(job.expiresAt) : "–"}</TableCell>
+            )}
           </TableRow>
         ))}
       </TableBody>

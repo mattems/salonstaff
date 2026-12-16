@@ -1,9 +1,9 @@
 import { Button } from "@salonstaff/ui/components/button";
-import { Card, CardDescription, CardHeader, CardTitle } from "@salonstaff/ui/components/card";
+import { Card, CardAction, CardHeader, CardTitle } from "@salonstaff/ui/components/card";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppLink } from "@/components/app-link";
 import { CardTable } from "@/components/card-table";
-import { AbnBadge, SalonStatusBanner } from "@/components/employer";
+import { SalonStatusBanner } from "@/components/employer";
 import { EmptyState, PageHeader } from "@/components/page";
 import { JobsTable } from "@/components/salon-jobs";
 import { api, unwrap } from "@/lib/api";
@@ -40,7 +40,7 @@ function Dashboard() {
                 Your public page
               </AppLink>
             ) : (
-              "Not in the directory"
+              "No public page"
             )}
           </>
         }
@@ -64,7 +64,6 @@ function Dashboard() {
         }
       />
       <SalonStatusBanner salon={salon} />
-      <AbnBadge salon={salon} />
 
       {jobs.length === 0 ? (
         <EmptyState
@@ -83,12 +82,14 @@ function Dashboard() {
       ) : (
         <Card>
           <CardHeader>
-            <CardTitle>This salon's jobs</CardTitle>
-            <CardDescription>
-              <Link to="/employer/applicants" search={{ salon: salonId }} className="underline">
-                See its applicants
-              </Link>
-            </CardDescription>
+            <CardTitle>Jobs</CardTitle>
+            <CardAction>
+              <Button asChild size="sm" variant="outline">
+                <Link to="/employer/applicants" search={{ salon: salonId }}>
+                  See applicants
+                </Link>
+              </Button>
+            </CardAction>
           </CardHeader>
           <CardTable>
             <JobsTable jobs={jobs} showSalon={false} />
