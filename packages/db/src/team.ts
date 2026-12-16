@@ -11,6 +11,7 @@
 import {
   ApiError,
   CONTACT_LIMITS,
+  LIMITS,
   randomToken,
   salonOnAccountDeletion,
   sha256Hex,
@@ -73,18 +74,33 @@ export interface Membership {
   canPay: boolean;
 }
 
-/** The team a person is on, if any: one per account. */
-export async function membershipOf(tx: Executor, userId: string): Promise<Membership | null> {
+const membershipColumns = {
+  businessId: businessMembers.businessId,
+  role: businessMembers.role,
+  allSalons: businessMembers.allSalons,
+  canPay: businessMembers.canPay,
+};
+
+/** Someone's place on one business's team, if they're on it. */
+export async function membershipOf(
+  tx: Executor,
+  userId: string,
+  businessId: string,
+): Promise<Membership | null> {
   const [row] = await tx
-    .select({
-      businessId: businessMembers.businessId,
-      role: businessMembers.role,
-      allSalons: businessMembers.allSalons,
-      canPay: businessMembers.canPay,
-    })
+    .select(membershipColumns)
     .from(businessMembers)
-    .where(eq(businessMembers.userId, userId));
+    .where(and(eq(businessMembers.userId, userId), eq(businessMembers.businessId, businessId)));
   return row ?? null;
+}
+
+/** Every business someone is on (D-76: as many as they like), the first they joined first. */
+export async function membershipsOf(tx: Executor, userId: string): Promise<Membership[]> {
+  return tx
+    .select(membershipColumns)
+    .from(businessMembers)
+    .where(eq(businessMembers.userId, userId))
+    .orderBy(asc(businessMembers.createdAt));
 }
 
 const salonsOf = (tx: Executor, businessId: string) =>
@@ -211,58 +227,10 @@ async function accessOf(tx: Executor, businessId: string, userId: string): Promi
   return { role: member.role, salonIds, canPay: member.canPay };
 }
 
-const elsewhere = (name: string) =>
-  new ApiError("conflict", {
-    detail: `You're already on ${name}'s team`,
-    hint: "An account is on one business's team. Leave it first, or use another email for this one.",
-  });
-
-/**
- * Takes someone off a business with no salons left (its last one was moved or unclaimed), so they
- * can join another; one that has salons is a conflict. A business left with nobody goes, its
- * listings and free period in the audit log for staff to give back.
- */
-async function leaveEmptyBusiness(
-  tx: Executor,
-  businessId: string,
-  userId: string,
-  actor: Actor,
-): Promise<void> {
-  const [business] = await tx
-    .select()
-    .from(businesses)
-    .where(eq(businesses.id, businessId))
-    .for("update");
-  if (!business) return;
-  const [salon] = await salonsOf(tx, businessId).limit(1);
-  if (salon) throw elsewhere(business.name);
-  await tx
-    .delete(businessMembers)
-    .where(and(eq(businessMembers.businessId, businessId), eq(businessMembers.userId, userId)));
-  const [left] = await tx
-    .select({ userId: businessMembers.userId })
-    .from(businessMembers)
-    .where(eq(businessMembers.businessId, businessId))
-    .limit(1);
-  if (left) return;
-  await tx.delete(businesses).where(eq(businesses.id, businessId));
-  await recordAudit(tx, actor, {
-    action: "business.deleted",
-    targetType: "business",
-    targetId: businessId,
-    before: {
-      name: business.name,
-      listingCredits: business.listingCredits,
-      freeUntil: business.freeUntil?.toISOString() ?? null,
-    },
-    reason: "Its last person joined another business, with no salons left",
-  });
-}
-
 /**
  * Puts someone on a business's team with this access, or changes theirs, recording it. Only a
- * salon's account can be on a team (D-61), and only one business's (D-76): the API checks both
- * first, and this is the last word on them.
+ * salon's account can be on a team (D-61): the API checks first, and this is the last word on it.
+ * An account can be on any number of businesses' teams (D-76).
  */
 export async function joinBusiness(
   tx: Executor,
@@ -275,8 +243,6 @@ export async function joinBusiness(
   if (!before) {
     const [person] = await tx.select({ kind: users.kind }).from(users).where(eq(users.id, userId));
     if (person?.kind !== "salon") throw new Error("Only a salon's account can join a team");
-    const other = await membershipOf(tx, userId);
-    if (other) await leaveEmptyBusiness(tx, other.businessId, userId, actor);
   }
   const access = { ...wanted, salonIds: await checkedSalons(tx, businessId, wanted.salonIds) };
   await writeAccess(tx, businessId, userId, access);
@@ -346,9 +312,9 @@ async function withdrawRequestsFor(tx: Executor, salonId: string): Promise<void>
 }
 
 /**
- * Takes a person off their business's team, as when their account is deleted. Where they were its
- * last owner the business goes: a salon it made is deleted, and a claimed listing goes back to being
- * unclaimed, without its team (D-11, D-76).
+ * Takes a person off every business's team, as when their account is deleted. Where they were a
+ * business's last owner it goes: a salon it made is deleted, and a claimed listing goes back to
+ * being unclaimed, without its team (D-11, D-76).
  */
 export async function releaseSalonsOf(
   tx: Executor,
@@ -358,8 +324,25 @@ export async function releaseSalonsOf(
 ): Promise<{ deleted: Salon[]; unclaimed: Salon[] }> {
   const deleted: Salon[] = [];
   const unclaimed: Salon[] = [];
-  const member = await membershipOf(tx, userId);
-  if (!member) return { deleted, unclaimed };
+  for (const member of await membershipsOf(tx, userId)) {
+    const released = await leaveBusiness(tx, member, userId, actor, reason);
+    deleted.push(...released.deleted);
+    unclaimed.push(...released.unclaimed);
+  }
+  await tx.delete(salonMembers).where(eq(salonMembers.userId, userId));
+  return { deleted, unclaimed };
+}
+
+/** One business's part of `releaseSalonsOf`. */
+async function leaveBusiness(
+  tx: Executor,
+  member: Membership,
+  userId: string,
+  actor: Actor,
+  reason: string,
+): Promise<{ deleted: Salon[]; unclaimed: Salon[] }> {
+  const deleted: Salon[] = [];
+  const unclaimed: Salon[] = [];
   const { businessId } = member;
   await tx
     .select({ id: businesses.id })
@@ -419,7 +402,6 @@ export async function releaseSalonsOf(
       .delete(businessMembers)
       .where(and(eq(businessMembers.businessId, businessId), eq(businessMembers.userId, userId)));
   }
-  await tx.delete(salonMembers).where(eq(salonMembers.userId, userId));
   return { deleted, unclaimed };
 }
 
@@ -480,35 +462,102 @@ export async function moveSalon(
 }
 
 /**
- * The business an owner adds a salon to (D-76): theirs, or a new one named after the salon, made
- * here with them as its owner. A manager can't add salons to their business.
+ * Where a salon someone adds or claims goes (D-76): `"new"` for a business of its own, or the ID
+ * of a business they own. Left out, the one business they own, or a new one if they own none; one
+ * who owns several has to say which.
+ */
+export type BusinessChoice = string | "new" | undefined;
+
+/**
+ * Checks where a salon someone adds or claims would go (D-76), making nothing: the ID of a business
+ * they own, or null for a new one (within `LIMITS.businessesPerAccount`). A manager can't add salons
+ * to a business, but can always start one.
+ */
+export async function businessFor(
+  tx: Executor,
+  userId: string,
+  choice: BusinessChoice = undefined,
+): Promise<string | null> {
+  if (choice !== undefined && choice !== "new") {
+    const member = await membershipOf(tx, userId, choice);
+    if (!member) {
+      throw new ApiError("not_found", {
+        detail: "You're not on a business with that ID",
+        hint: "List your businesses with GET /v1/employer/businesses, or send `new`.",
+      });
+    }
+    if (member.role !== "owner") {
+      throw new ApiError("forbidden", {
+        detail: "Only the business's owners can add salons to it",
+        hint: "Ask an owner to add it, or start a business of your own with `new`.",
+      });
+    }
+    return member.businessId;
+  }
+  if (choice === undefined) {
+    const owned = (await membershipsOf(tx, userId)).filter((m) => m.role === "owner");
+    if (owned.length === 1) return (owned[0] as Membership).businessId;
+    if (owned.length > 1) {
+      throw new ApiError("conflict", {
+        detail: "You own several businesses: say which one the salon is for",
+        hint: "Send `businessId`: one from GET /v1/employer/businesses, or `new`. In an older app, add it on the website.",
+      });
+    }
+  }
+  const [started] = await tx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(businesses)
+    .where(eq(businesses.createdBy, userId));
+  if ((started?.n ?? 0) >= LIMITS.businessesPerAccount) {
+    throw new ApiError("conflict", {
+      detail: `An account can start up to ${LIMITS.businessesPerAccount} businesses`,
+      hint: "Add the salon to one of your businesses, or contact support@salonstaff.com.au for more.",
+    });
+  }
+  return null;
+}
+
+/**
+ * The business a salon is added to (D-76), as `businessFor` says: one they own, or a new one named
+ * after the salon, made here with them as its owner.
  */
 export async function businessToAddTo(
   tx: Executor,
   userId: string,
   name: string,
   actor: Actor,
+  choice: BusinessChoice = undefined,
 ): Promise<string> {
-  const member = await membershipOf(tx, userId);
-  if (member?.role === "owner") return member.businessId;
-  if (member) {
-    throw new ApiError("forbidden", {
-      detail: "Only the business's owners can add salons to it",
-      hint: "Ask an owner to add it, or to make you an owner.",
-    });
-  }
-  const [row] = await tx.insert(businesses).values({ name }).returning({ id: businesses.id });
+  const existing = await businessFor(tx, userId, choice);
+  return existing ?? startBusiness(tx, userId, name, actor, userId);
+}
+
+/**
+ * Makes a business with this person as its owner (D-76). `startedBy` is who it counts against in
+ * `LIMITS.businessesPerAccount`: them, or null when staff made it for them.
+ */
+export async function startBusiness(
+  tx: Executor,
+  ownerId: string,
+  name: string,
+  actor: Actor,
+  startedBy: string | null,
+): Promise<string> {
+  const [row] = await tx
+    .insert(businesses)
+    .values({ name, createdBy: startedBy })
+    .returning({ id: businesses.id });
   const businessId = (row as { id: string }).id;
   await recordAudit(tx, actor, {
     action: "business.created",
     targetType: "business",
     targetId: businessId,
-    after: { name },
+    after: { name, ownerId },
   });
   await joinBusiness(
     tx,
     businessId,
-    userId,
+    ownerId,
     { role: "owner", salonIds: null, canPay: true },
     actor,
   );
@@ -518,13 +567,13 @@ export async function businessToAddTo(
 const lastOwner = () =>
   new ApiError("conflict", {
     detail: "A business needs at least one owner",
-    hint: "Make someone else an owner first (PATCH /v1/employer/team/{userId}).",
+    hint: "Make someone else an owner first (PATCH /v1/employer/businesses/{businessId}/team/{userId}).",
   });
 
 const noInvite = () =>
   new ApiError("not_found", {
     detail: "Your business has no invite with that ID",
-    hint: "List pending invites with GET /v1/employer/team.",
+    hint: "List pending invites with GET /v1/employer/businesses/{businessId}/team.",
   });
 
 /** The ID a dry run's invite shows: it isn't saved. */
@@ -533,7 +582,7 @@ const NIL_INVITE = "00000000-0000-0000-0000-000000000000";
 const notOnTeam = () =>
   new ApiError("not_found", {
     detail: "Nobody with that ID is on your business's team",
-    hint: "List the team with GET /v1/employer/team.",
+    hint: "List the team with GET /v1/employer/businesses/{businessId}/team.",
   });
 
 const photoOf = (row: {
@@ -643,7 +692,7 @@ export function businessTeam(db: Db, businessId: string) {
         if (already) {
           throw new ApiError("conflict", {
             detail: "Someone with that email is already on the team",
-            hint: "Change what they can do with PATCH /v1/employer/team/{userId}.",
+            hint: "Change what they can do with PATCH /v1/employer/businesses/{businessId}/team/{userId}.",
           });
         }
         const salonIds =
@@ -808,7 +857,14 @@ export function salonTeam(db: Db, salonId: string) {
         })
         .from(salonMembers)
         .innerJoin(users, eq(users.id, salonMembers.userId))
-        .leftJoin(businessMembers, eq(businessMembers.userId, salonMembers.userId))
+        .innerJoin(salons, eq(salons.id, salonMembers.salonId))
+        .leftJoin(
+          businessMembers,
+          and(
+            eq(businessMembers.userId, salonMembers.userId),
+            eq(businessMembers.businessId, salons.businessId),
+          ),
+        )
         .leftJoin(seekerProfiles, eq(seekerProfiles.userId, salonMembers.userId))
         .where(eq(salonMembers.salonId, salonId))
         .orderBy(sql`${salonMembers.role} = 'owner' desc`, asc(salonMembers.createdAt));

@@ -186,7 +186,7 @@ function StartClaimForm({
 }) {
   const theme = useTheme();
   const user = useUser();
-  const { progress } = useSalonSetup();
+  const { progress, businessId } = useSalonSetup();
   const [method, setMethod] = useState<ClaimMethod>(
     options.methods.find((m) => !m.unavailable)?.method ?? 'review',
   );
@@ -235,6 +235,8 @@ function StartClaimForm({
       ...(knownPhone ? {} : { phone: phone.trim() }),
       ...(method === 'email' ? { email: email.trim() } : {}),
       ...(method === 'phone' || method === 'call' ? { listingPhone: listingPhone.trim() } : {}),
+      // The business it joins once it's yours (D-76).
+      businessId,
       method,
     };
     setErrors({});

@@ -340,6 +340,11 @@ export const LIMITS = {
   identityChecksPerDay: 3,
   /** Salons one business may create itself (D-76). A bigger group asks support, who move more in. */
   salonsPerBusiness: 5,
+  /**
+   * Businesses one account may start (D-76), adding or claiming a salon. Joining others' teams
+   * isn't limited.
+   */
+  businessesPerAccount: 3,
   /** Sign-in codes one caller (IP address) may have sent to one email or mobile. */
   otpRequestsPerHour: 5,
   otpRequestsPerDay: 15,

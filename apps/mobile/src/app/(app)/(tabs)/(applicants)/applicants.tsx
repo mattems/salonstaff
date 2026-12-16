@@ -42,7 +42,7 @@ const SHOWN: Record<string, Filter> = { new: 'submitted', todo: 'todo', all: 'al
 export default function ApplicantsScreen() {
   const router = useRouter();
   const { show, salon } = useLocalSearchParams<{ show?: string; salon?: string }>();
-  const { salons } = useSalons();
+  const { salons, business } = useSalons();
   const [salonId, setSalonId] = useState<string | undefined>(salon);
   const [filter, setFilter] = useState<Filter>(() => (show && SHOWN[show]) || 'todo');
   const [search, setSearch] = useState('');
@@ -62,13 +62,15 @@ export default function ApplicantsScreen() {
   const { data, error, loading, refreshing, reload, refresh } = useRequest(
     () =>
       api.salon.applicants({
+        // The business you're working in (D-76).
+        businessId: business?.id,
         salonId,
         status,
         needsAction: filter === 'todo' ? 'true' : undefined,
         q: q || undefined,
         sort: 'newest',
       }),
-    { key: `${salonId}/${filter}/${q}`, refetchOnFocus: true },
+    { key: `${business?.id}/${salonId}/${filter}/${q}`, refetchOnFocus: true },
   );
 
   if (loading && !data) return <LoadingView />;

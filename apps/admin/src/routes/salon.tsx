@@ -298,7 +298,7 @@ function Actions({ d }: { d: SalonDetail }) {
       {moderate ? (
         <Panel
           title="Move to another business"
-          description="For a salon that changed hands, or one joining a chain (D-76). It joins the business of the salon account with this email: theirs if they own one, else a new one with them as owner. Its jobs and applicants go with it; requests to pay are withdrawn."
+          description="For a salon that changed hands, or one joining a chain (D-76). Give the business's ID (on the Business line of any of its salons), or a salon account's email: the business they own, else a new one with them as owner. Its jobs and applicants go with it; requests to pay are withdrawn."
         >
           <ActionDialog
             label="Move salon"
@@ -306,28 +306,29 @@ function Actions({ d }: { d: SalonDetail }) {
             description="Who reaches it becomes the new business's team. Asks for your passkey."
             confirm="Move"
             run={async () => {
-              const email = moveTo.trim().toLowerCase();
+              const to = moveTo.trim().toLowerCase();
               const confirmation = await confirmWithPasskey(
                 "salon.move",
-                confirmationTargets.move(salon.id, email),
+                confirmationTargets.move(salon.id, to),
               );
               return unwrap(
                 await api.POST("/admin/v1/salons/{id}/move", {
                   ...path,
-                  body: { owner_email: email, confirmation },
+                  body: { to, confirmation },
                 }),
               );
             }}
             done="Salon moved"
           >
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="move-to">New owner's email</Label>
+              <Label htmlFor="move-to">Business ID or owner's email</Label>
               <Input
                 id="move-to"
-                type="email"
                 value={moveTo}
                 onChange={(event) => setMoveTo(event.target.value)}
-                placeholder="owner@example.com"
+                placeholder="biz_… or owner@example.com"
+                autoCapitalize="none"
+                spellCheck={false}
               />
             </div>
           </ActionDialog>
@@ -635,6 +636,10 @@ export function SalonPage() {
                     <span key="business" className="flex flex-col gap-0.5">
                       <span>
                         {d.business.name}
+                        <span className="font-mono text-muted-foreground text-xs">
+                          {" "}
+                          {d.business.id}
+                        </span>
                         {d.business.salons.length > 1 ? (
                           <span className="text-muted-foreground">
                             {" "}

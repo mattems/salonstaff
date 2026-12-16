@@ -4,7 +4,8 @@
  *
  * - Six salons with live jobs, owned by owner1@salonstaff.test … owner6@salonstaff.test; owner1's
  *   and owner2's salons are one business with both as owners, as a group with two locations would
- *   be (D-76), and manager1@salonstaff.test manages only its second salon and can't pay
+ *   be (D-76), and manager1@salonstaff.test manages only its second salon and can't pay; owner1
+ *   also manages owner3's business, so they're on two and see the business switcher
 
  * - Unclaimed directory listings (some with a business email, to try claiming by link)
  * - A job seeker, seeker@salonstaff.test, with a public profile, a verified mobile and an
@@ -487,13 +488,31 @@ async function seedGroup(db: Db): Promise<void> {
     "Demo Manager",
     "salon",
   );
-  if (!secondSalon || (await membershipOf(db, manager.id))) return;
+  if (!secondSalon || (await membershipOf(db, manager.id, businessId))) return;
   await db.transaction((tx) =>
     joinBusiness(
       tx,
       businessId,
       manager.id,
       { role: "manager", salonIds: [secondSalon.id], canPay: false },
+      actor,
+    ),
+  );
+}
+
+/** owner1 also manages owner3's business (D-76): on two businesses, they get the switcher. */
+async function seedSecondBusiness(db: Db): Promise<void> {
+  const [owner1] = await db.select().from(users).where(byEmail("owner1@salonstaff.test", "salon"));
+  const [owner3] = await db.select().from(users).where(byEmail("owner3@salonstaff.test", "salon"));
+  if (!owner1 || !owner3) return;
+  const [theirs] = await salonsFor(db).ofUser(owner3.id);
+  if (!theirs || (await membershipOf(db, owner1.id, theirs.business.id))) return;
+  await db.transaction((tx) =>
+    joinBusiness(
+      tx,
+      theirs.business.id,
+      owner1.id,
+      { role: "manager", salonIds: null, canPay: false },
       actor,
     ),
   );
@@ -560,6 +579,7 @@ try {
   const listings = await seedDirectory(db);
   const jobsMade = await seedSalons(db);
   await seedGroup(db);
+  await seedSecondBusiness(db);
   const seekerMade = await seedSeeker(db);
   await seedSeekerSharing(db);
   const staffMade = await seedStaff(db);

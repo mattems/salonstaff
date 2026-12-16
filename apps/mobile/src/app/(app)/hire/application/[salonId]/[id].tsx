@@ -17,7 +17,7 @@ import { useRequest } from '@/hooks/use-request';
 import { api, errorMessage } from '@/lib/api';
 import { useUser } from '@/lib/auth';
 import { formatAuMobile, formatDate, timeAgo } from '@/lib/format';
-import { useSalons } from '@/lib/salons';
+import { useEnterSalon, useSalons } from '@/lib/salons';
 
 /**
  * One application (D-17): who applied and for what, where it's up to with the next step as a
@@ -28,6 +28,7 @@ export default function SalonApplicationScreen() {
   const { salonId, id } = useLocalSearchParams<{ salonId: string; id: string }>();
   const router = useRouter();
   const { refreshSalons } = useSalons();
+  useEnterSalon(salonId);
   const user = useUser();
   const [looking, setLooking] = useState(false);
   const { data, error, loading, refreshing, reload, refresh, setData } = useRequest(

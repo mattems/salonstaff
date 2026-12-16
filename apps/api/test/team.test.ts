@@ -5,6 +5,7 @@ import {
   APPLY,
   asSalon,
   businessOf,
+  businessRoute,
   jobInput,
   type MySalon,
   postJob,
@@ -124,7 +125,9 @@ describe("salon teams (D-11)", () => {
     expect((await manager.api("PATCH", manager.at(), { about: "Managers can't" })).status).toBe(
       403,
     );
-    expect((await manager.api("GET", "/v1/employer/billing")).status).toBe(403);
+    expect(
+      (await manager.api("GET", await businessRoute(manager.salonId, "/billing"))).status,
+    ).toBe(403);
     expect(
       (
         await manager.api("POST", manager.at("/team/invites"), {

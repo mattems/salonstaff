@@ -24,7 +24,7 @@ import { EmptyState } from "@/components/page";
 import { PersonAvatar } from "@/components/person-avatar";
 import { api, errorMessage, type Schemas, unwrap } from "@/lib/api";
 import { ago, rightToWorkLabel, roleLabel } from "@/lib/format";
-import { useSalons } from "@/lib/salon-area";
+import { forBusiness, useSalons } from "@/lib/salon-area";
 import { privatePage } from "@/lib/seo";
 
 interface MessagesSearch {
@@ -47,13 +47,16 @@ export const Route = createFileRoute("/employer/messages")({
     with: typeof search.with === "string" ? search.with : undefined,
   }),
   loaderDeps: ({ search }) => ({ salon: search.salon, with: search.with }),
-  loader: async ({ deps }) => {
+  loader: async ({ deps, ...context }) => {
     const path = { salonId: deps.salon ?? "" };
     const open = Boolean(deps.salon && deps.with);
     // The thread carries the contact options: loading the full profile here would count a
-    // profile view each time the team reads their messages (D-43).
+    // profile view each time the team reads their messages (D-43). The list is the business's
+    // (D-76): a conversation's own salon makes its business the one you're in.
     const [list, thread] = await Promise.all([
-      api.GET("/v1/employer/conversations"),
+      forBusiness(context, (businessId) =>
+        api.GET("/v1/employer/conversations", { params: { query: { businessId } } }),
+      ),
       open && deps.with
         ? api.GET("/v1/employer/salons/{salonId}/candidates/{userId}/conversation", {
             params: { path: { ...path, userId: deps.with } },

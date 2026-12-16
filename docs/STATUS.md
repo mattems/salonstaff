@@ -8,6 +8,21 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- Several businesses per account, with a switcher (D-76 revised, 2026-12-16): joining a team never
+  means leaving one, a manager of one business can own another, and adding or claiming a salon says
+  which business it joins (one you own, or a new one; up to 3 started per account). The switcher
+  shows only with two or more: on the website a menu at the top of the sidebar, in the app a Switch
+  business row on the Salon tab (Your businesses), each with the others' unread. The salon area and
+  the app's Salon, Hiring and Messages tabs show the business you're in; opening a salon's job,
+  applicant or conversation (as a notification does) moves you into its business. Notifications
+  and the app's icon count every business. API: business routes by ID
+  (`/v1/employer/businesses/{businessId}…`), `businessId` on the lists across salons, on adding a
+  salon and on claims, `business` on `MySalon`. Admin: Move by a business's ID or an account's
+  email; a salon shows its business's ID. Migration 0037. The seed makes owner1 a manager of
+  owner3's business too, to see the switcher. 4 new API tests, others updated. Tried in a browser
+  as owner1 (switching, links into the other business, Team, Billing, Add a salon's choice), and
+  in the iOS simulator (the same, and the Jobs tab following). The app needs a new build (with
+  D-76). Not yet deployed.
 - The phone menu on the brand pages (2026-12-16, D-63): the S and "Salon Staff" at the top beside
   the close button; signed in, who you are (photo, name, email) over your account's links in a
   hairline box (with the unread count on Inbox), then the site's under Browse; signed out, the
@@ -18,7 +33,8 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
 - One business, one team, one bill (D-76, 2026-12-15): every salon on Salon Staff belongs to one
   business, made with its first salon. The business holds the team (owners reach every salon;
   managers reach all salons or the ones ticked, and pay only with Can pay), the listings, a free
-  period and one Stripe customer, so one saved card for every salon. One business per account.
+  period and one Stripe customer, so one saved card for every salon. Several businesses per
+  account since (above).
   Paying is on the job: "Pay $49 and publish" (the listing is bought and used once Stripe confirms)
   and "Feature for $29"; someone who can't pay saves the job and asks an owner, who pays or
   declines from the job (both emailed and pushed). Website: Team and Billing under the business's

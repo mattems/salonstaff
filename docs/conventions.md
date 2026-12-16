@@ -18,10 +18,12 @@ Short rules per area. `CLAUDE.md` has the ones that apply everywhere.
   not on the team → `not_found`, a manager doing an owner's job → `forbidden` (D-11). Lists across all your
   salons (`/v1/employer/jobs`, `/applicants`, `/conversations`, D-20) only read; anything they show is acted
   on through its own salon's route, so the role is always checked there.
-- The business's own routes (`/v1/employer/business`, `/team…`, `/billing…`, `/payment-requests/…`, D-76)
-  start with `requireBusiness(c, "manager" | "owner" | "payer")`: on no team → `not_found`; not an owner, or
-  can't pay → `forbidden`. Paying for a job is on the job (`…/jobs/{id}/checkout`), behind `requireSalon`
-  and `canPay`.
+- A business's routes (`/v1/employer/businesses/{businessId}`, `…/team…`, `…/billing…`, D-76) start with
+  `requireBusiness(c, businessId, "manager" | "owner" | "payer")`: not on it → `not_found`; not an owner, or
+  can't pay → `forbidden`. An account can be on several businesses, so a business is always named: by the
+  path, or (`/payment-requests/{id}`) by what's acted on (`requireBusinessById`). Paying for a job is on the
+  job (`…/jobs/{id}/checkout`), behind `requireSalon` and `canPay`. Adding or claiming a salon takes
+  `businessId` (one you own, or `new`) through `businessChoiceFrom`.
 - Every change: `recordAudit` in the same transaction. Honour `c.get("dryRun")`. `Idempotency-Key` works on any `POST`.
 - Notifications never fail a request: log and carry on. People without an email get an SMS.
 - A job list a job seeker may see gets its `applied` and `saved` from `jobMarksFor(c, rows)` (two reads
@@ -32,7 +34,8 @@ Short rules per area. `CLAUDE.md` has the ones that apply everywhere.
 - No table imports outside `packages/db`. Scopes: `publicSite`, `publicProfiles` (share links and
   referees' links), `seeker(db, userId)`, `signIns(db, userId)`, `salonScope(db, salonId)`,
   `businessScope(db, businessId)` (billing and requests to pay, D-76), `businessTeam(db, businessId)`,
-  `salonTeam(db, salonId)`, `employerDesk(db, userId)` (lists across the salons someone is on, D-20),
+  `salonTeam(db, salonId)`, `employerDesk(db, userId, businessId?)` (lists across the salons someone is
+  on, or one business's, D-20),
   `invites`, `claims`, `checks`, `jobRoles` (reading the job roles, D-72), `backOffice` (behind
   `requireStaff` only), `housekeeping` (the cron only).
 - Job roles are rows in `job_roles` (D-72), never a list in code. A role's `value` is stored and
@@ -109,10 +112,19 @@ Short rules per area. `CLAUDE.md` has the ones that apply everywhere.
   (`useLocation()`, `Link`'s `activeProps`). A layout reads its data in a `loader`, never in
   `beforeLoad` (which runs before every loader): pages under the salon area read it with
   `useSalons()` / `useSalon()`, or await `parentMatchPromise` alongside their own requests.
+- The salon area works in one business at a time (D-76): `?business=`, else a salon in the path or
+  `?salon=`, else the `ss_business` cookie, else the first (`businessFor` in `lib/salon-area.ts`).
+  A page about one business (its lists, team, billing) reads in its loader with `forBusiness`, which
+  starts with the cookie's guess alongside the layout and reads again only if the layout chose
+  another. Emails link to a business's team or billing with `?business=biz_…`.
 
 ## Mobile app (`apps/mobile`)
 - It ships on iOS and Android: check a new screen on both (`npx expo run:android` on the emulator).
 - Job roles are `useUser().jobRoles` (D-72), never a list in code.
+- A salon account works in one business at a time (D-76): `useSalons()` gives its `salons`, and
+  `allSalons` for every business. A screen about one salon calls `useEnterSalon(salonId)`, which
+  moves you into its business (how a notification opens in the right one); a business's team and
+  invites take `businessOf(salonId, allSalons)`.
 - Header buttons: `HeaderTextButton` for words (Save, Cancel), `useToolbarIcon` for a `Stack.Toolbar`
   icon (`components/header-items.tsx`). On Android `Stack.Toolbar` draws only image icons, so a bare SF
   Symbol name or label shows nothing there.

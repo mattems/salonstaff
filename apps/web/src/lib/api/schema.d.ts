@@ -4255,7 +4255,7 @@ export interface paths {
     put?: never;
     /**
      * Add a salon
-     * @description It joins your business, or a new one named after it with you as its owner (D-76); only an owner adds salons to a business, up to 5 it makes itself. The ABN is checksum-checked, then looked up on the Australian Business Register. If the business is already in the directory (an unclaimed listing with that ABN), claim it instead: the 409's `hint` names the listing's ID (`sln_…`); GET /v1/salons/{id}/claim-options shows it. A new salon isn't checked yet (D-62): its jobs go live, but it can't see applicants' numbers or reach people who haven't applied until Salon Staff check it, usually within a working day of its first job. Needs a salon's account (D-61).
+     * @description It joins a business you own, or a new one named after it with you as its owner (`businessId`, D-76); only an owner adds salons to a business, up to 5 it makes itself, and an account can start up to 3 businesses. The ABN is checksum-checked, then looked up on the Australian Business Register. If the business is already in the directory (an unclaimed listing with that ABN), claim it instead: the 409's `hint` names the listing's ID (`sln_…`); GET /v1/salons/{id}/claim-options shows it. A new salon isn't checked yet (D-62): its jobs go live, but it can't see applicants' numbers or reach people who haven't applied until Salon Staff check it, usually within a working day of its first job. Needs a salon's account (D-61).
      */
     post: {
       parameters: {
@@ -4279,6 +4279,11 @@ export interface paths {
             state: "NSW" | "VIC" | "QLD" | "WA" | "SA" | "TAS" | "ACT" | "NT";
             postcode: string;
             about?: string;
+            /**
+             * @description Which business it joins (D-76): the ID of one you own (from GET /v1/employer/businesses), or `new` for a business of its own with you as its owner. Left out: the one business you own, or a new one if you own none. Someone who owns several says which.
+             * @example new
+             */
+            businessId?: string;
           };
         };
       };
@@ -6875,6 +6880,8 @@ export interface paths {
         query?: {
           /** @description Only these salons', of yours: one salon ID, or several comma-separated. */
           salonId?: string;
+          /** @description Only this business's salons (D-76): an ID from GET /v1/employer/businesses. Left out: every salon you reach. */
+          businessId?: string;
         };
         header?: never;
         path?: never;
@@ -6952,6 +6959,8 @@ export interface paths {
           sort?: "newest" | "oldest" | "experience" | "message";
           /** @description Only these salons', of yours: one salon ID, or several comma-separated. */
           salonId?: string;
+          /** @description Only this business's salons (D-76): an ID from GET /v1/employer/businesses. Left out: every salon you reach. */
+          businessId?: string;
         };
         header?: never;
         path?: never;
@@ -7021,6 +7030,8 @@ export interface paths {
         query?: {
           /** @description Only these salons', of yours: one salon ID, or several comma-separated. */
           salonId?: string;
+          /** @description Only this business's salons (D-76): an ID from GET /v1/employer/businesses. Left out: every salon you reach. */
+          businessId?: string;
         };
         header?: never;
         path?: never;
@@ -7065,7 +7076,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/v1/employer/business": {
+  "/v1/employer/businesses": {
     parameters: {
       query?: never;
       header?: never;
@@ -7073,8 +7084,8 @@ export interface paths {
       cookie?: never;
     };
     /**
-     * Your business
-     * @description The business your salons belong to (D-76): its name, your role in it and whether you can pay, the salons you reach, its listings left and free period, and how many requests to pay are waiting.
+     * Your businesses
+     * @description Every business you're on the team of (D-76), the first you joined first: an account can be on several, each with its own salons, team and bill. Each has your role in it and whether you can pay, the salons you reach, its listings left and free period, and how many requests to pay are waiting. Empty before you add or claim a salon, or join a team.
      */
     get: {
       parameters: {
@@ -7085,7 +7096,57 @@ export interface paths {
       };
       requestBody?: never;
       responses: {
-        /** @description Your business */
+        /** @description Your businesses */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Businesses"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/employer/businesses/{businessId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * One of your businesses
+     * @description Its name, your role in it and whether you can pay, the salons you reach, its listings left and free period, and how many requests to pay are waiting (D-76).
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          businessId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description The business */
         200: {
           headers: {
             [name: string]: unknown;
@@ -7103,7 +7164,7 @@ export interface paths {
             "application/problem+json": components["schemas"]["Problem"];
           };
         };
-        /** @description You're not on a business's team yet */
+        /** @description You're not on a business with that ID */
         404: {
           headers: {
             [name: string]: unknown;
@@ -7127,7 +7188,9 @@ export interface paths {
       parameters: {
         query?: never;
         header?: never;
-        path?: never;
+        path: {
+          businessId: string;
+        };
         cookie?: never;
       };
       requestBody: {
@@ -7136,7 +7199,7 @@ export interface paths {
         };
       };
       responses: {
-        /** @description Your business */
+        /** @description The business */
         200: {
           headers: {
             [name: string]: unknown;
@@ -7172,7 +7235,7 @@ export interface paths {
             "application/problem+json": components["schemas"]["Problem"];
           };
         };
-        /** @description You're not on a business's team yet */
+        /** @description You're not on a business with that ID */
         404: {
           headers: {
             [name: string]: unknown;
@@ -7185,7 +7248,7 @@ export interface paths {
     };
     trace?: never;
   };
-  "/v1/employer/team": {
+  "/v1/employer/businesses/{businessId}/team": {
     parameters: {
       query?: never;
       header?: never;
@@ -7193,14 +7256,16 @@ export interface paths {
       cookie?: never;
     };
     /**
-     * Your business's team
+     * A business's team
      * @description Its owners and managers (with the salons each reaches and whether they can pay), invites not yet accepted, and (for owners) people asking to be owners of one of its salons (D-62). Owners run the salons' details, the team and billing, and can always pay; managers handle jobs and applicants at the salons they reach.
      */
     get: {
       parameters: {
         query?: never;
         header?: never;
-        path?: never;
+        path: {
+          businessId: string;
+        };
         cookie?: never;
       };
       requestBody?: never;
@@ -7223,7 +7288,7 @@ export interface paths {
             "application/problem+json": components["schemas"]["Problem"];
           };
         };
-        /** @description You're not on a business's team yet */
+        /** @description You're not on a business with that ID */
         404: {
           headers: {
             [name: string]: unknown;
@@ -7242,7 +7307,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/v1/employer/team/invites": {
+  "/v1/employer/businesses/{businessId}/team/invites": {
     parameters: {
       query?: never;
       header?: never;
@@ -7253,13 +7318,15 @@ export interface paths {
     put?: never;
     /**
      * Invite someone to the team
-     * @description Owners only. Emails them a link that lasts 7 days; they sign in or sign up with a salon's account and accept it. A manager reaches the salons in `salonIds` (null: all of them) and pays only with `canPay`. Inviting the same address again replaces the earlier invite. Someone already on another business's team can't accept.
+     * @description Owners only. Emails them a link that lasts 7 days; they sign in or sign up with a salon's account and accept it. A manager reaches the salons in `salonIds` (null: all of them) and pays only with `canPay`. Inviting the same address again replaces the earlier invite. Someone on other businesses' teams can join this one too.
      */
     post: {
       parameters: {
         query?: never;
         header?: never;
-        path?: never;
+        path: {
+          businessId: string;
+        };
         cookie?: never;
       };
       requestBody: {
@@ -7330,7 +7397,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/v1/employer/team/invites/{inviteId}": {
+  "/v1/employer/businesses/{businessId}/team/invites/{inviteId}": {
     parameters: {
       query?: never;
       header?: never;
@@ -7349,6 +7416,7 @@ export interface paths {
         query?: never;
         header?: never;
         path: {
+          businessId: string;
           inviteId: string;
         };
         cookie?: never;
@@ -7398,7 +7466,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/v1/employer/team/{userId}": {
+  "/v1/employer/businesses/{businessId}/team/{userId}": {
     parameters: {
       query?: never;
       header?: never;
@@ -7417,6 +7485,7 @@ export interface paths {
         query?: never;
         header?: never;
         path: {
+          businessId: string;
           userId: string;
         };
         cookie?: never;
@@ -7481,6 +7550,7 @@ export interface paths {
         query?: never;
         header?: never;
         path: {
+          businessId: string;
           userId: string;
         };
         cookie?: never;
@@ -7549,7 +7619,7 @@ export interface paths {
     };
     trace?: never;
   };
-  "/v1/employer/team/claims/{claimId}/approve": {
+  "/v1/employer/businesses/{businessId}/team/claims/{claimId}/approve": {
     parameters: {
       query?: never;
       header?: never;
@@ -7567,6 +7637,7 @@ export interface paths {
         query?: never;
         header?: never;
         path: {
+          businessId: string;
           claimId: string;
         };
         cookie?: never;
@@ -7626,7 +7697,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/v1/employer/team/claims/{claimId}/decline": {
+  "/v1/employer/businesses/{businessId}/team/claims/{claimId}/decline": {
     parameters: {
       query?: never;
       header?: never;
@@ -7644,6 +7715,7 @@ export interface paths {
         query?: never;
         header?: never;
         path: {
+          businessId: string;
           claimId: string;
         };
         cookie?: never;
@@ -7712,7 +7784,7 @@ export interface paths {
     };
     /**
      * Who reaches a salon
-     * @description The people of its business who reach the salon (D-76): who a job's `notifyUserIds` can name. Also the business's invites, and (for owners) claims on the salon, for app builds from before D-76; the whole team is GET /v1/employer/team.
+     * @description The people of its business who reach the salon (D-76): who a job's `notifyUserIds` can name. Also the business's invites, and (for owners) claims on the salon, for app builds from before D-76; the whole team is GET /v1/employer/businesses/{businessId}/team.
      */
     get: {
       parameters: {
@@ -7774,7 +7846,7 @@ export interface paths {
     /**
      * Approve someone asking to be an owner
      * @deprecated
-     * @description Owners only. Kept for app builds from before D-76; use the matching /v1/employer/team route.
+     * @description Owners only. Kept for app builds from before D-76; use the matching /v1/employer/businesses/{businessId}/team route.
      */
     post: {
       parameters: {
@@ -7853,7 +7925,7 @@ export interface paths {
     /**
      * Decline a claim
      * @deprecated
-     * @description Owners only. Kept for app builds from before D-76; use the matching /v1/employer/team route.
+     * @description Owners only. Kept for app builds from before D-76; use the matching /v1/employer/businesses/{businessId}/team route.
      */
     post: {
       parameters: {
@@ -7932,7 +8004,7 @@ export interface paths {
     /**
      * Invite someone to the team
      * @deprecated
-     * @description Owners only. An owner reaches every salon of the business; a manager this salon (every salon when the business has one), and can't pay. Kept for app builds from before D-76; use the matching /v1/employer/team route.
+     * @description Owners only. An owner reaches every salon of the business; a manager this salon (every salon when the business has one), and can't pay. Kept for app builds from before D-76; use the matching /v1/employer/businesses/{businessId}/team route.
      */
     post: {
       parameters: {
@@ -8024,7 +8096,7 @@ export interface paths {
     /**
      * Cancel an invite
      * @deprecated
-     * @description Owners only. Kept for app builds from before D-76; use the matching /v1/employer/team route.
+     * @description Owners only. Kept for app builds from before D-76; use the matching /v1/employer/businesses/{businessId}/team route.
      */
     delete: {
       parameters: {
@@ -8097,7 +8169,7 @@ export interface paths {
     /**
      * Take someone off the team, or leave
      * @deprecated
-     * @description Off the business's team. Kept for app builds from before D-76; use the matching /v1/employer/team route.
+     * @description Off the business's team. Kept for app builds from before D-76; use the matching /v1/employer/businesses/{businessId}/team route.
      */
     delete: {
       parameters: {
@@ -8166,7 +8238,7 @@ export interface paths {
     /**
      * Change someone's role
      * @deprecated
-     * @description Owners only. Their role in the business. Kept for app builds from before D-76; use the matching /v1/employer/team route.
+     * @description Owners only. Their role in the business. Kept for app builds from before D-76; use the matching /v1/employer/businesses/{businessId}/team route.
      */
     patch: {
       parameters: {
@@ -8303,7 +8375,7 @@ export interface paths {
     put?: never;
     /**
      * Accept an invite
-     * @description Sign in first, with a salon's account (D-61): a job seeker's account is refused, as job seekers have their own. You join the business's team with what the invite gives, added to anything you had there (D-76); an account on another business's team gets a 409. The link is then used up. Returns the first salon it gives you.
+     * @description Sign in first, with a salon's account (D-61): a job seeker's account is refused, as job seekers have their own. You join the business's team with what the invite gives, added to anything you had there (D-76), alongside any other businesses you're on. The link is then used up. Returns the first salon it gives you.
      */
     post: {
       parameters: {
@@ -8343,7 +8415,7 @@ export interface paths {
             "application/problem+json": components["schemas"]["Problem"];
           };
         };
-        /** @description You're on another business's team */
+        /** @description The salons it was for aren't the business's any more */
         409: {
           headers: {
             [name: string]: unknown;
@@ -9205,7 +9277,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/v1/employer/billing": {
+  "/v1/employer/businesses/{businessId}/billing": {
     parameters: {
       query?: never;
       header?: never;
@@ -9213,14 +9285,16 @@ export interface paths {
       cookie?: never;
     };
     /**
-     * Your business's billing
+     * A business's billing
      * @description For owners and anyone who can pay (D-76). The business's listings left and free period, today's prices, requests to pay waiting, and recent payments with the salon and job each was for.
      */
     get: {
       parameters: {
         query?: never;
         header?: never;
-        path?: never;
+        path: {
+          businessId: string;
+        };
         cookie?: never;
       };
       requestBody?: never;
@@ -9243,7 +9317,7 @@ export interface paths {
             "application/problem+json": components["schemas"]["Problem"];
           };
         };
-        /** @description You can't pay for your business */
+        /** @description You can't pay for this business */
         403: {
           headers: {
             [name: string]: unknown;
@@ -9252,7 +9326,7 @@ export interface paths {
             "application/problem+json": components["schemas"]["Problem"];
           };
         };
-        /** @description You're not on a business's team yet */
+        /** @description You're not on a business with that ID */
         404: {
           headers: {
             [name: string]: unknown;
@@ -9271,7 +9345,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/v1/employer/billing/portal": {
+  "/v1/employer/businesses/{businessId}/billing/portal": {
     parameters: {
       query?: never;
       header?: never;
@@ -9288,7 +9362,9 @@ export interface paths {
       parameters: {
         query?: never;
         header?: never;
-        path?: never;
+        path: {
+          businessId: string;
+        };
         cookie?: never;
       };
       requestBody?: never;
@@ -9320,7 +9396,7 @@ export interface paths {
             "application/problem+json": components["schemas"]["Problem"];
           };
         };
-        /** @description You're not on a business's team, or billing is off */
+        /** @description You're not on a business with that ID, or billing is off */
         404: {
           headers: {
             [name: string]: unknown;
@@ -9346,7 +9422,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/v1/employer/billing/payments/{paymentId}/invoice": {
+  "/v1/employer/businesses/{businessId}/billing/payments/{paymentId}/invoice": {
     parameters: {
       query?: never;
       header?: never;
@@ -9355,13 +9431,14 @@ export interface paths {
     };
     /**
      * A payment's invoice
-     * @description For owners and anyone who can pay. Links to a paid payment's invoice: Stripe's page for it, where it and its receipt can be downloaded, and the invoice as a PDF. Only payments with `invoice` in GET /v1/employer/billing.
+     * @description For owners and anyone who can pay. Links to a paid payment's invoice: Stripe's page for it, where it and its receipt can be downloaded, and the invoice as a PDF. Only payments with `invoice` in GET /v1/employer/businesses/{businessId}/billing.
      */
     get: {
       parameters: {
         query?: never;
         header?: never;
         path: {
+          businessId: string;
           paymentId: string;
         };
         cookie?: never;
@@ -9425,7 +9502,7 @@ export interface paths {
     put?: never;
     /**
      * Pay and publish, or feature, a job
-     * @description For owners and anyone who can pay (D-76); anyone else asks an owner with POST …/payment-requests. Returns a checkout `url` (Stripe Checkout; locally a mock page) at the prices on GET /v1/employer/billing (GST included), with the business's saved card offered. `single_listing` publishes a draft or ended job for 30 days once the payment is confirmed (only when the business has no listing or free period to publish it with). `featured` shows a live job first for the rest of its listing. Either one also settles a request to pay for it.
+     * @description For owners and anyone who can pay (D-76); anyone else asks an owner with POST …/payment-requests. Returns a checkout `url` (Stripe Checkout; locally a mock page) at the prices on GET /v1/employer/businesses/{businessId}/billing (GST included), with the business's saved card offered. `single_listing` publishes a draft or ended job for 30 days once the payment is confirmed (only when the business has no listing or free period to publish it with). `featured` shows a live job first for the rest of its listing. Either one also settles a request to pay for it.
      */
     post: {
       parameters: {
@@ -11140,6 +11217,11 @@ export interface components {
        */
       createdAt: string;
       entitlement: components["schemas"]["Entitlement"];
+      /** @description The business it belongs to (D-76): an account can be on several. Null only in a dry run's preview. */
+      business: {
+        id: string;
+        name: string;
+      } | null;
       /**
        * @description Your role in its business (D-76). Managers handle jobs and applicants; owners also change the salons' details, the team and billing.
        * @enum {string}
@@ -11712,6 +11794,9 @@ export interface components {
     AllSalonConversations: {
       items: components["schemas"]["SalonConversationSummary"][];
     };
+    Businesses: {
+      items: components["schemas"]["Business"][];
+    };
     Business: {
       /** @example biz_01k6q2x8h4f7tbn3m9vz5cdr0e */
       id: string;
@@ -11753,7 +11838,7 @@ export interface components {
       members: components["schemas"]["TeamMember"][];
       /** @description Sent and not yet accepted. */
       invites: components["schemas"]["TeamInvite"][];
-      /** @description People asking to be owners (D-62), for an owner to approve or decline with POST /v1/employer/team/claims/{claimId}/approve or /decline. Approved, they own the whole business (D-76). After 7 days with no answer, Salon Staff decide. Empty for managers. */
+      /** @description People asking to be owners (D-62), for an owner to approve or decline with POST /v1/employer/businesses/{businessId}/team/claims/{claimId}/approve or /decline. Approved, they own the whole business (D-76). After 7 days with no answer, Salon Staff decide. Empty for managers. */
       claims: components["schemas"]["OwnerClaim"][];
     };
     TeamMember: {
@@ -12030,6 +12115,11 @@ export interface components {
       /** @description With `method: phone` or `call`: the listing's number, typed in full (a landline with its area code). Shown only masked, like the email (D-36); a wrong one counts towards the day's claims. */
       listingPhone?: string | null;
       /**
+       * @description Which business the salon joins once the claim is approved (D-76): the ID of one you own (GET /v1/employer/businesses), or `new` for a business of its own. Left out: the one business you own, or a new one if you own none. A salon a business already runs joins nothing: you become an owner of its business.
+       * @example new
+       */
+      businessId?: string;
+      /**
        * @description `email`: a code (and a link) to the listing's own business email, when it has one. `phone`: a code by SMS to the listing's own mobile, when its number is one. `call`: a phone call to the listing's own landline or mobile that reads out a code, between 8am and 8pm the salon's time. `review`: staff check it. See GET /v1/salons/{id}/claim-options.
        * @default email
        * @enum {string}
@@ -12205,7 +12295,7 @@ export interface components {
         amountCents: number;
         /** @enum {string} */
         status: "pending" | "paid" | "failed";
-        /** @description Paid through Stripe, so it may have an invoice: GET /v1/employer/billing/payments/{paymentId}/invoice. */
+        /** @description Paid through Stripe, so it may have an invoice: GET /v1/employer/businesses/{businessId}/billing/payments/{paymentId}/invoice. */
         invoice: boolean;
         createdAt: string;
       }[];

@@ -19,14 +19,18 @@ import { useSalons } from '@/lib/salons';
 /**
  * A salon account's Account tab (D-61): you and your salons. Each salon opens in the app: its
  * photos, details, directory listing and team. Another is added (found and claimed, or added) as
- * the first was. Billing is on the website.
+ * the first was. Billing is on the website. Someone on several businesses (D-76) sees the one
+ * they're working in, and switches here.
  */
 export default function SalonAccountScreen() {
   const theme = useTheme();
   const router = useRouter();
   const user = useUser();
   const { refresh, signOut } = useAuth();
-  const { salons, refreshSalons } = useSalons();
+  const { salons, refreshSalons, businesses, business } = useSalons();
+  const elsewhere = businesses
+    .filter((b) => b.id !== business?.id)
+    .reduce((sum, b) => sum + b.unread, 0);
   const [refreshing, setRefreshing] = useState(false);
   const signedInAs = user.email ?? '';
 
@@ -91,6 +95,22 @@ export default function SalonAccountScreen() {
           />
         </MenuGroup>
       )}
+
+      {businesses.length > 1 && business ? (
+        <MenuGroup label="Business">
+          <MenuRow
+            icon="swap"
+            title={business.name}
+            subtitle={
+              elsewhere > 0
+                ? `Switch business · ${elsewhere} unread elsewhere`
+                : 'Switch business'
+            }
+            todo={elsewhere > 0}
+            onPress={() => router.push('/hire/businesses')}
+          />
+        </MenuGroup>
+      ) : null}
 
       {salons.length ? (
         <MenuGroup label={salons.length === 1 ? 'Your salon' : 'Your salons'}>

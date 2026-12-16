@@ -74,12 +74,13 @@ export function MessageNotice({
   const lastShown = useRef<{ path: string; at: number } | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [shown] = useState(() => new Animated.Value(0));
-  const { salons } = useSalons();
+  // A message at any of your businesses' salons (D-76): opening it moves you into its business.
+  const { allSalons } = useSalons();
   const logos = useRef<LogoOf>(() => null);
 
   useEffect(() => {
-    logos.current = (id) => salons.find((salon) => salon.id === id)?.logoUrl ?? null;
-  }, [salons]);
+    logos.current = (id) => allSalons.find((salon) => salon.id === id)?.logoUrl ?? null;
+  }, [allSalons]);
 
   useEffect(() => {
     here.current = pathname;
@@ -246,7 +247,7 @@ async function findNotice(
       },
     };
   }
-  const { items } = await api.salon.conversations();
+  const { items } = await api.salon.conversations(undefined);
   const found = items.find((c) =>
     path
       ? `/hire/conversation/${c.salon.id}/${c.candidateId}` === path

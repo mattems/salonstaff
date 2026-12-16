@@ -29,7 +29,7 @@ type Filter = 'all' | 'unread' | 'closed';
  */
 export default function MessagesScreen() {
   const router = useRouter();
-  const { salons, refreshSalons } = useSalons();
+  const { salons, refreshSalons, business } = useSalons();
   const [salonId, setSalonId] = useState<string>();
   const [filter, setFilter] = useState<Filter>('all');
   const [search, setSearch] = useState('');
@@ -37,9 +37,10 @@ export default function MessagesScreen() {
     async () => {
       // The tab's badge comes from your salons' counts: bring them up to date too.
       void refreshSalons();
-      return api.salon.conversations();
+      // The business you're working in (D-76); a notification opens in its own.
+      return api.salon.conversations(business?.id);
     },
-    { refetchOnFocus: true },
+    { key: business?.id, refetchOnFocus: true },
   );
 
   if (loading && !data) return <LoadingView />;

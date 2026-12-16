@@ -363,7 +363,7 @@ export async function pricesOf(c: Context<AppEnv>) {
 }
 
 /** A salon's business's listings and free period (D-76); none for a salon not in one yet. */
-export type BusinessBilling = Pick<Business, "freeUntil" | "listingCredits"> | null;
+export type BusinessBilling = Pick<Business, "id" | "name" | "freeUntil" | "listingCredits"> | null;
 
 /** How the salon can publish now: its own status, its business's listings and free period. */
 export const entitlementFor = (salon: Salon, business: BusinessBilling, freeListings: boolean) =>
@@ -424,6 +424,7 @@ export const mySalonJson = (
   claimedAt: iso(salon.claimedAt),
   createdAt: salon.createdAt.toISOString(),
   entitlement: entitlementJson(salon, business, freeListings),
+  business: business ? { id: encodeId("business", business.id), name: business.name } : null,
   role,
   canPay: role === "owner" || canPay,
 });

@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { employerDesk, waitingRequestsFor } from "@salonstaff/db";
+import { employerDesk, membershipOf, waitingRequestsFor } from "@salonstaff/db";
 import { ApiError } from "@salonstaff/shared";
 import type { Context } from "hono";
 import type { AppEnv } from "../env";
@@ -19,8 +19,9 @@ import { ApplicantsQuery, applicantFilters, applicantsJson, listOf } from "./con
 
 /**
  * Every salon you're on the team of, in one place (D-20): jobs, applicants and conversations across
- * all of them, each saying which salon it's for. Acting on one (publishing, a status, a message) is
- * under that salon's own routes, `/v1/employer/salons/{salonId}/…`, which check your role there.
+ * all of them, or one business's (D-76), each saying which salon it's for. Acting on one
+ * (publishing, a status, a message) is under that salon's own routes,
+ * `/v1/employer/salons/{salonId}/…`, which check your role there.
  */
 export const deskRoutes = createRouter();
 
@@ -31,16 +32,39 @@ const SalonFilter = z.object({
     description: "Only these salons', of yours: one salon ID, or several comma-separated.",
     example: "sln_01k6q2x8h4f7tbn3m9vz5cdr0e",
   }),
+  businessId: z.string().optional().openapi({
+    description:
+      "Only this business's salons (D-76): an ID from GET /v1/employer/businesses. Left out: every salon you reach.",
+    example: "biz_01k6q2x8h4f7tbn3m9vz5cdr0e",
+  }),
 });
 
-/** Your salons, and the ones asked for (checked to be yours). */
-async function deskFor(c: Context<AppEnv>, salonParam: string | undefined) {
+/** Your salons (one business's, when asked), and the ones asked for (checked to be yours). */
+async function deskFor(
+  c: Context<AppEnv>,
+  { salonId: salonParam, businessId: businessParam }: z.infer<typeof SalonFilter>,
+) {
   const session = await requireSalonAccount(c);
-  const desk = await employerDesk(await c.get("db")(), session.user.id);
+  const db = await c.get("db")();
+  let businessId: string | undefined;
+  if (businessParam) {
+    const hint =
+      "List your businesses with GET /v1/employer/businesses and use an `id` from there.";
+    businessId = idFrom("business", businessParam, "business you're on", hint);
+    if (!(await membershipOf(db, session.user.id, businessId))) {
+      throw new ApiError("not_found", { detail: "You're not on a business with that ID", hint });
+    }
+  }
+  const desk = await employerDesk(db, session.user.id, businessId);
   const hint = "List your salons with GET /v1/employer/salons and use an `id` from there.";
   const salonIds = listOf(salonParam).map((id) => idFrom("salon", id, "salon you manage", hint));
   if (salonIds.some((id) => !desk.salons.some((m) => m.salon.id === id))) {
-    throw new ApiError("not_found", { detail: "You don't manage a salon with that ID", hint });
+    throw new ApiError("not_found", {
+      detail: businessId
+        ? "You don't manage a salon with that ID in that business"
+        : "You don't manage a salon with that ID",
+      hint,
+    });
   }
   return { session, desk, salonIds, actor: userActor(c, session.user.id) };
 }
@@ -61,7 +85,7 @@ deskRoutes.openapi(
     },
   }),
   async (c) => {
-    const { desk, salonIds } = await deskFor(c, c.req.valid("query").salonId);
+    const { desk, salonIds } = await deskFor(c, c.req.valid("query"));
     const salons = new Map(desk.salons.map((m) => [m.salon.id, m.salon]));
     const jobs = await desk.jobs(salonIds);
     const requests = await waitingRequestsFor(
@@ -98,7 +122,7 @@ deskRoutes.openapi(
   }),
   async (c) => {
     const query = c.req.valid("query");
-    const { desk, salonIds, actor } = await deskFor(c, query.salonId);
+    const { desk, salonIds, actor } = await deskFor(c, query);
     const result = await desk.search({ ...applicantFilters(query), salonIds }, actor);
     return c.json(applicantsJson(c.env, result), 200);
   },
@@ -125,7 +149,7 @@ deskRoutes.openapi(
     },
   }),
   async (c) => {
-    const { desk, salonIds } = await deskFor(c, c.req.valid("query").salonId);
+    const { desk, salonIds } = await deskFor(c, c.req.valid("query"));
     const rows = await desk.conversations(salonIds);
     return c.json({ items: rows.map((row) => salonConversationSummaryJson(c.env, row)) }, 200);
   },

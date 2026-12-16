@@ -94,7 +94,7 @@ export async function waitingRequestsFor(
 const noRequest = () =>
   new ApiError("not_found", {
     detail: "Your business has no request to pay with that ID",
-    hint: "See the requests waiting with GET /v1/employer/billing.",
+    hint: "See the requests waiting with GET /v1/employer/businesses/{businessId}/billing.",
   });
 
 const notWaiting = () =>
@@ -108,6 +108,15 @@ export function businessesFor(db: Db) {
     async byId(id: string): Promise<Business | null> {
       const [row] = await db.select().from(businesses).where(eq(businesses.id, id));
       return row ?? null;
+    },
+
+    /** The business a request to pay is for, if there is one: whoever acts on it must be on it. */
+    async ofRequest(requestId: string): Promise<string | null> {
+      const [row] = await db
+        .select({ businessId: paymentRequests.businessId })
+        .from(paymentRequests)
+        .where(eq(paymentRequests.id, requestId));
+      return row?.businessId ?? null;
     },
   };
 }
@@ -191,7 +200,7 @@ export function businessScope(db: Db, businessId: string) {
       if (!row) {
         throw new ApiError("not_found", {
           detail: "Your business has no payment with that ID",
-          hint: "List your payments with GET /v1/employer/billing and use an `id` from there.",
+          hint: "List your payments with GET /v1/employer/businesses/{businessId}/billing and use an `id` from there.",
         });
       }
       return row;

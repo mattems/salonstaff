@@ -41,6 +41,7 @@ import { toast } from "sonner";
 import { api, errorMessage, orNull, type Schemas, unwrap } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { useBrandFrame } from "@/lib/frames";
+import { rememberedBusiness } from "@/lib/salon-area";
 import { forgetMe, type Me } from "@/lib/session";
 import { BRAND_DIALOG_DESCRIPTION, BRAND_DIALOG_TITLE, BrandDialogContent } from "./brand/dialog";
 import { BrandCheckbox, BrandError, BrandField, BrandNotice } from "./brand/field";
@@ -62,6 +63,8 @@ interface StartBody {
   email?: string;
   /** The listing's number, typed in full, for a code by text or call. */
   listingPhone?: string;
+  /** The business it joins (D-76): one of theirs, or `new`. */
+  businessId?: string;
   method: Method;
 }
 
@@ -122,14 +125,22 @@ export function ClaimFlow({
   salonId,
   salonName,
   me,
+  businessId: chosen,
   onClaimed,
 }: {
   salonId: string;
   salonName: string;
   me: Me;
+  /**
+   * The business it joins once approved (D-76): one the claimant owns, or `new`. Left out (on the
+   * listing's own claim page), the business they're working in when they own it, or the API's
+   * choice: the one they own, or a new one.
+   */
+  businessId?: string;
   /** Once the claim is approved, with the salon as the claimant now sees it. */
   onClaimed: (salon: ClaimedSalon) => void;
 }) {
+  const [businessId, setBusinessId] = useState(chosen);
   const [options, setOptions] = useState<Options | null>(null);
   const [claim, setClaim] = useState<Claim | null | undefined>(undefined);
   const [lastStart, setLastStart] = useState<StartBody | null>(null);
@@ -149,6 +160,16 @@ export function ClaimFlow({
       setLoadError(errorMessage(error));
     }
   }, [salonId]);
+
+  useEffect(() => setBusinessId(chosen), [chosen]);
+  // On the listing's own page: the business they're working in, when it's theirs to add to.
+  useEffect(() => {
+    const working = rememberedBusiness();
+    if (chosen !== undefined || !working || me.salons.length === 0) return;
+    void api.GET("/v1/employer/businesses").then(({ data }) => {
+      if (data?.items.some((b) => b.id === working && b.role === "owner")) setBusinessId(working);
+    });
+  }, [chosen, me.salons.length]);
 
   useEffect(() => {
     void load();
@@ -234,6 +255,7 @@ export function ClaimFlow({
         salonName={salonName}
         options={options}
         me={me}
+        businessId={businessId}
         onStarted={(started, body) => {
           setClaim(started);
           setLastStart(body);
@@ -295,12 +317,14 @@ function StartClaim({
   salonName,
   options,
   me,
+  businessId,
   onStarted,
 }: {
   salonId: string;
   salonName: string;
   options: Options;
   me: Me;
+  businessId: string | undefined;
   onStarted: (claim: Claim, body: StartBody) => void;
 }) {
   const action = useAction();
@@ -329,6 +353,7 @@ function StartClaim({
           ...(method === "phone" || method === "call"
             ? { listingPhone: values.listingPhone ?? "" }
             : {}),
+          ...(businessId ? { businessId } : {}),
           method,
         };
         const started = unwrap(

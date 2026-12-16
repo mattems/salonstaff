@@ -689,11 +689,13 @@ async function unreadBySalon(db: Db, salonIds: string[]): Promise<Map<string, nu
 
 /**
  * Everything a person handles across every salon they're on the team of (D-20): jobs, applicants,
- * conversations and unread counts, in one place. Acting on one still goes through that salon's own
- * scope (`salonScope`, `salonConversations`), after the API checks the person's role there.
+ * conversations and unread counts, in one place; with `businessId`, only that business's salons
+ * (D-76). Acting on one still goes through that salon's own scope (`salonScope`,
+ * `salonConversations`), after the API checks the person's role there.
  */
-export async function employerDesk(db: Db, userId: string) {
-  const mine = await salonsFor(db).ofUser(userId);
+export async function employerDesk(db: Db, userId: string, businessId?: string) {
+  const reached = await salonsFor(db).ofUser(userId);
+  const mine = businessId ? reached.filter((m) => m.salon.businessId === businessId) : reached;
   const salonIds = mine.map((m) => m.salon.id);
   /** Salons of theirs: all of them, or those of the IDs given (none for any other ID). */
   const only = (wanted: string[] | undefined) =>

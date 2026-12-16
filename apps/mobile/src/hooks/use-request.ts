@@ -59,8 +59,11 @@ export function useRequest<T>(fetcher: () => Promise<T>, { key = null, refetchOn
     }
   }, []);
 
+  // A new `key` loads again; on focus too, past the first (the focus effect loads that one).
+  const keyed = useRef(false);
   useEffect(() => {
-    if (!refetchOnFocus) void run('load');
+    if (!refetchOnFocus || keyed.current) void run('load');
+    keyed.current = true;
   }, [run, key, refetchOnFocus]);
 
   useFocusEffect(

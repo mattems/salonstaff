@@ -28,7 +28,7 @@ export default function AppLayout() {
   const theme = useTheme();
   const statusBarStyle = useStatusBarStyle();
   const { user, refresh } = useAuth();
-  const { refreshSalons, salonUnread } = useSalons();
+  const { refreshSalons, allUnread } = useSalons();
   const router = useRouter();
   const segments = useSegments();
   const settingUp = (segments as string[]).some((s) => SETTING_UP.has(s));
@@ -52,8 +52,9 @@ export default function AppLayout() {
 
   // A long press on the app's icon offers their profile and sharing it, once they have one.
   useHomeShortcuts(!!user?.profile);
-  // The number on the app's icon: unread messages, as the Inbox or Messages badge has them.
-  const unread = salonAccount ? salonUnread : (user?.unreadMessages ?? 0);
+  // The number on the app's icon: unread messages, as the Inbox badge has them, or in every
+  // business you're on (the Messages badge counts the one you're working in, D-76).
+  const unread = salonAccount ? allUnread : (user?.unreadMessages ?? 0);
   useAppIconBadge(unread);
 
   useEffect(() => {
@@ -218,6 +219,7 @@ export default function AppLayout() {
           options={{ presentation: 'modal', title: 'Salon details' }}
         />
         <Stack.Screen name="hire/team/[salonId]" options={{ title: 'Team' }} />
+        <Stack.Screen name="hire/businesses" options={{ title: 'Your businesses' }} />
         <Stack.Screen
           name="hire/invite/[salonId]"
           options={{ presentation: 'modal', title: 'Invite someone' }}

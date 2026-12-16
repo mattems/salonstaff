@@ -773,6 +773,10 @@ export const MySalonSchema = z
     claimedAt: Timestamp.nullable(),
     createdAt: Timestamp,
     entitlement: EntitlementSchema,
+    business: z.object({ id: z.string(), name: z.string() }).nullable().openapi({
+      description:
+        "The business it belongs to (D-76): an account can be on several. Null only in a dry run's preview.",
+    }),
     role: z.enum(["owner", "manager"]).openapi({
       description:
         "Your role in its business (D-76). Managers handle jobs and applicants; owners also change the salons' details, the team and billing.",
@@ -846,7 +850,7 @@ export const TeamSchema = z
     members: z.array(TeamMemberSchema).openapi({ description: "Owners first." }),
     invites: z.array(TeamInviteSchema).openapi({ description: "Sent and not yet accepted." }),
     claims: z.array(OwnerClaimSchema).openapi({
-      description: `People asking to be owners (D-62), for an owner to approve or decline with POST /v1/employer/team/claims/{claimId}/approve or /decline. Approved, they own the whole business (D-76). After ${CLAIM_OWNER_DAYS} days with no answer, Salon Staff decide. Empty for managers.`,
+      description: `People asking to be owners (D-62), for an owner to approve or decline with POST /v1/employer/businesses/{businessId}/team/claims/{claimId}/approve or /decline. Approved, they own the whole business (D-76). After ${CLAIM_OWNER_DAYS} days with no answer, Salon Staff decide. Empty for managers.`,
     }),
   })
   .openapi("Team");
