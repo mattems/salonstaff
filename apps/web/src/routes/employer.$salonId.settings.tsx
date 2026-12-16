@@ -37,7 +37,8 @@ function Settings() {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <PageHeader title="Salon details" />
-      <SalonStatusBanner salon={salon} />
+      {/* Suspended or removed; "We're checking your salon" is on its page and Post a job. */}
+      {salon.status !== "active" && <SalonStatusBanner salon={salon} />}
       <AbnBadge salon={salon} />
       <Card>
         <CardHeader>

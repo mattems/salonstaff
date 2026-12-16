@@ -7,7 +7,6 @@ import { Alert, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { SalonLogo } from '@/components/job-card';
-import { entitlementLine } from '@/components/job-form';
 import { MenuGroup, MenuRow } from '@/components/menu';
 import { Screen } from '@/components/screen';
 import { ErrorView, LoadingView } from '@/components/state-views';
@@ -305,18 +304,6 @@ export default function SalonScreen() {
           />
         ) : null}
       </MenuGroup>
-
-      <View style={styles.listings}>
-        <Text variant="overline" color="textMuted" style={styles.listingsLabel}>
-          Listings
-        </Text>
-        <Text variant="small" color="textSecondary">
-          {entitlementLine(salon)}
-        </Text>
-        <Text variant="small" color="textSecondary">
-          Listings and billing are on the website.
-        </Text>
-      </View>
     </Screen>
   );
 }
@@ -328,6 +315,4 @@ const styles = StyleSheet.create({
   notice: { borderWidth: 1, gap: Spacing.one },
   actions: { flexDirection: 'row', gap: Spacing.three },
   hero: { width: 64, height: 40, borderRadius: Radius.sm },
-  listings: { gap: Spacing.one, paddingHorizontal: Spacing.one },
-  listingsLabel: { paddingBottom: Spacing.one },
 });

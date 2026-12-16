@@ -264,9 +264,7 @@ export function SalonShell({ me, area, children }: { me: Me; area: Area; childre
 
           {business && (
             <SidebarGroup>
-              <SidebarGroupLabel className="truncate">
-                {area.businesses.length > 1 ? "Business" : business.name}
-              </SidebarGroupLabel>
+              <SidebarGroupLabel>Business</SidebarGroupLabel>
               <SidebarMenu>
                 <SidebarMenuItem>
                   <SidebarMenuButton asChild tooltip="Team" isActive={place.section === "team"}>
