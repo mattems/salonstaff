@@ -8,6 +8,7 @@ import {
   INVITE_DAYS,
   invites,
   type Membership,
+  membershipsOf,
   salonsFor,
   waitingRequestCount,
 } from "@salonstaff/db";
@@ -41,9 +42,10 @@ import {
 } from "../lib/views";
 
 /**
- * A business's team (D-76): owners and managers, the salons each reaches, who can pay, and owners'
- * emailed invites; and the business itself (its name). Everyone on the team can see it; owners
- * change it. Anyone can leave, except a business's last owner.
+ * Your businesses (D-76): an account can be on several, each with its own team, salons and bill.
+ * A business's team is its owners and managers, the salons each reaches, who can pay, and owners'
+ * emailed invites. Everyone on the team can see it; owners change it and rename the business.
+ * Anyone can leave, except a business's last owner.
  *
  * The per-salon routes (`/v1/employer/salons/{salonId}/team…`, D-11) stay for app builds already
  * out there, and act on the salon's business.
@@ -51,15 +53,19 @@ import {
 export const teamRoutes = createRouter();
 
 const TAGS = ["Salon"];
-const TEAM = "/v1/employer/team";
+const BUSINESS = "/v1/employer/businesses/{businessId}";
+const TEAM = `${BUSINESS}/team`;
 const SALON_TEAM = "/v1/employer/salons/{salonId}/team";
 
 const userParam = pathParam("userId", "usr_01k6q2x8h4f7tbn3m9vz5cdr0e");
 const inviteParam = pathParam("inviteId", "inv_01k6q2x8h4f7tbn3m9vz5cdr0e");
 const claimParam = pathParam("claimId", "clm_01k6q2x8h4f7tbn3m9vz5cdr0e");
 const TokenParams = z.object({ token: pathParam("token", "q2f…") });
+const BusinessParams = z.object({
+  businessId: pathParam("businessId", "biz_01k6q2x8h4f7tbn3m9vz5cdr0e"),
+});
 
-const TEAM_HINT = `List the team with GET ${TEAM}.`;
+const TEAM_HINT = "List the team with GET /v1/employer/businesses/{businessId}/team.";
 const memberIdFrom = (value: string) => idFrom("user", value, "team member", TEAM_HINT);
 
 const roleLabel = (role: "owner" | "manager") => (role === "owner" ? "an owner" : "a manager");
@@ -166,7 +172,9 @@ async function businessJson(
   const reach =
     membership.allSalons || membership.role === "owner"
       ? null
-      : (await salonsFor(db).ofUser(session.user.id)).map((m) => encodeId("salon", m.salon.id));
+      : (await salonsFor(db).ofUser(session.user.id))
+          .filter((m) => m.salon.businessId === membership.businessId)
+          .map((m) => encodeId("salon", m.salon.id));
   return {
     id: encodeId("business", row.id),
     name: row.name,
@@ -185,41 +193,73 @@ async function businessJson(
 teamRoutes.openapi(
   createRoute({
     method: "get",
-    path: "/v1/employer/business",
-    summary: "Your business",
+    path: "/v1/employer/businesses",
+    summary: "Your businesses",
     description:
-      "The business your salons belong to (D-76): its name, your role in it and whether you can pay, the salons you reach, its listings left and free period, and how many requests to pay are waiting.",
+      "Every business you're on the team of (D-76), the first you joined first: an account can be on several, each with its own salons, team and bill. Each has your role in it and whether you can pay, the salons you reach, its listings left and free period, and how many requests to pay are waiting. Empty before you add or claim a salon, or join a team.",
     tags: TAGS,
     responses: {
-      200: json(BusinessSchema, "Your business"),
+      200: json(
+        z.object({ items: z.array(BusinessSchema) }).openapi("Businesses"),
+        "Your businesses",
+      ),
       401: errors[401],
-      404: problemResponse("You're not on a business's team yet"),
     },
   }),
-  async (c) => c.json(await businessJson(c, await requireBusiness(c)), 200),
+  async (c) => {
+    const session = await requireSalonAccount(c);
+    const db = await c.get("db")();
+    const mine = await membershipsOf(db, session.user.id);
+    const items = await Promise.all(
+      mine.map(async (m) =>
+        businessJson(c, await requireBusiness(c, encodeId("business", m.businessId))),
+      ),
+    );
+    return c.json({ items }, 200);
+  },
+);
+
+teamRoutes.openapi(
+  createRoute({
+    method: "get",
+    path: BUSINESS,
+    summary: "One of your businesses",
+    description:
+      "Its name, your role in it and whether you can pay, the salons you reach, its listings left and free period, and how many requests to pay are waiting (D-76).",
+    tags: TAGS,
+    request: { params: BusinessParams },
+    responses: {
+      200: json(BusinessSchema, "The business"),
+      401: errors[401],
+      404: problemResponse("You're not on a business with that ID"),
+    },
+  }),
+  async (c) =>
+    c.json(await businessJson(c, await requireBusiness(c, c.req.valid("param").businessId)), 200),
 );
 
 teamRoutes.openapi(
   createRoute({
     method: "patch",
-    path: "/v1/employer/business",
+    path: BUSINESS,
     summary: "Rename your business",
     description:
       "Owners only. What invoices and invites are made out to. A business named after its only salon follows that salon's name until it's renamed here.",
     tags: TAGS,
-    request: jsonBody(
-      z.object({ name: z.string().trim().min(2).max(120) }).openapi("BusinessChanges"),
-    ),
+    request: {
+      params: BusinessParams,
+      ...jsonBody(z.object({ name: z.string().trim().min(2).max(120) }).openapi("BusinessChanges")),
+    },
     responses: {
-      200: json(BusinessSchema, "Your business"),
+      200: json(BusinessSchema, "The business"),
       400: errors[400],
       401: errors[401],
       403: problemResponse("Only owners rename the business"),
-      404: problemResponse("You're not on a business's team yet"),
+      404: problemResponse("You're not on a business with that ID"),
     },
   }),
   async (c) => {
-    const found = await requireBusiness(c, "owner");
+    const found = await requireBusiness(c, c.req.valid("param").businessId, "owner");
     const { name } = c.req.valid("json");
     if (c.get("dryRun")) return c.json({ ...(await businessJson(c, found)), name }, 200);
     await found.business.rename(name, found.actor);
@@ -357,17 +397,19 @@ teamRoutes.openapi(
   createRoute({
     method: "get",
     path: TEAM,
-    summary: "Your business's team",
+    summary: "A business's team",
     description:
       "Its owners and managers (with the salons each reaches and whether they can pay), invites not yet accepted, and (for owners) people asking to be owners of one of its salons (D-62). Owners run the salons' details, the team and billing, and can always pay; managers handle jobs and applicants at the salons they reach.",
     tags: TAGS,
+    request: { params: BusinessParams },
     responses: {
       200: json(TeamSchema, "The team"),
       401: errors[401],
-      404: problemResponse("You're not on a business's team yet"),
+      404: problemResponse("You're not on a business with that ID"),
     },
   }),
-  async (c) => c.json(await teamJson(c, await requireBusiness(c)), 200),
+  async (c) =>
+    c.json(await teamJson(c, await requireBusiness(c, c.req.valid("param").businessId)), 200),
 );
 
 teamRoutes.openapi(
@@ -375,9 +417,9 @@ teamRoutes.openapi(
     method: "post",
     path: `${TEAM}/invites`,
     summary: "Invite someone to the team",
-    description: `Owners only. Emails them a link that lasts ${INVITE_DAYS} days; they sign in or sign up with a salon's account and accept it. A manager reaches the salons in \`salonIds\` (null: all of them) and pays only with \`canPay\`. Inviting the same address again replaces the earlier invite. Someone already on another business's team can't accept.`,
+    description: `Owners only. Emails them a link that lasts ${INVITE_DAYS} days; they sign in or sign up with a salon's account and accept it. A manager reaches the salons in \`salonIds\` (null: all of them) and pays only with \`canPay\`. Inviting the same address again replaces the earlier invite. Someone on other businesses' teams can join this one too.`,
     tags: TAGS,
-    request: jsonBody(NewInviteBody),
+    request: { params: BusinessParams, ...jsonBody(NewInviteBody) },
     responses: {
       201: json(TeamInviteSchema, "The invite"),
       400: errors[400],
@@ -388,7 +430,7 @@ teamRoutes.openapi(
     },
   }),
   async (c) => {
-    const found = await requireBusiness(c, "owner");
+    const found = await requireBusiness(c, c.req.valid("param").businessId, "owner");
     const input = c.req.valid("json");
     const salonIds = salonIdsFrom(input.salonIds) ?? null;
     return c.json(await invite(c, found, { ...input, salonIds }), 201);
@@ -402,7 +444,7 @@ teamRoutes.openapi(
     summary: "Cancel an invite",
     description: "Owners only. The emailed link stops working.",
     tags: TAGS,
-    request: { params: z.object({ inviteId: inviteParam }) },
+    request: { params: BusinessParams.extend({ inviteId: inviteParam }) },
     responses: {
       200: json(z.object({ cancelled: z.literal(true) }).openapi("InviteCancelled"), "Gone"),
       401: errors[401],
@@ -411,7 +453,7 @@ teamRoutes.openapi(
     },
   }),
   async (c) => {
-    const { team, actor } = await requireBusiness(c, "owner");
+    const { team, actor } = await requireBusiness(c, c.req.valid("param").businessId, "owner");
     const id = idFrom("invite", c.req.valid("param").inviteId, "invite", TEAM_HINT);
     await team.cancelInvite(id, actor, c.get("dryRun"));
     return c.json({ cancelled: true as const }, 200);
@@ -426,7 +468,10 @@ teamRoutes.openapi(
     description:
       "Owners only. Their role, the salons a manager reaches (`salonIds`, null for all) and whether they can pay (`canPay`). Left out keeps it. A business keeps at least one owner.",
     tags: TAGS,
-    request: { params: z.object({ userId: userParam }), ...jsonBody(MemberChangesBody) },
+    request: {
+      params: BusinessParams.extend({ userId: userParam }),
+      ...jsonBody(MemberChangesBody),
+    },
     responses: {
       200: json(TeamSchema, "The team"),
       400: errors[400],
@@ -437,7 +482,7 @@ teamRoutes.openapi(
     },
   }),
   async (c) => {
-    const found = await requireBusiness(c, "owner");
+    const found = await requireBusiness(c, c.req.valid("param").businessId, "owner");
     const userId = memberIdFrom(c.req.valid("param").userId);
     const { role, salonIds, canPay } = c.req.valid("json");
     const changes = {
@@ -458,7 +503,7 @@ teamRoutes.openapi(
     description:
       "Owners can take anyone off; anyone can take themselves off (leave). A business's last owner can't go: make someone else an owner first.",
     tags: TAGS,
-    request: { params: z.object({ userId: userParam }) },
+    request: { params: BusinessParams.extend({ userId: userParam }) },
     responses: {
       200: json(z.object({ removed: z.literal(true) }).openapi("MemberRemoved"), "Gone"),
       401: errors[401],
@@ -468,7 +513,8 @@ teamRoutes.openapi(
     },
   }),
   async (c) => {
-    await removeMember(c, await requireBusiness(c), c.req.valid("param").userId);
+    const { businessId, userId } = c.req.valid("param");
+    await removeMember(c, await requireBusiness(c, businessId), userId);
     return c.json({ removed: true as const }, 200);
   },
 );
@@ -484,7 +530,7 @@ for (const answer of ["approve", "decline"] as const) {
           ? "Owners only (D-62). They become an owner of the business (every salon, the team and billing, D-76), and are told, as are its other owners."
           : "Owners only (D-62). They're told one of the salon's owners said no.",
       tags: TAGS,
-      request: { params: z.object({ claimId: claimParam }) },
+      request: { params: BusinessParams.extend({ claimId: claimParam }) },
       responses: {
         200: json(OwnerClaimSchema, "The claim, answered"),
         401: errors[401],
@@ -494,8 +540,9 @@ for (const answer of ["approve", "decline"] as const) {
       },
     }),
     async (c) => {
-      const found = await requireBusiness(c, "owner");
-      return c.json(await answerClaim(c, found, c.req.valid("param").claimId, answer), 200);
+      const { businessId, claimId } = c.req.valid("param");
+      const found = await requireBusiness(c, businessId, "owner");
+      return c.json(await answerClaim(c, found, claimId, answer), 200);
     },
   );
 }
@@ -504,7 +551,8 @@ for (const answer of ["approve", "decline"] as const) {
 // The same, through one salon: for app builds from before D-76
 // ---------------------------------------------------------------------------
 
-const OLD = "Kept for app builds from before D-76; use the matching /v1/employer/team route.";
+const OLD =
+  "Kept for app builds from before D-76; use the matching /v1/employer/businesses/{businessId}/team route.";
 
 teamRoutes.openapi(
   createRoute({
@@ -512,7 +560,7 @@ teamRoutes.openapi(
     path: SALON_TEAM,
     summary: "Who reaches a salon",
     description:
-      "The people of its business who reach the salon (D-76): who a job's `notifyUserIds` can name. Also the business's invites, and (for owners) claims on the salon, for app builds from before D-76; the whole team is GET /v1/employer/team.",
+      "The people of its business who reach the salon (D-76): who a job's `notifyUserIds` can name. Also the business's invites, and (for owners) claims on the salon, for app builds from before D-76; the whole team is GET /v1/employer/businesses/{businessId}/team.",
     tags: TAGS,
     request: { params: SalonParams },
     responses: { 200: json(TeamSchema, "The team"), 401: errors[401], 404: errors[404] },
@@ -741,14 +789,14 @@ teamRoutes.openapi(
     path: "/v1/invites/{token}/accept",
     summary: "Accept an invite",
     description:
-      "Sign in first, with a salon's account (D-61): a job seeker's account is refused, as job seekers have their own. You join the business's team with what the invite gives, added to anything you had there (D-76); an account on another business's team gets a 409. The link is then used up. Returns the first salon it gives you.",
+      "Sign in first, with a salon's account (D-61): a job seeker's account is refused, as job seekers have their own. You join the business's team with what the invite gives, added to anything you had there (D-76), alongside any other businesses you're on. The link is then used up. Returns the first salon it gives you.",
     tags: TAGS,
     request: { params: TokenParams },
     responses: {
       200: json(MySalonSchema, "The first salon you reach"),
       400: problemResponse("The link is invalid or has expired"),
       401: errors[401],
-      409: problemResponse("You're on another business's team"),
+      409: problemResponse("The salons it was for aren't the business's any more"),
     },
   }),
   async (c) => {
@@ -776,7 +824,7 @@ teamRoutes.openapi(
           title: `${otherEmail.invited}'s invite was accepted by ${joined}`,
           body: `The invite to ${plainLine(business.name)} you sent to ${otherEmail.invited} was accepted by ${joined}, as ${roleLabel(role)}. Invite links work with whichever account opens them. If that isn't who you meant, take them off the team.`,
           action: "See your team",
-          url: appUrl(c, "/employer/team"),
+          url: appUrl(c, `/employer/team?business=${encodeId("business", business.id)}`),
         });
       }
     }

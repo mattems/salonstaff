@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   APPLY,
   businessOf,
+  businessRoute,
   checkSalon,
   jobInput,
   type MySalon,
@@ -265,7 +266,7 @@ describe("posting and publishing", () => {
     await owner.api("POST", `/v1/dev/checkout/${ref}`, { outcome: "paid" });
     const billing = await owner.api<{ listingCredits: number; payments: { status: string }[] }>(
       "GET",
-      "/v1/employer/billing",
+      await businessRoute(owner.salonId, "/billing"),
     );
     expect(billing.body.listingCredits).toBe(0);
     expect(billing.body.payments[0]?.status).toBe("paid");

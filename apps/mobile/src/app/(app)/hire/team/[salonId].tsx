@@ -24,7 +24,7 @@ import {
   type TeamMember,
 } from '@/lib/api';
 import { formatDate, splitName } from '@/lib/format';
-import { useSalons } from '@/lib/salons';
+import { businessOf, useEnterSalon, useSalons } from '@/lib/salons';
 
 const ROLE: Record<SalonRole, string> = { owner: 'Owner', manager: 'Manager' };
 
@@ -37,13 +37,19 @@ const ROLE: Record<SalonRole, string> = { owner: 'Owner', manager: 'Manager' };
 export default function TeamScreen() {
   const { salonId } = useLocalSearchParams<{ salonId: string }>();
   const router = useRouter();
-  const { salons, refreshSalons } = useSalons();
+  const { allSalons, refreshSalons } = useSalons();
+  useEnterSalon(salonId);
   const [busy, setBusy] = useState(false);
   const { data, error, loading, refreshing, reload, refresh } = useRequest(
-    () => api.salon.team(),
-    { key: 'team', refetchOnFocus: true },
+    async () => {
+      const businessId = await businessOf(salonId, allSalons);
+      return { businessId, ...(await api.salon.team(businessId)) };
+    },
+    { key: `team:${salonId}`, refetchOnFocus: true },
   );
-  const salon = salons.find((s) => s.id === salonId);
+  const salon = allSalons.find((s) => s.id === salonId);
+  // The business's salons, for the names of the ones each manager reaches (D-76).
+  const salons = allSalons.filter((s) => s.business && s.business.id === salon?.business?.id);
   const owner = salon?.role === 'owner';
   const several = salons.length > 1;
 
@@ -67,6 +73,7 @@ export default function TeamScreen() {
   if (loading && !data) return <LoadingView />;
   if (error && !data) return <ErrorView message={error} onRetry={reload} />;
   if (!data) return null;
+  const { businessId } = data;
 
   const invite = () => router.push({ pathname: '/hire/invite/[salonId]', params: { salonId } });
 
@@ -98,7 +105,7 @@ export default function TeamScreen() {
           style: 'destructive',
           onPress: () =>
             void run(
-              () => api.salon.removeMember(member.userId),
+              () => api.salon.removeMember(businessId, member.userId),
               leaving
                 ? () => {
                     void refreshSalons();
@@ -118,8 +125,8 @@ export default function TeamScreen() {
     const lastOwner = member.role === 'owner' && owners === 1;
     if (lastOwner) return [];
     const actions: SheetAction[] = [];
-    const change = (body: Parameters<typeof api.salon.changeMember>[1]) => () =>
-      void run(() => api.salon.changeMember(member.userId, body));
+    const change = (body: Parameters<typeof api.salon.changeMember>[2]) => () =>
+      void run(() => api.salon.changeMember(businessId, member.userId, body));
     if (owner) {
       const role = member.role === 'owner' ? 'manager' : 'owner';
       actions.push({
@@ -163,12 +170,12 @@ export default function TeamScreen() {
     showActions(claim.name, [
       {
         label: `Approve: make ${claim.name} an owner`,
-        onPress: () => void run(() => api.salon.answerClaim(claim.id, 'approve')),
+        onPress: () => void run(() => api.salon.answerClaim(businessId, claim.id, 'approve')),
       },
       {
         label: 'Decline',
         destructive: true,
-        onPress: () => void run(() => api.salon.answerClaim(claim.id, 'decline')),
+        onPress: () => void run(() => api.salon.answerClaim(businessId, claim.id, 'decline')),
       },
     ]);
   }
@@ -178,7 +185,7 @@ export default function TeamScreen() {
       {
         label: 'Withdraw the invite',
         destructive: true,
-        onPress: () => void run(() => api.salon.cancelInvite(item.id)),
+        onPress: () => void run(() => api.salon.cancelInvite(businessId, item.id)),
       },
     ]);
   }

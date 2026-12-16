@@ -14,25 +14,34 @@ import { EmptyState, Notice, PageHeader } from "@/components/page";
 import { JobsTable } from "@/components/salon-jobs";
 import { api, unwrap } from "@/lib/api";
 import { formatDate } from "@/lib/format";
+import { forBusiness } from "@/lib/salon-area";
 import { privatePage } from "@/lib/seo";
 
 /**
- * Hiring across all your salons (D-20): what's live, who's new, who's waiting for a reply, and
- * each salon. With no salon yet you start by adding one.
+ * Hiring across your business's salons (D-20, D-76): what's live, who's new, who's waiting for a
+ * reply, and each salon. With no salon yet you start by adding one.
  */
 export const Route = createFileRoute("/employer/")({
-  loader: async () => {
-    const [jobs, conversations, salons] = await Promise.all([
-      api.GET("/v1/employer/jobs"),
-      api.GET("/v1/employer/conversations"),
-      // The full details (launch terms, listings) of each salon.
-      api.GET("/v1/employer/salons"),
-    ]);
-    if (unwrap(salons).items.length === 0) throw redirect({ to: "/employer/onboarding" });
+  loader: async (context) => {
+    const { jobs, conversations, salons, businessId } = await forBusiness(
+      context,
+      async (businessId) => {
+        const query = { params: { query: { businessId } } };
+        const [jobs, conversations, salons] = await Promise.all([
+          api.GET("/v1/employer/jobs", query),
+          api.GET("/v1/employer/conversations", query),
+          // The full details (launch terms, listings) of each salon.
+          api.GET("/v1/employer/salons"),
+        ]);
+        return { jobs, conversations, salons, businessId };
+      },
+    );
+    const all = unwrap(salons).items;
+    if (all.length === 0) throw redirect({ to: "/employer/onboarding" });
     return {
       jobs: unwrap(jobs).items,
       conversations: unwrap(conversations).items,
-      salons: unwrap(salons).items,
+      salons: businessId ? all.filter((s) => s.business?.id === businessId) : all,
     };
   },
   head: () => privatePage("Overview"),

@@ -20,7 +20,7 @@ import { ApiProblem, api, errorMessage, type PaymentRequest, type SalonJob } fro
 import { useUser } from '@/lib/auth';
 import { siteUrl } from '@/lib/config';
 import { formatDate } from '@/lib/format';
-import { useSalons } from '@/lib/salons';
+import { useEnterSalon, useSalons } from '@/lib/salons';
 
 /** Where a job is up to, in a few words. */
 function statusLine(job: SalonJob): string {
@@ -42,8 +42,10 @@ export default function SalonJobScreen() {
   const { salonId, id } = useLocalSearchParams<{ salonId: string; id: string }>();
   const router = useRouter();
   const { jobRoles, id: myId } = useUser();
-  const { salons } = useSalons();
-  const salon = salons.find((s) => s.id === salonId);
+  const { allSalons } = useSalons();
+  // Its business is the one you're in now (D-76), as when a notification opens it.
+  useEnterSalon(salonId);
+  const salon = allSalons.find((s) => s.id === salonId);
   const canPay = salon?.role === 'owner' || !!salon?.canPay;
   const [busy, setBusy] = useState(false);
   /** The switch's value while it saves, so it moves at once. */

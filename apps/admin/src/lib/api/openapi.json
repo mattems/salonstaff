@@ -2174,6 +2174,19 @@
           "entitlement": {
             "$ref": "#/components/schemas/Entitlement"
           },
+          "business": {
+            "type": ["object", "null"],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "name"],
+            "description": "The business it belongs to (D-76): an account can be on several. Null only in a dry run's preview."
+          },
           "role": {
             "type": "string",
             "enum": ["owner", "manager"],
@@ -2215,6 +2228,7 @@
           "claimedAt",
           "createdAt",
           "entitlement",
+          "business",
           "role",
           "canPay"
         ]
@@ -3650,6 +3664,18 @@
         },
         "required": ["items"]
       },
+      "Businesses": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Business"
+            }
+          }
+        },
+        "required": ["items"]
+      },
       "Business": {
         "type": "object",
         "properties": {
@@ -3745,7 +3771,7 @@
             "items": {
               "$ref": "#/components/schemas/OwnerClaim"
             },
-            "description": "People asking to be owners (D-62), for an owner to approve or decline with POST /v1/employer/team/claims/{claimId}/approve or /decline. Approved, they own the whole business (D-76). After 7 days with no answer, Salon Staff decide. Empty for managers."
+            "description": "People asking to be owners (D-62), for an owner to approve or decline with POST /v1/employer/businesses/{businessId}/team/claims/{claimId}/approve or /decline. Approved, they own the whole business (D-76). After 7 days with no answer, Salon Staff decide. Empty for managers."
           }
         },
         "required": ["members", "invites", "claims"]
@@ -4416,6 +4442,11 @@
             "maxLength": 20,
             "description": "With `method: phone` or `call`: the listing's number, typed in full (a landline with its area code). Shown only masked, like the email (D-36); a wrong one counts towards the day's claims."
           },
+          "businessId": {
+            "type": "string",
+            "description": "Which business the salon joins once the claim is approved (D-76): the ID of one you own (GET /v1/employer/businesses), or `new` for a business of its own. Left out: the one business you own, or a new one if you own none. A salon a business already runs joins nothing: you become an owner of its business.",
+            "example": "new"
+          },
           "method": {
             "type": "string",
             "enum": ["email", "phone", "call", "review"],
@@ -4872,7 +4903,7 @@
                 },
                 "invoice": {
                   "type": "boolean",
-                  "description": "Paid through Stripe, so it may have an invoice: GET /v1/employer/billing/payments/{paymentId}/invoice."
+                  "description": "Paid through Stripe, so it may have an invoice: GET /v1/employer/businesses/{businessId}/billing/payments/{paymentId}/invoice."
                 },
                 "createdAt": {
                   "type": "string"
@@ -10032,7 +10063,7 @@
     "/admin/v1/salons/{id}/move": {
       "post": {
         "summary": "Move a salon to another business",
-        "description": "For a salon that changed hands, or one joining a chain (D-76). It goes to the business of the salon account with `owner_email`: theirs if they own one, else a new one named after the salon with them as its owner. A manager's email is refused. Its jobs, applicants and messages go with it; who reaches it is now the new business's team; requests to pay for its jobs are withdrawn. Confirmed with a passkey (action `salon.move`, target `confirmationTargets.move`: the salon's ID and the email).",
+        "description": "For a salon that changed hands, or one joining a chain (D-76). `to` is a business's ID (`biz_…`, on the Business line of each of its salons), or a salon account's email: the business they own, or a new one named after the salon with them as its owner (not counted against the businesses they may start). Someone who owns several is refused: use the business's ID. Its jobs, applicants and messages go with it; who reaches it is now the new business's team; requests to pay for its jobs are withdrawn. Confirmed with a passkey (action `salon.move`, target `confirmationTargets.move`: the salon's ID and `to`).",
         "tags": ["Admin"],
         "parameters": [
           {
@@ -10051,10 +10082,10 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "owner_email": {
+                  "to": {
                     "type": "string",
                     "maxLength": 254,
-                    "format": "email"
+                    "example": "biz_01k6q2x8h4f7tbn3m9vz5cdr0e"
                   },
                   "confirmation": {
                     "type": "object",
@@ -10073,7 +10104,7 @@
                     "description": "`id` and `response`: from `POST /admin/v1/confirmations` for this action and target, answered by your passkey. Not needed for a dry run. `skip: true` is accepted only in local development."
                   }
                 },
-                "required": ["owner_email"]
+                "required": ["to"]
               }
             }
           }
@@ -10128,7 +10159,7 @@
             }
           },
           "409": {
-            "description": "That email is a manager's",
+            "description": "They own several businesses: use the business's ID",
             "content": {
               "application/problem+json": {
                 "schema": {

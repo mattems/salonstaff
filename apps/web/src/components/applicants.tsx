@@ -131,6 +131,8 @@ export const applicantDeps = ({ open: _, ...search }: ApplicantSearch) => search
 export async function loadApplicants(
   search: ApplicantSearch,
   job?: { salonId: string; jobId: string },
+  /** Across salons: only this business's (D-76). */
+  businessId?: string,
 ) {
   const board = search.view === "board";
   const query = {
@@ -153,7 +155,7 @@ export async function loadApplicants(
       )
     : unwrap(
         await api.GET("/v1/employer/applicants", {
-          params: { query: { ...query, salonId: search.salon } },
+          params: { query: { ...query, salonId: search.salon, businessId } },
         }),
       );
 }

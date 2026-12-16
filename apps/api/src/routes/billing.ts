@@ -1,6 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import {
   billing,
+  businessesFor,
   isLive,
   type Payment,
   type PaymentRequestKind,
@@ -33,7 +34,7 @@ import {
   SalonParams,
   UrlResponse,
 } from "../lib/schemas";
-import { idFrom, requireBusiness, requireSalon } from "../lib/session";
+import { idFrom, requireBusiness, requireBusinessById, requireSalon } from "../lib/session";
 import {
   billingOn,
   billingPortalUrl,
@@ -110,7 +111,7 @@ const BillingSchema = z
         status: z.enum(["pending", "paid", "failed"]),
         invoice: z.boolean().openapi({
           description:
-            "Paid through Stripe, so it may have an invoice: GET /v1/employer/billing/payments/{paymentId}/invoice.",
+            "Paid through Stripe, so it may have an invoice: GET /v1/employer/businesses/{businessId}/billing/payments/{paymentId}/invoice.",
         }),
         createdAt: z.string(),
       }),
@@ -146,8 +147,13 @@ async function reachOf(
   const { membership, session } = found;
   if (membership.role === "owner" || membership.allSalons) return undefined;
   const mine = await salonsFor(await c.get("db")()).ofUser(session.user.id);
-  return mine.map((m) => m.salon.id);
+  return mine.filter((m) => m.salon.businessId === membership.businessId).map((m) => m.salon.id);
 }
+
+const BILLING = "/v1/employer/businesses/{businessId}/billing";
+const BusinessParams = z.object({
+  businessId: pathParam("businessId", "biz_01k6q2x8h4f7tbn3m9vz5cdr0e"),
+});
 
 // ---------------------------------------------------------------------------
 // The business's billing
@@ -156,20 +162,21 @@ async function reachOf(
 billingRoutes.openapi(
   createRoute({
     method: "get",
-    path: "/v1/employer/billing",
-    summary: "Your business's billing",
+    path: BILLING,
+    summary: "A business's billing",
     description:
       "For owners and anyone who can pay (D-76). The business's listings left and free period, today's prices, requests to pay waiting, and recent payments with the salon and job each was for.",
     tags: TAGS,
+    request: { params: BusinessParams },
     responses: {
       200: json(BillingSchema, "Billing"),
       401: errors[401],
-      403: problemResponse("You can't pay for your business"),
-      404: problemResponse("You're not on a business's team yet"),
+      403: problemResponse("You can't pay for this business"),
+      404: problemResponse("You're not on a business with that ID"),
     },
   }),
   async (c) => {
-    const found = await requireBusiness(c, "payer");
+    const found = await requireBusiness(c, c.req.valid("param").businessId, "payer");
     const [row, payments, requests, freeListings, prices] = await Promise.all([
       found.business.get(),
       found.business.payments(30),
@@ -210,21 +217,22 @@ billingRoutes.openapi(
 billingRoutes.openapi(
   createRoute({
     method: "post",
-    path: "/v1/employer/billing/portal",
+    path: `${BILLING}/portal`,
     summary: "Your invoices and saved card",
     description:
       "Owners only. Returns a Stripe billing portal `url`: the business's invoices and receipts, its billing details and its saved card.",
     tags: TAGS,
+    request: { params: BusinessParams },
     responses: {
       200: json(UrlResponse, "The billing portal"),
       401: errors[401],
       403: problemResponse("Only owners manage billing"),
-      404: problemResponse("You're not on a business's team, or billing is off"),
+      404: problemResponse("You're not on a business with that ID, or billing is off"),
       409: problemResponse("Nothing paid for yet"),
     },
   }),
   async (c) => {
-    const { business } = await requireBusiness(c, "owner");
+    const { business } = await requireBusiness(c, c.req.valid("param").businessId, "owner");
     if (!billingOn(c.env)) throw billingOff();
     const row = await business.get();
     const nothingYet = () =>
@@ -233,7 +241,7 @@ billingRoutes.openapi(
         hint: "Pay for a job first: POST /v1/employer/salons/{salonId}/jobs/{id}/checkout.",
       });
     if (!row.stripeCustomerId) throw nothingYet();
-    const back = appUrl(c, "/employer/billing");
+    const back = appUrl(c, `/employer/billing?business=${encodeId("business", row.id)}`);
     if (c.get("dryRun")) return c.json({ url: back }, 200);
     const url = await billingPortalUrl(c.env, row.stripeCustomerId, back).catch(
       (error: unknown) => {
@@ -249,13 +257,15 @@ billingRoutes.openapi(
 billingRoutes.openapi(
   createRoute({
     method: "get",
-    path: "/v1/employer/billing/payments/{paymentId}/invoice",
+    path: `${BILLING}/payments/{paymentId}/invoice`,
     summary: "A payment's invoice",
     description:
-      "For owners and anyone who can pay. Links to a paid payment's invoice: Stripe's page for it, where it and its receipt can be downloaded, and the invoice as a PDF. Only payments with `invoice` in GET /v1/employer/billing.",
+      "For owners and anyone who can pay. Links to a paid payment's invoice: Stripe's page for it, where it and its receipt can be downloaded, and the invoice as a PDF. Only payments with `invoice` in GET /v1/employer/businesses/{businessId}/billing.",
     tags: TAGS,
     request: {
-      params: z.object({ paymentId: pathParam("paymentId", "pay_01k6q2x8h4f7tbn3m9vz5cdr0e") }),
+      params: BusinessParams.extend({
+        paymentId: pathParam("paymentId", "pay_01k6q2x8h4f7tbn3m9vz5cdr0e"),
+      }),
     },
     responses: {
       200: json(InvoiceLinksSchema, "The invoice"),
@@ -265,8 +275,8 @@ billingRoutes.openapi(
     },
   }),
   async (c) => {
-    const { business } = await requireBusiness(c, "payer");
-    const hint = "List your payments with GET /v1/employer/billing.";
+    const { business } = await requireBusiness(c, c.req.valid("param").businessId, "payer");
+    const hint = "List your payments with GET /v1/employer/businesses/{businessId}/billing.";
     const payment = await business.payment(
       idFrom("payment", c.req.valid("param").paymentId, "payment of your business", hint),
     );
@@ -351,7 +361,7 @@ billingRoutes.openapi(
     method: "post",
     path: "/v1/employer/salons/{salonId}/jobs/{id}/checkout",
     summary: "Pay and publish, or feature, a job",
-    description: `For owners and anyone who can pay (D-76); anyone else asks an owner with POST …/payment-requests. Returns a checkout \`url\` (Stripe Checkout; locally a mock page) at the prices on GET /v1/employer/billing (GST included), with the business's saved card offered. \`single_listing\` publishes a draft or ended job for ${PRICING.listingDurationDays} days once the payment is confirmed (only when the business has no listing or free period to publish it with). \`featured\` shows a live job first for the rest of its listing. Either one also settles a request to pay for it.`,
+    description: `For owners and anyone who can pay (D-76); anyone else asks an owner with POST …/payment-requests. Returns a checkout \`url\` (Stripe Checkout; locally a mock page) at the prices on GET /v1/employer/businesses/{businessId}/billing (GST included), with the business's saved card offered. \`single_listing\` publishes a draft or ended job for ${PRICING.listingDurationDays} days once the payment is confirmed (only when the business has no listing or free period to publish it with). \`featured\` shows a live job first for the rest of its listing. Either one also settles a request to pay for it.`,
     tags: TAGS,
     request: { params: JobParams, ...jsonBody(KindBody.openapi("JobCheckout")) },
     responses: {
@@ -473,10 +483,23 @@ billingRoutes.openapi(
 // Requests to pay
 // ---------------------------------------------------------------------------
 
-const REQUEST_HINT = "See requests waiting with GET /v1/employer/billing, or on the job.";
+const REQUEST_HINT =
+  "See requests waiting with GET /v1/employer/businesses/{businessId}/billing, or on the job.";
 const requestIdFrom = (value: string) =>
   idFrom("paymentRequest", value, "request to pay", REQUEST_HINT);
 const RequestParams = z.object({ id: pathParam("id", "prq_01k6q2x8h4f7tbn3m9vz5cdr0e") });
+
+/** The business a request to pay is for, or the 404 for a request that isn't there. */
+async function businessOfRequest(c: Context<AppEnv>, requestId: string): Promise<string> {
+  const businessId = await businessesFor(await c.get("db")()).ofRequest(requestId);
+  if (!businessId) {
+    throw new ApiError("not_found", {
+      detail: "No request to pay with that ID",
+      hint: REQUEST_HINT,
+    });
+  }
+  return businessId;
+}
 
 const whatFor = (kind: PaymentRequestKind) => (kind === "featured" ? "featuring" : "a listing for");
 
@@ -550,8 +573,11 @@ billingRoutes.openapi(
     },
   }),
   async (c) => {
-    const { business, session, actor } = await requireBusiness(c);
     const id = requestIdFrom(c.req.valid("param").id);
+    const { business, session, actor } = await requireBusinessById(
+      c,
+      await businessOfRequest(c, id),
+    );
     await business.withdraw(id, session.user.id, actor, c.get("dryRun"));
     return c.json({ withdrawn: true as const }, 200);
   },
@@ -583,8 +609,8 @@ billingRoutes.openapi(
     },
   }),
   async (c) => {
-    const found = await requireBusiness(c, "payer");
     const id = requestIdFrom(c.req.valid("param").id);
+    const found = await requireBusinessById(c, await businessOfRequest(c, id), "payer");
     const reach = await reachOf(c, found);
     const asked = await found.business.request(id);
     if (reach && !reach.includes(asked.salon.id)) {

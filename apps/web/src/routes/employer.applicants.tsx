@@ -7,20 +7,21 @@ import {
 } from "@/components/applicants";
 import { PageHeader } from "@/components/page";
 import { api, unwrap } from "@/lib/api";
-import { useSalons } from "@/lib/salon-area";
+import { forBusiness, useSalons } from "@/lib/salon-area";
 import { privatePage } from "@/lib/seo";
 
-/** Everyone who applied for any job at any of your salons, filtered (D-17, D-20). */
+/** Everyone who applied for any job at your business's salons, filtered (D-17, D-20, D-76). */
 export const Route = createFileRoute("/employer/applicants")({
   validateSearch: validateApplicantSearch,
   loaderDeps: ({ search }) => applicantDeps(search),
-  loader: async ({ deps }) => {
-    const [applicants, jobs] = await Promise.all([
-      loadApplicants(deps),
-      api.GET("/v1/employer/jobs"),
-    ]);
-    return { applicants, jobs: unwrap(jobs).items };
-  },
+  loader: async ({ deps, ...context }) =>
+    forBusiness(context, async (businessId) => {
+      const [applicants, jobs] = await Promise.all([
+        loadApplicants(deps, undefined, businessId),
+        api.GET("/v1/employer/jobs", { params: { query: { businessId } } }),
+      ]);
+      return { applicants, jobs: unwrap(jobs).items };
+    }),
   head: () => privatePage("Applicants"),
   component: Applicants,
 });

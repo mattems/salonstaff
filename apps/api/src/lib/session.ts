@@ -86,22 +86,45 @@ export async function requireSalonAccount(c: Context<AppEnv>): Promise<CurrentSe
   });
 }
 
+const BUSINESS_HINT =
+  "List your businesses with GET /v1/employer/businesses and use an `id` from there. Start one by adding a salon (POST /v1/employer/salons), or claim your salon's listing (GET /v1/salons/matches).";
+
 /**
- * The signed-in person's business (D-76), with its scope and team, their place on it and their
- * audit actor. Someone on no business's team gets a 404 that says to add or claim a salon; a
- * manager asking for an owner's job, or one who can't pay for paying, a 403.
+ * One of the signed-in person's businesses (D-76), by its ID from the path, with its scope and
+ * team, their place on it and their audit actor. Someone not on its team gets a 404; a manager
+ * asking for an owner's job, or one who can't pay for paying, a 403.
  */
 export async function requireBusiness(
   c: Context<AppEnv>,
+  businessParam: string,
+  need: "manager" | "owner" | "payer" = "manager",
+) {
+  const businessId = idFrom("business", businessParam, "business you're on", BUSINESS_HINT);
+  return requireBusinessById(c, businessId, need);
+}
+
+/**
+ * Where a salon someone adds or claims goes (D-76), from the request's `businessId`: `new`, the ID
+ * of a business (decoded; the data layer checks they own it), or left out.
+ */
+export function businessChoiceFrom(value: string | undefined): string | undefined {
+  if (value === undefined || value === "new") return value;
+  return idFrom("business", value, "business you're on", BUSINESS_HINT);
+}
+
+/** As `requireBusiness`, for a business found from something else (a request to pay): its own ID. */
+export async function requireBusinessById(
+  c: Context<AppEnv>,
+  businessId: string,
   need: "manager" | "owner" | "payer" = "manager",
 ) {
   const session = await requireSalonAccount(c);
   const db = await c.get("db")();
-  const membership = await membershipOf(db, session.user.id);
+  const membership = await membershipOf(db, session.user.id, businessId);
   if (!membership) {
     throw new ApiError("not_found", {
-      detail: "You're not on a business's team yet",
-      hint: "Add your salon with POST /v1/employer/salons, or find and claim your business's listing with GET /v1/salons/matches.",
+      detail: "You're not on a business with that ID",
+      hint: BUSINESS_HINT,
     });
   }
   const canPay = membership.role === "owner" || membership.canPay;
@@ -113,7 +136,7 @@ export async function requireBusiness(
   }
   if (need === "payer" && !canPay) {
     throw new ApiError("forbidden", {
-      detail: "You can't pay for your business",
+      detail: "You can't pay for this business",
       hint: "Ask an owner to pay (POST /v1/employer/salons/{salonId}/jobs/{id}/payment-requests), or to let you pay.",
     });
   }
@@ -121,8 +144,8 @@ export async function requireBusiness(
     session,
     membership,
     canPay,
-    business: businessScope(db, membership.businessId),
-    team: businessTeam(db, membership.businessId),
+    business: businessScope(db, businessId),
+    team: businessTeam(db, businessId),
     actor: userActor(c, session.user.id),
   };
 }

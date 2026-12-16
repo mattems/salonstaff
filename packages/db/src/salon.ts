@@ -62,7 +62,7 @@ import {
   type SeekerProfile,
 } from "./seeker";
 import { placeSlug, retryOnSlugClash, samePlace, writeRedirect } from "./slugs";
-import { businessToAddTo, syncAccess } from "./team";
+import { type BusinessChoice, businessToAddTo, syncAccess } from "./team";
 import { isLive, type Job, type Salon, unclaimed } from "./visibility";
 
 export type { Payment, PaymentKind };
@@ -285,7 +285,13 @@ export function salonsFor(db: Db) {
         .from(salonMembers)
         .innerJoin(salons, eq(salons.id, salonMembers.salonId))
         .innerJoin(businesses, eq(businesses.id, salons.businessId))
-        .leftJoin(businessMembers, eq(businessMembers.userId, salonMembers.userId))
+        .leftJoin(
+          businessMembers,
+          and(
+            eq(businessMembers.userId, salonMembers.userId),
+            eq(businessMembers.businessId, salons.businessId),
+          ),
+        )
         .where(eq(salonMembers.userId, userId))
         .orderBy(salons.createdAt, salons.name);
     },
@@ -297,7 +303,13 @@ export function salonsFor(db: Db) {
         .from(salonMembers)
         .innerJoin(salons, eq(salons.id, salonMembers.salonId))
         .innerJoin(businesses, eq(businesses.id, salons.businessId))
-        .leftJoin(businessMembers, eq(businessMembers.userId, salonMembers.userId))
+        .leftJoin(
+          businessMembers,
+          and(
+            eq(businessMembers.userId, salonMembers.userId),
+            eq(businessMembers.businessId, salons.businessId),
+          ),
+        )
         .where(and(eq(salonMembers.userId, userId), eq(salonMembers.salonId, salonId)));
       return row ?? null;
     },
@@ -339,16 +351,22 @@ export function salonsFor(db: Db) {
     },
 
     /**
-     * A new salon, in the business of the owner who makes it (a new business named after it when
-     * they have none, D-76). A manager can't add salons. A business can make up to
-     * `LIMITS.salonsPerBusiness`; staff move more in for chains.
+     * A new salon (D-76), in a business the person owns or a new one named after it with them as
+     * its owner: `businessFor` says which. A business can make up to `LIMITS.salonsPerBusiness`;
+     * staff move more in for chains.
      */
-    async create(ownerId: string, input: SalonInput, abn: AbnCheck, actor: Actor): Promise<Salon> {
+    async create(
+      ownerId: string,
+      input: SalonInput,
+      abn: AbnCheck,
+      actor: Actor,
+      business: BusinessChoice = undefined,
+    ): Promise<Salon> {
       return retryOnSlugClash(() =>
         db.transaction(async (tx) => {
           // One person's creates happen one at a time, so two at once can't both pass the cap.
           await tx.select({ id: users.id }).from(users).where(eq(users.id, ownerId)).for("update");
-          const businessId = await businessToAddTo(tx, ownerId, input.name, actor);
+          const businessId = await businessToAddTo(tx, ownerId, input.name, actor, business);
           // And one business's, for two owners adding at once.
           await tx
             .select({ id: businesses.id })

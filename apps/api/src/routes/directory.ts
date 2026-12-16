@@ -59,7 +59,7 @@ import {
   RedirectSchema,
   SalonListSchema,
 } from "../lib/schemas";
-import { idFrom, jobMarksFor, requireSalonAccount } from "../lib/session";
+import { businessChoiceFrom, idFrom, jobMarksFor, requireSalonAccount } from "../lib/session";
 import { mayReach, VERIFY_CODE_MINUTES } from "../lib/verify";
 import {
   claimJson,
@@ -394,6 +394,11 @@ const StartClaimBody = z
       description:
         "With `method: phone` or `call`: the listing's number, typed in full (a landline with its area code). Shown only masked, like the email (D-36); a wrong one counts towards the day's claims.",
     }),
+    businessId: z.string().optional().openapi({
+      description:
+        "Which business the salon joins once the claim is approved (D-76): the ID of one you own (GET /v1/employer/businesses), or `new` for a business of its own. Left out: the one business you own, or a new one if you own none. A salon a business already runs joins nothing: you become an owner of its business.",
+      example: "new",
+    }),
     method: z.enum(["email", "phone", "call", "review"]).default("email").openapi({
       description:
         "`email`: a code (and a link) to the listing's own business email, when it has one. `phone`: a code by SMS to the listing's own mobile, when its number is one. `call`: a phone call to the listing's own landline or mobile that reads out a code, between 8am and 8pm the salon's time. `review`: staff check it. See GET /v1/salons/{id}/claim-options.",
@@ -565,6 +570,7 @@ directoryRoutes.openapi(
         salonId: salon.id,
         userId: session.user.id,
         ...input,
+        businessId: businessChoiceFrom(input.businessId),
         contactName,
         phone,
         abr,

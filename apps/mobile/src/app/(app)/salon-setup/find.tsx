@@ -5,6 +5,7 @@ import { StyleSheet, type TextInput, View } from 'react-native';
 
 import { LinkLine } from '@/components/auth-links';
 import { Button } from '@/components/button';
+import { PickerField } from '@/components/picker-field';
 import { SetupFrame } from '@/components/setup-screen';
 import { ErrorBanner } from '@/components/state-views';
 import { TextField } from '@/components/text-field';
@@ -19,7 +20,8 @@ import { useSalonSetup } from '@/lib/salon-setup';
  */
 export default function FindSalonScreen() {
   const router = useRouter();
-  const { progress, first, askName, query, found } = useSalonSetup();
+  const { progress, first, askName, query, found, businessId, setBusinessId, owned } =
+    useSalonSetup();
   const step = progress('find');
   const [name, setName] = useState(query?.name ?? '');
   const [postcode, setPostcode] = useState(query?.postcode ?? '');
@@ -95,6 +97,23 @@ export default function FindSalonScreen() {
           onSubmitEditing={find}
           error={errors.postcode}
         />
+        {owned.length ? (
+          // Which business it joins (D-76): one of yours, or a new one.
+          <PickerField
+            label="Add it to"
+            value={businessId}
+            options={[
+              ...owned.map((b) => ({ value: b.id, label: b.name })),
+              { value: 'new', label: 'A new business' },
+            ]}
+            onChange={setBusinessId}
+            hint={
+              businessId === 'new'
+                ? 'With its own team and billing. You’ll be its owner.'
+                : 'It shares that business’s team and billing.'
+            }
+          />
+        ) : null}
       </View>
       <ErrorBanner message={problem} />
       <LinkLine

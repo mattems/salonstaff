@@ -54,7 +54,7 @@ type Draft = {
 function NewSalonForm({ query }: { query: SalonQuery }) {
   const router = useRouter();
   const user = useUser();
-  const { progress, matches, setListing } = useSalonSetup();
+  const { progress, matches, setListing, businessId } = useSalonSetup();
   const [draft, setDraft] = useState<Draft>(() => ({
     name: query.name,
     abn: '',
@@ -104,7 +104,7 @@ function NewSalonForm({ query }: { query: SalonQuery }) {
     setErrors({});
     setBusy(true);
     try {
-      const salon = await api.salon.createSalon(parsed.data);
+      const salon = await api.salon.createSalon({ ...parsed.data, businessId });
       router.replace({ pathname: '/salon-setup/pictures', params: { salonId: salon.id } });
     } catch (err) {
       // Its ABN belongs to a listed salon: claim that instead of adding it twice.

@@ -607,6 +607,8 @@ export const businesses = pgTable("businesses", {
   listingCredits: integer("listing_credits").notNull().default(0),
   /** One Stripe customer for every salon: its saved card, its invoices. */
   stripeCustomerId: text("stripe_customer_id"),
+  /** Who started it, for `LIMITS.businessesPerAccount`. Null for those made by migration 0036. */
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -722,7 +724,8 @@ export const businessMembers = pgTable(
   },
   (table) => [
     primaryKey({ columns: [table.businessId, table.userId] }),
-    uniqueIndex("business_members_user_uq").on(table.userId),
+    // An account can be on several businesses (D-76, revised): found by person here.
+    index("business_members_user_idx").on(table.userId),
   ],
 );
 
@@ -825,6 +828,11 @@ export const salonClaims = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
+    /**
+     * The business a listing nobody runs joins when the claim is approved (D-76): one the claimant
+     * owns. Null: a new business of theirs. A claim on a salon that's run joins its business.
+     */
+    businessId: uuid("business_id").references(() => businesses.id, { onDelete: "set null" }),
     /** The ABN the claimant gave: optional when a code proves the claim, needed for a staff check. */
     abn: text("abn"),
     abnEntityName: text("abn_entity_name"),

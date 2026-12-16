@@ -57,7 +57,13 @@ import {
   SalonJobSchema,
   SalonParams,
 } from "../lib/schemas";
-import { idFrom, requireActiveSalon, requireSalon, requireSalonAccount } from "../lib/session";
+import {
+  businessChoiceFrom,
+  idFrom,
+  requireActiveSalon,
+  requireSalon,
+  requireSalonAccount,
+} from "../lib/session";
 import { deleteUploads, inspectPicture, requireUploadAllowance, storeUpload } from "../lib/storage";
 import {
   applicantJson,
@@ -186,9 +192,17 @@ employerRoutes.openapi(
     method: "post",
     path: "/v1/employer/salons",
     summary: "Add a salon",
-    description: `It joins your business, or a new one named after it with you as its owner (D-76); only an owner adds salons to a business, up to 5 it makes itself. The ABN is checksum-checked, then looked up on the Australian Business Register. If the business is already in the directory (an unclaimed listing with that ABN), claim it instead: the 409's \`hint\` names the listing's ID (\`sln_…\`); GET /v1/salons/{id}/claim-options shows it. A new salon isn't checked yet (D-62): its jobs go live, but it can't see applicants' numbers or reach people who haven't applied until Salon Staff check it, usually within a working day of its first job. Needs a salon's account (D-61).`,
+    description: `It joins a business you own, or a new one named after it with you as its owner (\`businessId\`, D-76); only an owner adds salons to a business, up to 5 it makes itself, and an account can start up to 3 businesses. The ABN is checksum-checked, then looked up on the Australian Business Register. If the business is already in the directory (an unclaimed listing with that ABN), claim it instead: the 409's \`hint\` names the listing's ID (\`sln_…\`); GET /v1/salons/{id}/claim-options shows it. A new salon isn't checked yet (D-62): its jobs go live, but it can't see applicants' numbers or reach people who haven't applied until Salon Staff check it, usually within a working day of its first job. Needs a salon's account (D-61).`,
     tags: TAGS,
-    request: jsonBody(salonSchema),
+    request: jsonBody(
+      salonSchema.extend({
+        businessId: z.string().optional().openapi({
+          description:
+            "Which business it joins (D-76): the ID of one you own (from GET /v1/employer/businesses), or `new` for a business of its own with you as its owner. Left out: the one business you own, or a new one if you own none. Someone who owns several says which.",
+          example: "new",
+        }),
+      }),
+    ),
     responses: {
       201: json(MySalonSchema, "Your salon"),
       400: errors[400],
@@ -215,8 +229,15 @@ employerRoutes.openapi(
         201,
       );
     }
-    const abn = await abnFor(c, input.abn, input.name, session.user.id);
-    const salon = await salons.create(session.user.id, input, abn, userActor(c, session.user.id));
+    const { businessId: chosen, ...details } = input;
+    const abn = await abnFor(c, details.abn, details.name, session.user.id);
+    const salon = await salons.create(
+      session.user.id,
+      details,
+      abn,
+      userActor(c, session.user.id),
+      businessChoiceFrom(chosen),
+    );
     const mine = await salons.membership(session.user.id, salon.id);
     if (!mine) throw new Error("A salon just made is reached by whoever made it");
     return c.json(mySalonJson(c.env, await freeListingsOf(c), mine), 201);

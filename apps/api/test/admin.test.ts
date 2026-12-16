@@ -67,7 +67,7 @@ const BODIES: Record<string, unknown> = {
   "POST /admin/v1/salons/{id}/free-period": { days: 30 },
   "POST /admin/v1/salons/{id}/credits": { delta: 1, reason: "Testing" },
   "POST /admin/v1/salons/{id}/unclaim": {},
-  "POST /admin/v1/salons/{id}/move": { owner_email: "owner@example.test" },
+  "POST /admin/v1/salons/{id}/move": { to: "owner@example.test" },
   "POST /admin/v1/directory/listings": {
     name: "Gate Hair",
     suburb: "Newtown",

@@ -17,17 +17,27 @@ import { z } from "zod";
 import { AppLink } from "@/components/app-link";
 import { type ClaimedSalon, ClaimFlow } from "@/components/claim-flow";
 import { readSalonForm, SalonFields } from "@/components/employer";
-import { FormMessage, parse, SubmitButton, TextField, useAction } from "@/components/form";
+import {
+  FormMessage,
+  parse,
+  SelectField,
+  SubmitButton,
+  TextField,
+  useAction,
+} from "@/components/form";
 import { Notice, PageHeader } from "@/components/page";
 import { SalonLogo } from "@/components/salon-brand";
 import { SalonPictures } from "@/components/salon-pictures";
 import { api, type Schemas, unwrap } from "@/lib/api";
 import { dollars } from "@/lib/format";
+import { useBusiness, useBusinesses } from "@/lib/salon-area";
 import { privatePage } from "@/lib/seo";
 import { forgetMe, safeNext } from "@/lib/session";
 
 interface OnboardingSearch {
   next?: string | undefined;
+  /** `new`: "Start a new business" (D-76). Or which of yours it's for. */
+  business?: string | undefined;
   /** A salon just claimed from its listing's claim page: straight to its pictures. */
   claimed?: string | undefined;
 }
@@ -40,6 +50,10 @@ interface OnboardingSearch {
 export const Route = createFileRoute("/employer/onboarding")({
   validateSearch: (search: Record<string, unknown>): OnboardingSearch => ({
     next: safeNext(search.next),
+    business:
+      typeof search.business === "string" && /^(new|biz_[a-z0-9]{1,40})$/.test(search.business)
+        ? search.business
+        : undefined,
     claimed:
       typeof search.claimed === "string" && /^sln_[a-z0-9]{1,40}$/.test(search.claimed)
         ? search.claimed
@@ -92,9 +106,22 @@ const findSchema = z.object({
 function Onboarding() {
   const { me } = Route.useRouteContext();
   const claimed = Route.useLoaderData();
-  const { next } = Route.useSearch();
+  const { next, business: asked } = Route.useSearch();
   const navigate = useNavigate();
   const router = useRouter();
+  // Which business it joins (D-76): one you own, or a new one with its own team and billing.
+  const owned = useBusinesses().filter((b) => b.role === "owner");
+  const working = useBusiness();
+  const isChoice = (id: string | undefined) => id === "new" || owned.some((b) => b.id === id);
+  const [businessId, setBusinessId] = useState(
+    () => [asked, working?.id, owned[0]?.id].find(isChoice) ?? "new",
+  );
+  // "Start a new business" from the switcher while already here changes only the address.
+  const [askedBefore, setAskedBefore] = useState(asked);
+  if (asked !== askedBefore) {
+    setAskedBefore(asked);
+    if (asked && isChoice(asked)) setBusinessId(asked);
+  }
   const [step, setStep] = useState<Step>(
     claimed ? { kind: "pictures", salon: claimed, claimed: true } : { kind: "find" },
   );
@@ -120,6 +147,23 @@ function Onboarding() {
         }
       />
       <Progress current={stepIndex(step)} />
+      {owned.length > 0 && step.kind !== "pictures" && (
+        <SelectField
+          label="Add it to"
+          className="max-w-sm"
+          value={businessId}
+          onChange={(event) => setBusinessId(event.target.value)}
+          options={[
+            ...owned.map((b) => ({ value: b.id, label: b.name })),
+            { value: "new", label: "A new business" },
+          ]}
+          hint={
+            businessId === "new"
+              ? "With its own team and billing. You'll be its owner."
+              : "It shares that business's team and billing."
+          }
+        />
+      )}
       {step.kind === "find" &&
         me.pendingClaims
           .filter((claim) => claim.status !== "pending_email")
@@ -176,6 +220,7 @@ function Onboarding() {
             salonId={step.listing.id}
             salonName={step.listing.name}
             me={me}
+            businessId={businessId}
             onClaimed={(salon) => setStep({ kind: "pictures", salon, claimed: true })}
           />
         </StepCard>
@@ -185,6 +230,7 @@ function Onboarding() {
         <DetailsStep
           query={step.query}
           me={me}
+          businessId={businessId}
           noMatches={step.back.kind === "find"}
           onBack={() => setStep(step.back)}
           onListed={(listing) => setStep({ kind: "claim", query: step.query, listing, back: step })}
@@ -414,6 +460,7 @@ const listingIdIn = (hint: string | undefined) => hint?.match(/\bsln_[0-9a-z]+\b
 function DetailsStep({
   query,
   me,
+  businessId,
   noMatches,
   onBack,
   onListed,
@@ -421,6 +468,7 @@ function DetailsStep({
 }: {
   query: Query | undefined;
   me: Schemas["Me"];
+  businessId: string;
   /** We looked and found nothing like it. */
   noMatches: boolean;
   onBack: () => void;
@@ -456,7 +504,7 @@ function DetailsStep({
         <form
           className="space-y-4"
           onSubmit={action.submit(async (form) => {
-            const body = readSalonForm(form);
+            const body = { ...readSalonForm(form), businessId };
             const { data, error, response } = await api.POST("/v1/employer/salons", { body });
             if (response.status === 409) {
               const id = listingIdIn((error as { hint?: string } | undefined)?.hint);

@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
   businessOf,
+  businessRoute,
   type MySalon,
   postJob,
   type SalonPerson,
@@ -68,7 +69,9 @@ type Job = {
   paidVia: string | null;
   paymentRequests: { id: string; kind: string; requestedBy: { userId: string } | null }[];
 };
-const BILLING = "/v1/employer/billing";
+/** The salon's business's billing (D-76). */
+const billingOf = (person: SalonPerson, path = "") =>
+  businessRoute(person.salonId, `/billing${path}`);
 
 /** A payment for one of the salon's jobs, started as the checkout route would. */
 async function startPayment(salonId: string, ref: string) {
@@ -98,7 +101,7 @@ describe("billing (D-76)", () => {
   it("shows the business its terms", async () => {
     const app = createTestApp();
     const { owner } = await salonOwner(app);
-    const billing = await owner.api<Billing>("GET", BILLING);
+    const billing = await owner.api<Billing>("GET", await billingOf(owner));
     expect(billing.status).toBe(200);
     expect(billing.body).toMatchObject({
       business: { id: expect.stringMatching(/^biz_/) },
@@ -110,7 +113,7 @@ describe("billing (D-76)", () => {
       payments: [],
     });
     // Off locally, there's no Stripe portal.
-    expect((await owner.api("POST", `${BILLING}/portal`)).status).toBe(404);
+    expect((await owner.api("POST", await billingOf(owner, "/portal"))).status).toBe(404);
   });
 
   it("is for owners and managers who can pay", async () => {
@@ -118,15 +121,15 @@ describe("billing (D-76)", () => {
     const { owner } = await salonOwner(app);
     const manager = await teamMember(app, owner);
     const payer = await teamMember(app, owner, { canPay: true });
-    expect((await manager.api("GET", BILLING)).status).toBe(403);
-    expect((await payer.api("GET", BILLING)).status).toBe(200);
+    expect((await manager.api("GET", await billingOf(manager))).status).toBe(403);
+    expect((await payer.api("GET", await billingOf(payer))).status).toBe(200);
     expect((await manager.api<MySalon>("GET", manager.at())).body.canPay).toBe(false);
     expect((await payer.api<MySalon>("GET", payer.at())).body.canPay).toBe(true);
     // The portal (the saved card, invoices) is the owners'.
-    expect((await payer.api("POST", `${BILLING}/portal`)).status).toBe(403);
+    expect((await payer.api("POST", await billingOf(payer, "/portal"))).status).toBe(403);
     // Someone on no team has no billing.
     const stranger = await app.person("Stranger", { kind: "salon" });
-    expect((await stranger.api("GET", BILLING)).status).toBe(404);
+    expect((await stranger.api("GET", await billingOf(owner))).status).toBe(404);
   });
 
   it("only accepts webhooks Stripe signed, and fulfils a checkout once", async () => {
@@ -164,7 +167,7 @@ describe("billing (D-76)", () => {
       expect(delivered.status).toBe(200);
     }
     // A listing paid for with no job to publish is kept for the business.
-    const billing = await owner.api<Billing>("GET", BILLING);
+    const billing = await owner.api<Billing>("GET", await billingOf(owner));
     expect(billing.body.listingCredits).toBe(1);
   });
 
@@ -193,7 +196,7 @@ describe("billing (D-76)", () => {
       body,
     });
     expect(delivered.status).toBe(200);
-    const billing = await owner.api<Billing>("GET", BILLING);
+    const billing = await owner.api<Billing>("GET", await billingOf(owner));
     expect(billing.body.listingCredits).toBe(0);
     const [row] = await query<{ status: string }>(
       sql`select status from payments where id = ${payment.id}`,
@@ -248,7 +251,7 @@ describe("paying for a job (D-76)", () => {
 
     const job = await owner.api<Job>("GET", owner.at(`/jobs/${draft.id}`));
     expect(job.body).toMatchObject({ status: "published", paidVia: "credit" });
-    const billing = await owner.api<Billing>("GET", BILLING);
+    const billing = await owner.api<Billing>("GET", await billingOf(owner));
     // Bought and used at once: none left over.
     expect(billing.body.listingCredits).toBe(0);
     expect(billing.body.payments[0]).toMatchObject({
@@ -303,7 +306,7 @@ describe("paying for a job (D-76)", () => {
     const told = app.sent.find((m) => m.to === owner.email && m.text.includes(draft.id));
     expect(told).toBeDefined();
 
-    const waiting = await owner.api<Billing>("GET", BILLING);
+    const waiting = await owner.api<Billing>("GET", await billingOf(owner));
     expect(waiting.body.requests.map((r) => r.id)).toEqual([asked.body.id]);
     expect(
       (await owner.api<Job>("GET", owner.at(`/jobs/${draft.id}`))).body.paymentRequests,
@@ -317,7 +320,7 @@ describe("paying for a job (D-76)", () => {
     await payMock(owner, checkout.body.url);
     const job = await manager.api<Job>("GET", manager.at(`/jobs/${draft.id}`));
     expect(job.body).toMatchObject({ status: "published", paymentRequests: [] });
-    expect((await owner.api<Billing>("GET", BILLING)).body.requests).toEqual([]);
+    expect((await owner.api<Billing>("GET", await billingOf(owner))).body.requests).toEqual([]);
     // The manager was told it's paid for.
     expect(app.sent.some((m) => m.to === manager.email && m.text.includes(draft.id))).toBe(true);
   });
@@ -367,7 +370,7 @@ describe("paying for a job (D-76)", () => {
     expect(
       (await manager.api("DELETE", `/v1/employer/payment-requests/${first.request}`)).status,
     ).toBe(200);
-    expect((await owner.api<Billing>("GET", BILLING)).body.requests).toEqual([]);
+    expect((await owner.api<Billing>("GET", await billingOf(owner))).body.requests).toEqual([]);
 
     const second = await ask();
     // A manager who can't pay can't decline it.
@@ -404,7 +407,7 @@ describe("paying for a job (D-76)", () => {
       sql`update businesses set free_until = now() + interval '1 day' where id = ${await businessOf(salon.id)}`,
     );
     expect((await manager.api("POST", manager.at(`/jobs/${draft.id}/publish`))).status).toBe(200);
-    expect((await owner.api<Billing>("GET", BILLING)).body.requests).toEqual([]);
+    expect((await owner.api<Billing>("GET", await billingOf(owner))).body.requests).toEqual([]);
   });
 });
 
@@ -438,7 +441,7 @@ describe("featuring a job", () => {
     expect((await payMock(owner, checkout.body.url)).status).toBe(200);
     expect((await owner.api<Job>("GET", owner.at(`/jobs/${job.id}`))).body.featured).toBe(true);
 
-    const billing = await owner.api<Billing>("GET", BILLING);
+    const billing = await owner.api<Billing>("GET", await billingOf(owner));
     expect(billing.body.payments[0]).toMatchObject({
       kind: "featured",
       jobId: job.id,
@@ -468,12 +471,12 @@ describe("featuring a job", () => {
       { kind: "featured" },
     );
     await payMock(a.owner, checkout.body.url);
-    const billing = await a.owner.api<Billing>("GET", BILLING);
+    const billing = await a.owner.api<Billing>("GET", await billingOf(a.owner));
     const paid = billing.body.payments[0];
     expect(paid).toMatchObject({ status: "paid", invoice: false });
 
-    const invoice = (owner: SalonPerson, id = paid?.id) =>
-      owner.api("GET", `${BILLING}/payments/${id}/invoice`);
+    const invoice = async (owner: SalonPerson, id = paid?.id) =>
+      owner.api("GET", await billingOf(owner, `/payments/${id}/invoice`));
     // Stripe makes invoices; a mock checkout has none.
     expect((await invoice(a.owner)).status).toBe(404);
     expect((await invoice(b.owner)).status).toBe(404);

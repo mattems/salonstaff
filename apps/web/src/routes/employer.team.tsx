@@ -44,23 +44,31 @@ import { PageHeader } from "@/components/page";
 import { PersonAvatar } from "@/components/person-avatar";
 import { api, errorMessage, type Schemas, unwrap } from "@/lib/api";
 import { formatDate } from "@/lib/format";
-import { layoutData, useSalons } from "@/lib/salon-area";
+import { forBusiness, layoutData, useSalons } from "@/lib/salon-area";
 import { privatePage } from "@/lib/seo";
 import { forgetMe } from "@/lib/session";
 
 /**
- * Your business's team (D-76): owners and managers, the salons each reaches and who can pay,
- * invites, and people asking to be owners of one of its salons (D-62). Owners change it; anyone
- * can leave.
+ * The team of the business you're working in (D-76): owners and managers, the salons each reaches
+ * and who can pay, invites, and people asking to be owners of one of its salons (D-62). Owners
+ * change it; anyone can leave.
  */
 export const Route = createFileRoute("/employer/team")({
-  loader: async ({ parentMatchPromise }) => {
-    const [area, team] = await Promise.all([
-      layoutData(parentMatchPromise),
-      api.GET("/v1/employer/team"),
-    ]);
-    if (!area.business || team.response.status === 404) throw redirect({ to: "/employer" });
-    return { business: area.business, team: unwrap(team) };
+  validateSearch: (search: Record<string, unknown>): { business?: string | undefined } => ({
+    // From an email's link (D-76): the business it's about. The layout makes it the one you're in.
+    business: typeof search.business === "string" ? search.business : undefined,
+  }),
+  loader: async (context) => {
+    const team = await forBusiness(context, async (businessId) =>
+      businessId
+        ? api.GET("/v1/employer/businesses/{businessId}/team", {
+            params: { path: { businessId } },
+          })
+        : null,
+    );
+    const { business } = await layoutData(context.parentMatchPromise);
+    if (!business || !team || team.response.status === 404) throw redirect({ to: "/employer" });
+    return { business, team: unwrap(team) };
   },
   head: () => privatePage("Team"),
   component: Team,
@@ -73,6 +81,9 @@ const ROLES = [
 const ROLE = { owner: "Owner", manager: "Manager" } as const;
 
 type Role = "owner" | "manager";
+
+/** The business whose team this is, for its routes. */
+const useBusinessPath = () => ({ businessId: Route.useLoaderData().business.id });
 interface Access {
   role: Role;
   salonIds: string[] | null;
@@ -189,7 +200,7 @@ function MemberRow({
   const navigate = useNavigate();
   const { pending, run } = useChange();
   const [editing, setEditing] = useState(false);
-  const path = { userId: member.userId };
+  const path = { ...useBusinessPath(), userId: member.userId };
   const remove = async () => {
     const leaving = member.you;
     if (!window.confirm(leaving ? "Leave this business?" : `Take ${member.name} off the team?`)) {
@@ -197,7 +208,11 @@ function MemberRow({
     }
     await run(
       async () => {
-        unwrap(await api.DELETE("/v1/employer/team/{userId}", { params: { path } }));
+        unwrap(
+          await api.DELETE("/v1/employer/businesses/{businessId}/team/{userId}", {
+            params: { path },
+          }),
+        );
         if (leaving) {
           forgetMe();
           await navigate({ to: "/employer" });
@@ -254,6 +269,7 @@ function EditDialog({
 }) {
   const router = useRouter();
   const action = useAction();
+  const business = useBusinessPath();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
@@ -266,8 +282,8 @@ function EditDialog({
           onSubmit={action.submit(async (form) => {
             const access = accessFrom(form);
             unwrap(
-              await api.PATCH("/v1/employer/team/{userId}", {
-                params: { path: { userId: member.userId } },
+              await api.PATCH("/v1/employer/businesses/{businessId}/team/{userId}", {
+                params: { path: { ...business, userId: member.userId } },
                 body: access,
               }),
             );
@@ -398,12 +414,13 @@ function ClaimsCard({ claims }: { claims: Schemas["OwnerClaim"][] }) {
 
 function ClaimRow({ claim }: { claim: Schemas["OwnerClaim"] }) {
   const { pending, run } = useChange();
+  const business = useBusinessPath();
   const answer = (to: "approve" | "decline") =>
     run(
       async () =>
         unwrap(
-          await api.POST(`/v1/employer/team/claims/{claimId}/${to}`, {
-            params: { path: { claimId: claim.id } },
+          await api.POST(`/v1/employer/businesses/{businessId}/team/claims/{claimId}/${to}`, {
+            params: { path: { ...business, claimId: claim.id } },
           }),
         ),
       to === "approve" ? `${claim.name} is now an owner` : "Declined",
@@ -438,6 +455,7 @@ function InviteRow({
   several: boolean;
 }) {
   const { pending, run } = useChange();
+  const business = useBusinessPath();
   return (
     <TableRow>
       <TableCell>{invite.email}</TableCell>
@@ -459,9 +477,12 @@ function InviteRow({
               run(
                 async () =>
                   unwrap(
-                    await api.DELETE("/v1/employer/team/invites/{inviteId}", {
-                      params: { path: { inviteId: invite.id } },
-                    }),
+                    await api.DELETE(
+                      "/v1/employer/businesses/{businessId}/team/invites/{inviteId}",
+                      {
+                        params: { path: { ...business, inviteId: invite.id } },
+                      },
+                    ),
                   ),
                 "Invite cancelled",
               )
@@ -478,6 +499,7 @@ function InviteRow({
 function InviteCard() {
   const router = useRouter();
   const action = useAction();
+  const business = useBusinessPath();
   // A new set of fields after each invite: back to a manager at every salon.
   const [sent, setSent] = useState(0);
   return (
@@ -493,7 +515,8 @@ function InviteCard() {
             async (form) => {
               const { email = "" } = formText(form);
               unwrap(
-                await api.POST("/v1/employer/team/invites", {
+                await api.POST("/v1/employer/businesses/{businessId}/team/invites", {
+                  params: { path: business },
                   body: { email, ...accessFrom(form) },
                 }),
               );

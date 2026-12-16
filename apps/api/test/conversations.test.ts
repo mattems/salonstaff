@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
   APPLY,
+  businessRoute,
   checkSalon,
   type Person,
   postJob,
@@ -434,7 +435,9 @@ describe("a suspended salon (T-05)", () => {
     // Its own settings, team and billing still open, so its owners can see why.
     expect((await owner.api("GET", owner.at())).status).toBe(200);
     expect((await owner.api("GET", owner.at("/team"))).status).toBe(200);
-    expect((await owner.api("GET", "/v1/employer/billing")).status).toBe(200);
+    expect((await owner.api("GET", await businessRoute(owner.salonId, "/billing"))).status).toBe(
+      200,
+    );
   });
 });
 

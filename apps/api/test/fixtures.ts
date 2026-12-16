@@ -1,5 +1,5 @@
 /** Ready-made people, salons and jobs for the API tests. Every name, email and ABN is unique. */
-import { decodeId, isValidAbn } from "@salonstaff/shared";
+import { decodeId, encodeId, isValidAbn } from "@salonstaff/shared";
 import { sql } from "drizzle-orm";
 import { expect } from "vitest";
 import { APP_ORIGIN, codeFor, type createTestApp, query } from "./helpers";
@@ -143,6 +143,8 @@ export interface MySalon {
   freeUntil: string | null;
   listingCredits: number;
   role: "owner" | "manager";
+  /** The business it belongs to (D-76). */
+  business: { id: string; name: string } | null;
   /** Pays for its business's jobs: owners, and managers allowed to (D-76). */
   canPay: boolean;
   entitlement: { ok: boolean; via: string | null; reason: string | null };
@@ -188,6 +190,11 @@ export async function businessOf(salonId: string): Promise<string> {
   return row?.business_id as string;
 }
 
+/** A route of the salon's business (D-76): `/v1/employer/businesses/{businessId}…`. */
+export async function businessRoute(salonId: string, path = ""): Promise<string> {
+  return `/v1/employer/businesses/${encodeId("business", await businessOf(salonId))}${path}`;
+}
+
 /** The token in the last invite emailed to `to`. */
 export function inviteToken(app: App, to: string): string {
   const message = [...app.sent].reverse().find((m) => m.to === to);
@@ -207,7 +214,7 @@ export async function teamMember(
   access: { role?: "owner" | "manager"; salonIds?: string[] | null; canPay?: boolean } = {},
 ) {
   const person = await app.person("Member", { kind: "salon" });
-  const invited = await owner.api("POST", "/v1/employer/team/invites", {
+  const invited = await owner.api("POST", await businessRoute(owner.salonId, "/team/invites"), {
     email: person.email,
     role: access.role ?? "manager",
     salonIds: access.salonIds ?? null,

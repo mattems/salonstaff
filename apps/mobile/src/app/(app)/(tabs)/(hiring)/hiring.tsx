@@ -46,7 +46,7 @@ export default function HiringScreen() {
   const router = useRouter();
   const user = useUser();
   const addIcon = useToolbarIcon('add');
-  const { salons, salonUnread } = useSalons();
+  const { salons, salonUnread, business } = useSalons();
   // Opened on one salon from its screen.
   const { salon } = useLocalSearchParams<{ salon?: string }>();
   const [salonId, setSalonId] = useState<string | undefined>(salon);
@@ -57,9 +57,11 @@ export default function HiringScreen() {
   }
   const [show, setShow] = useState<Show>('live');
   // Only the jobs: listing applicants would mark the new ones viewed.
-  const { data, error, loading, refreshing, reload, refresh } = useRequest(() => api.salon.jobs(), {
-    refetchOnFocus: true,
-  });
+  // The business you're working in (D-76).
+  const { data, error, loading, refreshing, reload, refresh } = useRequest(
+    () => api.salon.jobs(business?.id),
+    { key: business?.id, refetchOnFocus: true },
+  );
 
   if (!user.salons.length) {
     // A claim with staff (D-22) or the salon's owners (D-62): nothing to run until it's decided.

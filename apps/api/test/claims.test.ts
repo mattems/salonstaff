@@ -269,8 +269,48 @@ describe("claiming a directory listing", () => {
     await withDb((db) =>
       claims(db).approve(decodeId("claim", started.body.id) as string, uuidv7()),
     );
-    const mine = await owner.api<{ items: { id: string }[] }>("GET", "/v1/employer/salons");
+    const mine = await owner.api<{ items: { id: string; business: { id: string } }[] }>(
+      "GET",
+      "/v1/employer/salons",
+    );
     expect(mine.body.items.map((s) => s.id)).toEqual([own.id, encodeId("salon", salon.id)]);
+    // Into the business they own (D-76).
+    expect(mine.body.items[1]?.business.id).toBe(mine.body.items[0]?.business.id);
+  });
+
+  it("puts a claimed listing in a new business when asked (D-76)", async () => {
+    const app = createTestApp();
+    const { owner } = await salonOwner(app);
+    const salon = await listing({ abn: null });
+    const salonId = encodeId("salon", salon.id);
+    const started = await owner.api<Claim>("POST", `/v1/salons/${salonId}/claims`, {
+      ...claimBody(randomAbn()),
+      businessId: "new",
+    });
+    expect(started.status).toBe(201);
+    await withDb((db) =>
+      claims(db).approve(decodeId("claim", started.body.id) as string, uuidv7()),
+    );
+    const theirs = await owner.api<{ items: { name: string; role: string }[] }>(
+      "GET",
+      "/v1/employer/businesses",
+    );
+    expect(theirs.body.items.map((b) => [b.name, b.role])).toEqual([
+      [expect.any(String), "owner"],
+      [salon.name, "owner"],
+    ]);
+    // A business that isn't theirs to add to is refused at the start.
+    const other = await salonOwner(app);
+    const business = (
+      await other.owner.api<{ items: { id: string }[] }>("GET", "/v1/employer/businesses")
+    ).body.items[0]?.id as string;
+    const elsewhere = await listing({ abn: null });
+    const refused = await owner.api(
+      "POST",
+      `/v1/salons/${encodeId("salon", elsewhere.id)}/claims`,
+      { ...claimBody(randomAbn()), businessId: business },
+    );
+    expect(refused.status).toBe(404);
   });
 
   it("lets someone claim a listing that already has an owner, telling the owner", async () => {

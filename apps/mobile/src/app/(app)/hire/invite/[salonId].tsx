@@ -15,7 +15,7 @@ import { TextField } from '@/components/text-field';
 import { Spacing } from '@/constants/theme';
 import { useDiscardPrompt } from '@/hooks/use-discard-prompt';
 import { ApiProblem, api, errorMessage, type SalonRole } from '@/lib/api';
-import { useSalons } from '@/lib/salons';
+import { businessOf, useSalons } from '@/lib/salons';
 
 const ROLES = [
   {
@@ -40,8 +40,10 @@ const email = z.string().trim().pipe(z.email('Enter an email address'));
 export default function InviteScreen() {
   const { salonId } = useLocalSearchParams<{ salonId: string }>();
   const router = useRouter();
-  const { salons } = useSalons();
-  const salon = salons.find((s) => s.id === salonId);
+  const { allSalons } = useSalons();
+  const salon = allSalons.find((s) => s.id === salonId);
+  // The salons of its business (D-76): "only this salon" matters when there are others.
+  const salons = allSalons.filter((s) => s.business && s.business.id === salon?.business?.id);
   const [address, setAddress] = useState('');
   const [role, setRole] = useState<SalonRole>('manager');
   const [onlyHere, setOnlyHere] = useState(false);
@@ -63,7 +65,7 @@ export default function InviteScreen() {
     setSending(true);
     try {
       const manager = role === 'manager';
-      await api.salon.invite({
+      await api.salon.invite(await businessOf(salonId, allSalons), {
         email: parsed.data,
         role,
         salonIds: manager && several && onlyHere ? [salonId] : null,

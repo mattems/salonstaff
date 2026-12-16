@@ -6,7 +6,7 @@ import { CardTable } from "@/components/card-table";
 import { EmptyState, PageHeader } from "@/components/page";
 import { JobsTable, SalonFilter } from "@/components/salon-jobs";
 import { api, unwrap } from "@/lib/api";
-import { useSalons } from "@/lib/salon-area";
+import { forBusiness, useSalons } from "@/lib/salon-area";
 import { privatePage } from "@/lib/seo";
 
 const SHOWS = ["live", "drafts", "ended", "all"] as const;
@@ -17,16 +17,21 @@ interface JobsSearch {
   show?: Show | undefined;
 }
 
-/** Every job at every salon you're on (D-20), or one salon's (`?salon=`). */
+/** Every job at your business's salons (D-20, D-76), or one salon's (`?salon=`). */
 export const Route = createFileRoute("/employer/jobs/")({
   validateSearch: (search: Record<string, unknown>): JobsSearch => ({
     salon: typeof search.salon === "string" ? search.salon : undefined,
     show: SHOWS.includes(search.show as Show) ? (search.show as Show) : undefined,
   }),
   loaderDeps: ({ search }) => ({ salon: search.salon }),
-  loader: async ({ deps }) =>
-    unwrap(await api.GET("/v1/employer/jobs", { params: { query: { salonId: deps.salon } } }))
-      .items,
+  loader: async ({ deps, ...context }) =>
+    forBusiness(context, async (businessId) =>
+      unwrap(
+        await api.GET("/v1/employer/jobs", {
+          params: { query: { salonId: deps.salon, businessId } },
+        }),
+      ),
+    ).then((jobs) => jobs.items),
   head: () => privatePage("Jobs"),
   component: Jobs,
 });

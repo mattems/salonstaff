@@ -793,13 +793,21 @@ admin.openapi(
     path: `${LIST}/{id}/move`,
     summary: "Move a salon to another business",
     description:
-      "For a salon that changed hands, or one joining a chain (D-76). It goes to the business of the salon account with `owner_email`: theirs if they own one, else a new one named after the salon with them as its owner. A manager's email is refused. Its jobs, applicants and messages go with it; who reaches it is now the new business's team; requests to pay for its jobs are withdrawn. Confirmed with a passkey (action `salon.move`, target `confirmationTargets.move`: the salon's ID and the email).",
+      "For a salon that changed hands, or one joining a chain (D-76). `to` is a business's ID (`biz_…`, on the Business line of each of its salons), or a salon account's email: the business they own, or a new one named after the salon with them as its owner (not counted against the businesses they may start). Someone who owns several is refused: use the business's ID. Its jobs, applicants and messages go with it; who reaches it is now the new business's team; requests to pay for its jobs are withdrawn. Confirmed with a passkey (action `salon.move`, target `confirmationTargets.move`: the salon's ID and `to`).",
     tags: ["Admin"],
     request: {
       params: IdParams,
       body: body(
         z.object({
-          owner_email: z.string().trim().toLowerCase().email().max(254),
+          to: z
+            .string()
+            .trim()
+            .toLowerCase()
+            .max(254)
+            .refine((v) => /^biz_[a-z0-9]+$/.test(v) || z.string().email().safeParse(v).success, {
+              message: "A business's ID (biz_…) or an email address",
+            })
+            .openapi({ example: "biz_01k6q2x8h4f7tbn3m9vz5cdr0e" }),
           confirmation: Confirmation,
         }),
       ),
@@ -811,22 +819,22 @@ admin.openapi(
       ),
       ...errors,
       ...notFound,
-      409: problemResponse("That email is a manager's"),
+      409: problemResponse("They own several businesses: use the business's ID"),
     },
   }),
   async (c) => {
     const ctx = await requireStaff(c, "salons:moderate");
     const { data } = ctx;
     const salon = await findSalon(c, data);
-    const { owner_email: ownerEmail, confirmation } = c.req.valid("json");
+    const { to, confirmation } = c.req.valid("json");
     const actor = await requireConfirmation(
       c,
       ctx,
       "salon.move",
-      confirmationTargets.move(encodeId("salon", salon.id), ownerEmail),
+      confirmationTargets.move(encodeId("salon", salon.id), to),
       confirmation,
     );
-    const moved = await data.salons.move(salon, ownerEmail, actor, c.get("dryRun"));
+    const moved = await data.salons.move(salon, to, actor, c.get("dryRun"));
     return c.json(
       {
         salon: await salonRow(data, moved.salon),

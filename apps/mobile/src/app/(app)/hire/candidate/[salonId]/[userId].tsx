@@ -7,6 +7,7 @@ import { Screen } from '@/components/screen';
 import { ErrorView, LoadingView } from '@/components/state-views';
 import { useRequest } from '@/hooks/use-request';
 import { api } from '@/lib/api';
+import { useEnterSalon } from '@/lib/salons';
 
 /**
  * A job seeker's full profile, as your salon sees it (D-13): someone who applied, or whose profile
@@ -14,6 +15,7 @@ import { api } from '@/lib/api';
  */
 export default function CandidateScreen() {
   const { salonId, userId } = useLocalSearchParams<{ salonId: string; userId: string }>();
+  useEnterSalon(salonId);
   const router = useRouter();
   const { data, error, loading, refreshing, reload, refresh } = useRequest(
     () => api.salon.candidate(salonId, userId),

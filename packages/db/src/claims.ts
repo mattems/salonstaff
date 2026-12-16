@@ -42,7 +42,6 @@ import { codeLimits } from "./code-limits";
 import type { Db } from "./index";
 import type { AbnCheck, Contact } from "./salon";
 import {
-  businesses,
   type ClaimProof,
   type ClaimStatus,
   salonClaims,
@@ -50,7 +49,15 @@ import {
   salons,
   users,
 } from "./schema";
-import { businessToAddTo, joinBusiness, membershipOf, ownerContacts, syncAccess } from "./team";
+import {
+  type BusinessChoice,
+  businessFor,
+  businessToAddTo,
+  joinBusiness,
+  membershipOf,
+  ownerContacts,
+  syncAccess,
+} from "./team";
 import { claimableSalon, type Salon } from "./visibility";
 
 export type Claim = typeof salonClaims.$inferSelect;
@@ -136,37 +143,27 @@ async function roleOn(tx: Executor, userId: string, salonId: string) {
 }
 
 /**
- * Whether this person can claim this salon (D-76): a listing nobody runs joins the claimant's
- * business, and only an owner adds salons to one; a salon that's run joins them to its business,
- * which they can't be in as well as another.
+ * Where a claim would put the salon (D-76), checked as the claim starts: a listing nobody runs
+ * joins a business the claimant owns (`choice`), or a new one of theirs (null); a salon that's run
+ * makes them an owner of its business when its owners say yes, so there's nothing to choose.
  */
-async function checkClaimant(tx: Executor, salon: Salon, userId: string): Promise<void> {
-  const member = await membershipOf(tx, userId);
-  if (!member || member.businessId === salon.businessId) return;
-  if (salon.businessId) {
-    const [other] = await tx
-      .select({ name: businesses.name })
-      .from(businesses)
-      .where(eq(businesses.id, member.businessId));
-    throw new ApiError("conflict", {
-      detail: `This salon is run by another business, and you're on ${other?.name ?? "another business"}'s team`,
-      hint: "If the salon has changed hands, contact support@salonstaff.com.au and we'll move it to your business.",
-    });
-  }
-  if (member.role !== "owner") {
-    throw new ApiError("forbidden", {
-      detail: "Only your business's owners can add salons to it",
-      hint: "Ask an owner to claim it, or to make you an owner.",
-    });
-  }
+async function checkClaimant(
+  tx: Executor,
+  salon: Salon,
+  userId: string,
+  choice: BusinessChoice,
+): Promise<string | null> {
+  if (salon.businessId) return null;
+  return businessFor(tx, userId, choice);
 }
 
 /**
- * The claimant runs the salon now (D-76): a listing nobody ran joins their business (a new one
- * named after it when they have none); a salon that's run makes them an owner of its business.
+ * The claimant runs the salon now (D-76): a listing nobody ran joins the business they chose (a
+ * new one named after it when they chose none, or no longer own it); a salon that's run makes them
+ * an owner of its business.
  */
-async function claimInto(tx: Executor, salon: Salon, userId: string, actor: Actor): Promise<void> {
-  await checkClaimant(tx, salon, userId);
+async function claimInto(tx: Executor, salon: Salon, claim: Claim, actor: Actor): Promise<void> {
+  const { userId } = claim;
   if (salon.businessId) {
     await joinBusiness(
       tx,
@@ -177,7 +174,14 @@ async function claimInto(tx: Executor, salon: Salon, userId: string, actor: Acto
     );
     return;
   }
-  const businessId = await businessToAddTo(tx, userId, salon.name, actor);
+  const chosen = claim.businessId ? await membershipOf(tx, userId, claim.businessId) : null;
+  const businessId = await businessToAddTo(
+    tx,
+    userId,
+    salon.name,
+    actor,
+    chosen?.role === "owner" ? chosen.businessId : "new",
+  );
   await tx.update(salons).set({ businessId }).where(eq(salons.id, salon.id));
   await syncAccess(tx, businessId);
 }
@@ -287,6 +291,8 @@ export function claims(db: Db) {
         listingPhone?: string | null | undefined;
         /** The register's answer for `abn`; null without one. */
         abr: AbnCheck | null;
+        /** Which business a listing nobody runs joins (D-76): see `BusinessChoice`. */
+        businessId?: BusinessChoice;
         /**
          * Twilio Verify makes, sends and checks a mobile or landline code (D-23): no code is
          * made or stored here, and it lasts `serviceCodeMinutes`.
@@ -331,7 +337,7 @@ export function claims(db: Db) {
             hint: "Manage it under GET /v1/employer/salons.",
           });
         }
-        await checkClaimant(tx, salon as Salon, input.userId);
+        const businessId = await checkClaimant(tx, salon as Salon, input.userId, input.businessId);
         if (abn && salon.abn && salon.abn !== abn) {
           throw new ApiError("conflict", {
             detail: "That ABN doesn't match the one we have for this business",
@@ -551,6 +557,7 @@ export function claims(db: Db) {
             id,
             salonId: salon.id,
             userId: input.userId,
+            businessId,
             abn,
             abnEntityName: abn && input.abr?.status === "verified" ? input.abr.entityName : null,
             contactName: input.contactName,
@@ -1011,7 +1018,7 @@ export function claims(db: Db) {
                 ),
               )
               .returning({ id: salonClaims.id });
-        await claimInto(tx, updated as Salon, claim.userId, actor);
+        await claimInto(tx, updated as Salon, claim, actor);
         await recordAudit(tx, actor, {
           action: "claim.approved",
           targetType: "claim",

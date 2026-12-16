@@ -8,6 +8,7 @@ import {
   ApiError,
   AU_STATE_VALUES,
   type AuState,
+  decodeId,
   isValidAbn,
   LIMITS,
   nextFreeSlug,
@@ -73,11 +74,11 @@ import { readSiteSettings } from "./site-settings";
 import { staffOffice } from "./staff-office";
 import {
   businessTeam,
-  businessToAddTo,
-  membershipOf,
+  membershipsOf,
   moveSalon,
   releaseSalonsOf,
   salonTeam,
+  startBusiness,
   unclaimSalon,
 } from "./team";
 import { claimed, unclaimed } from "./visibility";
@@ -1344,42 +1345,59 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
       },
 
       /**
-       * Moves the salon into the business of the salon account with this email (D-76): theirs if
-       * they own one, else a new one named after the salon with them as its owner. For a salon that
-       * changed hands, or listings added to a chain. Returns the salon and its new business.
+       * Moves the salon into another business (D-76), for a salon that changed hands or listings
+       * added to a chain. `to` is a business's ID (`biz_…`), or a salon account's email: the
+       * business they own, or a new one named after the salon with them as its owner (not counted
+       * against the businesses they may start). Returns the salon and its new business.
        */
       async move(
         salon: AdminSalon,
-        ownerEmail: string,
+        to: string,
         actor: Actor,
         dryRun = false,
       ): Promise<{ salon: AdminSalon; business: Business }> {
         return db.transaction(async (tx) => {
-          const [person] = await tx
-            .select()
-            .from(users)
-            .where(
-              and(
-                eq(users.kind, "salon"),
-                sql`lower(${users.email}) = ${ownerEmail.trim().toLowerCase()}`,
-              ),
-            );
-          if (!person) {
-            throw new ApiError("not_found", {
-              detail: "No salon account with that email",
-              hint: "They sign up as a salon first (email code, Google or Apple), then move the salon.",
-            });
-          }
-          const member = await membershipOf(tx, person.id);
-          if (member && member.role !== "owner") {
-            throw new ApiError("conflict", {
-              detail: `${person.email} is a manager, not an owner, of their business`,
-              hint: "Move it to one of that business's owners.",
-            });
+          const target = to.trim();
+          let businessId: string | null = null;
+          let owner: { id: string; email: string } | null = null;
+          if (target.toLowerCase().startsWith("biz_")) {
+            const id = decodeId("business", target.toLowerCase());
+            const [found] = id
+              ? await tx.select({ id: businesses.id }).from(businesses).where(eq(businesses.id, id))
+              : [];
+            if (!found) {
+              throw new ApiError("not_found", {
+                detail: "No business with that ID",
+                hint: "Copy it from the Business line of one of its salons in the admin portal.",
+              });
+            }
+            businessId = found.id;
+          } else {
+            const [person] = await tx
+              .select({ id: users.id, email: users.email })
+              .from(users)
+              .where(
+                and(eq(users.kind, "salon"), sql`lower(${users.email}) = ${target.toLowerCase()}`),
+              );
+            if (!person) {
+              throw new ApiError("not_found", {
+                detail: "No salon account with that email",
+                hint: "They sign up as a salon first (email code, Google or Apple), then move the salon.",
+              });
+            }
+            const owned = (await membershipsOf(tx, person.id)).filter((m) => m.role === "owner");
+            if (owned.length > 1) {
+              throw new ApiError("conflict", {
+                detail: `${person.email} owns ${owned.length} businesses`,
+                hint: "Move it by the business's ID instead: it's on the Business line of each of its salons.",
+              });
+            }
+            businessId = owned[0]?.businessId ?? null;
+            owner = person;
           }
           if (dryRun) {
-            const [current] = member
-              ? await tx.select().from(businesses).where(eq(businesses.id, member.businessId))
+            const [current] = businessId
+              ? await tx.select().from(businesses).where(eq(businesses.id, businessId))
               : [];
             return {
               salon,
@@ -1391,17 +1409,17 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
                   freeUntil: null,
                   listingCredits: 0,
                   stripeCustomerId: null,
+                  createdBy: null,
                   createdAt: new Date(),
                   updatedAt: new Date(),
                 } as Business),
             };
           }
-          const businessId = await businessToAddTo(tx, person.id, salon.name, actor);
-          const moved = await moveSalon(tx, salon.id, businessId, actor, `To ${person.email}`);
-          const [business] = await tx
-            .select()
-            .from(businesses)
-            .where(eq(businesses.id, businessId));
+          const into =
+            businessId ??
+            (await startBusiness(tx, (owner as { id: string }).id, salon.name, actor, null));
+          const moved = await moveSalon(tx, salon.id, into, actor, `To ${target}`);
+          const [business] = await tx.select().from(businesses).where(eq(businesses.id, into));
           return { salon: moved as AdminSalon, business: business as Business };
         });
       },

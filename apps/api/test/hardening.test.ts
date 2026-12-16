@@ -3,7 +3,7 @@ import { businessScope } from "@salonstaff/db";
 import { CONTACT_LIMITS, decodeId, LIMITS } from "@salonstaff/shared";
 import { describe, expect, it } from "vitest";
 import { ALLOWED } from "../src/routes/auth";
-import { businessOf, salonInput, salonOwner, uid } from "./fixtures";
+import { businessOf, businessRoute, salonInput, salonOwner, uid } from "./fixtures";
 import { APP_ORIGIN, createTestApp, withDb } from "./helpers";
 
 describe("the sign-in library's routes", () => {
@@ -129,8 +129,12 @@ describe("a checkout that isn't paid yet", () => {
       metadata: { paymentId: payment.id },
     };
     const credits = async () =>
-      (await owner.api<{ listingCredits: number }>("GET", "/v1/employer/billing")).body
-        .listingCredits;
+      (
+        await owner.api<{ listingCredits: number }>(
+          "GET",
+          await businessRoute(owner.salonId, "/billing"),
+        )
+      ).body.listingCredits;
 
     const unpaid = await app.call(
       "/v1/webhooks/stripe",

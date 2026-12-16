@@ -2684,7 +2684,7 @@ export interface paths {
     put?: never;
     /**
      * Move a salon to another business
-     * @description For a salon that changed hands, or one joining a chain (D-76). It goes to the business of the salon account with `owner_email`: theirs if they own one, else a new one named after the salon with them as its owner. A manager's email is refused. Its jobs, applicants and messages go with it; who reaches it is now the new business's team; requests to pay for its jobs are withdrawn. Confirmed with a passkey (action `salon.move`, target `confirmationTargets.move`: the salon's ID and the email).
+     * @description For a salon that changed hands, or one joining a chain (D-76). `to` is a business's ID (`biz_…`, on the Business line of each of its salons), or a salon account's email: the business they own, or a new one named after the salon with them as its owner (not counted against the businesses they may start). Someone who owns several is refused: use the business's ID. Its jobs, applicants and messages go with it; who reaches it is now the new business's team; requests to pay for its jobs are withdrawn. Confirmed with a passkey (action `salon.move`, target `confirmationTargets.move`: the salon's ID and `to`).
      */
     post: {
       parameters: {
@@ -2698,8 +2698,8 @@ export interface paths {
       requestBody: {
         content: {
           "application/json": {
-            /** Format: email */
-            owner_email: string;
+            /** @example biz_01k6q2x8h4f7tbn3m9vz5cdr0e */
+            to: string;
             /** @description `id` and `response`: from `POST /admin/v1/confirmations` for this action and target, answered by your passkey. Not needed for a dry run. `skip: true` is accepted only in local development. */
             confirmation?: {
               id?: string;
@@ -2745,7 +2745,7 @@ export interface paths {
             "application/problem+json": components["schemas"]["Problem"];
           };
         };
-        /** @description That email is a manager's */
+        /** @description They own several businesses: use the business's ID */
         409: {
           headers: {
             [name: string]: unknown;
@@ -4821,6 +4821,11 @@ export interface components {
        */
       createdAt: string;
       entitlement: components["schemas"]["Entitlement"];
+      /** @description The business it belongs to (D-76): an account can be on several. Null only in a dry run's preview. */
+      business: {
+        id: string;
+        name: string;
+      } | null;
       /**
        * @description Your role in its business (D-76). Managers handle jobs and applicants; owners also change the salons' details, the team and billing.
        * @enum {string}
@@ -5393,6 +5398,9 @@ export interface components {
     AllSalonConversations: {
       items: components["schemas"]["SalonConversationSummary"][];
     };
+    Businesses: {
+      items: components["schemas"]["Business"][];
+    };
     Business: {
       /** @example biz_01k6q2x8h4f7tbn3m9vz5cdr0e */
       id: string;
@@ -5434,7 +5442,7 @@ export interface components {
       members: components["schemas"]["TeamMember"][];
       /** @description Sent and not yet accepted. */
       invites: components["schemas"]["TeamInvite"][];
-      /** @description People asking to be owners (D-62), for an owner to approve or decline with POST /v1/employer/team/claims/{claimId}/approve or /decline. Approved, they own the whole business (D-76). After 7 days with no answer, Salon Staff decide. Empty for managers. */
+      /** @description People asking to be owners (D-62), for an owner to approve or decline with POST /v1/employer/businesses/{businessId}/team/claims/{claimId}/approve or /decline. Approved, they own the whole business (D-76). After 7 days with no answer, Salon Staff decide. Empty for managers. */
       claims: components["schemas"]["OwnerClaim"][];
     };
     TeamMember: {
@@ -5711,6 +5719,11 @@ export interface components {
       /** @description With `method: phone` or `call`: the listing's number, typed in full (a landline with its area code). Shown only masked, like the email (D-36); a wrong one counts towards the day's claims. */
       listingPhone?: string | null;
       /**
+       * @description Which business the salon joins once the claim is approved (D-76): the ID of one you own (GET /v1/employer/businesses), or `new` for a business of its own. Left out: the one business you own, or a new one if you own none. A salon a business already runs joins nothing: you become an owner of its business.
+       * @example new
+       */
+      businessId?: string;
+      /**
        * @description `email`: a code (and a link) to the listing's own business email, when it has one. `phone`: a code by SMS to the listing's own mobile, when its number is one. `call`: a phone call to the listing's own landline or mobile that reads out a code, between 8am and 8pm the salon's time. `review`: staff check it. See GET /v1/salons/{id}/claim-options.
        * @default email
        * @enum {string}
@@ -5886,7 +5899,7 @@ export interface components {
         amountCents: number;
         /** @enum {string} */
         status: "pending" | "paid" | "failed";
-        /** @description Paid through Stripe, so it may have an invoice: GET /v1/employer/billing/payments/{paymentId}/invoice. */
+        /** @description Paid through Stripe, so it may have an invoice: GET /v1/employer/businesses/{businessId}/billing/payments/{paymentId}/invoice. */
         invoice: boolean;
         createdAt: string;
       }[];

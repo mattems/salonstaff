@@ -124,7 +124,8 @@ export const confirmationTargets = {
   freePeriod: (salonId: string, change: { days: number } | { end: true }) =>
     `${salonId} ${"end" in change ? "end" : `days=${change.days}`}`,
   credits: (salonId: string, delta: number) => `${salonId} delta=${delta}`,
-  move: (salonId: string, ownerEmail: string) => `${salonId} to=${ownerEmail.trim().toLowerCase()}`,
+  /** `to`: a business's ID (`biz_…`) or a salon account's email (D-76). */
+  move: (salonId: string, to: string) => `${salonId} to=${to.trim().toLowerCase()}`,
   abnStatus: (salonId: string, status: "verified" | "failed") => `${salonId} ${status}`,
   salonCheck: (salonId: string, checked: boolean) =>
     `${salonId} ${checked ? "checked" : "not_checked"}`,

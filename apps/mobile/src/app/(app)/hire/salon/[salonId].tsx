@@ -19,7 +19,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { showActions } from '@/lib/action-sheet';
 import { api, errorMessage, type MySalonDetail } from '@/lib/api';
 import { mediaUrl } from '@/lib/config';
-import { useSalons } from '@/lib/salons';
+import { businessOf, useEnterSalon, useSalons } from '@/lib/salons';
 import { pickImage } from '@/lib/pick-image';
 
 const ABN_STATUS: Record<MySalonDetail['abnStatus'], string> = {
@@ -46,7 +46,8 @@ export default function SalonScreen() {
   const { salonId } = useLocalSearchParams<{ salonId: string }>();
   const router = useRouter();
   const theme = useTheme();
-  const { refreshSalons } = useSalons();
+  const { allSalons, refreshSalons } = useSalons();
+  useEnterSalon(salonId);
   const [busy, setBusy] = useState<Picture | 'listed' | null>(null);
   /** The switch's value while it saves, so it moves at once. */
   const [listing, setListing] = useState<boolean | null>(null);
@@ -54,8 +55,8 @@ export default function SalonScreen() {
     async () => {
       const [salon, team, jobs] = await Promise.all([
         api.salon.salon(salonId),
-        api.salon.team(),
-        api.salon.jobs(salonId),
+        businessOf(salonId, allSalons).then(api.salon.team),
+        api.salon.jobs(undefined, salonId),
       ]);
       return { salon, team, jobs: jobs.items };
     },

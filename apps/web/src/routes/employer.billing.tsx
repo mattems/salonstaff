@@ -23,24 +23,30 @@ import { FormMessage, formText, SubmitButton, TextField, useAction } from "@/com
 import { Notice, PageHeader } from "@/components/page";
 import { api, type Schemas, unwrap } from "@/lib/api";
 import { dollars, formatDate } from "@/lib/format";
-import { layoutData } from "@/lib/salon-area";
+import { forBusiness, layoutData } from "@/lib/salon-area";
 import { privatePage } from "@/lib/seo";
 
 /**
- * Your business's billing (D-76), for owners and anyone who can pay: listings left and the free
+ * The billing of the business you're working in (D-76), for owners and anyone who can pay: listings left and the free
  * period, requests to pay waiting, payments with the salon and job each was for, and (owners) the
  * name invoices are made out to. Paying happens on each job: Pay and publish, or Feature.
  */
 export const Route = createFileRoute("/employer/billing")({
-  loader: async ({ parentMatchPromise }) => {
-    const [area, billing] = await Promise.all([
-      layoutData(parentMatchPromise),
-      api.GET("/v1/employer/billing"),
-    ]);
-    if (!area.business?.canPay || billing.response.status !== 200) {
-      throw redirect({ to: "/employer" });
-    }
-    return { business: area.business, billing: unwrap(billing) };
+  validateSearch: (search: Record<string, unknown>): { business?: string | undefined } => ({
+    // From an email's link (D-76): the business it's about. The layout makes it the one you're in.
+    business: typeof search.business === "string" ? search.business : undefined,
+  }),
+  loader: async (context) => {
+    const billing = await forBusiness(context, async (businessId) =>
+      businessId
+        ? api.GET("/v1/employer/businesses/{businessId}/billing", {
+            params: { path: { businessId } },
+          })
+        : null,
+    );
+    const { business } = await layoutData(context.parentMatchPromise);
+    if (!business?.canPay || billing?.response.status !== 200) throw redirect({ to: "/employer" });
+    return { business, billing: unwrap(billing) };
   },
   head: () => privatePage("Billing"),
   component: Billing,
@@ -72,13 +78,20 @@ function Billing() {
   const invoice = (paymentId: string, as: "page" | "pdf") =>
     go(async () => {
       const links = unwrap(
-        await api.GET("/v1/employer/billing/payments/{paymentId}/invoice", {
-          params: { path: { paymentId } },
+        await api.GET("/v1/employer/businesses/{businessId}/billing/payments/{paymentId}/invoice", {
+          params: { path: { businessId: business.id, paymentId } },
         }),
       );
       return { url: as === "pdf" ? links.pdfUrl : links.url };
     });
-  const portal = () => go(async () => unwrap(await api.POST("/v1/employer/billing/portal")));
+  const portal = () =>
+    go(async () =>
+      unwrap(
+        await api.POST("/v1/employer/businesses/{businessId}/billing/portal", {
+          params: { path: { businessId: business.id } },
+        }),
+      ),
+    );
 
   return (
     <div className="space-y-6">
@@ -215,7 +228,7 @@ function Billing() {
           </CardTable>
         </Card>
       )}
-      {owner && <BusinessNameCard name={billing.business.name} />}
+      {owner && <BusinessNameCard businessId={business.id} name={billing.business.name} />}
     </div>
   );
 }
@@ -297,7 +310,7 @@ function RequestsCard({ requests }: { requests: Schemas["PaymentRequest"][] }) {
 }
 
 /** Owners name the business: what invoices and invites are made out to. */
-function BusinessNameCard({ name }: { name: string }) {
+function BusinessNameCard({ businessId, name }: { businessId: string; name: string }) {
   const router = useRouter();
   const action = useAction();
   return (
@@ -311,7 +324,12 @@ function BusinessNameCard({ name }: { name: string }) {
           className="grid max-w-lg gap-4 sm:grid-cols-[1fr_auto] sm:items-end"
           onSubmit={action.submit(async (form) => {
             const { name: next = "" } = formText(form);
-            unwrap(await api.PATCH("/v1/employer/business", { body: { name: next } }));
+            unwrap(
+              await api.PATCH("/v1/employer/businesses/{businessId}", {
+                params: { path: { businessId } },
+                body: { name: next },
+              }),
+            );
             toast.success("Saved");
             await router.invalidate();
           })}
