@@ -30,17 +30,17 @@ export type InboundOutcome =
   | "empty"
   | "closed";
 
-const REFUSALS: Record<Exclude<InboundOutcome, "filed">, string> = {
-  unknown_address: "No such address.",
-  too_large: "This message is too large.",
-  not_home_affairs:
-    "This address only takes visa details emailed from VEVO by the Department of Home Affairs.",
-  empty: "This message has no visa details in it.",
-  closed: "This address is no longer in use. Get a new one from your Salon Staff account.",
-};
+/**
+ * What every refused sender is told, whatever the reason. Saying why ("only Home Affairs", "no
+ * longer in use") would tell anyone probing which addresses are real and what gets in. The reason
+ * is in our logs (`inbound_email_refused`). A genuine VEVO email's bounce goes to Home Affairs,
+ * never to the visa holder, so it would help no one anyway.
+ */
+export const REFUSAL = "No such address.";
 
 /**
- * Files a VEVO email for staff, or refuses it: the sender gets a bounce and nothing is kept.
+ * Files a VEVO email for staff, or refuses it: the sender gets a bounce saying only "No such
+ * address.", and nothing is kept.
  * The email's evidence (its PDF, else the email itself as HTML or text) goes to the PRIVATE bucket
  * until staff decide (D-03).
  */
@@ -50,7 +50,7 @@ export async function receiveEmail(
   db: Db,
 ): Promise<InboundOutcome> {
   const refuse = (outcome: Exclude<InboundOutcome, "filed">, extra: object = {}) => {
-    message.setReject(REFUSALS[outcome]);
+    message.setReject(REFUSAL);
     log("warn", "inbound_email_refused", { outcome, ...extra });
     return outcome;
   };
