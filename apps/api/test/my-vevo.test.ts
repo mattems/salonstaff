@@ -3,7 +3,7 @@ import { checks, housekeeping, schema } from "@salonstaff/db";
 import { decodeId, encodeId } from "@salonstaff/shared";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { type InboundEmail, receiveEmail } from "../src/lib/inbound-email";
+import { type InboundEmail, REFUSAL, receiveEmail } from "../src/lib/inbound-email";
 import { PDF, type Person, seekerWithProfile } from "./fixtures";
 import { createTestApp, query, withDb } from "./helpers";
 import { admin, staffMember } from "./staff";
@@ -188,14 +188,15 @@ describe("My VEVO (D-08)", () => {
     // The address is spent.
     expect(await deliver(address, vevoEmail(address))).toEqual({
       outcome: "closed",
-      rejected: expect.stringMatching(/no longer in use/),
+      rejected: REFUSAL,
     });
   });
 
   it("turns away anything Home Affairs didn't send", async () => {
     const seeker = await seekerWithProfile(app, "Forged");
     const { address, id } = await startMyVevo(seeker);
-    const refused = { outcome: "not_home_affairs", rejected: expect.stringMatching(/VEVO/) };
+    // Told nothing about why: the same words as an address that doesn't exist.
+    const refused = { outcome: "not_home_affairs", rejected: REFUSAL };
 
     // Cloudflare found it wasn't Home Affairs'.
     expect(
@@ -233,7 +234,7 @@ describe("My VEVO (D-08)", () => {
     // From Home Affairs, but with nothing in it.
     expect(await deliver(address, vevoEmail(address, { pdf: false, html: null }))).toEqual({
       outcome: "empty",
-      rejected: expect.any(String),
+      rejected: REFUSAL,
     });
   });
 
@@ -251,6 +252,7 @@ describe("My VEVO (D-08)", () => {
   });
 
   it("turns away mail to any other address", async () => {
+    expect(REFUSAL).toBe("No such address.");
     for (const to of [
       "vevo-k7x2m9qd4h@salonstaff.localhost",
       "hello@salonstaff.localhost",
@@ -258,7 +260,7 @@ describe("My VEVO (D-08)", () => {
     ]) {
       expect(await deliver(to, vevoEmail(to))).toEqual({
         outcome: "unknown_address",
-        rejected: "No such address.",
+        rejected: REFUSAL,
       });
     }
   });

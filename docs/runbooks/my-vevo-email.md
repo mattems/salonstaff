@@ -17,7 +17,10 @@ catch-all.
    sent to it.
 2. Dashboard → `salonstaff.com.au` → Email → Email Routing → Routing rules → **Catch-all address**:
    action **Send to a Worker**, Worker `salonstaff-api`, then turn it on. The Worker turns away
-   anything that isn't a My VEVO address ("No such address."), as an unknown address was before.
+   anything that isn't a My VEVO address, as an unknown address was before.
+
+Every refusal says only "No such address.", whatever the reason, so nobody probing can tell a real
+address from a made-up one or learn what gets in. The reason is in the Worker's logs.
 
 Catch-all rules work only on the apex domain, which is why the addresses aren't on a subdomain.
 If you'd rather not send the catch-all to the Worker: add a literal rule `vevo@salonstaff.com.au` →
@@ -38,8 +41,9 @@ Do this before telling visa holders about it. The rules that decide what's genui
    - **It's filed.** The check shows "In review" and is in the admin portal's Checks queue. Open the
      VEVO email there and see that it shows what staff need: name, visa, work entitlements and
      conditions. Then approve or reject it (the email is deleted).
-   - **It's turned away.** Workers → `salonstaff-api` → Logs, event `inbound_email_refused`. Its
-     `outcome` and `reason` say why:
+   - **It's turned away.** The bounce goes to Home Affairs, not to the visa holder, and says only
+     "No such address.". Look in Workers → `salonstaff-api` → Logs for the event
+     `inbound_email_refused`. Its `outcome` and `reason` say why:
      - `not_home_affairs` with `fromDomain`: VEVO sends from a domain that isn't in
        `HOME_AFFAIRS_DOMAINS` (`packages/shared/src/my-vevo.ts`). Add it there, with a test.
      - `not_home_affairs` with reason `not_authenticated`: Cloudflare's DMARC or DKIM checks didn't

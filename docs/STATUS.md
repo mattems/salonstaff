@@ -8,6 +8,9 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- My VEVO refusals say only "No such address." (2026-12-17), whatever the reason, so a bounce
+  doesn't tell anyone probing which addresses are real or that only Home Affairs gets in; the reason
+  stays in the Worker's logs (`inbound_email_refused`). Not yet deployed.
 - Visa holders' work rights by My VEVO email (D-08, 2026-12-17): on Verification, "A visa holder"
   gets an address of their own (`vevo-k7x2m9qd4h@salonstaff.com.au`) with a Copy button and the
   steps; they send their visa details to it from the myVEVO app or VEVO. Email Routing hands it to
