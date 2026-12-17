@@ -44,8 +44,9 @@ export default function HowWeVerifyScreen() {
 
       <Section icon="rightToWork" title="Right to work">
         <Point>Citizen, permanent resident or visa: our team checks it.</Point>
-        <Point>On a visa, we check your work conditions in VEVO.</Point>
-        <Point>Your visa grant number and passport country are deleted once we’ve decided.</Point>
+        <Point>On a visa, you email your visa details to us from the myVEVO app.</Point>
+        <Point>We never ask for your visa or passport number.</Point>
+        <Point>The email is deleted once we’ve decided.</Point>
       </Section>
 
       <Section icon="qualification" title="Qualifications">

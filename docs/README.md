@@ -7,7 +7,7 @@
 | [architecture.md](architecture.md) | How it fits together: Workers, PlanetScale, R2, domains, auth, data rules |
 | [conventions.md](conventions.md) | The rules for each area of the code |
 | [decisions/](decisions/) | One short record per decision (D-01…) |
-| [applicant-trust.md](applicant-trust.md) | Keeping bots, spam and ineligible applicants away (D-08, deferred) |
+| [applicant-trust.md](applicant-trust.md) | Keeping bots, spam and ineligible applicants away (D-08; My VEVO emails built, the rest deferred) |
 | [listing-checks.md](listing-checks.md) | Proposal: checking listings are still open and filling in phones and emails, run on demand |
 | [idmatch-research.md](idmatch-research.md) | Research: identity providers with Australian DVS checks |
 | [revenue-plan.md](revenue-plan.md) | The $10k-a-month target: the arithmetic, the salon funnel, what to build and sell |

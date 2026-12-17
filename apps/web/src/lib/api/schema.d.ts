@@ -3691,7 +3691,7 @@ export interface paths {
     put?: never;
     /**
      * Send your right to work for checking
-     * @description Staff check it (VEVO for a visa, so a visa needs its grant number). The grant number and passport country are deleted as soon as it's decided; only the basis and how it was checked are kept.
+     * @description For an Australian or NZ citizen (`citizen`) or a permanent resident (`permanent_resident`): staff check it, and only the basis and how it was checked are kept. A visa is checked with My VEVO instead: POST /v1/me/checks/right-to-work/my-vevo. Sending this while a My VEVO check waits for your email replaces it.
      */
     post: {
       parameters: {
@@ -3705,8 +3705,6 @@ export interface paths {
           "application/json": {
             /** @enum {string} */
             basis: "citizen" | "permanent_resident" | "visa";
-            visaGrantNumber?: string;
-            passportCountry?: string;
           };
         };
       };
@@ -3727,6 +3725,72 @@ export interface paths {
           };
           content: {
             "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Not allowed for this account */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Already waiting for review, or already verified */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/me/checks/right-to-work/my-vevo": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Check your visa's work rights with My VEVO
+     * @description Gives you your own address to send your visa details to from VEVO, the Australian Government's visa check (D-08): `myVevoAddress` in the answer. In VEVO or the myVEVO app, look up your visa, choose Send Email and enter that address. We only take emails sent by the Department of Home Affairs. Staff then check the work rights and that the name matches your profile; the email is deleted once they decide, and only the basis and how it was checked are kept. Asking again while we wait gives the same address. We never ask for your visa grant or passport number.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Your checks, with your address */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Checks"];
           };
         };
         /** @description Not signed in */
@@ -10977,6 +11041,11 @@ export interface components {
     Checks: {
       verification: components["schemas"]["Verification"];
       checks: components["schemas"]["Check"][];
+      /**
+       * @description While your right to work waits for your VEVO email (`rightToWork` is `requires_input`): the address to send it to, yours alone. In VEVO or the myVEVO app, look up your visa, choose Send Email and enter this as the recipient. Null otherwise.
+       * @example vevo-k7x2m9qd4h@salonstaff.com.au
+       */
+      myVevoAddress: string | null;
     };
     Check: {
       /** @example chk_01k6q2x8h4f7tbn3m9vz5cdr0e */

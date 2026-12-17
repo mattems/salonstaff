@@ -42,6 +42,11 @@ export interface Env {
   APP_ORIGINS: string;
   /** Sender shown on emails, e.g. `Salon Staff <hello@salonstaff.com.au>`. */
   EMAIL_FROM: string;
+  /**
+   * Our domain for email coming in, e.g. `salonstaff.com.au`: visa holders' My VEVO addresses
+   * (`vevo-…@`) are on it (D-08).
+   */
+  INBOUND_EMAIL_DOMAIN: string;
   /** Cloudflare Access in front of the admin portal. Unset locally, where a staff picker stands in. */
   ACCESS_TEAM_DOMAIN?: string;
   ACCESS_AUD?: string;

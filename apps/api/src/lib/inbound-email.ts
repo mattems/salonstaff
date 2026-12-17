@@ -1,0 +1,135 @@
+/**
+ * Email to our domain that Cloudflare Email Routing hands to the Worker (docs/runbooks/my-vevo-email.md).
+ * The only mail we take is a visa holder's work rights, sent from Home Affairs' VEVO to their own
+ * My VEVO address (D-08): it is filed in the private bucket for staff, and everything else is
+ * turned away. Nothing in an email is trusted until Cloudflare's checks say Home Affairs sent it.
+ */
+import { checks, type Db } from "@salonstaff/db";
+import { homeAffairsEmail, myVevoTokenOf, randomBase62 } from "@salonstaff/shared";
+import PostalMime, { type Email } from "postal-mime";
+import type { Env } from "../env";
+
+/** The largest email we take. A VEVO email is a page or two. */
+export const MAX_EMAIL_BYTES = 10 * 1024 * 1024;
+
+/** What the handler uses of Cloudflare's `ForwardableEmailMessage`. */
+export interface InboundEmail {
+  /** The envelope's recipient: the address it was sent to. */
+  readonly to: string;
+  readonly rawSize: number;
+  readonly raw: ReadableStream<Uint8Array>;
+  setReject(reason: string): void;
+}
+
+/** What happened to an email, for the logs and the tests. */
+export type InboundOutcome =
+  | "filed"
+  | "unknown_address"
+  | "too_large"
+  | "not_home_affairs"
+  | "empty"
+  | "closed";
+
+const REFUSALS: Record<Exclude<InboundOutcome, "filed">, string> = {
+  unknown_address: "No such address.",
+  too_large: "This message is too large.",
+  not_home_affairs:
+    "This address only takes visa details emailed from VEVO by the Department of Home Affairs.",
+  empty: "This message has no visa details in it.",
+  closed: "This address is no longer in use. Get a new one from your Salon Staff account.",
+};
+
+/**
+ * Files a VEVO email for staff, or refuses it: the sender gets a bounce and nothing is kept.
+ * The email's evidence (its PDF, else the email itself as HTML or text) goes to the PRIVATE bucket
+ * until staff decide (D-03).
+ */
+export async function receiveEmail(
+  message: InboundEmail,
+  env: Env,
+  db: Db,
+): Promise<InboundOutcome> {
+  const refuse = (outcome: Exclude<InboundOutcome, "filed">, extra: object = {}) => {
+    message.setReject(REFUSALS[outcome]);
+    log("warn", "inbound_email_refused", { outcome, ...extra });
+    return outcome;
+  };
+
+  const token = myVevoTokenOf(message.to, env.INBOUND_EMAIL_DOMAIN);
+  if (!token) return refuse("unknown_address");
+  if (message.rawSize > MAX_EMAIL_BYTES) return refuse("too_large", { bytes: message.rawSize });
+
+  const email = await PostalMime.parse(message.raw, { attachmentEncoding: "arraybuffer" });
+  // The first `Authentication-Results` is the one Cloudflare puts on top. Any below it came with
+  // the message, written by whoever sent it.
+  const verdict = homeAffairsEmail({
+    authenticationResults: email.headers.find((h) => h.key === "authentication-results")?.value,
+    from: email.from?.address,
+  });
+  if (!verdict.genuine) {
+    // The sender's domain helps tell a wrong setting from someone trying it on; never the address.
+    return refuse("not_home_affairs", {
+      reason: verdict.reason,
+      fromDomain: email.from?.address?.split("@").pop() ?? null,
+    });
+  }
+
+  const evidence = evidenceOf(email);
+  if (!evidence) return refuse("empty");
+  const key = `${randomBase62(18)}.${evidence.ext}`;
+  await env.PRIVATE.put(key, evidence.bytes, {
+    httpMetadata: { contentType: evidence.type, cacheControl: "private, no-store" },
+  });
+  let receipt: Awaited<ReturnType<ReturnType<typeof checks>["receiveMyVevo"]>>;
+  try {
+    receipt = await checks(db).receiveMyVevo(
+      token,
+      { documentKey: key, from: email.from?.address ?? "", subject: email.subject?.trim() || null },
+      { type: "system" },
+    );
+  } catch (error) {
+    await env.PRIVATE.delete(key);
+    throw error;
+  }
+  if (receipt.outcome !== "filed") {
+    await env.PRIVATE.delete(key);
+    return refuse(receipt.outcome === "unknown" ? "unknown_address" : "closed");
+  }
+  if (receipt.replacedKey) await env.PRIVATE.delete(receipt.replacedKey);
+  log("info", "my_vevo_received", { check: receipt.check.id, via: verdict.via });
+  return "filed";
+}
+
+/**
+ * What staff read: the email's PDF if it has one (VEVO's own record of the visa), else the email
+ * itself. The admin portal shows it sandboxed, so nothing in it can run or load.
+ */
+function evidenceOf(email: Email): { bytes: Uint8Array; type: string; ext: string } | null {
+  for (const attachment of email.attachments) {
+    const bytes =
+      typeof attachment.content === "string"
+        ? new TextEncoder().encode(attachment.content)
+        : new Uint8Array(attachment.content);
+    const isPdf = bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46; // %PDF
+    if (isPdf) return { bytes, type: "application/pdf", ext: "pdf" };
+  }
+  if (email.html?.trim()) {
+    return {
+      bytes: new TextEncoder().encode(email.html),
+      type: "text/html; charset=utf-8",
+      ext: "html",
+    };
+  }
+  if (email.text?.trim()) {
+    return {
+      bytes: new TextEncoder().encode(email.text),
+      type: "text/plain; charset=utf-8",
+      ext: "txt",
+    };
+  }
+  return null;
+}
+
+function log(level: "info" | "warn", event: string, fields: object) {
+  console[level === "warn" ? "warn" : "log"](JSON.stringify({ level, event, ...fields }));
+}

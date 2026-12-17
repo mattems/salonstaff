@@ -226,9 +226,9 @@ export const CHECK_REJECT_REASONS = {
     },
     {
       value: "visa_not_found",
-      label: "VEVO can't find the visa",
+      label: "No visa details in the email",
       message:
-        "We couldn't find your visa on VEVO with the grant number and passport country you gave. Check them and send it again.",
+        "The email we got didn't show your visa details. Look up your visa in VEVO or the myVEVO app and send it again with Send Email.",
     },
     {
       value: "visa_expired",
@@ -237,8 +237,8 @@ export const CHECK_REJECT_REASONS = {
     },
     {
       value: "name_mismatch",
-      label: "Name doesn't match their ID",
-      message: "The name on your visa doesn't match the name on your ID check.",
+      label: "Name doesn't match their profile",
+      message: "The name on your visa doesn't match the name on your profile.",
     },
     {
       value: "unreadable",

@@ -1,15 +1,17 @@
 /**
  * Job seekers' verification checks: identity (Vericheck, or a mock locally), right to work
- * and qualifications (reviewed by staff).
+ * and qualifications (reviewed by staff). A visa's right to work is a My VEVO check (D-08): it
+ * waits (`requires_input`) for the visa holder's email from VEVO, then for staff (`pending`).
  *
  * The data rule (D-03): once a check is decided only its verification ID (`SSV-…`), outcome, date
- * and a minimal result are kept. Certificates and visa details are deleted on decision, or after
+ * and a minimal result are kept. Certificates and VEVO emails are deleted on decision, or after
  * 30 days if nobody decides. A passed Vericheck check also keeps its signed receipt and the
  * remembered person's ID (D-25). The receipt is the proof of the pass, so it holds what was asked
  * for: the name on the document and the age result. Never a birth date, document number or image.
  */
 import {
   ApiError,
+  addressToken,
   isStandInEmail,
   nameMatches,
   RIGHT_TO_WORK_BASIS_VALUES,
@@ -20,7 +22,7 @@ import {
   verificationReference,
   verificationScore,
 } from "@salonstaff/shared";
-import { and, asc, count, desc, eq, gt, inArray, isNotNull, lt, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, sql } from "drizzle-orm";
 import { type Actor, type Executor, recordAudit } from "./audit";
 import type { Db } from "./index";
 import {
@@ -98,6 +100,25 @@ const basisOf = (value: unknown): RightToWorkBasis | null =>
 /** Kinds staff decide. Identity is decided by the provider. */
 const REVIEWED: CheckKind[] = ["right_to_work", "qualification"];
 const OPEN: VerificationStatus[] = ["pending", "requires_input"];
+
+/**
+ * A visa's right-to-work check, by the visa holder's email from VEVO (D-08). Its `providerRef` is
+ * the token in their address; it waits as `requires_input` until the email comes, then `pending`.
+ */
+export const MY_VEVO = "my_vevo";
+
+/** A My VEVO check still waiting for the visa holder's email: nothing for staff to look at yet. */
+export const awaitingEmail = (row: Pick<Check, "provider" | "status">) =>
+  row.provider === MY_VEVO && row.status === "requires_input";
+
+/** What an email to a My VEVO address did. */
+export type MyVevoReceipt =
+  /** No check has that address. */
+  | { outcome: "unknown" }
+  /** Its check is decided: the address is spent. */
+  | { outcome: "closed" }
+  /** Filed for staff. `replacedKey`: an earlier email for the same check, to delete. */
+  | { outcome: "filed"; check: Check; replacedKey: string | null };
 
 /** The check that counts for each kind: a pass beats a later failed retry, otherwise the newest. */
 function latestByKind(rows: Check[]): Partial<Record<CheckKind, Check>> {
@@ -468,14 +489,95 @@ export function checks(db: Db) {
       return rows.flatMap((r) => (r.personId ? [r.personId] : []));
     },
 
-    /** Right to work, checked by staff (VEVO for visas). Visa details are kept only until then. */
+    /** A citizen's or permanent resident's right to work, checked by staff. A visa is `startMyVevo`. */
     async submitRightToWork(userId: string, input: RightToWorkInput, actor: Actor): Promise<Check> {
       return submitForReview(db, userId, "right_to_work", actor, {
-        result: {
-          basis: input.basis,
-          visaGrantNumber: input.basis === "visa" ? (input.visaGrantNumber ?? null) : null,
-          passportCountry: input.passportCountry || null,
-        },
+        result: { basis: input.basis },
+      });
+    },
+
+    /**
+     * A visa's right to work, by My VEVO (D-08): a check waiting for the visa holder's email, with
+     * the token for their own address. Asking again while it waits gives the same one.
+     */
+    async startMyVevo(userId: string, actor: Actor): Promise<Check> {
+      return db.transaction(async (tx) => {
+        const existing = await tx
+          .select()
+          .from(seekerChecks)
+          .where(and(eq(seekerChecks.userId, userId), eq(seekerChecks.kind, "right_to_work")))
+          .for("update");
+        const waiting = existing.find(awaitingEmail);
+        if (waiting) return waiting;
+        refuseAnotherCheck(existing);
+        const [row] = await tx
+          .insert(seekerChecks)
+          .values({
+            userId,
+            kind: "right_to_work",
+            provider: MY_VEVO,
+            providerRef: addressToken(),
+            status: "requires_input",
+            result: { basis: "visa" },
+          })
+          .returning();
+        const check = row as Check;
+        await recordAudit(tx, actor, {
+          action: "check.started",
+          targetType: "check",
+          targetId: check.id,
+          after: { kind: "right_to_work", provider: MY_VEVO },
+        });
+        return check;
+      });
+    },
+
+    /**
+     * An email to a My VEVO address, already found to come from Home Affairs and stored in the
+     * PRIVATE bucket (`documentKey`): it goes to staff. A second email before they decide takes
+     * the first's place. Only the sender, subject and time are noted, and only until the decision.
+     */
+    async receiveMyVevo(
+      token: string,
+      email: { documentKey: string; from: string; subject: string | null },
+      actor: Actor,
+    ): Promise<MyVevoReceipt> {
+      return db.transaction(async (tx): Promise<MyVevoReceipt> => {
+        const [row] = await tx
+          .select()
+          .from(seekerChecks)
+          .where(
+            and(
+              eq(seekerChecks.providerRef, token),
+              eq(seekerChecks.provider, MY_VEVO),
+              eq(seekerChecks.kind, "right_to_work"),
+            ),
+          )
+          .for("update");
+        if (!row) return { outcome: "unknown" };
+        if (!OPEN.includes(row.status)) return { outcome: "closed" };
+        const [updated] = await tx
+          .update(seekerChecks)
+          .set({
+            status: "pending",
+            documentKey: email.documentKey,
+            result: {
+              basis: "visa",
+              emailFrom: email.from,
+              emailSubject: email.subject,
+              receivedAt: new Date().toISOString(),
+            },
+          })
+          .where(eq(seekerChecks.id, row.id))
+          .returning();
+        await recordAudit(tx, actor, {
+          action: "check.submitted",
+          targetType: "check",
+          targetId: row.id,
+          before: { status: row.status },
+          after: { kind: "right_to_work", provider: MY_VEVO, replaced: Boolean(row.documentKey) },
+        });
+        return { outcome: "filed", check: updated as Check, replacedKey: row.documentKey };
       });
     },
 
@@ -545,19 +647,19 @@ export function checks(db: Db) {
       });
     },
 
-    /** Checks waiting for staff, oldest first. */
+    /** Checks waiting for staff, oldest first. A My VEVO check waits for its email first. */
     async queue(): Promise<Check[]> {
       return db
         .select()
         .from(seekerChecks)
-        .where(and(inArray(seekerChecks.status, OPEN), inArray(seekerChecks.kind, REVIEWED)))
+        .where(and(eq(seekerChecks.status, "pending"), inArray(seekerChecks.kind, REVIEWED)))
         .orderBy(asc(seekerChecks.createdAt));
     },
 
     /**
      * Staff decide a right-to-work or qualification check. The evidence is scrubbed in the same
-     * transaction (visa and passport details, the certificate's key); the caller deletes the
-     * returned files from the PRIVATE bucket.
+     * transaction (what was noted about it, the file's key); the caller deletes the returned files
+     * (the certificate, the VEVO email) from the PRIVATE bucket.
      */
     async review(
       checkId: string,
@@ -582,6 +684,12 @@ export function checks(db: Db) {
           throw new ApiError("conflict", {
             detail: "Identity checks are decided by the identity provider, not by staff",
             hint: "Only right-to-work and qualification checks can be reviewed.",
+          });
+        }
+        if (awaitingEmail(row)) {
+          throw new ApiError("conflict", {
+            detail: "This check is still waiting for the visa holder's VEVO email",
+            hint: "There's nothing to decide yet: it comes to the queue when their email arrives.",
           });
         }
         if (!OPEN.includes(row.status)) {
@@ -625,7 +733,8 @@ export function checks(db: Db) {
 
     /**
      * Data retention: checks still waiting for staff after `days` are closed as failed and their
-     * evidence scrubbed. Returns the PRIVATE bucket keys the caller must delete.
+     * evidence scrubbed. Returns the PRIVATE bucket keys the caller must delete. A My VEVO check
+     * still waiting for its email holds nothing, so it stays: the address keeps working.
      */
     async purgeStale(days = 30): Promise<{ purged: number; evidenceKeys: string[] }> {
       const cutoff = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
@@ -635,9 +744,10 @@ export function checks(db: Db) {
           .from(seekerChecks)
           .where(
             and(
-              inArray(seekerChecks.status, OPEN),
+              eq(seekerChecks.status, "pending"),
               inArray(seekerChecks.kind, REVIEWED),
-              lt(seekerChecks.createdAt, cutoff),
+              // A My VEVO check waits for staff from when its email came, not from when it started.
+              sql`coalesce((${seekerChecks.result}->>'receivedAt')::timestamptz, ${seekerChecks.createdAt}) < ${cutoff}`,
             ),
           )
           .for("update");
@@ -690,6 +800,22 @@ export function checks(db: Db) {
   };
 }
 
+/** No second check of a kind while one is open, nor another right-to-work check once one passed. */
+function refuseAnotherCheck(existing: Check[], kind: CheckKind = "right_to_work") {
+  if (existing.some((row) => OPEN.includes(row.status))) {
+    throw new ApiError("conflict", {
+      detail: "A check of this kind is already waiting for review",
+      hint: "Wait for the decision (usually within two business days) before sending another.",
+    });
+  }
+  if (kind === "right_to_work" && existing.some((row) => row.status === "verified")) {
+    throw new ApiError("conflict", {
+      detail: "Your right to work is already verified",
+      hint: "Nothing more is needed. Contact support if your work rights have changed.",
+    });
+  }
+}
+
 async function submitForReview(
   db: Db,
   userId: string,
@@ -703,18 +829,21 @@ async function submitForReview(
       .from(seekerChecks)
       .where(and(eq(seekerChecks.userId, userId), eq(seekerChecks.kind, kind)))
       .for("update");
-    if (existing.some((row) => OPEN.includes(row.status))) {
-      throw new ApiError("conflict", {
-        detail: "A check of this kind is already waiting for review",
-        hint: "Wait for the decision (usually within two business days) before sending another.",
+    // Not on a visa after all: the My VEVO check that waited for their email goes.
+    const waiting = existing.filter(awaitingEmail);
+    for (const row of waiting) {
+      await tx.delete(seekerChecks).where(eq(seekerChecks.id, row.id));
+      await recordAudit(tx, actor, {
+        action: "check.cancelled",
+        targetType: "check",
+        targetId: row.id,
+        before: { status: row.status, provider: row.provider },
       });
     }
-    if (kind === "right_to_work" && existing.some((row) => row.status === "verified")) {
-      throw new ApiError("conflict", {
-        detail: "Your right to work is already verified",
-        hint: "Nothing more is needed. Contact support if your work rights have changed.",
-      });
-    }
+    refuseAnotherCheck(
+      existing.filter((row) => !awaitingEmail(row)),
+      kind,
+    );
     const [row] = await tx
       .insert(seekerChecks)
       .values({ userId, kind, provider: "manual", status: "pending", ...values })

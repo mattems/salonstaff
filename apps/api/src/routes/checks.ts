@@ -1,6 +1,20 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { type Check, checks, seeker, siteSettings, type VericheckEvent } from "@salonstaff/db";
-import { ApiError, encodeId, LIMITS, randomBase62, rightToWorkSchema } from "@salonstaff/shared";
+import {
+  awaitingEmail,
+  type Check,
+  checks,
+  seeker,
+  siteSettings,
+  type VericheckEvent,
+} from "@salonstaff/db";
+import {
+  ApiError,
+  encodeId,
+  LIMITS,
+  myVevoAddress,
+  randomBase62,
+  rightToWorkSchema,
+} from "@salonstaff/shared";
 import type { Context } from "hono";
 import type { AppEnv } from "../env";
 import { allowedOrigins, userActor } from "../lib/actor";
@@ -57,7 +71,15 @@ const CheckSchema = z
   .openapi("Check");
 
 const ChecksSchema = z
-  .object({ verification: VerificationSchema, checks: z.array(CheckSchema) })
+  .object({
+    verification: VerificationSchema,
+    checks: z.array(CheckSchema),
+    myVevoAddress: z.string().nullable().openapi({
+      example: "vevo-k7x2m9qd4h@salonstaff.com.au",
+      description:
+        "While your right to work waits for your VEVO email (`rightToWork` is `requires_input`): the address to send it to, yours alone. In VEVO or the myVEVO app, look up your visa, choose Send Email and enter this as the recipient. Null otherwise.",
+    }),
+  })
   .openapi("Checks");
 
 /**
@@ -86,7 +108,14 @@ const checkJson = (row: Check) => ({
 async function checksJson(c: Context<AppEnv>, userId: string) {
   const scope = checks(await c.get("db")());
   const [rows, summary] = await Promise.all([scope.listFor(userId), scope.summaryFor(userId)]);
-  return { verification: verificationJson(summary), checks: rows.map(checkJson) };
+  const waiting = rows.find(awaitingEmail);
+  return {
+    verification: verificationJson(summary),
+    checks: rows.map(checkJson),
+    myVevoAddress: waiting?.providerRef
+      ? myVevoAddress(waiting.providerRef, c.env.INBOUND_EMAIL_DOMAIN)
+      : null,
+  };
 }
 
 const IdentityStartSchema = z
@@ -369,7 +398,7 @@ checksRoutes.openapi(
     path: "/v1/me/checks/right-to-work",
     summary: "Send your right to work for checking",
     description:
-      "Staff check it (VEVO for a visa, so a visa needs its grant number). The grant number and passport country are deleted as soon as it's decided; only the basis and how it was checked are kept.",
+      "For an Australian or NZ citizen (`citizen`) or a permanent resident (`permanent_resident`): staff check it, and only the basis and how it was checked are kept. A visa is checked with My VEVO instead: POST /v1/me/checks/right-to-work/my-vevo. Sending this while a My VEVO check waits for your email replaces it.",
     tags: TAGS,
     request: jsonBody(rightToWorkSchema),
     responses: {
@@ -383,11 +412,11 @@ checksRoutes.openapi(
   async (c) => {
     const session = await requireSeeker(c);
     const input = c.req.valid("json");
-    if (input.basis === "visa" && !input.visaGrantNumber) {
+    if (input.basis === "visa") {
       throw new ApiError("validation_failed", {
-        detail: "A visa needs its grant number",
-        hint: "Enter the visa grant number from your grant letter, so we can check it on VEVO.",
-        errors: [{ path: "visaGrantNumber", message: "Required for a visa" }],
+        detail: "Visas are checked with My VEVO",
+        hint: "POST /v1/me/checks/right-to-work/my-vevo gives you an address to email your visa details to from VEVO. In the app, update to the latest version.",
+        errors: [{ path: "basis", message: "Use My VEVO for a visa" }],
       });
     }
     if (c.get("dryRun")) return c.json(await checksJson(c, session.user.id), 201);
@@ -396,6 +425,29 @@ checksRoutes.openapi(
       input,
       userActor(c, session.user.id),
     );
+    return c.json(await checksJson(c, session.user.id), 201);
+  },
+);
+
+checksRoutes.openapi(
+  createRoute({
+    method: "post",
+    path: "/v1/me/checks/right-to-work/my-vevo",
+    summary: "Check your visa's work rights with My VEVO",
+    description:
+      "Gives you your own address to send your visa details to from VEVO, the Australian Government's visa check (D-08): `myVevoAddress` in the answer. In VEVO or the myVEVO app, look up your visa, choose Send Email and enter that address. We only take emails sent by the Department of Home Affairs. Staff then check the work rights and that the name matches your profile; the email is deleted once they decide, and only the basis and how it was checked are kept. Asking again while we wait gives the same address. We never ask for your visa grant or passport number.",
+    tags: TAGS,
+    responses: {
+      201: json(ChecksSchema, "Your checks, with your address"),
+      401: errors[401],
+      403: errors[403],
+      409: problemResponse("Already waiting for review, or already verified"),
+    },
+  }),
+  async (c) => {
+    const session = await requireSeeker(c);
+    if (c.get("dryRun")) return c.json(await checksJson(c, session.user.id), 201);
+    await checks(await c.get("db")()).startMyVevo(session.user.id, userActor(c, session.user.id));
     return c.json(await checksJson(c, session.user.id), 201);
   },
 );

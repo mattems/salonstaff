@@ -85,40 +85,44 @@ describe("verification checks", () => {
     expect(new URL(app2.body.url).searchParams.get("return")).toBe("salonstaff://verify-complete");
   });
 
-  it("keeps visa details only until staff decide", async () => {
+  it("keeps a visa's VEVO email only until staff decide", async () => {
     const app = createTestApp();
     const seeker = await seekerWithProfile(app, "Visa");
-    const noGrant = await seeker.api<{ errors: { path: string }[] }>(
-      "POST",
-      "/v1/me/checks/right-to-work",
-      { basis: "visa" },
+    const started = await seeker.api<Checks>("POST", "/v1/me/checks/right-to-work/my-vevo");
+    expect(started.status).toBe(201);
+    expect(started.body.verification.rightToWork).toBe("requires_input");
+    const checkId = decodeId("check", started.body.checks[0]?.id as string) as string;
+    const [{ provider_ref: token } = { provider_ref: "" }] = await query<{ provider_ref: string }>(
+      sql`select provider_ref from seeker_checks where id = ${checkId}`,
     );
-    expect(noGrant.status).toBe(400);
-    expect(noGrant.body.errors[0]?.path).toBe("visaGrantNumber");
-
-    const sent = await seeker.api<Checks>("POST", "/v1/me/checks/right-to-work", {
-      basis: "visa",
-      visaGrantNumber: "1234567890123",
-      passportCountry: "New Zealand",
-    });
-    expect(sent.status).toBe(201);
+    // Their email from VEVO arrives (my-vevo.test.ts has the email itself).
+    const received = await withDb((db) =>
+      checks(db).receiveMyVevo(
+        token,
+        { documentKey: "vevo-email.pdf", from: "noreply@homeaffairs.gov.au", subject: "VEVO" },
+        { type: "system" },
+      ),
+    );
+    expect(received.outcome).toBe("filed");
+    const sent = await seeker.api<Checks>("GET", "/v1/me/checks");
     expect(sent.body.verification.rightToWork).toBe("pending");
     // How work rights were checked shows only once they're verified.
     expect(sent.body.verification.rightToWorkBasis).toBeNull();
     expect(
       (await seeker.api("POST", "/v1/me/checks/right-to-work", { basis: "citizen" })).status,
     ).toBe(409);
-    const checkId = decodeId("check", sent.body.checks[0]?.id as string) as string;
-    expect((await checkRow(checkId))?.result).toMatchObject({ visaGrantNumber: "1234567890123" });
+    expect((await checkRow(checkId))?.result).toMatchObject({
+      emailFrom: "noreply@homeaffairs.gov.au",
+    });
 
     const staffId = uuidv7();
     const { check, evidenceKeys } = await withDb((db) =>
       checks(db).review(checkId, "verified", staffId, "VEVO ok"),
     );
-    expect(evidenceKeys).toEqual([]);
+    expect(evidenceKeys).toEqual(["vevo-email.pdf"]);
     expect(check.reference).toMatch(/^SSV-/);
     const row = await checkRow(checkId);
-    // The grant number and passport country are gone; the basis and how it was checked stay.
+    // What was noted about the email is gone; the basis and how it was checked stay.
     expect(row?.result).toEqual({ basis: "visa", checkedVia: "VEVO" });
     expect(row).toMatchObject({ status: "verified", reviewed_by: staffId });
     await expect(withDb((db) => checks(db).review(checkId, "failed", staffId))).rejects.toThrow(

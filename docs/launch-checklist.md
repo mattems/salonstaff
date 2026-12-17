@@ -57,10 +57,14 @@ Follow docs/runbooks/first-deploy.md, then each service's runbook.
 - [x] Workers Paid (first-deploy.md §1, 2026-12-06).
 - [ ] Email Routing (`support@`, `hello@`, `appreview@`), Resend's records and DMARC, the www redirect
       (first-deploy.md §3b). Done 2026-12-06: Email Routing on (MX, SPF) with `support@` and `hello@`;
-      Resend's records; DMARC `p=none` with reports to `support@`. **M:** `appreview@` before the first
+      Resend's records; DMARC `p=none`. 2026-12-17: the reports went to `support@` too, and Gmail throttled
+      everything forwarded from the domain; **M:** take `mailto:support@salonstaff.com.au` out of the
+      `_dmarc` record's `rua=`, keeping DMARC Management's address. **M:** `appreview@` before the first
       App Store submission; Resend showing the domain Verified. The www redirect (301, keeps the path and
       query) is on. 2026-12-12: DMARC Management on, and `/.well-known/security.txt` served (Contact
       `support@`; renew its Expires date in the dashboard before it passes). Bot Fight Mode stays off (D-58).
+- [ ] My VEVO (D-08): Email Routing's catch-all → Worker `salonstaff-api`, then a test with a real VEVO
+      email from someone on a visa (runbooks/my-vevo-email.md).
 - [ ] DMARC to `p=quarantine` once DMARC Management shows only Resend sending as the domain
       (first-deploy.md §3b), then `p=reject`.
 - [x] PlanetScale database, roles, Hyperdrive (planetscale.md, 2026-12-06): `salonstaff-production` in AWS Sydney, Postgres 18, single node PS-5 (consider high availability before launch); Hyperdrive connects as the read/write-only app role, caching off; the migrator URL loads from 1Password via `.envrc`.

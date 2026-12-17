@@ -611,8 +611,11 @@ export const api = {
         body: testOutcome ? { returnUrl, testOutcome } : { returnUrl },
       }),
     ),
+  /** A citizen's or permanent resident's right to work, for staff to check. */
   rightToWork: async (body: RightToWorkInput) =>
     unwrap(await client.POST('/v1/me/checks/right-to-work', { body })),
+  /** A visa's work rights by My VEVO (D-08): gives `myVevoAddress`, where to email them from VEVO. */
+  startMyVevo: async () => unwrap(await client.POST('/v1/me/checks/right-to-work/my-vevo')),
   /** A certificate for one of your qualifications (an education entry). */
   uploadQualification: (file: { blob: Blob; name: string }, educationId: string) => {
     const form = new FormData();

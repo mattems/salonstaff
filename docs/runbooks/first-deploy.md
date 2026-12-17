@@ -58,10 +58,12 @@ Connect `cdn.salonstaff.com.au` to `salonstaff-media` (R2 → bucket → Setting
    `support@` is in the terms and the privacy policy (account deletion by email), so it must work at launch.
 3. **www:** DNS → add `AAAA www 100::`, proxied. Rules → Templates → "Redirect from WWW to root" (301,
    keeping the path and query).
-4. **DMARC:** start at `v=DMARC1; p=none; rua=mailto:support@salonstaff.com.au` and turn on Email → DMARC
-   Management, which reads the reports. Once they show only Resend sending as the domain, change it
-   to `p=quarantine`, later `p=reject`. Mail sent as `support@` from Gmail ("Send mail as") would
-   fail it.
+4. **DMARC:** start at `v=DMARC1; p=none` and turn on Email → DMARC Management, which adds its own
+   `rua=` address (on `cloudflare.net`) and reads the reports. Never send the reports to `support@`:
+   forwarded to Gmail, the daily reports from every mail provider made Gmail throttle all mail
+   forwarded from the domain (421 "unusual rate of unsolicited mail", 2026-12-17). Once DMARC
+   Management shows only Resend sending as the domain, change it to `p=quarantine`, later
+   `p=reject`. Mail sent as `support@` from Gmail ("Send mail as") would fail it.
 5. **security.txt:** Security → Settings → Security.txt: Contact `mailto:support@salonstaff.com.au`,
    Expires under a year away, Preferred-Languages `en`, the rest blank (Canonical too: the file is
    served on every hostname). Push Expires forward before it passes.

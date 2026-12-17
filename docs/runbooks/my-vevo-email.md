@@ -1,0 +1,70 @@
+# My VEVO email (D-08)
+
+Visa holders prove their work rights by emailing their visa details to us from Home Affairs' VEVO
+(the myVEVO app, or VEVO on the website). Each gets an address of their own,
+`vevo-<token>@salonstaff.com.au`. Email Routing hands the mail to the API Worker's `email` handler
+(`apps/api/src/lib/inbound-email.ts`). The handler keeps only mail that Cloudflare found really came
+from Home Affairs, files it in the private bucket, and puts the check in the staff queue. The email
+is deleted once staff decide.
+
+## 1. Set up Email Routing (M, once)
+
+Email Routing is already on for `salonstaff.com.au` (first-deploy.md §3b), with literal rules for
+`support@`, `hello@` and `appreview@`. Those rules come first; only other addresses reach the
+catch-all.
+
+1. Deploy the API first (`bun run deploy`). The Worker must have its `email` handler before mail is
+   sent to it.
+2. Dashboard → `salonstaff.com.au` → Email → Email Routing → Routing rules → **Catch-all address**:
+   action **Send to a Worker**, Worker `salonstaff-api`, then turn it on. The Worker turns away
+   anything that isn't a My VEVO address ("No such address."), as an unknown address was before.
+
+Catch-all rules work only on the apex domain, which is why the addresses aren't on a subdomain.
+If you'd rather not send the catch-all to the Worker: add a literal rule `vevo@salonstaff.com.au` →
+Worker `salonstaff-api`, and turn on **Subaddressing** in Email Routing's settings. The Worker also
+takes `vevo+<token>@`. The website and app still show `vevo-<token>@` addresses, though, so that
+change needs `myVevoAddress` in `packages/shared/src/my-vevo.ts` to write `+`.
+
+## 2. Test it with a real VEVO email (M)
+
+Do this before telling visa holders about it. The rules that decide what's genuine
+(`homeAffairsEmail`) were written before we'd seen a VEVO email.
+
+1. Sign in to the website as a job seeker. Go to Verification → Right to work, choose "A visa
+   holder", then **Get my address**.
+2. Ask someone on a visa to look up their visa in the myVEVO app, tap Send Email, and send it to
+   that address.
+3. One of these happens:
+   - **It's filed.** The check shows "In review" and is in the admin portal's Checks queue. Open the
+     VEVO email there and see that it shows what staff need: name, visa, work entitlements and
+     conditions. Then approve or reject it (the email is deleted).
+   - **It's turned away.** Workers → `salonstaff-api` → Logs, event `inbound_email_refused`. Its
+     `outcome` and `reason` say why:
+     - `not_home_affairs` with `fromDomain`: VEVO sends from a domain that isn't in
+       `HOME_AFFAIRS_DOMAINS` (`packages/shared/src/my-vevo.ts`). Add it there, with a test.
+     - `not_home_affairs` with reason `not_authenticated`: Cloudflare's DMARC or DKIM checks didn't
+       pass. Look at the message's `Authentication-Results`: route a test address to your inbox and
+       send it there to see the raw message (Gmail: ⋮ → Show original).
+     - `unknown_address`: the address was typed wrong, or VEVO changed it (some forms refuse
+       certain characters).
+   - **Nothing arrives.** VEVO may have refused the address. Try sending to your own inbox to
+     compare.
+4. Write down what you found in D-08 (sender domain, PDF or not), and remove the "to confirm" note
+   from `HOME_AFFAIRS_DOMAINS`.
+
+## What's kept
+
+- While it waits for staff: the email's PDF if it has one (VEVO's own record), else the email itself
+  as HTML or text, in `salonstaff-private`. The check notes the sender, subject and time.
+- Once decided: only the basis (`visa`), how it was checked (`VEVO`), the outcome, the date and, if
+  it passed, the verification ID (D-03). The file is deleted.
+- If nobody decides within 30 days of the email arriving, the daily clean-up closes the check as failed and deletes the
+  file. A check still waiting for its email holds nothing, so it stays and the address keeps working.
+- A second email before staff decide takes the first one's place. After the decision the address
+  is spent, and mail to it is turned away.
+
+## Locally
+
+The tests (`apps/api/test/my-vevo.test.ts`) give the handler messages like Email Routing would.
+Locally, addresses are on `salonstaff.localhost` (`INBOUND_EMAIL_DOMAIN`). No real mail reaches
+them, so a local check stays "Waiting for your email" unless a test files one.

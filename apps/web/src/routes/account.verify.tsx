@@ -1,9 +1,9 @@
 /**
  * Verification (D-03): an identity check (Vericheck's page, or the local mock page, at the URL
- * the API returns) while it's offered (D-29), right to work, and qualification certificates. Only the verification IDs
- * are kept once decided.
+ * the API returns) while it's offered (D-29), right to work (a visa by My VEVO, D-08), and
+ * qualification certificates. Only the verification IDs are kept once decided.
  */
-import { rightToWorkSchema } from "@salonstaff/shared";
+import { rightToWorkSchema, VEVO_HELP_URL } from "@salonstaff/shared";
 import { Badge } from "@salonstaff/ui/components/badge";
 import { Button } from "@salonstaff/ui/components/button";
 import {
@@ -24,7 +24,6 @@ import {
   parse,
   SelectField,
   SubmitButton,
-  TextField,
   useAction,
 } from "@/components/form";
 import { Notice, PageHeader } from "@/components/page";
@@ -53,8 +52,10 @@ const STATUS: Record<Status, string> = {
   expired: "Verify again",
 };
 
-function StatusBadge({ status }: { status: Status }) {
-  return <Badge variant={status === "verified" ? "default" : "outline"}>{STATUS[status]}</Badge>;
+function StatusBadge({ status, label }: { status: Status; label?: string | undefined }) {
+  return (
+    <Badge variant={status === "verified" ? "default" : "outline"}>{label ?? STATUS[status]}</Badge>
+  );
 }
 
 function Verify() {
@@ -80,7 +81,7 @@ function Verify() {
           {showsIdCheck(me.features, v.identity) && (
             <Identity status={v.identity} hasProfile={me.profile !== null} />
           )}
-          <RightToWork status={v.rightToWork} />
+          <RightToWork status={v.rightToWork} myVevoAddress={checks.myVevoAddress} />
           <Qualifications status={v.qualification} />
         </div>
         <aside className="space-y-6">
@@ -104,18 +105,20 @@ function CheckCard({
   title,
   description,
   status,
+  statusLabel,
   children,
 }: {
   title: string;
   description: string;
   status: Status;
+  statusLabel?: string | undefined;
   children: React.ReactNode;
 }) {
   return (
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          {title} <StatusBadge status={status} />
+          {title} <StatusBadge status={status} label={statusLabel} />
         </CardTitle>
         <CardDescription>{description}</CardDescription>
       </CardHeader>
@@ -177,27 +180,48 @@ function Identity({ status, hasProfile }: { status: Status; hasProfile: boolean 
   );
 }
 
-function RightToWork({ status }: { status: Status }) {
+/**
+ * Citizens and permanent residents send their basis for staff to check. A visa holder gets an
+ * address of their own and emails their visa details to it from VEVO (D-08): no visa or passport
+ * numbers here.
+ */
+function RightToWork({ status, myVevoAddress }: { status: Status; myVevoAddress: string | null }) {
   const router = useRouter();
   const action = useAction();
   const [basis, setBasis] = useState("citizen");
+  const [changing, setChanging] = useState(false);
+  const waiting = myVevoAddress !== null && status === "requires_input";
   return (
     <CheckCard
       title="Right to work"
-      description="Salons see the outcome, never your visa details. Visa details are deleted once we've checked them."
+      description="Salons see the outcome, never your visa details. On a visa, you email your work rights to us from VEVO, the Australian Government's visa check."
       status={status}
+      statusLabel={waiting ? "Waiting for your email" : undefined}
     >
       {status === "verified" ? (
         <p className="text-sm">Your right to work is checked.</p>
       ) : status === "pending" ? (
         <p className="text-sm">We're checking it. You'll get an email when it's done.</p>
+      ) : waiting && !changing ? (
+        <MyVevoSteps
+          address={myVevoAddress}
+          onNotVisa={() => {
+            setBasis("citizen");
+            setChanging(true);
+          }}
+        />
       ) : (
         <form
           className="grid gap-3"
           onSubmit={action.submit(async (form) => {
-            const body = parse(rightToWorkSchema, formText(form));
-            unwrap(await api.POST("/v1/me/checks/right-to-work", { body }));
-            toast.success("Sent for checking");
+            if (basis === "visa") {
+              unwrap(await api.POST("/v1/me/checks/right-to-work/my-vevo"));
+            } else {
+              const body = parse(rightToWorkSchema, formText(form));
+              unwrap(await api.POST("/v1/me/checks/right-to-work", { body }));
+              toast.success("Sent for checking");
+            }
+            setChanging(false);
             await router.invalidate();
           })}
         >
@@ -214,27 +238,66 @@ function RightToWork({ status }: { status: Status }) {
             error={action.errors.basis}
           />
           {basis === "visa" && (
-            <div className="grid gap-3 sm:grid-cols-2">
-              <TextField
-                label="Visa grant number"
-                name="visaGrantNumber"
-                required
-                error={action.errors.visaGrantNumber}
-              />
-              <TextField
-                label="Passport country"
-                name="passportCountry"
-                error={action.errors.passportCountry}
-              />
-            </div>
+            <p className="text-muted-foreground text-sm">
+              We'll give you an email address of your own. You send your visa details to it from
+              VEVO or the myVEVO app. We never ask for your visa or passport number.
+            </p>
           )}
           <FormMessage message={action.message} />
           <div>
-            <SubmitButton pending={action.pending}>Send for checking</SubmitButton>
+            <SubmitButton pending={action.pending}>
+              {basis === "visa" ? "Get my address" : "Send for checking"}
+            </SubmitButton>
           </div>
         </form>
       )}
     </CheckCard>
+  );
+}
+
+/** Where to send the VEVO email, and how. */
+function MyVevoSteps({ address, onNotVisa }: { address: string; onNotVisa: () => void }) {
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(address);
+      toast.success("Address copied");
+    } catch {
+      toast.error("Couldn't copy. Select it and copy it yourself.");
+    }
+  }
+  return (
+    <div className="space-y-4">
+      <p className="text-sm">Send your visa details to this address. It's yours alone.</p>
+      <div className="flex items-start gap-2">
+        <p className="min-w-0 flex-1 select-all break-all rounded-md border px-3 py-2 font-mono text-sm">
+          {address}
+        </p>
+        <Button type="button" variant="outline" onClick={copy}>
+          Copy
+        </Button>
+      </div>
+      <ol className="list-decimal space-y-1 pl-5 text-sm">
+        <li>
+          Open the myVEVO app, or{" "}
+          <a href={VEVO_HELP_URL} target="_blank" rel="noreferrer" className="underline">
+            VEVO on the Home Affairs website
+          </a>
+          , and look up your visa.
+        </li>
+        <li>Choose Send Email, and paste this address as the recipient.</li>
+        <li>
+          We check your work rights, and that the name matches your profile. You'll get an email
+          when it's done.
+        </li>
+      </ol>
+      <p className="text-muted-foreground text-sm">
+        We only take emails sent from VEVO by the Department of Home Affairs, and delete yours once
+        we've checked it.{" "}
+        <button type="button" className="underline" onClick={onNotVisa}>
+          Not on a visa?
+        </button>
+      </p>
+    </div>
   );
 }
 
@@ -293,7 +356,9 @@ function History({ checks }: { checks: Checks["checks"] }) {
                 </span>
               </span>
               <span className="text-right">
-                {STATUS[check.status]}
+                {check.kind === "right_to_work" && check.status === "requires_input"
+                  ? "Waiting for your email"
+                  : STATUS[check.status]}
                 {check.reference && (
                   <span className="block font-mono text-muted-foreground text-xs">
                     {check.reference}

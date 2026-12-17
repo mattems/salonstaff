@@ -183,6 +183,9 @@ Short rules per area. `CLAUDE.md` has the ones that apply everywhere.
 
 ## Verification (D-03)
 - Never store ID images or document numbers after a decision. Certificates live in the private bucket only until reviewed.
+- A visa's right to work is My VEVO (D-08): never ask for a visa grant or passport number. Whether an
+  email came from Home Affairs is `homeAffairsEmail` (`packages/shared/src/my-vevo.ts`), from the
+  first `Authentication-Results` only (Cloudflare's); mail it refuses is bounced, never kept.
 
 ## Files
 - Uploads are judged by their bytes (`storeUpload`), get unguessable names, and are never overwritten.

@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-16_
+_Last updated: 2026-12-17_
 
 ## Where things stand
 
@@ -8,6 +8,20 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- Visa holders' work rights by My VEVO email (D-08, 2026-12-17): on Verification, "A visa holder"
+  gets an address of their own (`vevo-k7x2m9qd4h@salonstaff.com.au`) with a Copy button and the
+  steps; they send their visa details to it from the myVEVO app or VEVO. Email Routing hands it to
+  the API's new `email` handler, which takes only mail Cloudflare found really came from a Home
+  Affairs domain (DMARC, or DKIM by that domain), keeps the email's PDF (else the email) in the
+  private bucket, and puts the check in the staff queue; staff open it, sandboxed, and decide, which
+  deletes it. We no longer ask for a visa grant number or passport country (D-03): the website,
+  app, admin portal, How we verify and the privacy policy say so. Citizens and residents are
+  unchanged. API: `POST /v1/me/checks/right-to-work/my-vevo`, `myVevoAddress` on `Checks`; the
+  old endpoint answers a visa with a 400 pointing there (older app builds). No migration (the
+  address's token is the check's `provider_ref`). 6 new API tests and the rule's table tests.
+  **M:** after deploying, send the catch-all to the Worker and test with a real VEVO email
+  (docs/runbooks/my-vevo-email.md): the Home Affairs sender domains are a guess until then. The
+  app needs a new build. Not yet deployed.
 - Every page of the salon area reviewed for hairdressers (D-77, 2026-12-16): plain words ("Hi" and
   your first name, "Messages to answer", "Job type", "5 years' experience", the verification score with a
   bar and the checks in words), no keyboard hints or IP addresses on screen. Applicants has its
@@ -1196,7 +1210,7 @@ deploy, testing on a phone, growth).
   with the email step is what everyone has, the API could require an email for a new profile.
 - Passkeys (D-21): signing in with Face ID on a new phone or on the website. Needs Better Auth's passkey
   plugin, the domain linked to the app and a native module. Best done once the site is deployed.
-- The rest of applicant trust (D-08, docs/applicant-trust.md): work rights matched per job, My VEVO emails, held applications. Deferred until after the initial phase;
+- The rest of applicant trust (D-08, docs/applicant-trust.md): work rights matched per job, held applications (My VEVO emails are built). Deferred until after the initial phase;
   needs more thought (Matt). Built for launch: a verified AU/NZ mobile and the work-rights tick box to
   apply, the ID check optional, and the daily application cap.
 - Identity provider for a later DVS check: research and shortlist in docs/idmatch-research.md.

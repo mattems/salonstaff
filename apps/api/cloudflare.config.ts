@@ -78,6 +78,7 @@ const localVars = {
   ADMIN_ORIGIN: bindings.text("http://localhost:5301"),
   APP_ORIGINS: bindings.text("http://localhost:5300,http://localhost:5301"),
   EMAIL_FROM: bindings.text("Salon Staff <hello@salonstaff.localhost>"),
+  INBOUND_EMAIL_DOMAIN: bindings.text("salonstaff.localhost"),
   MEDIA_URL: bindings.text("http://localhost:8890/media"),
 };
 
@@ -91,6 +92,9 @@ const productionVars = {
   ADMIN_ORIGIN: bindings.text("https://admin.salonstaff.com.au"),
   APP_ORIGINS: bindings.text("https://salonstaff.com.au,https://admin.salonstaff.com.au"),
   EMAIL_FROM: bindings.text("Salon Staff <hello@salonstaff.com.au>"),
+  // Visa holders' My VEVO addresses (D-08): Email Routing's catch-all sends them to this Worker
+  // (docs/runbooks/my-vevo-email.md).
+  INBOUND_EMAIL_DOMAIN: bindings.text("salonstaff.com.au"),
   MEDIA_URL: bindings.text("https://cdn.salonstaff.com.au"),
   // The iOS app's bundle ID: Apple ID tokens from the app carry it as their audience.
   APPLE_BUNDLE_ID: bindings.text("au.com.salonstaff.app"),

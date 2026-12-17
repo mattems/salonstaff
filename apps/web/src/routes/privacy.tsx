@@ -174,9 +174,10 @@ function Privacy() {
         {idCheck && <IdCheck />}
         <p>
           <strong>Work rights.</strong> You tell us whether you're a citizen, a permanent resident
-          or on a visa. Visa holders give their visa grant number and passport country, which our
-          staff check on the Department of Home Affairs' VEVO service. Both are deleted as soon as
-          the check is decided; we keep how your right to work was checked and when.
+          or on a visa. Visa holders email us their visa details from the Department of Home
+          Affairs' VEVO service, to an address that's theirs alone. Only our staff see the email,
+          and it's deleted as soon as the check is decided; we keep how your right to work was
+          checked and when.
         </p>
         <p>
           <strong>Qualifications.</strong> A certificate you send is stored privately and seen only
