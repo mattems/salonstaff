@@ -56,12 +56,14 @@ function HowWeVerify() {
       <DocSection title="Right to work">
         <p>
           Tell us whether you're an Australian citizen, a permanent resident or on a visa, and our
-          team checks it. On a visa, you give your visa grant number and passport country, and we
-          check your work conditions in VEVO, the Australian Government's visa check.
+          team checks it. On a visa, we give you an email address of your own, and you send your
+          visa details to it from VEVO, the Australian Government's visa check. We only accept
+          emails that really come from the Department of Home Affairs, and we never ask for your
+          visa or passport number.
         </p>
         <p>
-          Your grant number and passport country are deleted as soon as we've decided. We keep only
-          which one you are and how it was checked.
+          Our team checks your work conditions and that the name matches your profile. The email is
+          deleted as soon as we've decided. We keep only which one you are and how it was checked.
         </p>
       </DocSection>
 

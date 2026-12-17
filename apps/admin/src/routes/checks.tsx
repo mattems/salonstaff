@@ -42,25 +42,43 @@ import { type Check, checksQuery, refreshAll } from "@/lib/queries";
 
 const LABELS: Record<string, string> = {
   basis: "Basis",
+  // Older visa checks, before My VEVO (D-08).
   visaGrantNumber: "Visa grant number",
   passportCountry: "Passport country",
+  emailFrom: "VEVO email from",
+  emailSubject: "Subject",
+  receivedAt: "Received",
   title: "Qualification",
   checkedVia: "Checked via",
 };
 
-const show = (value: unknown) =>
+/** Shown as they are: an address, a subject. */
+const VERBATIM = new Set(["emailFrom", "emailSubject"]);
+
+const show = (key: string, value: unknown) =>
   typeof value === "string"
-    ? humanize(value)
+    ? key === "receivedAt"
+      ? formatDate(value)
+      : VERBATIM.has(key)
+        ? value
+        : humanize(value)
     : value === null || value === undefined
       ? "–"
       : String(value);
 
-const isOpen = (check: { status: string }) =>
-  check.status === "pending" || check.status === "requires_input";
+/** A My VEVO check waiting for the visa holder's email (D-08): nothing to decide yet. */
+const awaitingEmail = (check: { status: string; provider: string }) =>
+  check.provider === "my_vevo" && check.status === "requires_input";
+
+const isOpen = (check: { status: string; provider: string }) =>
+  check.status === "pending" || (check.status === "requires_input" && !awaitingEmail(check));
 
 /** One line for the table: the qualification's title, or the right-to-work basis. */
 function sent(check: Check) {
   const { title, basis, passportCountry } = check.details as Record<string, unknown>;
+  if (check.provider === "my_vevo") {
+    return awaitingEmail(check) ? "Visa · waiting for their VEVO email" : "Visa · VEVO email";
+  }
   if (typeof title === "string") return title;
   if (typeof basis === "string") {
     return typeof passportCountry === "string"
@@ -263,7 +281,7 @@ function Review(props: { check: Check; position: string | null; onDecided: () =>
           <DetailList
             items={[
               ...Object.entries(check.details).map(
-                ([key, value]) => [LABELS[key] ?? key, show(value)] as [string, string],
+                ([key, value]) => [LABELS[key] ?? key, show(key, value)] as [string, string],
               ),
               ...(check.reference
                 ? ([["Verification ID", check.reference]] as [string, string][])
@@ -277,15 +295,20 @@ function Review(props: { check: Check; position: string | null; onDecided: () =>
           {check.document_url ? (
             <Button variant="outline" onClick={() => openDocument(check)}>
               <FileText />
-              Open the document
+              {check.provider === "my_vevo" ? "Open the VEVO email" : "Open the document"}
             </Button>
+          ) : awaitingEmail(check) ? (
+            <p className="text-sm text-muted-foreground">
+              Waiting for their email from VEVO. It comes to the queue when it arrives.
+            </p>
           ) : open ? (
             <p className="text-sm text-muted-foreground">No document sent.</p>
           ) : null}
           {check.kind === "right_to_work" && open ? (
             <p className="text-sm text-muted-foreground">
-              Citizens and permanent residents: nothing more to check. Visa holders: confirm their
-              work conditions on the VEVO entitlement they sent before approving.
+              {check.provider === "my_vevo"
+                ? "Home Affairs sent this email (we take no other). Check that the visa is current, that it lets them work (full, or limited with its conditions), and that the name matches their profile."
+                : "Citizens and permanent residents: nothing more to check. Visa holders: confirm their work conditions on the VEVO entitlement they sent before approving."}
             </p>
           ) : null}
           {check.kind === "qualification" && open ? (

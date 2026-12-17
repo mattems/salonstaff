@@ -81,11 +81,23 @@ const SHARE_ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz";
  * profiles can't be found by guessing. Unbiased, as `verificationReference`.
  */
 export function shareCode(): string {
+  return fromShareAlphabet(10);
+}
+
+/**
+ * The token in a My VEVO address (D-08), e.g. `vevo-k7x2m9qd4h@…`: like a share code, 10 lowercase
+ * characters that read aloud and survive an email address's case-folding.
+ */
+export function addressToken(): string {
+  return fromShareAlphabet(10);
+}
+
+function fromShareAlphabet(length: number): string {
   const chars: string[] = [];
   const limit = 256 - (256 % SHARE_ALPHABET.length);
-  while (chars.length < 10) {
+  while (chars.length < length) {
     for (const byte of crypto.getRandomValues(new Uint8Array(16))) {
-      if (byte < limit && chars.length < 10)
+      if (byte < limit && chars.length < length)
         chars.push(SHARE_ALPHABET[byte % SHARE_ALPHABET.length] as string);
     }
   }

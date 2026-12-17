@@ -87,14 +87,15 @@ A pure rule, `applicantRiskOf(signals) → { level, reasons[] }`, where level is
 
 - **Identity check:** Stripe Identity, as in D-03. It proves a real person and document. **Not required to apply at launch** (D-08). It's an optional "ID checked" badge for now. Later we decide between requiring it, asking for it only when the risk score flags someone, or letting salons ask for it per job.
 - **Right to work (visa holders):** **My VEVO** (D-08).
-  1. The seeker taps "Check my work rights" and gets their own address, e.g. `vevo-7k3m9qxa@checks.salonstaff.com.au`.
-  2. In Home Affairs' My VEVO, they email their entitlement to that address.
-  3. Cloudflare Email Routing hands it to an Email Worker. The worker files it in the private bucket against that person's check, which shows up in the staff queue.
+  **Built (2026-12-17), docs/runbooks/my-vevo-email.md.**
+  1. The seeker chooses "A visa holder" and gets their own address, e.g. `vevo-k7x2m9qd4h@salonstaff.com.au` (on the root domain: Email Routing's catch-all works only there).
+  2. In the myVEVO app or VEVO, they tap Send Email and send their visa details to that address.
+  3. Email Routing's catch-all hands it to the API Worker's `email` handler. It keeps only mail Cloudflare found really came from a Home Affairs domain, files the email's PDF (else the email) in the private bucket against that person's check, and the check shows up in the staff queue.
   4. Staff confirm the name matches and the visa allows the work, then approve.
-  5. The email is deleted and we keep only the basis (visa, full or limited) and the date (D-03).
+  5. The email is deleted and we keep only the basis (visa) and the date (D-03).
 
   Citizens and PRs declare for now, backed by the Australian mobile and the risk score.
-  Still to confirm with a test: that My VEVO accepts a sub-address like this, and what the email looks like.
+  Still to confirm with a real VEVO email: the domain Home Affairs sends from, that it passes DMARC or DKIM, and whether it has a PDF.
 - **Later:** a DVS-capable provider can check that an Australian licence, Medicare card, or a foreign passport with a current Australian visa matches government records (see `docs/idmatch-research.md`). That's the strongest "in Australia legitimately" signal we can get without VEVO. ConnectID or myID could make it a one-tap step.
 
 ### 6. Salons close the loop (free)
@@ -113,7 +114,7 @@ A pure rule, `applicantRiskOf(signals) → { level, reasons[] }`, where level is
 
 - `salons.default_work_rights`: `any` | `required` (new salons start on `required`).
 - `jobs.work_rights`: `any` | `required`, copied from the salon's default when the job is created.
-- `seeker_checks` for `right_to_work` gets `provider: "my_vevo"` and an inbound address token, so the email lands on the right check.
+- `seeker_checks` for `right_to_work` gets `provider: "my_vevo"` and the address's token in `provider_ref`, so the email lands on the right check (built).
 - `applications.status` gets `held`. Also new fields `applications.risk_level` and `applications.risk_reasons` (jsonb).
 - `seeker_profiles.in_australia_confirmed_at`.
 - `users`: `signup_country`, `last_country`, `phone_line_type`, `phone_checked_at`.

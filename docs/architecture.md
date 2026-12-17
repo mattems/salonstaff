@@ -46,13 +46,14 @@ the `staff` table, and dangerous changes need a staff passkey (D-06). Locally a 
 - IDs are UUIDv7 in the database and prefixed at the API edge (`usr_…`, `sln_…`, `job_…`).
 - `audit_log` records every change by people, staff and the system.
 - **Verification (D-03):** checks are `identity` (Vericheck: document + live selfie, D-25), `right_to_work`
-  (staff check VEVO from the visa grant number, erased on decision) and `qualification` (certificate reviewed by
-  staff). Once decided, only the verification ID (`SSV-XXXX-XXXX`), outcome, date and a minimal result remain
+  (citizens and residents checked by staff; a visa by My VEVO: the visa holder emails their visa details from
+  VEVO to an address of their own, Email Routing hands it to the API's `email` handler, which keeps only mail
+  Home Affairs really sent, and staff decide, D-08) and `qualification` (certificate reviewed by staff). Once decided, only the verification ID (`SSV-XXXX-XXXX`), outcome, date and a minimal result remain
   (and for an ID check, Vericheck's signed receipt and person ID).
   Salons see the IDs. **Now:** applying needs a profile and a passed ID check.
 - **Applicant trust (D-08, planned, not built):** Turnstile, application caps, a verified Australian mobile to
-  apply, work rights matched against the job (salon default, per-job override), My VEVO emails for visa holders,
-  and the ID check becoming optional. Deferred until after the initial phase.
+  apply, work rights matched against the job (salon default, per-job override), and the ID check becoming
+  optional. My VEVO emails for visa holders are built (above). Deferred until after the initial phase.
 - **Listings (D-05):** every new or claimed salon gets 90 free days; the first 200 are founding salons
   (Salon Plan at $69 instead of $99). After that a job needs a listing credit ($49) or the Salon Plan.
   Staff can give credits and extend free periods.

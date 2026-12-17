@@ -1596,9 +1596,14 @@
             "items": {
               "$ref": "#/components/schemas/Check"
             }
+          },
+          "myVevoAddress": {
+            "type": ["string", "null"],
+            "example": "vevo-k7x2m9qd4h@salonstaff.com.au",
+            "description": "While your right to work waits for your VEVO email (`rightToWork` is `requires_input`): the address to send it to, yours alone. In VEVO or the myVEVO app, look up your visa, choose Send Email and enter this as the recipient. Null otherwise."
           }
         },
-        "required": ["verification", "checks"]
+        "required": ["verification", "checks", "myVevoAddress"]
       },
       "Check": {
         "type": "object",
@@ -8603,7 +8608,7 @@
     "/v1/me/checks/right-to-work": {
       "post": {
         "summary": "Send your right to work for checking",
-        "description": "Staff check it (VEVO for a visa, so a visa needs its grant number). The grant number and passport country are deleted as soon as it's decided; only the basis and how it was checked are kept.",
+        "description": "For an Australian or NZ citizen (`citizen`) or a permanent resident (`permanent_resident`): staff check it, and only the basis and how it was checked are kept. A visa is checked with My VEVO instead: POST /v1/me/checks/right-to-work/my-vevo. Sending this while a My VEVO check waits for your email replaces it.",
         "tags": ["Verification"],
         "requestBody": {
           "required": true,
@@ -8615,14 +8620,6 @@
                   "basis": {
                     "type": "string",
                     "enum": ["citizen", "permanent_resident", "visa"]
-                  },
-                  "visaGrantNumber": {
-                    "type": "string",
-                    "maxLength": 20
-                  },
-                  "passportCountry": {
-                    "type": "string",
-                    "maxLength": 60
                   }
                 },
                 "required": ["basis"]
@@ -8647,6 +8644,55 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed for this account",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already waiting for review, or already verified",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/checks/right-to-work/my-vevo": {
+      "post": {
+        "summary": "Check your visa's work rights with My VEVO",
+        "description": "Gives you your own address to send your visa details to from VEVO, the Australian Government's visa check (D-08): `myVevoAddress` in the answer. In VEVO or the myVEVO app, look up your visa, choose Send Email and enter that address. We only take emails sent by the Department of Home Affairs. Staff then check the work rights and that the name matches your profile; the email is deleted once they decide, and only the basis and how it was checked are kept. Asking again while we wait gives the same address. We never ask for your visa grant or passport number.",
+        "tags": ["Verification"],
+        "responses": {
+          "201": {
+            "description": "Your checks, with your address",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Checks"
                 }
               }
             }

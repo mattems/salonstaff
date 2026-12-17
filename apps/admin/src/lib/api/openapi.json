@@ -1596,9 +1596,14 @@
             "items": {
               "$ref": "#/components/schemas/Check"
             }
+          },
+          "myVevoAddress": {
+            "type": ["string", "null"],
+            "example": "vevo-k7x2m9qd4h@salonstaff.com.au",
+            "description": "While your right to work waits for your VEVO email (`rightToWork` is `requires_input`): the address to send it to, yours alone. In VEVO or the myVEVO app, look up your visa, choose Send Email and enter this as the recipient. Null otherwise."
           }
         },
-        "required": ["verification", "checks"]
+        "required": ["verification", "checks", "myVevoAddress"]
       },
       "Check": {
         "type": "object",
@@ -6757,11 +6762,15 @@
           "details": {
             "type": "object",
             "additionalProperties": {},
-            "description": "What they sent: the basis, visa grant number and passport country for right to work (until decided), or the qualification's title. Once decided only a minimal result is left."
+            "description": "What they sent: the basis for right to work, and for a visa the VEVO email's sender (`emailFrom`), subject (`emailSubject`) and when it came (`receivedAt`); or the qualification's title. Once decided only a minimal result is left. Older visa checks may have `visaGrantNumber` and `passportCountry`."
+          },
+          "provider": {
+            "type": "string",
+            "description": "`manual` (sent from the website or app) or `my_vevo` (a visa, by the visa holder's email from VEVO, D-08)."
           },
           "document_url": {
             "type": ["string", "null"],
-            "description": "The certificate, from the private bucket, while it waits for a decision."
+            "description": "The evidence, from the private bucket, while it waits for a decision: the certificate, or for My VEVO the VEVO email (its PDF if it had one, else the email itself)."
           },
           "reference": {
             "type": ["string", "null"]
@@ -6782,6 +6791,7 @@
           "status",
           "person",
           "details",
+          "provider",
           "document_url",
           "reference",
           "review_note",
@@ -10660,7 +10670,7 @@
     "/admin/v1/checks": {
       "get": {
         "summary": "Checks for staff to decide",
-        "description": "Right-to-work and qualification checks. `pending` (the default): waiting for a decision, oldest first. `all`: every one, newest first. Identity checks are decided by Vericheck and aren't here.",
+        "description": "Right-to-work and qualification checks. `pending` (the default): waiting for a decision, oldest first. `all`: every one, newest first (a My VEVO check still waiting for its email shows here as `requires_input`). Identity checks are decided by Vericheck and aren't here.",
         "tags": ["Admin"],
         "parameters": [
           {
@@ -10736,8 +10746,8 @@
     },
     "/admin/v1/checks/{id}/document": {
       "get": {
-        "summary": "A check's certificate",
-        "description": "From the private bucket, never cached. Only while the check waits for a decision: deciding deletes it.",
+        "summary": "A check's evidence",
+        "description": "The certificate, or the VEVO email (its PDF, or the email as HTML or text), from the private bucket, never cached. Only while the check waits for a decision: deciding deletes it.",
         "tags": ["Admin"],
         "parameters": [
           {
@@ -10770,6 +10780,16 @@
                   "type": "string",
                   "format": "binary"
                 }
+              },
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -10799,7 +10819,7 @@
     "/admin/v1/checks/{id}/decision": {
       "post": {
         "summary": "Decide a check",
-        "description": "`verified` gives it a verification ID; `note` optionally says how it was checked. `failed` needs a `reason` from `CHECK_REJECT_REASONS` for the check's kind (`note` adds to it), or `other` with `note` saying why; no `reason` counts as `other`. The person is told. Either way the evidence is deleted: the certificate from the private bucket, and visa details from the record (D-03).",
+        "description": "`verified` gives it a verification ID; `note` optionally says how it was checked. `failed` needs a `reason` from `CHECK_REJECT_REASONS` for the check's kind (`note` adds to it), or `other` with `note` saying why; no `reason` counts as `other`. The person is told. Either way the evidence is deleted: the certificate or VEVO email from the private bucket, and what was noted about it from the record (D-03).",
         "tags": ["Admin"],
         "parameters": [
           {

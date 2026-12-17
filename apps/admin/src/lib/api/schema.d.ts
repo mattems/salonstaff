@@ -3230,7 +3230,7 @@ export interface paths {
     };
     /**
      * Checks for staff to decide
-     * @description Right-to-work and qualification checks. `pending` (the default): waiting for a decision, oldest first. `all`: every one, newest first. Identity checks are decided by Vericheck and aren't here.
+     * @description Right-to-work and qualification checks. `pending` (the default): waiting for a decision, oldest first. `all`: every one, newest first (a My VEVO check still waiting for its email shows here as `requires_input`). Identity checks are decided by Vericheck and aren't here.
      */
     get: {
       parameters: {
@@ -3286,8 +3286,8 @@ export interface paths {
       cookie?: never;
     };
     /**
-     * A check's certificate
-     * @description From the private bucket, never cached. Only while the check waits for a decision: deciding deletes it.
+     * A check's evidence
+     * @description The certificate, or the VEVO email (its PDF, or the email as HTML or text), from the private bucket, never cached. Only while the check waits for a decision: deciding deletes it.
      */
     get: {
       parameters: {
@@ -3309,6 +3309,8 @@ export interface paths {
             "application/pdf": string;
             "image/jpeg": string;
             "image/png": string;
+            "text/html": string;
+            "text/plain": string;
           };
         };
         /** @description Not through Cloudflare Access, not staff, the staff role does not allow this, or it needs confirming with a passkey (`confirmation_required`) */
@@ -3350,7 +3352,7 @@ export interface paths {
     put?: never;
     /**
      * Decide a check
-     * @description `verified` gives it a verification ID; `note` optionally says how it was checked. `failed` needs a `reason` from `CHECK_REJECT_REASONS` for the check's kind (`note` adds to it), or `other` with `note` saying why; no `reason` counts as `other`. The person is told. Either way the evidence is deleted: the certificate from the private bucket, and visa details from the record (D-03).
+     * @description `verified` gives it a verification ID; `note` optionally says how it was checked. `failed` needs a `reason` from `CHECK_REJECT_REASONS` for the check's kind (`note` adds to it), or `other` with `note` saying why; no `reason` counts as `other`. The person is told. Either way the evidence is deleted: the certificate or VEVO email from the private bucket, and what was noted about it from the record (D-03).
      */
     post: {
       parameters: {
@@ -4581,6 +4583,11 @@ export interface components {
     Checks: {
       verification: components["schemas"]["Verification"];
       checks: components["schemas"]["Check"][];
+      /**
+       * @description While your right to work waits for your VEVO email (`rightToWork` is `requires_input`): the address to send it to, yours alone. In VEVO or the myVEVO app, look up your visa, choose Send Email and enter this as the recipient. Null otherwise.
+       * @example vevo-k7x2m9qd4h@salonstaff.com.au
+       */
+      myVevoAddress: string | null;
     };
     Check: {
       /** @example chk_01k6q2x8h4f7tbn3m9vz5cdr0e */
@@ -6497,11 +6504,13 @@ export interface components {
         /** @description Their ID check has passed (Vericheck). */
         id_verified: boolean;
       };
-      /** @description What they sent: the basis, visa grant number and passport country for right to work (until decided), or the qualification's title. Once decided only a minimal result is left. */
+      /** @description What they sent: the basis for right to work, and for a visa the VEVO email's sender (`emailFrom`), subject (`emailSubject`) and when it came (`receivedAt`); or the qualification's title. Once decided only a minimal result is left. Older visa checks may have `visaGrantNumber` and `passportCountry`. */
       details: {
         [key: string]: unknown;
       };
-      /** @description The certificate, from the private bucket, while it waits for a decision. */
+      /** @description `manual` (sent from the website or app) or `my_vevo` (a visa, by the visa holder's email from VEVO, D-08). */
+      provider: string;
+      /** @description The evidence, from the private bucket, while it waits for a decision: the certificate, or for My VEVO the VEVO email (its PDF if it had one, else the email itself). */
       document_url: string | null;
       reference: string | null;
       review_note: string | null;

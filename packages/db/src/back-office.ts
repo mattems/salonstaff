@@ -116,7 +116,8 @@ export type AdminJobFilter = (typeof ADMIN_JOB_FILTERS)[number];
 /** Kinds of check staff review by hand. Identity is automatic (Vericheck). */
 export const REVIEWED_CHECK_KINDS = ["right_to_work", "qualification"] as const;
 /** A check still waiting for a decision. */
-const OPEN_CHECK_STATUSES: VerificationStatus[] = ["pending", "requires_input"];
+/** Waiting for staff. A My VEVO check waiting for its email (`requires_input`) isn't, yet (D-08). */
+const OPEN_CHECK_STATUSES: VerificationStatus[] = ["pending"];
 
 /** A directory import's header. `name`, `suburb`, `state` and `postcode` are required. */
 export const DIRECTORY_CSV_COLUMNS = [

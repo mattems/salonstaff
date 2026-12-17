@@ -5,6 +5,11 @@ profile, a verified **Australian or New Zealand** mobile on the account (NZ citi
 required tick box, "I live in Australia and have the right to work here", kept in the application's audit entry.
 The ID check is optional and earns the badge. The rest (Turnstile, the line-type lookup, work rights matched per job,
 My VEVO emails) is deferred until after the initial phase; it needs more thought before building (Matt). **Turnstile and the line-type lookup move to D-41** (2026-12-08), built with mobile-only sign-in for job seekers.
+**My VEVO emails built (2026-12-17):** Matt chose them over checking visas ourselves with an organisation
+VEVO account, which would mean asking for passport numbers and dates of birth. Addresses are
+`vevo-<token>@salonstaff.com.au`, sent to the API by Email Routing's catch-all; only mail Cloudflare found
+came from a Home Affairs domain is kept (docs/runbooks/my-vevo-email.md). The sender domain is to confirm
+with the first real VEVO email.
 
 **Decision.** At launch we keep bots, spam and ineligible applicants away from salons with basic, cheap layers. The full plan is in `docs/applicant-trust.md`.
 - **Bot protection:** Cloudflare Turnstile on sign-up, profile and apply, plus caps on applications per account.

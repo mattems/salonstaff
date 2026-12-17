@@ -198,10 +198,12 @@ export const seekerProfileSchema = z.object({
 });
 export type SeekerProfileInput = z.infer<typeof seekerProfileSchema>;
 
+/**
+ * A citizen's or permanent resident's right to work, for staff to check. A visa is checked with
+ * My VEVO instead (D-08): `POST /v1/me/checks/right-to-work/my-vevo`.
+ */
 export const rightToWorkSchema = z.object({
   basis: z.enum(RIGHT_TO_WORK_BASIS_VALUES),
-  visaGrantNumber: z.string().trim().max(20).optional(),
-  passportCountry: z.string().trim().max(60).optional(),
 });
 export type RightToWorkInput = z.infer<typeof rightToWorkSchema>;
 

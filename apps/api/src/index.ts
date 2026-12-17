@@ -2,6 +2,7 @@ import { connect } from "@salonstaff/db";
 import { createApp } from "./app";
 import type { Env } from "./env";
 import { housekeeping } from "./lib/housekeeping";
+import { receiveEmail } from "./lib/inbound-email";
 
 /** Durable Objects the Worker hosts (cloudflare.config.ts `exports`). */
 export { ConversationRoom } from "./live/conversation-room";
@@ -40,5 +41,28 @@ export default {
         )
         .finally(() => close()),
     );
+  },
+
+  /**
+   * Email to salonstaff.com.au that Email Routing sends here: visa holders' work rights from VEVO
+   * (D-08, docs/runbooks/my-vevo-email.md). Anything else is refused.
+   */
+  async email(message: ForwardableEmailMessage, env: Env, _ctx: ExecutionContext) {
+    const { db, close } = await connect(env.HYPERDRIVE.connectionString);
+    try {
+      await receiveEmail(message, env, db);
+    } catch (error) {
+      // Thrown on, so Email Routing answers with a temporary failure and the sender tries again.
+      console.error(
+        JSON.stringify({
+          level: "error",
+          event: "inbound_email_failed",
+          message: error instanceof Error ? error.message : String(error),
+        }),
+      );
+      throw error;
+    } finally {
+      await close();
+    }
   },
 } satisfies ExportedHandler<Env>;

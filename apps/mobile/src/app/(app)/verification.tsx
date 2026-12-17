@@ -1,4 +1,6 @@
-import { BRAND } from '@salonstaff/shared';
+import { BRAND, VEVO_HELP_URL } from '@salonstaff/shared';
+import * as Clipboard from 'expo-clipboard';
+import * as Haptics from 'expo-haptics';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { File } from 'expo-file-system';
@@ -27,15 +29,13 @@ import { SegmentedControl } from '@/components/segmented-control';
 import { ErrorBanner, ErrorView, LoadingView, StaleBanner } from '@/components/state-views';
 import { RowDivider } from '@/components/swipe-row';
 import { Text } from '@/components/text';
-import { TextField } from '@/components/text-field';
 import { VerificationScore } from '@/components/verification-score';
 import { StatusPill, StepCard, VerificationStep } from '@/components/verification-step';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useRequest } from '@/hooks/use-request';
 import { useKeyboardOffset } from '@/hooks/use-keyboard-offset';
 import { useTheme } from '@/hooks/use-theme';
 import {
-  ApiProblem,
   api,
   errorMessage,
   type Checks,
@@ -72,6 +72,7 @@ export default function VerificationScreen() {
       return {
         verification: checks.verification,
         checks: checks.checks,
+        myVevoAddress: checks.myVevoAddress,
         education: profile?.education ?? [],
       };
     },
@@ -80,7 +81,14 @@ export default function VerificationScreen() {
 
   function update(checks: Checks) {
     setData((prev) =>
-      prev ? { ...prev, verification: checks.verification, checks: checks.checks } : prev,
+      prev
+        ? {
+            ...prev,
+            verification: checks.verification,
+            checks: checks.checks,
+            myVevoAddress: checks.myVevoAddress,
+          }
+        : prev,
     );
     void refreshMe();
   }
@@ -155,6 +163,7 @@ export default function VerificationScreen() {
           }
           failedReason={failureReason(data.checks, (c) => c.kind === 'right_to_work')}
           declared={user.profile?.rightToWork}
+          myVevoAddress={data.myVevoAddress}
           onUpdated={update}
         />
         <QualificationStep
@@ -461,12 +470,18 @@ function basisOf(declared: SeekerProfile['rightToWork'] | undefined): Basis {
   return 'citizen';
 }
 
+/**
+ * Citizens and permanent residents send their basis for staff to check. A visa holder gets an
+ * address of their own and emails their visa details to it from VEVO (D-08): no visa or passport
+ * numbers here.
+ */
 function RightToWorkStep({
   status,
   reference,
   verifiedAt,
   failedReason,
   declared,
+  myVevoAddress,
   onUpdated,
 }: {
   status: VerificationStatus;
@@ -474,37 +489,22 @@ function RightToWorkStep({
   verifiedAt: string | null;
   failedReason: string | null;
   declared: SeekerProfile['rightToWork'] | undefined;
+  myVevoAddress: string | null;
   onUpdated: (checks: Checks) => void;
 }) {
   const [basis, setBasis] = useState<Basis>(() => basisOf(declared));
-  const [visaGrantNumber, setVisaGrantNumber] = useState('');
-  const [passportCountry, setPassportCountry] = useState('');
-  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
+  const [changing, setChanging] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const waiting = myVevoAddress !== null && status === 'requires_input';
 
   async function submit() {
     setError(null);
-    const next: Record<string, string> = {};
-    if (basis === 'visa') {
-      if (!visaGrantNumber.trim()) next.visaGrantNumber = 'Enter your visa grant number';
-      if (!passportCountry.trim()) next.passportCountry = 'Enter your passport country';
-    }
-    setErrors(next);
-    if (Object.keys(next).length) return;
-
-    const input: RightToWorkInput =
-      basis === 'visa'
-        ? { basis, visaGrantNumber: visaGrantNumber.trim(), passportCountry: passportCountry.trim() }
-        : { basis };
-
     setBusy(true);
     try {
-      onUpdated(await api.rightToWork(input));
+      onUpdated(basis === 'visa' ? await api.startMyVevo() : await api.rightToWork({ basis }));
+      setChanging(false);
     } catch (err) {
-      if (err instanceof ApiProblem && err.errors.length) {
-        setErrors(Object.fromEntries(err.errors.map((e) => [e.path, e.message])));
-      }
       setError(errorMessage(err));
     } finally {
       setBusy(false);
@@ -516,62 +516,109 @@ function RightToWorkStep({
       icon="rightToWork"
       title="Right to work"
       status={status}
+      pill={waiting ? { label: 'Waiting for your email', tone: 'warning' } : undefined}
       description={
         status === 'verified'
           ? undefined
           : status === 'pending'
             ? 'Being checked.'
-            : 'Visa holders are checked against VEVO.'
+            : waiting && !changing
+              ? undefined
+              : 'On a visa, you email your work rights to us from VEVO, the Australian Government’s visa check.'
       }>
       {status === 'verified' ? <Passed reference={reference} at={verifiedAt} /> : null}
       {status === 'failed' ? (
-        <FailedHelp
-          reason={failedReason}
-          brief="Check your details against your visa grant notice.">
-          We couldn’t confirm your work rights. Check your details against your visa grant notice.
+        <FailedHelp reason={failedReason} brief="You can send it again.">
+          We couldn’t confirm your work rights. You can send it again.
         </FailedHelp>
       ) : null}
-      {canSubmit(status) ? (
+      {waiting && !changing ? (
+        <MyVevoSteps
+          address={myVevoAddress}
+          onNotVisa={() => {
+            setBasis('citizen');
+            setChanging(true);
+          }}
+        />
+      ) : canSubmit(status) ? (
         <View style={styles.form}>
           <SegmentedControl
             segments={BASIS_OPTIONS}
             value={basis}
-            onChange={(next) => {
-              setBasis(next);
-              setErrors({});
-            }}
+            onChange={setBasis}
             accessibilityLabel="Your work rights"
           />
-          {errors.basis ? (
-            <Text variant="caption" color="danger">
-              {errors.basis}
+          {basis === 'visa' ? (
+            <Text variant="small" color="textSecondary">
+              We’ll give you an email address of your own. You send your visa details to it from
+              the myVEVO app. We never ask for your visa or passport number.
             </Text>
           ) : null}
-          {basis === 'visa' ? (
-            <>
-              <TextField
-                label="Visa grant number"
-                value={visaGrantNumber}
-                onChangeText={setVisaGrantNumber}
-                keyboardType="number-pad"
-                hint="On your visa grant notice (13 digits)."
-                error={errors.visaGrantNumber}
-              />
-              <TextField
-                label="Passport country"
-                value={passportCountry}
-                onChangeText={setPassportCountry}
-                placeholder="e.g. United Kingdom"
-                autoComplete="country"
-                error={errors.passportCountry}
-              />
-            </>
-          ) : null}
           <ErrorBanner message={error} />
-          <Button title="Check my work rights" onPress={submit} loading={busy} />
+          <Button
+            title={basis === 'visa' ? 'Get my address' : 'Check my work rights'}
+            onPress={submit}
+            loading={busy}
+          />
         </View>
       ) : null}
     </VerificationStep>
+  );
+}
+
+/** Where to send the VEVO email, and how. */
+function MyVevoSteps({ address, onNotVisa }: { address: string; onNotVisa: () => void }) {
+  const theme = useTheme();
+  const [copied, setCopied] = useState(false);
+
+  async function copy() {
+    await Clipboard.setStringAsync(address);
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setCopied(true);
+  }
+
+  return (
+    <View style={styles.form}>
+      <Text variant="small">Send your visa details to this address. It’s yours alone.</Text>
+      <View style={[styles.address, { borderColor: theme.border, backgroundColor: theme.surface }]}>
+        <Text variant="bodyStrong" selectable>
+          {address}
+        </Text>
+      </View>
+      <Button
+        title={copied ? 'Copied' : 'Copy the address'}
+        icon="copy"
+        variant="outline"
+        onPress={copy}
+      />
+      <View style={styles.help}>
+        <Text variant="small">1. Open the myVEVO app and look up your visa.</Text>
+        <Text variant="small">2. Tap Send Email, and paste this address as the recipient.</Text>
+        <Text variant="small">
+          3. We check your work rights, and that the name matches your profile. We’ll let you know
+          when it’s done.
+        </Text>
+      </View>
+      <Text variant="small" color="textSecondary">
+        We only take emails sent from VEVO by the Department of Home Affairs, and delete yours once
+        we’ve checked it.
+      </Text>
+      <Button
+        title="How to email it from VEVO"
+        icon="globe"
+        variant="ghost"
+        size="sm"
+        style={styles.start}
+        onPress={() => WebBrowser.openBrowserAsync(VEVO_HELP_URL)}
+      />
+      <Button
+        title="Not on a visa?"
+        variant="ghost"
+        size="sm"
+        style={styles.start}
+        onPress={onNotVisa}
+      />
+    </View>
   );
 }
 
@@ -838,6 +885,12 @@ const styles = StyleSheet.create({
   link: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, alignSelf: 'flex-start' },
   pressed: { opacity: 0.6 },
   form: { gap: Spacing.three },
+  address: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.three,
+  },
   help: { gap: Spacing.one },
   start: { alignSelf: 'flex-start' },
   // Rows the card's full width, through its padding (Spacing.four + 2, verification-step.tsx).

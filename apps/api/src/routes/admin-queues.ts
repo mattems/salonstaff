@@ -4,7 +4,7 @@
  * keep the rules (D-03, D-04); these routes add the staff gate, the files and the notices.
  */
 import { createRoute, z } from "@hono/zod-openapi";
-import { type BackOffice, checks, claims, recordAudit } from "@salonstaff/db";
+import { awaitingEmail, type BackOffice, checks, claims, recordAudit } from "@salonstaff/db";
 import {
   ApiError,
   CHECK_REJECT_REASON_VALUES,
@@ -60,10 +60,15 @@ const Check = z
     }),
     details: z.record(z.string(), z.unknown()).openapi({
       description:
-        "What they sent: the basis, visa grant number and passport country for right to work (until decided), or the qualification's title. Once decided only a minimal result is left.",
+        "What they sent: the basis for right to work, and for a visa the VEVO email's sender (`emailFrom`), subject (`emailSubject`) and when it came (`receivedAt`); or the qualification's title. Once decided only a minimal result is left. Older visa checks may have `visaGrantNumber` and `passportCountry`.",
+    }),
+    provider: z.string().openapi({
+      description:
+        "`manual` (sent from the website or app) or `my_vevo` (a visa, by the visa holder's email from VEVO, D-08).",
     }),
     document_url: z.string().nullable().openapi({
-      description: "The certificate, from the private bucket, while it waits for a decision.",
+      description:
+        "The evidence, from the private bucket, while it waits for a decision: the certificate, or for My VEVO the VEVO email (its PDF if it had one, else the email itself).",
     }),
     reference: z.string().nullable(),
     review_note: z.string().nullable(),
@@ -90,6 +95,7 @@ function checkJson(row: CheckRow) {
       id_verified: Boolean(row.idVerified),
     },
     details: check.result,
+    provider: check.provider,
     document_url: check.documentKey ? `${CHECKS}/${id}/document` : null,
     reference: check.reference,
     review_note: check.reviewNote,
@@ -104,7 +110,7 @@ admin.openapi(
     path: CHECKS,
     summary: "Checks for staff to decide",
     description:
-      "Right-to-work and qualification checks. `pending` (the default): waiting for a decision, oldest first. `all`: every one, newest first. Identity checks are decided by Vericheck and aren't here.",
+      "Right-to-work and qualification checks. `pending` (the default): waiting for a decision, oldest first. `all`: every one, newest first (a My VEVO check still waiting for its email shows here as `requires_input`). Identity checks are decided by Vericheck and aren't here.",
     tags: ["Admin"],
     request: {
       query: PaginationQuery.extend({ status: z.enum(["pending", "all"]).default("pending") }),
@@ -126,9 +132,9 @@ admin.openapi(
   createRoute({
     method: "get",
     path: `${CHECKS}/{id}/document`,
-    summary: "A check's certificate",
+    summary: "A check's evidence",
     description:
-      "From the private bucket, never cached. Only while the check waits for a decision: deciding deletes it.",
+      "The certificate, or the VEVO email (its PDF, or the email as HTML or text), from the private bucket, never cached. Only while the check waits for a decision: deciding deletes it.",
     tags: ["Admin"],
     request: { params: IdParams },
     responses: {
@@ -138,6 +144,8 @@ admin.openapi(
           "application/pdf": { schema: z.string().openapi({ type: "string", format: "binary" }) },
           "image/jpeg": { schema: z.string().openapi({ type: "string", format: "binary" }) },
           "image/png": { schema: z.string().openapi({ type: "string", format: "binary" }) },
+          "text/html": { schema: z.string() },
+          "text/plain": { schema: z.string() },
         },
       },
       ...errors,
@@ -182,7 +190,7 @@ admin.openapi(
     path: `${CHECKS}/{id}/decision`,
     summary: "Decide a check",
     description:
-      "`verified` gives it a verification ID; `note` optionally says how it was checked. `failed` needs a `reason` from `CHECK_REJECT_REASONS` for the check's kind (`note` adds to it), or `other` with `note` saying why; no `reason` counts as `other`. The person is told. Either way the evidence is deleted: the certificate from the private bucket, and visa details from the record (D-03).",
+      "`verified` gives it a verification ID; `note` optionally says how it was checked. `failed` needs a `reason` from `CHECK_REJECT_REASONS` for the check's kind (`note` adds to it), or `other` with `note` saying why; no `reason` counts as `other`. The person is told. Either way the evidence is deleted: the certificate or VEVO email from the private bucket, and what was noted about it from the record (D-03).",
     tags: ["Admin"],
     request: {
       params: IdParams,
@@ -226,6 +234,12 @@ admin.openapi(
             ? { path: "note", message: "Required when the reason is other" }
             : { path: "reason", message: "Not a reason for this kind of check" },
         ],
+      });
+    }
+    if (awaitingEmail(row.check)) {
+      throw new ApiError("conflict", {
+        detail: "This check is still waiting for the visa holder's VEVO email",
+        hint: "There's nothing to decide yet: it comes to the queue when their email arrives.",
       });
     }
     if (row.check.status !== "pending" && row.check.status !== "requires_input") {
