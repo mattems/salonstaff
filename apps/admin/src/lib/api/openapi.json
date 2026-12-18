@@ -8211,6 +8211,30 @@
             "required": false,
             "name": "flagged",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": ["integer", "null"],
+              "minimum": 0,
+              "maximum": 100,
+              "description": "Only job seekers whose verification score is at least this (D-41)."
+            },
+            "required": false,
+            "description": "Only job seekers whose verification score is at least this (D-41).",
+            "name": "score_min",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": ["integer", "null"],
+              "minimum": 0,
+              "maximum": 100,
+              "description": "Only job seekers whose verification score is at most this."
+            },
+            "required": false,
+            "description": "Only job seekers whose verification score is at most this.",
+            "name": "score_max",
+            "in": "query"
           }
         ],
         "responses": {
@@ -10935,6 +10959,97 @@
           },
           "409": {
             "description": "It has already been decided",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/v1/checks/{id}/unverify": {
+      "post": {
+        "summary": "Unverify a check",
+        "description": "Takes back a passed check of any kind (ID, right to work, a qualification): it fails with `reason`, its verification ID goes, and it stops counting. The person is emailed the reason and asked to verify it again from their account. For an ID check, Vericheck forgets the person first (D-25). Audited (`check.unverified`).",
+        "tags": ["Admin"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500,
+                    "description": "Why, in words the person can act on: they're told it as it is.",
+                    "example": "The name on your certificate doesn't match your profile."
+                  }
+                },
+                "required": ["reason"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The check, no longer verified",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["id", "kind", "status"]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not through Cloudflare Access, not staff, the staff role does not allow this, or it needs confirming with a passkey (`confirmation_required`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing with that ID",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It isn't a passed check",
             "content": {
               "application/problem+json": {
                 "schema": {

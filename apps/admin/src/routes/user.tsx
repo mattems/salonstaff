@@ -10,13 +10,15 @@ import {
   TableHeader,
   TableRow,
 } from "@salonstaff/ui/components/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@salonstaff/ui/components/tabs";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { ActionDialog } from "@/components/action-dialog";
 import { CopyButton } from "@/components/copy-button";
 import { DetailList, EmptyList, FormError, PageHeader, Section } from "@/components/page";
-import { checkStatusLabel } from "@/components/person-review";
+import { checkStatusLabel, IdCheckedBadge, StatusBadge } from "@/components/person-review";
+import { Private } from "@/components/private";
 import { ProfileSheet, SignIns } from "@/components/seeker-profile";
 import { VerificationScore } from "@/components/verification-score";
 import { api, errorMessage, unwrap } from "@/lib/api";
@@ -263,12 +265,49 @@ function Actions({ detail }: { detail: UserDetail }) {
             onDone={() => navigate({ to: "/users" })}
           />
         ) : null}
-        {can(me, "checks:review") ? (
+        {!can(me, "users:ban") && !can(me, "users:delete") ? (
+          <p className="text-sm text-muted-foreground">Your staff role can't change people.</p>
+        ) : null}
+      </div>
+    </Section>
+  );
+}
+
+/** What a decided check found, in words: what's left of it is minimal (D-03). */
+function resultOf(check: UserDetail["checks"][number]): string {
+  const r = check.result;
+  if (!r) return "–";
+  if (check.kind === "qualification") {
+    return [r.title, r.institution, r.year].filter(Boolean).map(String).join(" · ") || "–";
+  }
+  if (check.kind === "right_to_work") {
+    const basis = typeof r.basis === "string" ? humanize(r.basis) : null;
+    const via = typeof r.checkedVia === "string" ? `checked via ${r.checkedVia}` : null;
+    return [basis, via].filter(Boolean).join(" · ") || "–";
+  }
+  if (typeof r.nameMatched === "boolean") {
+    return r.nameMatched ? "Name matched the profile" : "Name didn't match the profile";
+  }
+  return "–";
+}
+
+/** Their score, every check they've had, unverifying one, and resetting them all. */
+function Checks({ detail }: { detail: UserDetail }) {
+  const me = useQuery(meQuery).data;
+  const { user } = detail;
+  const canReview = can(me, "checks:review");
+  return (
+    <Section
+      title="Checks"
+      description="Only verification IDs and minimal results are kept once decided. Evidence waiting for a decision is in the Checks queue."
+      action={
+        canReview && detail.checks.length > 0 ? (
           <ActionDialog
-            label="Reset verifications"
+            label="Reset all"
+            variant="outline"
             destructive
             title="Reset their verifications"
-            description={`Clears all ${detail.checks.length} of their checks (identity, work rights, qualifications), so they're not verified and can verify again. Their verification IDs go too. Recorded in the audit log.`}
+            description={`Clears all ${detail.checks.length} of their checks (ID, right to work, qualifications), so they're not verified and can verify again. Their verification IDs go too. They aren't told. Recorded in the audit log.`}
             reason={{
               label: "Reason (optional)",
               placeholder: "e.g. verified the wrong person, testing",
@@ -277,35 +316,170 @@ function Actions({ detail }: { detail: UserDetail }) {
             run={async (reason) =>
               unwrap(
                 await api.POST("/admin/v1/users/{id}/reset-verifications", {
-                  ...userPath,
+                  params: { path: { id: user.id } },
                   body: reason ? { reason } : {},
                 }),
               )
             }
             done="Verifications reset"
           />
-        ) : null}
-        {!can(me, "users:ban") && !can(me, "users:delete") && !can(me, "checks:review") ? (
-          <p className="text-sm text-muted-foreground">Your staff role can't change people.</p>
-        ) : null}
-      </div>
+        ) : null
+      }
+    >
+      {user.verification ? (
+        <div className="border-b p-4">
+          <VerificationScore verification={user.verification} />
+        </div>
+      ) : null}
+      {detail.checks.length === 0 ? (
+        <EmptyList>No checks started.</EmptyList>
+      ) : (
+        <CardTable>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Check</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Result</TableHead>
+                <TableHead>Verification ID</TableHead>
+                <TableHead>Sent</TableHead>
+                <TableHead>
+                  <span className="sr-only">Actions</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {detail.checks.map((check) => {
+                const kind = CHECK_KINDS[check.kind] ?? check.kind;
+                return (
+                  <TableRow key={check.id}>
+                    <TableCell className="font-medium">{kind}</TableCell>
+                    <TableCell>
+                      <StatusBadge
+                        status={check.status}
+                        label={checkStatusLabel(check.kind, check.status)}
+                      />
+                    </TableCell>
+                    <TableCell className="whitespace-normal text-sm">
+                      {resultOf(check)}
+                      {check.review_note ? (
+                        <div className="text-xs text-muted-foreground">{check.review_note}</div>
+                      ) : null}
+                    </TableCell>
+                    <TableCell className="font-mono text-xs">{check.reference ?? "–"}</TableCell>
+                    <TableCell className="whitespace-nowrap text-muted-foreground">
+                      {formatDate(check.created_at)}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {check.status === "pending" ? (
+                        <Button asChild size="sm" variant="outline">
+                          <Link to="/checks">Review</Link>
+                        </Button>
+                      ) : canReview && check.status === "verified" ? (
+                        <ActionDialog
+                          label="Unverify…"
+                          variant="outline"
+                          destructive
+                          title={`Unverify their ${kind.toLowerCase() === "id" ? "ID" : kind.toLowerCase()}`}
+                          confirm="Unverify"
+                          description={`It stops counting and its verification ID${check.reference ? ` (${check.reference})` : ""} goes. They're emailed your reason and asked to verify it again from their account.${check.kind === "identity" ? " Vericheck forgets them, so their next ID check starts afresh." : ""}`}
+                          reason={{
+                            label: "Reason (sent to them)",
+                            placeholder:
+                              "e.g. The name on your certificate doesn't match your profile.",
+                            required: true,
+                            hint: "They get it as you write it. Recorded in the audit log.",
+                          }}
+                          run={async (reason) =>
+                            unwrap(
+                              await api.POST("/admin/v1/checks/{id}/unverify", {
+                                params: { path: { id: check.id } },
+                                body: { reason },
+                              }),
+                            )
+                          }
+                          done="Check unverified, and they've been told"
+                        />
+                      ) : null}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </CardTable>
+      )}
     </Section>
   );
 }
 
+function Applications({ detail }: { detail: UserDetail }) {
+  return (
+    <Section title="Applications">
+      {detail.applications.length === 0 ? (
+        <EmptyList>No applications.</EmptyList>
+      ) : (
+        <CardTable>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Job</TableHead>
+                <TableHead>Salon</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Applied</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {detail.applications.map((application) => (
+                <TableRow key={application.id}>
+                  <TableCell>
+                    <a href={`${APP_URL}${application.job.path}`} target="_blank" rel="noreferrer">
+                      {application.job.title}
+                    </a>
+                  </TableCell>
+                  <TableCell>
+                    <Link to="/salons/$salonId" params={{ salonId: application.salon.id }}>
+                      {application.salon.name}
+                    </Link>
+                  </TableCell>
+                  <TableCell>{humanize(application.status)}</TableCell>
+                  <TableCell className="whitespace-nowrap text-muted-foreground">
+                    {formatRelative(application.created_at)}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardTable>
+      )}
+    </Section>
+  );
+}
+
+export type UserTab = "details" | "applications" | "audit";
+
+export function validateUserSearch(search: Record<string, unknown>): { tab?: UserTab } {
+  return search.tab === "applications" || search.tab === "audit" ? { tab: search.tab } : {};
+}
+
 export function UserPage() {
   const { userId } = useParams({ from: "/users/$userId" });
+  const { tab = "details" } = useSearch({ from: "/users/$userId" });
+  const navigate = useNavigate({ from: "/users/$userId" });
   const me = useQuery(meQuery).data;
   const detail = useQuery(userQuery(userId));
   const d = detail.data;
   if (detail.isError) return <FormError message={errorMessage(detail.error)} />;
   if (!d) return null;
   const { user, profile } = d;
+  const seeker = user.kind === "seeker";
+  // A salon account never applies: no Applications tab for it.
+  const current = !seeker && tab === "applications" ? "details" : tab;
 
   return (
     <>
       <p className="text-sm">
-        {user.kind === "seeker" ? (
+        {seeker ? (
           <Link to="/job-seekers" className="text-muted-foreground hover:underline">
             ← Job seekers
           </Link>
@@ -316,12 +490,10 @@ export function UserPage() {
         )}
       </p>
       <PageHeader
-        title={user.name || user.email || "No name yet"}
-        description={[user.email, user.phone, `joined ${formatDate(user.created_at)}`]
-          .filter(Boolean)
-          .join(" · ")}
+        title={user.name || "No name yet"}
+        description={`${kindLabel(user.kind)} · joined ${formatDate(user.created_at)}`}
       >
-        <Badge variant="outline">{kindLabel(user.kind)}</Badge>
+        {user.id_verified ? <IdCheckedBadge /> : null}
         {user.app_review ? (
           <Badge
             variant="outline"
@@ -330,7 +502,6 @@ export function UserPage() {
             App Review account
           </Badge>
         ) : null}
-        {user.id_verified ? <Badge variant="secondary">ID checked</Badge> : null}
       </PageHeader>
       {user.banned_at ? (
         <Alert variant="destructive">
@@ -346,152 +517,114 @@ export function UserPage() {
       ) : null}
 
       <div className="grid gap-5 xl:grid-cols-[1fr_320px]">
-        <div className="flex min-w-0 flex-col gap-5">
-          <Section title="Account" action={<ProfileSheet detail={d} />}>
-            <DetailList
-              items={[
-                [
-                  "ID",
-                  <span key="id" className="flex items-center gap-1 font-mono text-xs">
-                    {user.id}
-                    <CopyButton value={user.id} label="Copy their ID" />
-                  </span>,
-                ],
-                ["Open sessions", d.active_sessions],
-                [
-                  "Job seeker profile",
-                  profile ? `${profile.first_name} ${profile.last_name}` : "None yet",
-                ],
-              ]}
-            />
-          </Section>
+        <Tabs
+          value={current}
+          onValueChange={(value) =>
+            navigate({ search: value === "details" ? {} : { tab: value as UserTab } })
+          }
+          className="min-w-0 gap-5"
+        >
+          <TabsList>
+            <TabsTrigger value="details">Details</TabsTrigger>
+            {seeker ? (
+              <TabsTrigger value="applications">Applications ({d.applications.length})</TabsTrigger>
+            ) : null}
+            <TabsTrigger value="audit">Audit log</TabsTrigger>
+          </TabsList>
 
-          <Flags detail={d} canFlag={can(me, "users:flag")} />
-
-          {d.salons.length > 0 ? (
-            <Section title={d.salons.length === 1 ? "Salon" : "Salons"}>
-              <ul className="divide-y">
-                {d.salons.map((salon) => (
-                  <li key={salon.id} className="flex flex-wrap items-center gap-2 p-4 text-sm">
-                    <Link
-                      to="/salons/$salonId"
-                      params={{ salonId: salon.id }}
-                      className="font-medium"
-                    >
-                      {salon.name}
-                    </Link>
-                    <span className="text-muted-foreground">
-                      {salon.suburb}, {salon.state}
-                    </span>
-                    {salon.status !== "active" ? (
-                      <Badge variant="destructive">{humanize(salon.status)}</Badge>
-                    ) : null}
-                    <Badge variant="outline">{salon.role === "owner" ? "Owner" : "Manager"}</Badge>
-                    {salon.source === "directory" ? (
-                      <Badge variant="outline">Claimed listing</Badge>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
+          <TabsContent value="details" className="flex flex-col gap-5">
+            <Section title="Account" action={<ProfileSheet detail={d} />}>
+              <DetailList
+                items={[
+                  [
+                    "Email",
+                    user.email ? (
+                      <span key="email" className="flex items-center gap-1">
+                        <Private label="email address">{user.email}</Private>
+                        <CopyButton value={user.email} label="Copy their email address" />
+                      </span>
+                    ) : null,
+                  ],
+                  [
+                    seeker ? "Mobile" : "Phone",
+                    user.phone ? (
+                      <span key="phone" className="flex items-center gap-1">
+                        <Private label={seeker ? "mobile" : "phone number"}>{user.phone}</Private>
+                        <CopyButton value={user.phone} label="Copy their number" />
+                      </span>
+                    ) : null,
+                  ],
+                  [
+                    "ID",
+                    <span key="id" className="flex items-center gap-1 font-mono text-xs">
+                      {user.id}
+                      <CopyButton value={user.id} label="Copy their ID" />
+                    </span>,
+                  ],
+                  ["Open sessions", d.active_sessions],
+                  ...(seeker
+                    ? ([
+                        [
+                          "Job seeker profile",
+                          profile ? `${profile.first_name} ${profile.last_name}` : "None yet",
+                        ],
+                      ] as [string, string][])
+                    : []),
+                ]}
+              />
             </Section>
+
+            <Flags detail={d} canFlag={can(me, "users:flag")} />
+
+            {d.salons.length > 0 ? (
+              <Section title={d.salons.length === 1 ? "Salon" : "Salons"}>
+                <ul className="divide-y">
+                  {d.salons.map((salon) => (
+                    <li key={salon.id} className="flex flex-wrap items-center gap-2 p-4 text-sm">
+                      <Link
+                        to="/salons/$salonId"
+                        params={{ salonId: salon.id }}
+                        className="font-medium"
+                      >
+                        {salon.name}
+                      </Link>
+                      <span className="text-muted-foreground">
+                        {salon.suburb}, {salon.state}
+                      </span>
+                      {salon.status !== "active" ? (
+                        <Badge variant="destructive">{humanize(salon.status)}</Badge>
+                      ) : null}
+                      <Badge variant="outline">
+                        {salon.role === "owner" ? "Owner" : "Manager"}
+                      </Badge>
+                      {salon.source === "directory" ? (
+                        <Badge variant="outline">Claimed listing</Badge>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              </Section>
+            ) : null}
+
+            {seeker ? <Checks detail={d} /> : null}
+
+            <SignIns detail={d} />
+          </TabsContent>
+
+          {seeker ? (
+            <TabsContent value="applications">
+              <Applications detail={d} />
+            </TabsContent>
           ) : null}
 
-          <Section
-            title="Checks"
-            description="Only verification IDs and minimal results are kept once decided. Evidence waiting for a decision is in the Checks queue."
-          >
-            {user.verification ? <VerificationScore verification={user.verification} /> : null}
-            <CardTable>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Check</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Verification ID</TableHead>
-                    <TableHead>Result</TableHead>
-                    <TableHead>Sent</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {d.checks.map((check) => (
-                    <TableRow key={check.id}>
-                      <TableCell>{CHECK_KINDS[check.kind] ?? check.kind}</TableCell>
-                      <TableCell>
-                        {checkStatusLabel(check.kind, check.status)}
-                        {check.status === "pending" ? (
-                          <Link to="/checks" className="ml-2 text-xs underline underline-offset-4">
-                            Review
-                          </Link>
-                        ) : null}
-                      </TableCell>
-                      <TableCell className="font-mono text-xs">{check.reference ?? "–"}</TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
-                        {check.result
-                          ? Object.entries(check.result)
-                              .map(([key, value]) => `${key}: ${String(value)}`)
-                              .join(" · ") || "–"
-                          : "–"}
-                        {check.review_note ? <div>Note: {check.review_note}</div> : null}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        {formatDate(check.created_at)}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </CardTable>
-            {d.checks.length === 0 ? <EmptyList>No checks started.</EmptyList> : null}
-          </Section>
-
-          <Section title={`Applications (${d.applications.length})`}>
-            <CardTable>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Job</TableHead>
-                    <TableHead>Salon</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Applied</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {d.applications.map((application) => (
-                    <TableRow key={application.id}>
-                      <TableCell>
-                        <a
-                          href={`${APP_URL}${application.job.path}`}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          {application.job.title}
-                        </a>
-                      </TableCell>
-                      <TableCell>
-                        <Link to="/salons/$salonId" params={{ salonId: application.salon.id }}>
-                          {application.salon.name}
-                        </Link>
-                      </TableCell>
-                      <TableCell>{humanize(application.status)}</TableCell>
-                      <TableCell className="whitespace-nowrap text-muted-foreground">
-                        {formatRelative(application.created_at)}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </CardTable>
-            {d.applications.length === 0 ? <EmptyList>No applications.</EmptyList> : null}
-          </Section>
-
-          <SignIns detail={d} />
-
-          <Section title="History">
-            <div className="flex flex-col gap-3 p-4">
-              <AuditLog target={user.id} days={365} />
-            </div>
-          </Section>
-        </div>
+          <TabsContent value="audit">
+            <Section title="Audit log" description="Everything recorded about them, the last year.">
+              <div className="flex flex-col gap-3 p-4">
+                <AuditLog target={user.id} days={365} />
+              </div>
+            </Section>
+          </TabsContent>
+        </Tabs>
         <aside className="flex flex-col gap-5">
           <Actions detail={d} />
         </aside>

@@ -1,6 +1,5 @@
 import { CHECK_REJECT_REASONS, type CheckRejectReason, rejectionMessage } from "@salonstaff/shared";
 import { CardTable } from "@salonstaff/ui/card-table";
-import { Badge } from "@salonstaff/ui/components/badge";
 import { Button } from "@salonstaff/ui/components/button";
 import { Label } from "@salonstaff/ui/components/label";
 import { RadioGroup, RadioGroupItem } from "@salonstaff/ui/components/radio-group";
@@ -35,7 +34,12 @@ import {
   Section,
   useCursors,
 } from "@/components/page";
-import { checkStatusLabel, PersonReview, StatusBadge } from "@/components/person-review";
+import {
+  checkStatusLabel,
+  IdCheckedBadge,
+  PersonReview,
+  StatusBadge,
+} from "@/components/person-review";
 import { ApiProblem, api, errorMessage, unwrap } from "@/lib/api";
 import { CHECK_KINDS, formatDate, humanize } from "@/lib/format";
 import { type Check, checksQuery, refreshAll } from "@/lib/queries";
@@ -397,9 +401,9 @@ export function ChecksPage() {
                     <div className="font-medium">
                       {check.person.name || "No name"}
                       {check.person.id_verified ? (
-                        <Badge variant="secondary" className="ml-2">
-                          ID checked
-                        </Badge>
+                        <span className="ml-2">
+                          <IdCheckedBadge />
+                        </span>
                       ) : null}
                     </div>
                     {check.person.email ? (

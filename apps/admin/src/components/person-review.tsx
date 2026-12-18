@@ -3,6 +3,7 @@ import { Alert, AlertDescription } from "@salonstaff/ui/components/alert";
 import { Badge } from "@salonstaff/ui/components/badge";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { ShieldCheck } from "lucide-react";
 import { DetailList, FormError } from "@/components/page";
 import { VerificationScore } from "@/components/verification-score";
 import { errorMessage } from "@/lib/api";
@@ -17,6 +18,16 @@ export const checkStatusLabel = (kind: string, status: string) =>
   kind === "right_to_work" && status === "requires_input"
     ? "Waiting for VEVO email"
     : humanize(status);
+
+/** Their ID check has passed (Vericheck): solid, with a shield, so it stands out. */
+export function IdCheckedBadge() {
+  return (
+    <Badge title="Their ID check passed (Vericheck)">
+      <ShieldCheck />
+      ID checked
+    </Badge>
+  );
+}
 
 export function StatusBadge({ status, label }: { status: string; label?: string }) {
   const variant =

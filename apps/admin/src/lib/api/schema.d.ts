@@ -981,6 +981,10 @@ export interface paths {
           kind?: "seeker" | "salon";
           banned?: "true" | "false";
           flagged?: "true" | "false";
+          /** @description Only job seekers whose verification score is at least this (D-41). */
+          score_min?: number | null;
+          /** @description Only job seekers whose verification score is at most this. */
+          score_max?: number | null;
         };
         header?: never;
         path?: never;
@@ -3411,6 +3415,88 @@ export interface paths {
           };
         };
         /** @description It has already been decided */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/v1/checks/{id}/unverify": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Unverify a check
+     * @description Takes back a passed check of any kind (ID, right to work, a qualification): it fails with `reason`, its verification ID goes, and it stops counting. The person is emailed the reason and asked to verify it again from their account. For an ID check, Vericheck forgets the person first (D-25). Audited (`check.unverified`).
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            /**
+             * @description Why, in words the person can act on: they're told it as it is.
+             * @example The name on your certificate doesn't match your profile.
+             */
+            reason: string;
+          };
+        };
+      };
+      responses: {
+        /** @description The check, no longer verified */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              id: string;
+              kind: string;
+              status: string;
+            };
+          };
+        };
+        /** @description Not through Cloudflare Access, not staff, the staff role does not allow this, or it needs confirming with a passkey (`confirmation_required`) */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Nothing with that ID */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description It isn't a passed check */
         409: {
           headers: {
             [name: string]: unknown;

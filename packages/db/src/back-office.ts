@@ -42,7 +42,7 @@ import {
   sum,
 } from "drizzle-orm";
 import { type Actor, type Executor, recordAudit } from "./audit";
-import { checks } from "./checks";
+import { checks, verificationScoreSql } from "./checks";
 import type { Db } from "./index";
 import { jobRolesOffice } from "./job-roles";
 import { contains } from "./like";
@@ -677,13 +677,22 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
         kind?: AccountKind | undefined;
         banned?: boolean | undefined;
         flagged?: boolean | undefined;
+        /** Job seekers whose verification score (D-41) is at least, or at most, this. */
+        scoreMin?: number | undefined;
+        scoreMax?: number | undefined;
       }) {
         const q = options.q?.trim();
         const pattern = q ? contains(q) : undefined;
         const phone = q ? phonePattern(q) : null;
+        const byScore = options.scoreMin !== undefined || options.scoreMax !== undefined;
+        const score = verificationScoreSql();
         const where = and(
           options.before ? lt(users.id, options.before) : undefined,
           options.kind ? eq(users.kind, options.kind) : undefined,
+          // Only job seekers have a score.
+          byScore ? eq(users.kind, "seeker") : undefined,
+          options.scoreMin !== undefined ? sql`${score} >= ${options.scoreMin}` : undefined,
+          options.scoreMax !== undefined ? sql`${score} <= ${options.scoreMax}` : undefined,
           options.banned === undefined
             ? undefined
             : options.banned

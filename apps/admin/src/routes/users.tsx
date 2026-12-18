@@ -23,6 +23,7 @@ import { Search } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { EmptyList, FormError, PageHeader, Section, useCursors } from "@/components/page";
+import { IdCheckedBadge } from "@/components/person-review";
 import { errorMessage } from "@/lib/api";
 import { formatDate, kindLabel } from "@/lib/format";
 import { type UserFilters, usersQuery } from "@/lib/queries";
@@ -141,7 +142,7 @@ export function UsersPage() {
                       {user.open_flags > 0 ? (
                         <Badge variant="outline">Flagged ({user.open_flags})</Badge>
                       ) : null}
-                      {user.id_verified ? <Badge variant="secondary">ID checked</Badge> : null}
+                      {user.id_verified ? <IdCheckedBadge /> : null}
                     </div>
                   </TableCell>
                 </TableRow>

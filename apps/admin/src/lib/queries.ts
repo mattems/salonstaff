@@ -74,6 +74,9 @@ export interface UserFilters {
   kind?: "seeker" | "salon" | undefined;
   banned?: "true" | undefined;
   flagged?: "true" | undefined;
+  /** Job seekers only: their verification score, at least and at most (D-41). */
+  score_min?: number | undefined;
+  score_max?: number | undefined;
 }
 
 export const usersQuery = (filters: UserFilters, cursor: string | undefined) =>

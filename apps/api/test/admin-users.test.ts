@@ -151,12 +151,33 @@ describe("finding people", () => {
     );
     expect(page.body.user.verification).toEqual(v);
 
+    // Filtering by score: the database works it out the same way as the rule.
+    const byScore = async (query: string) =>
+      (
+        await admin<Page<User>>(
+          support,
+          "GET",
+          `/users?q=${encodeURIComponent(cara.email)}&${query}`,
+        )
+      ).body.data.map((u) => u.id);
+    expect(await byScore(`score_min=${v.score}&score_max=${v.score}`)).toEqual([cara.id]);
+    expect(await byScore(`score_min=${v.score + 1}`)).toEqual([]);
+    expect(await byScore(`score_max=${v.score - 1}`)).toEqual([]);
+    expect((await admin(support, "GET", "/users?score_min=101")).status).toBe(400);
+
     const salon = await admin<Page<User & { verification: Verification | null }>>(
       support,
       "GET",
       `/users?q=${encodeURIComponent(owner.email)}`,
     );
     expect(salon.body.data[0]).toMatchObject({ kind: "salon", verification: null });
+    // Only job seekers have a score.
+    const salonByScore = await admin<Page<User>>(
+      support,
+      "GET",
+      `/users?q=${encodeURIComponent(owner.email)}&score_min=0`,
+    );
+    expect(salonByScore.body.data).toEqual([]);
   });
 
   it("shows a person's page: checks without evidence, applications, salons and flags", async () => {

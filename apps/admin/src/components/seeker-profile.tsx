@@ -273,9 +273,9 @@ const PROVIDERS: Record<string, string> = { google: "Google", apple: "Apple" };
 
 /** How they sign in and where from: what tells a real person from a made-up account. */
 export function SignIns({ detail }: { detail: UserDetail }) {
-  const { sign_in: signIn, user } = detail;
+  const { sign_in: signIn } = detail;
   const ways = [
-    signIn.mobile_verified ? `Mobile code (${user.phone})` : null,
+    signIn.mobile_verified ? "Mobile code" : null,
     signIn.email_verified ? "Email code" : null,
     ...signIn.providers.map(
       (p) => `${PROVIDERS[p.provider] ?? p.provider} (connected ${formatDate(p.connected_at)})`,
@@ -284,7 +284,7 @@ export function SignIns({ detail }: { detail: UserDetail }) {
   return (
     <Section
       title="Sign-in"
-      description="The IP each account was made from is in History (Signed up)."
+      description="The IP each account was made from is in the Audit log tab (Signed up)."
     >
       <DetailList items={[["Can sign in with", ways.join(", ") || "Nothing verified"]]} />
       {signIn.recent_sessions.length === 0 ? (

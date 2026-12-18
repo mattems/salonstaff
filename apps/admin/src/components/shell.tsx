@@ -143,7 +143,6 @@ const NAV: { label: string; items: NavItem[] }[] = [
       { to: "/play-test-accounts", label: "Play test accounts", icon: Bot },
       { to: "/salons", label: "Salons", icon: Building2 },
       { to: "/jobs", label: "Jobs", icon: Briefcase },
-      { to: "/payments", label: "Payments", icon: CreditCard },
       { to: "/directory", label: "Directory import", icon: FileUp, needs: "directory:import" },
     ],
   },
@@ -151,6 +150,7 @@ const NAV: { label: string; items: NavItem[] }[] = [
     label: "Administration",
     items: [
       { to: "/audit-log", label: "Audit log", icon: ScrollText },
+      { to: "/payments", label: "Payments", icon: CreditCard },
       { to: "/staff", label: "Staff", icon: UserCog, needs: "staff:manage" },
       { to: "/job-roles", label: "Job roles", icon: Tags, needs: "job_roles:read" },
       { to: "/settings", label: "Settings", icon: Settings2, needs: "settings:manage" },
