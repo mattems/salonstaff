@@ -4,7 +4,7 @@ import { decodeId, encodeId } from "@salonstaff/shared";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { type InboundEmail, REFUSAL, receiveEmail } from "../src/lib/inbound-email";
-import { PDF, type Person, seekerWithProfile } from "./fixtures";
+import { PDF, type Person, seekerWithProfile, vevoPdf } from "./fixtures";
 import { createTestApp, query, withDb } from "./helpers";
 import { admin, staffMember } from "./staff";
 
@@ -27,7 +27,8 @@ function vevoEmail(
     /** More header lines, under it. */
     extraHeaders?: string[];
     from?: string;
-    pdf?: boolean;
+    /** Its PDF: `PDF` (nothing to read) by default, these bytes, or none. */
+    pdf?: boolean | Uint8Array;
     html?: string | null;
   } = {},
 ): string {
@@ -43,7 +44,7 @@ function vevoEmail(
           'Content-Disposition: attachment; filename="VEVO.pdf"',
           "Content-Transfer-Encoding: base64",
           "",
-          btoa(String.fromCharCode(...PDF)),
+          btoa(String.fromCharCode(...(pdf instanceof Uint8Array ? pdf : PDF))),
         ]
       : []),
     "--b1--",
@@ -139,6 +140,8 @@ describe("My VEVO (D-08)", () => {
       emailFrom: "VEVO-noreply@homeaffairs.gov.au",
       emailSubject: "Visa details from VEVO",
     });
+    // A PDF with no text to read: staff read it themselves.
+    expect(first?.result).not.toHaveProperty("vevo");
     const firstKey = first?.documentKey as string;
     expect(firstKey).toMatch(/\.pdf$/);
     const stored = await env.PRIVATE.get(firstKey);
@@ -190,6 +193,43 @@ describe("My VEVO (D-08)", () => {
       outcome: "closed",
       rejected: REFUSAL,
     });
+  });
+
+  it("reads what the VEVO PDF says for staff, never its numbers, and forgets it on decision", async () => {
+    const seeker = await seekerWithProfile(app, "ReadPdf");
+    const { address, id } = await startMyVevo(seeker);
+    const pdf = await vevoPdf();
+    expect((await deliver(address, vevoEmail(address, { pdf }))).outcome).toBe("filed");
+    const filed = await checkRow(id);
+    expect(filed?.result).toMatchObject({
+      vevo: {
+        name: "Alex Jordan TAYLOR",
+        checkedOn: "2026-12-18",
+        status: "In Effect",
+        expiresOn: null,
+        stay: "Indefinite",
+        work: "unlimited",
+        conditions: [],
+      },
+    });
+    // The document number and grant date stay in the PDF, never in the database (D-03).
+    expect(JSON.stringify(filed?.result)).not.toMatch(/000000000|2024-10-15|October/);
+
+    // Staff get it with the check.
+    const support = await staffMember("support");
+    const queue = await admin<{ data: { id: string; details: { vevo?: { work: string } } }[] }>(
+      support,
+      "GET",
+      "/checks?limit=100",
+    );
+    expect(queue.body.data.find((c) => c.id === encodeId("check", id))?.details.vevo).toMatchObject(
+      { work: "unlimited" },
+    );
+
+    await admin(support, "POST", `/checks/${encodeId("check", id)}/decision`, {
+      decision: "verified",
+    });
+    expect((await checkRow(id))?.result).toEqual({ basis: "visa", checkedVia: "VEVO" });
   });
 
   it("turns away anything Home Affairs didn't send", async () => {

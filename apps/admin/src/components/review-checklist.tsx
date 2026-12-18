@@ -1,11 +1,16 @@
+import type { VevoVerdict } from "@salonstaff/shared";
 import { Circle, CircleCheck, CircleX } from "lucide-react";
 import type { ReactNode } from "react";
-import { type VevoCheck, vevoName } from "@/components/vevo-name";
+import { type VevoCheck, vevoOf } from "@/components/vevo-name";
+import { formatDate } from "@/lib/format";
 
-type Item = { state: "passed" | "failed" | "look"; label: ReactNode };
+type Item = { state: VevoVerdict; label: ReactNode };
 
 /** What a check needs to say what staff should look at. */
 export type ReviewCheck = VevoCheck & { kind: string };
+
+/** A day (`2026-12-18`) as `18 Dec 2026`, the same wherever the browser is. */
+const day = (iso: string) => formatDate(`${iso}T12:00:00Z`);
 
 /**
  * What to look at before deciding a check, as ticks, crosses and circles to tick off yourself:
@@ -13,25 +18,61 @@ export type ReviewCheck = VevoCheck & { kind: string };
  */
 export function checklistOf(check: ReviewCheck): Item[] {
   const theirs = <strong className="font-medium">{check.person.name || "no name"}</strong>;
-  if (check.provider === "my_vevo") {
-    const vevo = vevoName(check);
-    const theName = vevo?.name ? <strong className="font-medium">{vevo.name}</strong> : null;
+  const vevo = vevoOf(check);
+  if (vevo) {
+    const { name, checked, visa, work } = vevo;
+    const theName = <strong className="font-medium">{name.name}</strong>;
+    const conditions = work.conditions.length > 0 ? `: ${work.conditions.join(", ")}` : "";
     return [
       { state: "passed", label: "Sent by Home Affairs" },
-      !theName
-        ? { state: "look", label: <>Name is {theirs}</> }
-        : vevo?.matches
-          ? { state: "passed", label: <>Name matches: {theName}</> }
-          : {
-              state: "failed",
-              label: (
-                <>
-                  Name is {theName}, not {theirs}
-                </>
-              ),
+      ...(checked
+        ? [
+            {
+              state: checked.verdict,
+              label:
+                checked.verdict === "passed"
+                  ? `Checked in VEVO ${day(checked.on)}`
+                  : `Checked in VEVO ${day(checked.on)}: too old, ask for a new one`,
             },
-      { state: "look", label: "Visa is current" },
-      { state: "look", label: "Lets them work (full, or limited)" },
+          ]
+        : []),
+      {
+        state: name.verdict,
+        label:
+          name.verdict === "look" ? (
+            <>Name is {theirs}</>
+          ) : name.verdict === "passed" ? (
+            <>Name matches: {theName}</>
+          ) : (
+            <>
+              Name is {theName}, not {theirs}
+            </>
+          ),
+      },
+      {
+        state: visa.verdict,
+        label:
+          visa.verdict === "look"
+            ? "Visa is current"
+            : visa.verdict === "passed"
+              ? visa.expiresOn
+                ? `Visa in effect until ${day(visa.expiresOn)}`
+                : `Visa in effect${visa.stay && /indefinite/i.test(visa.stay) ? ", no end date" : ""}`
+              : visa.expired && visa.expiresOn
+                ? `Visa expired ${day(visa.expiresOn)}`
+                : `Visa status: ${visa.status}`,
+      },
+      {
+        state: work.verdict,
+        label:
+          work.work === "unlimited"
+            ? "Unlimited work rights"
+            : work.work === "none"
+              ? `No work rights${conditions}`
+              : work.work === "limited"
+                ? `Limited work rights${conditions}: check they suit`
+                : "Lets them work (full, or limited)",
+      },
     ];
   }
   if (check.kind === "right_to_work") {

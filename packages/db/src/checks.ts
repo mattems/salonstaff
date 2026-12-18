@@ -20,6 +20,7 @@ import {
   type RightToWorkInput,
   VERIFICATION_SCORE_WEIGHTS,
   type VerificationStatus,
+  type VevoDetails,
   verificationLevel,
   verificationReference,
   verificationScore,
@@ -551,11 +552,17 @@ export function checks(db: Db) {
     /**
      * An email to a My VEVO address, already found to come from Home Affairs and stored in the
      * PRIVATE bucket (`documentKey`): it goes to staff. A second email before they decide takes
-     * the first's place. Only the sender, subject and time are noted, and only until the decision.
+     * the first's place. Only the sender, subject, time and what its PDF says (`vevo`: never a
+     * document or grant number) are noted, and only until the decision.
      */
     async receiveMyVevo(
       token: string,
-      email: { documentKey: string; from: string; subject: string | null },
+      email: {
+        documentKey: string;
+        from: string;
+        subject: string | null;
+        vevo?: VevoDetails | null;
+      },
       actor: Actor,
     ): Promise<MyVevoReceipt> {
       return db.transaction(async (tx): Promise<MyVevoReceipt> => {
@@ -582,6 +589,7 @@ export function checks(db: Db) {
               emailFrom: email.from,
               emailSubject: email.subject,
               receivedAt: new Date().toISOString(),
+              ...(email.vevo ? { vevo: email.vevo } : {}),
             },
           })
           .where(eq(seekerChecks.id, row.id))

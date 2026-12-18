@@ -50,6 +50,87 @@ export const PNG = Uint8Array.from(
 );
 export const PDF = new TextEncoder().encode("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
 
+/** The table of a VEVO PDF made by `vevoPdf`: made-up details, laid out as the real one. */
+export const VEVO_ROWS: [string, string][] = [
+  ["Family name", "TAYLOR"],
+  ["Given name(s)", "Alex Jordan"],
+  ["Visa description", "PROVISIONAL RESIDENT"],
+  ["Document number", "000000000"],
+  ["Visa class / subclass", "UK / 820"],
+  ["Visa grant date", "15 October 2024"],
+  ["Visa status", "In Effect"],
+  ["Period of stay", "Indefinite"],
+];
+
+/**
+ * A VEVO PDF as Home Affairs makes it (D-08): Apache FOP, Helvetica, each page's text in a Flate
+ * stream with every label and value moved into place by `cm`, values drawn before their labels.
+ * Made-up details; `rows` replace `VEVO_ROWS`, `work` is the Work entitlements sentence.
+ */
+export async function vevoPdf(
+  options: { rows?: [string, string][]; work?: string } = {},
+): Promise<Uint8Array> {
+  const literal = (text: string) => text.replace(/[\\()]/g, (c) => `\\${c}`);
+  const text = (x: number, y: number, value: string) =>
+    `q\n1 0 0 1 ${x} ${y} cm\nBT\n/F1 9 Tf\n1 0 0 -1 0 0 Tm [(${literal(value)})] TJ\nET\nQ\n`;
+  const rows = options.rows ?? VEVO_ROWS;
+  const page1 = [
+    text(90, 25, "Visa Entitlement Verification Online (VEVO)"),
+    text(196, 47, "Visa Details Check"),
+    text(
+      66,
+      90,
+      "This document contains the result of a VEVO Visa Details Check and is valid as at Friday December 18,",
+    ),
+    text(66, 100, "2026 17:39:07 (AEDT) Canberra, Australia (GMT +1100)."),
+    text(
+      280,
+      400,
+      "Valid as at Friday December 18, 2026 17:39:07 (AEDT) Canberra, Australia (GMT +1100)",
+    ),
+    ...rows.flatMap(([label, value], i) => [
+      text(286, 415 + i * 15.3, value),
+      text(66, 415 + i * 15.3, label),
+    ]),
+  ].join("");
+  const page2 = [
+    text(66, 30, "Work entitlements"),
+    text(66, 52, options.work ?? "The Visa Holder has unlimited Work Entitlements"),
+    text(66, 69, "Workplace rights"),
+  ].join("");
+  const deflate = async (content: string) =>
+    new Uint8Array(
+      await new Response(
+        new Blob([content]).stream().pipeThrough(new CompressionStream("deflate")),
+      ).arrayBuffer(),
+    );
+  const encode = (s: string) => new TextEncoder().encode(s);
+  const stream = (n: number, dictionary: string, bytes: Uint8Array) => [
+    encode(`${n} 0 obj\n<< ${dictionary} >>\nstream\n`),
+    bytes,
+    encode("\nendstream\nendobj\n"),
+  ];
+  const parts = [
+    encode("%PDF-1.4\n"),
+    // The coat of arms: an image, no text.
+    ...stream(
+      1,
+      "/Type /XObject /Subtype /Image /Filter /DCTDecode",
+      new Uint8Array([255, 216, 66, 84, 255, 217]),
+    ),
+    ...stream(2, "/Length 3 0 R /Filter /FlateDecode", await deflate(page1)),
+    ...stream(4, "/Length 5 0 R /Filter /FlateDecode", await deflate(page2)),
+    encode("trailer\n<< >>\n%%EOF\n"),
+  ];
+  const out = new Uint8Array(parts.reduce((n, part) => n + part.length, 0));
+  let at = 0;
+  for (const part of parts) {
+    out.set(part, at);
+    at += part.length;
+  }
+  return out;
+}
+
 export function form(
   fields: Record<string, string | { bytes: Uint8Array; name: string; type: string }>,
 ) {
