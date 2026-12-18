@@ -6,6 +6,8 @@ import {
   myVevoAddress,
   myVevoTokenOf,
   parseAuthenticationResults,
+  vevoNameMatches,
+  vevoNameOf,
 } from "./my-vevo";
 
 describe("myVevoAddress / myVevoTokenOf (D-08)", () => {
@@ -78,8 +80,10 @@ describe("homeAffairsDomainOf", () => {
   it.each([
     ["homeaffairs.gov.au", "homeaffairs.gov.au"],
     ["vevo.homeaffairs.gov.au", "homeaffairs.gov.au"],
-    ["IMMI.gov.au.", "immi.gov.au"],
-    ["notifications.border.gov.au", "border.gov.au"],
+    ["HomeAffairs.gov.au.", "homeaffairs.gov.au"],
+    // Home Affairs' older domains: VEVO doesn't send from them.
+    ["immi.gov.au", null],
+    ["notifications.border.gov.au", null],
     ["fakehomeaffairs.gov.au", null],
     ["homeaffairs.gov.au.example.com", null],
     ["gov.au", null],
@@ -92,16 +96,26 @@ describe("homeAffairsDomainOf", () => {
 
 describe("homeAffairsEmail (D-08)", () => {
   const cf = (results: string) => `mx.cloudflare.net; ${results}`;
-  const from = "noreply@homeaffairs.gov.au";
+  // What VEVO sends from (the first real VEVO email, 2026-12-18).
+  const from = "VEVO-noreply@homeaffairs.gov.au";
 
   it.each([
     // DMARC passed for the From address's domain.
     [cf("spf=pass; dkim=pass; dmarc=pass"), from, { genuine: true, via: "dmarc" }],
     [cf("dmarc=pass header.from=homeaffairs.gov.au"), from, { genuine: true, via: "dmarc" }],
+    // As the first real VEVO email came.
     [
-      cf("dmarc=pass header.from=vevo.immi.gov.au"),
-      "vevo@vevo.immi.gov.au",
+      cf(
+        "spf=pass smtp.mailfrom=homeaffairs.gov.au; dkim=pass header.d=homeaffairs.gov.au; dmarc=pass header.from=homeaffairs.gov.au",
+      ),
+      from,
       { genuine: true, via: "dmarc" },
+    ],
+    // Home Affairs' older domains aren't taken, even authenticated.
+    [
+      cf("dmarc=pass header.from=immi.gov.au"),
+      "vevo@immi.gov.au",
+      { genuine: false, reason: "not_home_affairs" },
     ],
     // No DMARC record, but signed by the same Home Affairs domain.
     [
@@ -155,5 +169,46 @@ describe("homeAffairsEmail (D-08)", () => {
     ["", from, { genuine: false, reason: "no_results" }],
   ] as const)("%s from %s", (authenticationResults, sender, verdict) => {
     expect(homeAffairsEmail({ authenticationResults, from: sender })).toEqual(verdict);
+  });
+});
+
+describe("vevoNameOf (D-08)", () => {
+  it.each([
+    // The first real VEVO email's subject (2026-12-18), with a made-up name.
+    [
+      "VEVO Visa Details Check for Alex Jordan TAYLOR as of Friday December 18, 2026 17:39:07 (AEDT) Canberra, Australia (GMT +1100) [SEC=OFFICIAL:Sensitive, ACCESS=Personal-Privacy]",
+      "Alex Jordan TAYLOR",
+    ],
+    ["vevo visa details check for  Mai   NGUYEN  as of Monday", "Mai NGUYEN"],
+    ["VEVO Visa Details Check for Ana O'BRIEN-SMITH as of Tuesday", "Ana O'BRIEN-SMITH"],
+    ["Fwd: VEVO Visa Details Check for Alex TAYLOR as of Friday", null],
+    ["Visa details from VEVO", null],
+    ["VEVO Visa Details Check for  as of Friday", null],
+    ["", null],
+    [null, null],
+  ])("%s → %s", (subject, name) => {
+    expect(vevoNameOf(subject)).toBe(name);
+  });
+});
+
+describe("vevoNameMatches (D-08)", () => {
+  it.each([
+    // Their profile leaves out a middle name, or the email does.
+    ["Alex Jordan TAYLOR", "Alex Taylor", true],
+    ["Alex TAYLOR", "Alex Jordan Taylor", true],
+    // Capitals, accents, hyphens and apostrophes don't matter, nor the order.
+    ["José GARCÍA", "jose garcia", true],
+    ["Ana O'BRIEN-SMITH", "Ana OBrien Smith", true],
+    ["NGUYEN Thi Mai", "Mai Nguyen", true],
+    // Someone else's email, or a nickname: staff look.
+    ["Alex Jordan TAYLOR", "Jess Demo", false],
+    ["Alex TAYLOR", "Al Taylor", false],
+    ["Alex TAYLOR", "Alex Turner", false],
+    // One word isn't enough to say it's them.
+    ["Alex TAYLOR", "Alex", false],
+    ["TAYLOR", "Alex Taylor", false],
+    ["Alex TAYLOR", "", false],
+  ])("%s / %s → %s", (vevo, profile, matches) => {
+    expect(vevoNameMatches(vevo, profile)).toBe(matches);
   });
 });

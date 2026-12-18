@@ -18,7 +18,7 @@ interface Checks {
 const GENUINE =
   "mx.cloudflare.net; dkim=pass header.d=homeaffairs.gov.au header.s=s1; spf=pass smtp.mailfrom=homeaffairs.gov.au; dmarc=pass header.from=homeaffairs.gov.au policy.dmarc=reject";
 
-/** A VEVO email as Home Affairs might send it: to test with until a real one is in (runbook). */
+/** A VEVO email as Home Affairs sends it: from `VEVO-noreply@homeaffairs.gov.au`, with a PDF (D-08). */
 function vevoEmail(
   to: string,
   options: {
@@ -31,7 +31,7 @@ function vevoEmail(
     html?: string | null;
   } = {},
 ): string {
-  const { auth = GENUINE, from = "VEVO <noreply@homeaffairs.gov.au>", pdf = true } = options;
+  const { auth = GENUINE, from = "VEVO <VEVO-noreply@homeaffairs.gov.au>", pdf = true } = options;
   const html =
     options.html === undefined ? "<p>Visa subclass 417. Work entitlements: ok</p>" : options.html;
   const parts = [
@@ -136,7 +136,7 @@ describe("My VEVO (D-08)", () => {
     expect(first).toMatchObject({ status: "pending" });
     expect(first?.result).toMatchObject({
       basis: "visa",
-      emailFrom: "noreply@homeaffairs.gov.au",
+      emailFrom: "VEVO-noreply@homeaffairs.gov.au",
       emailSubject: "Visa details from VEVO",
     });
     const firstKey = first?.documentKey as string;

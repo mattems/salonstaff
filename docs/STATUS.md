@@ -8,6 +8,16 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- My VEVO: the first real VEVO email worked (2026-12-18). It came from
+  `VEVO-noreply@homeaffairs.gov.au`, passed DMARC and had a PDF, so only `homeaffairs.gov.au` is
+  taken now (`HOME_AFFAIRS_DOMAINS`), not Home Affairs' older domains. Recorded in D-08 and the runbook.
+  - **Name check:** the Checks review shows the name from the VEVO email's subject ("VEVO Visa
+    Details Check for <NAME> as of …") beside the person's profile name, and warns when they
+    differ; the queue says "Name differs". `vevoNameOf`/`vevoNameMatches` in
+    `packages/shared/src/my-vevo.ts`: a middle name missing on either side still matches.
+  - **Visa holders are told first:** beside their VEVO address and its Copy button (website and
+    app), "We'll match the name in VEVO with the name on your profile, <name>", with a link to
+    change it to the name on their visa before they send; copying it says so too (website).
 - Admin: a person's page tidied, and unverifying one check (2026-12-18).
   - **Tabs:** Details (account, flags, salons, checks, sign-in), Applications (job seekers only)
     and Audit log, in the address (`?tab=`). Actions stay on the right.

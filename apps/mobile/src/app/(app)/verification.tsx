@@ -163,6 +163,7 @@ export default function VerificationScreen() {
           }
           failedReason={failureReason(data.checks, (c) => c.kind === 'right_to_work')}
           declared={user.profile?.rightToWork}
+          name={user.profile ? `${user.profile.firstName} ${user.profile.lastName}` : null}
           myVevoAddress={data.myVevoAddress}
           onUpdated={update}
         />
@@ -481,6 +482,7 @@ function RightToWorkStep({
   verifiedAt,
   failedReason,
   declared,
+  name,
   myVevoAddress,
   onUpdated,
 }: {
@@ -489,6 +491,8 @@ function RightToWorkStep({
   verifiedAt: string | null;
   failedReason: string | null;
   declared: SeekerProfile['rightToWork'] | undefined;
+  /** Their profile's name, which the VEVO email's must match (D-08). */
+  name: string | null;
   myVevoAddress: string | null;
   onUpdated: (checks: Checks) => void;
 }) {
@@ -535,6 +539,7 @@ function RightToWorkStep({
       {waiting && !changing ? (
         <MyVevoSteps
           address={myVevoAddress}
+          name={name}
           onNotVisa={() => {
             setBasis('citizen');
             setChanging(true);
@@ -566,9 +571,21 @@ function RightToWorkStep({
   );
 }
 
-/** Where to send the VEVO email, and how. */
-function MyVevoSteps({ address, onNotVisa }: { address: string; onNotVisa: () => void }) {
+/**
+ * Where to send the VEVO email, and how. The name in it is matched with their profile's (D-08), so
+ * they're told which name before they send.
+ */
+function MyVevoSteps({
+  address,
+  name,
+  onNotVisa,
+}: {
+  address: string;
+  name: string | null;
+  onNotVisa: () => void;
+}) {
   const theme = useTheme();
+  const router = useRouter();
   const [copied, setCopied] = useState(false);
 
   async function copy() {
@@ -591,13 +608,27 @@ function MyVevoSteps({ address, onNotVisa }: { address: string; onNotVisa: () =>
         variant="outline"
         onPress={copy}
       />
+      <Text variant="small">
+        We’ll match the name in VEVO with the name on your profile
+        {name ? (
+          <>
+            , <Text variant="smallStrong">{name}</Text>
+          </>
+        ) : null}
+        . If they’re different (a nickname, say), change your profile to the name on your visa
+        before you send it. A middle name can be left out.
+      </Text>
+      <Button
+        title="Change my name"
+        variant="ghost"
+        size="sm"
+        style={styles.start}
+        onPress={() => router.push('/edit-profile')}
+      />
       <View style={styles.help}>
         <Text variant="small">1. Open the myVEVO app and look up your visa.</Text>
         <Text variant="small">2. Tap Send Email, and paste this address as the recipient.</Text>
-        <Text variant="small">
-          3. We check your work rights, and that the name matches your profile. We’ll let you know
-          when it’s done.
-        </Text>
+        <Text variant="small">3. We check your work rights. We’ll let you know when it’s done.</Text>
       </View>
       <Text variant="small" color="textSecondary">
         We only take emails sent from VEVO by the Department of Home Affairs, and delete yours once

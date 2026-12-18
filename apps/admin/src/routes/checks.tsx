@@ -40,6 +40,7 @@ import {
   PersonReview,
   StatusBadge,
 } from "@/components/person-review";
+import { NameDiffers, VevoName } from "@/components/vevo-name";
 import { ApiProblem, api, errorMessage, unwrap } from "@/lib/api";
 import { CHECK_KINDS, formatDate, humanize } from "@/lib/format";
 import { type Check, checksQuery, refreshAll } from "@/lib/queries";
@@ -307,6 +308,7 @@ function Review(props: { check: Check; position: string | null; onDecided: () =>
                 : []),
             ]}
           />
+          <VevoName check={check} />
           {check.document_url ? (
             <Button variant="outline" onClick={() => openDocument(check)}>
               <FileText />
@@ -415,6 +417,7 @@ export function ChecksPage() {
                   </TableCell>
                   <TableCell>
                     {sent(check)}
+                    <NameDiffers check={check} />
                     {check.document_url ? (
                       <FileText
                         className="ml-1 inline size-3.5 text-muted-foreground"
