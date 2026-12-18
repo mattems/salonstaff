@@ -22,6 +22,7 @@ import { problemResponse } from "../lib/openapi";
 import { decodeCursor, PaginationQuery } from "../lib/pagination";
 import { Confirmation, requireConfirmation } from "../lib/staff-confirmation";
 import { requireStaff } from "../lib/staff-context";
+import { forgetPeople } from "../lib/vericheck";
 import {
   admin,
   body,
@@ -295,6 +296,76 @@ admin.openapi(
           },
     );
     return c.json(checkJson(after ?? row), 200);
+  },
+);
+
+/** What a check is called in a notice to the person. */
+const CHECK_NAMES = { identity: "ID", ...KIND_NAMES } as const;
+
+admin.openapi(
+  createRoute({
+    method: "post",
+    path: `${CHECKS}/{id}/unverify`,
+    summary: "Unverify a check",
+    description:
+      "Takes back a passed check of any kind (ID, right to work, a qualification): it fails with `reason`, its verification ID goes, and it stops counting. The person is emailed the reason and asked to verify it again from their account. For an ID check, Vericheck forgets the person first (D-25). Audited (`check.unverified`).",
+    tags: ["Admin"],
+    request: {
+      params: IdParams,
+      body: body(
+        z.object({
+          reason: z.string().trim().min(3).max(500).openapi({
+            description: "Why, in words the person can act on: they're told it as it is.",
+            example: "The name on your certificate doesn't match your profile.",
+          }),
+        }),
+      ),
+    },
+    responses: {
+      200: ok(
+        z.object({ id: z.string(), kind: z.string(), status: z.string() }),
+        "The check, no longer verified",
+      ),
+      ...errors,
+      ...notFound,
+      409: problemResponse("It isn't a passed check"),
+    },
+  }),
+  async (c) => {
+    const { data, actor } = await requireStaff(c, "checks:review");
+    const id = pathId(c, "check", CHECKS);
+    const check = await data.checks.find(id);
+    if (!check) missing("check", CHECKS);
+    const { reason } = c.req.valid("json");
+    if (check.status !== "verified") {
+      throw new ApiError("conflict", {
+        detail: "Only a passed check can be unverified",
+        hint:
+          check.status === "pending"
+            ? "Decide it in the Checks queue instead."
+            : "Reload the page: it may have changed.",
+      });
+    }
+    const json = (status: string) => ({
+      id: encodeId("check", check.id),
+      kind: check.kind,
+      status,
+    });
+    if (c.get("dryRun")) return c.json(json("failed"), 200);
+    // Vericheck forgets their face first, so verifying again starts afresh (D-25).
+    if (check.kind === "identity" && check.personId) await forgetPeople(c, [check.personId]);
+    const db = await c.get("db")();
+    const after = await checks(db).unverify(id, reason, actor);
+    const kind = CHECK_NAMES[check.kind as keyof typeof CHECK_NAMES] ?? "check";
+    // No topic: it always goes, as they can't switch off hearing that a verification was taken back.
+    notify(c, await checks(db).contactOf(check.userId), {
+      subject: `Your ${kind} is no longer verified`,
+      title: `Your ${kind} is no longer verified`,
+      body: `${reason} Please verify it again from your account.`,
+      action: "Verify again",
+      url: appUrl(c, "/account/verify"),
+    });
+    return c.json(json(after.status), 200);
   },
 );
 

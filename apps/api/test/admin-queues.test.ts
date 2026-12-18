@@ -145,6 +145,54 @@ describe("the checks queue", () => {
   });
 });
 
+describe("unverifying a check", () => {
+  it("takes back a passed check with a reason, and tells the person to verify it again", async () => {
+    const support = await staffMember("support");
+    const una = await seeker("Una");
+    const reference = `SSV-${crypto.randomUUID().slice(0, 4).toUpperCase()}-${crypto.randomUUID().slice(0, 4).toUpperCase()}`;
+    const check = await seedCheck(una.uuid, {
+      kind: "qualification",
+      status: "verified",
+      reference,
+      result: { title: "Cert III in Hairdressing", institution: "TAFE", year: 2020 },
+      decidedAt: new Date(),
+    });
+    const checkId = encodeId("check", check.id);
+    const path = `/checks/${checkId}/unverify`;
+    const reason = "The certificate is in someone else's name.";
+
+    expect((await admin(support, "POST", path, { reason: "no" })).status).toBe(400);
+    const readonly = await staffMember("readonly");
+    expect((await admin(readonly, "POST", path, { reason })).status).toBe(403);
+
+    const done = await admin<Body>(support, "POST", path, { reason });
+    expect(done.status).toBe(200);
+    expect(done.body).toMatchObject({ id: checkId, kind: "qualification", status: "failed" });
+    expect(await checkRow(check.id)).toMatchObject({
+      status: "failed",
+      reference: null,
+      reviewNote: reason,
+    });
+    const [audit] = await auditFor(check.id, "check.unverified");
+    expect(audit).toMatchObject({ reason, before: { reference } });
+    const email = admin.sent.find((m) => m.to === una.email && m.subject.includes("no longer"));
+    expect(email?.subject).toBe("Your qualification is no longer verified");
+    expect(email?.text).toContain(reason);
+    expect(email?.text).toContain("verify it again");
+
+    // It isn't a passed check any more; nor is one still waiting.
+    expect((await admin(support, "POST", path, { reason })).status).toBe(409);
+    const waiting = await seedCheck(una.uuid);
+    expect(
+      (
+        await admin(support, "POST", `/checks/${encodeId("check", waiting.id)}/unverify`, {
+          reason,
+        })
+      ).status,
+    ).toBe(409);
+  });
+});
+
 describe("claims", () => {
   it("lists open claims with the ABN given against the listing's", async () => {
     const support = await staffMember("support");

@@ -352,13 +352,19 @@ admin.openapi(
         kind: Kind.optional().openapi({ description: "Only accounts of this kind." }),
         banned: QueryBoolean.optional(),
         flagged: QueryBoolean.optional(),
+        score_min: z.coerce.number().int().min(0).max(100).optional().openapi({
+          description: "Only job seekers whose verification score is at least this (D-41).",
+        }),
+        score_max: z.coerce.number().int().min(0).max(100).optional().openapi({
+          description: "Only job seekers whose verification score is at most this.",
+        }),
       }),
     },
     responses: { 200: ok(Page(User), "A page of people"), ...errors },
   }),
   async (c) => {
     const { data } = await requireStaff(c, "users:read");
-    const { limit, cursor, q, kind, banned, flagged } = c.req.valid("query");
+    const { limit, cursor, q, kind, banned, flagged, score_min, score_max } = c.req.valid("query");
     const rows = await data.users.search({
       limit: limit + 1,
       before: decodeCursor(cursor),
@@ -366,6 +372,8 @@ admin.openapi(
       kind,
       banned,
       flagged,
+      scoreMin: score_min,
+      scoreMax: score_max,
     });
     const verification = await verificationOf(
       data,

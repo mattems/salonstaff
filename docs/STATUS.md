@@ -8,6 +8,23 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- Admin: a person's page tidied, and unverifying one check (2026-12-18).
+  - **Tabs:** Details (account, flags, salons, checks, sign-in), Applications (job seekers only)
+    and Audit log, in the address (`?tab=`). Actions stay on the right.
+  - **Contact details hidden:** email and mobile (or a salon account's phone) are in Account,
+    blurred until clicked, with copy buttons; no longer in the heading or the sign-in list.
+  - **Checks:** the score in its own band, results in words (not `key: value`), statuses as badges,
+    and **Reset all** in the section (out of Actions).
+  - **Unverify** a passed check (ID, right to work, a qualification): `POST /admin/v1/checks/{id}/unverify`
+    with a reason (`checks:review`). It fails, its verification ID goes, and the person is told the
+    reason and asked to verify again by a notice that always goes (email, or a text with only a
+    mobile; push). An ID check also loses its receipt, and Vericheck forgets the person. Audited
+    `check.unverified`, with the old verification ID.
+  - "ID checked" is a solid badge with a shield everywhere. Payments moved to Administration.
+  - **Job seekers' score** shows as a bar, red at 0 to green at 100, with its number; the list filters by it (100,
+    75 to 99, 50 to 74, under 50): `score_min`/`score_max` on `GET /admin/v1/users`, job seekers
+    only. The database works the score out with `verificationScoreSql` (packages/db/checks.ts),
+    the same rule as `verificationScore`; a test checks they agree.
 - Admin: Job seekers, and Checks brought up to date (2026-12-18).
   - **Job seekers** (Marketplace, `/job-seekers`): only job seekers, newest first, with each one's
     verification score out of 100 and where their right to work, qualification and ID checks are

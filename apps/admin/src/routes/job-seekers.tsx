@@ -25,20 +25,34 @@ import { type FormEvent, useState } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { EmptyList, FormError, PageHeader, Section, useCursors } from "@/components/page";
 import { checkStatusLabel, StatusBadge } from "@/components/person-review";
-import { partsOf } from "@/components/verification-score";
+import { partsOf, ScoreBar } from "@/components/verification-score";
 import { errorMessage } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { type UserFilters, usersQuery } from "@/lib/queries";
 
 const ALL = "all";
 
-type JobSeekerFilters = Omit<UserFilters, "kind">;
+/** The score's bands for the filter: what each asks the API for. */
+const SCORE_BANDS = {
+  full: { label: "100: fully verified", min: 100, max: undefined },
+  high: { label: "75 to 99", min: 75, max: 99 },
+  mid: { label: "50 to 74", min: 50, max: 74 },
+  low: { label: "Under 50", min: undefined, max: 49 },
+} as const;
+type ScoreBand = keyof typeof SCORE_BANDS;
+
+type JobSeekerFilters = Pick<UserFilters, "q" | "banned" | "flagged"> & {
+  score?: ScoreBand | undefined;
+};
 
 export function validateJobSeekersSearch(search: Record<string, unknown>): JobSeekerFilters {
   return {
     ...(typeof search.q === "string" && search.q ? { q: search.q } : {}),
     ...(search.banned === "true" ? { banned: "true" as const } : {}),
     ...(search.flagged === "true" ? { flagged: "true" as const } : {}),
+    ...(typeof search.score === "string" && search.score in SCORE_BANDS
+      ? { score: search.score as ScoreBand }
+      : {}),
   };
 }
 
@@ -54,7 +68,18 @@ export function JobSeekersPage() {
   const navigate = useNavigate({ from: "/job-seekers" });
   const [draft, setDraft] = useState(filters.q ?? "");
   const { cursor, reset, pager } = useCursors();
-  const users = useQuery(usersQuery({ ...filters, kind: "seeker" }, cursor));
+  const { score: band, ...rest } = filters;
+  const users = useQuery(
+    usersQuery(
+      {
+        ...rest,
+        kind: "seeker",
+        score_min: band ? SCORE_BANDS[band].min : undefined,
+        score_max: band ? SCORE_BANDS[band].max : undefined,
+      },
+      cursor,
+    ),
+  );
   const rows = users.data?.data ?? [];
   const set = (patch: Partial<JobSeekerFilters>) => {
     reset();
@@ -102,6 +127,24 @@ export function JobSeekersPage() {
             <SelectItem value="flagged">Flagged</SelectItem>
           </SelectContent>
         </Select>
+        <Select
+          value={band ?? ALL}
+          onValueChange={(value) =>
+            set({ score: value === ALL ? undefined : (value as ScoreBand) })
+          }
+        >
+          <SelectTrigger className="w-44" aria-label="Verification score">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL}>Any score</SelectItem>
+            {(Object.keys(SCORE_BANDS) as ScoreBand[]).map((key) => (
+              <SelectItem key={key} value={key}>
+                {SCORE_BANDS[key].label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </form>
       <FormError message={users.isError ? errorMessage(users.error) : null} />
       <Section>
@@ -111,7 +154,7 @@ export function JobSeekersPage() {
               <TableRow>
                 <TableHead>Job seeker</TableHead>
                 <TableHead>Mobile</TableHead>
-                <TableHead>Score</TableHead>
+                <TableHead>Score (of 100)</TableHead>
                 {CHECKS.map(([kind, label]) => (
                   <TableHead key={kind}>{label}</TableHead>
                 ))}
@@ -150,14 +193,7 @@ export function JobSeekersPage() {
                           : undefined
                       }
                     >
-                      {v ? (
-                        <>
-                          <span className="font-medium tabular-nums">{v.score}</span>
-                          <span className="text-muted-foreground"> of 100</span>
-                        </>
-                      ) : (
-                        "–"
-                      )}
+                      {v ? <ScoreBar score={v.score} /> : "–"}
                     </TableCell>
                     {CHECKS.map(([kind]) => (
                       <TableCell key={kind}>

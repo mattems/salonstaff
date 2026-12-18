@@ -14,9 +14,11 @@ import {
   addressToken,
   isStandInEmail,
   nameMatches,
+  PHONE_EMAIL_DOMAIN,
   RIGHT_TO_WORK_BASIS_VALUES,
   type RightToWorkBasis,
   type RightToWorkInput,
+  VERIFICATION_SCORE_WEIGHTS,
   type VerificationStatus,
   verificationLevel,
   verificationReference,
@@ -192,6 +194,20 @@ export function educationChecks(rows: Check[]): Map<string, EducationCheck> {
       { status: row.status, reference: row.status === "verified" ? row.reference : null },
     ]),
   );
+}
+
+/**
+ * `verificationScore` worked out in the database, for each row of a query on `users`: so a list
+ * can be filtered by it. The same rule as `summarise` (a kind counts when any of its checks has
+ * passed, and `verifiedContactOf`'s mobile and email); a test checks they agree.
+ */
+export function verificationScoreSql() {
+  const w = VERIFICATION_SCORE_WEIGHTS;
+  const points = (condition: ReturnType<typeof sql>, weight: number) =>
+    sql`(case when ${condition} then ${sql.raw(String(weight))} else 0 end)`;
+  const passed = (kind: CheckKind) =>
+    sql`exists (select 1 from ${seekerChecks} where ${seekerChecks.userId} = ${users.id} and ${seekerChecks.kind} = ${kind} and ${seekerChecks.status} = 'verified')`;
+  return sql<number>`(${points(sql`${users.phoneNumber} is not null and ${users.phoneNumberVerified}`, w.mobile)} + ${points(sql`${users.emailVerified} and ${users.email} not like ${`%@${PHONE_EMAIL_DOMAIN}`}`, w.email)} + ${points(passed("identity"), w.identity)} + ${points(passed("right_to_work"), w.rightToWork)} + ${points(passed("qualification"), w.qualification)})`;
 }
 
 /** Summaries for several people at once (applicant lists). */
@@ -728,6 +744,75 @@ export function checks(db: Db) {
           check: updated as Check,
           evidenceKeys: row.documentKey ? [row.documentKey] : [],
         };
+      });
+    },
+
+    /**
+     * Staff take back a passed check: it fails with `reason`, which the person is told, so it no
+     * longer counts and they verify it again. Its verification ID goes. An ID check also loses its
+     * receipt and Vericheck's remembered person: the caller has Vericheck forget them first.
+     */
+    async unverify(checkId: string, reason: string, actor: Actor): Promise<Check> {
+      return db.transaction(async (tx) => {
+        const [row] = await tx
+          .select()
+          .from(seekerChecks)
+          .where(eq(seekerChecks.id, checkId))
+          .for("update");
+        if (!row) {
+          throw new ApiError("not_found", {
+            detail: "No check with that ID",
+            hint: "Pick a check from the person's page.",
+          });
+        }
+        if (row.status !== "verified") {
+          throw new ApiError("conflict", {
+            detail: "Only a passed check can be unverified",
+            hint:
+              row.status === "pending"
+                ? "Decide it in the Checks queue instead."
+                : "Reload the page: it may have changed.",
+          });
+        }
+        const identity = row.kind === "identity";
+        const [updated] = await tx
+          .update(seekerChecks)
+          .set({
+            status: "failed",
+            reference: null,
+            ...(identity
+              ? {
+                  receipt: null,
+                  result:
+                    typeof row.result.nameMatched === "boolean"
+                      ? { nameMatched: row.result.nameMatched }
+                      : {},
+                }
+              : {}),
+            reviewedBy: actor.type === "staff" && actor.id ? actor.id : row.reviewedBy,
+            reviewNote: reason,
+            decidedAt: new Date(),
+          })
+          .where(eq(seekerChecks.id, row.id))
+          .returning();
+        if (identity && row.personId) {
+          // Vericheck has forgotten them: no check of theirs keeps the person.
+          await tx
+            .update(seekerChecks)
+            .set({ personId: null })
+            .where(
+              and(eq(seekerChecks.userId, row.userId), eq(seekerChecks.personId, row.personId)),
+            );
+        }
+        await recordAudit(tx, actor, {
+          action: "check.unverified",
+          targetType: "check",
+          targetId: row.id,
+          before: { status: row.status, kind: row.kind, reference: row.reference },
+          after: { status: "failed" },
+          reason,
+        });
+        return updated as Check;
       });
     },
 

@@ -18,7 +18,7 @@ import { SalonPage } from "./routes/salon";
 import { SalonsPage, validateSalonsSearch } from "./routes/salons";
 import { SettingsPage } from "./routes/settings";
 import { StaffPage } from "./routes/staff";
-import { UserPage } from "./routes/user";
+import { UserPage, validateUserSearch } from "./routes/user";
 import { UsersPage, validateUsersSearch } from "./routes/users";
 
 // The shell is the root: it shows the portal to staff, and says why to anyone the gate turns away.
@@ -60,7 +60,11 @@ const jobSeekersRoute = createRoute({
   validateSearch: validateJobSeekersSearch,
   component: JobSeekersPage,
 });
-const userRoute = createRoute({ ...page("/users/$userId"), component: UserPage });
+const userRoute = createRoute({
+  ...page("/users/$userId"),
+  validateSearch: validateUserSearch,
+  component: UserPage,
+});
 const playTestAccountsRoute = createRoute({
   ...page("/play-test-accounts"),
   component: PlayTestAccountsPage,
