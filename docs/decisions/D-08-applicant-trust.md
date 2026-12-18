@@ -8,8 +8,13 @@ My VEVO emails) is deferred until after the initial phase; it needs more thought
 **My VEVO emails built (2026-12-17):** Matt chose them over checking visas ourselves with an organisation
 VEVO account, which would mean asking for passport numbers and dates of birth. Addresses are
 `vevo-<token>@salonstaff.com.au`, sent to the API by Email Routing's catch-all; only mail Cloudflare found
-came from a Home Affairs domain is kept (docs/runbooks/my-vevo-email.md). The sender domain is to confirm
-with the first real VEVO email.
+came from a Home Affairs domain is kept (docs/runbooks/my-vevo-email.md). **The first real VEVO email
+(2026-12-18)** was filed and worked: From `VEVO-noreply@homeaffairs.gov.au`, DMARC passed, the visa's
+details as a PDF (about 45 KB). Its subject names the visa holder and the time of the check, and is marked
+`[SEC=OFFICIAL:Sensitive, ACCESS=Personal-Privacy]`. So only `homeaffairs.gov.au` is taken now. A genuine
+VEVO email can still be someone else's (a friend sends theirs to your address), so the review shows the
+name from the subject beside the person's profile name and warns when they differ (`vevoNameMatches`):
+a hint for staff, who decide.
 
 **Decision.** At launch we keep bots, spam and ineligible applicants away from salons with basic, cheap layers. The full plan is in `docs/applicant-trust.md`.
 - **Bot protection:** Cloudflare Turnstile on sign-up, profile and apply, plus caps on applications per account.

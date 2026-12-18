@@ -6,11 +6,12 @@
  */
 
 /**
- * The domains Home Affairs sends from. Mail from anywhere else is turned away.
- * To confirm with a real VEVO email (docs/runbooks/my-vevo-email.md): VEVO may send from one of
- * these, or a subdomain of one.
+ * The domains VEVO sends from (or a subdomain of one). Mail from anywhere else is turned away.
+ * Seen in the first real VEVO email (2026-12-18, D-08): From `VEVO-noreply@homeaffairs.gov.au`,
+ * DMARC passed, the visa's details as a PDF. Home Affairs' older domains (`immi.gov.au`,
+ * `border.gov.au`) aren't taken: if VEVO ever sends from another, the refusal's log says which.
  */
-export const HOME_AFFAIRS_DOMAINS = ["homeaffairs.gov.au", "immi.gov.au", "border.gov.au"] as const;
+export const HOME_AFFAIRS_DOMAINS = ["homeaffairs.gov.au"] as const;
 
 /** Home Affairs' own steps for looking up a visa in VEVO and emailing it, for visa holders. */
 export const VEVO_HELP_URL =
@@ -129,4 +130,38 @@ export function homeAffairsEmail(input: {
   );
   if (dkim) return { genuine: true, via: "dkim" };
   return { genuine: false, reason: "not_authenticated" };
+}
+
+/**
+ * The visa holder's name in a VEVO email's subject, as VEVO writes it (family name in capitals):
+ * "VEVO Visa Details Check for Alex Jordan TAYLOR as of Friday December 18, 2026 17:39:07
+ * (AEDT) …". Null when the subject isn't VEVO's.
+ */
+export function vevoNameOf(subject: string | null | undefined): string | null {
+  const match = /^\s*VEVO Visa Details Check for (.+?) as of /i.exec(subject ?? "");
+  return match?.[1]?.replace(/\s+/g, " ").trim() || null;
+}
+
+/** A name's words for comparing: lowercase, without accents or apostrophes, split at spaces and hyphens. */
+function nameWords(name: string): string[] {
+  return name
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/['’.]/g, "")
+    .split(/[\s-]+/)
+    .filter(Boolean);
+}
+
+/**
+ * Whether the name in a VEVO email is the person's: whether a friend's (or anyone else's) genuine
+ * VEVO email was sent to their address. It matches when every word of one name is in the other,
+ * in any order, and the shorter has at least two (a given and a family name): so a middle name
+ * left out on either side still matches. A hint for staff, who decide; never a decision (D-08).
+ */
+export function vevoNameMatches(vevoName: string, profileName: string): boolean {
+  const vevo = nameWords(vevoName);
+  const profile = nameWords(profileName);
+  const [shorter, longer] = vevo.length <= profile.length ? [vevo, profile] : [profile, vevo];
+  return shorter.length >= 2 && shorter.every((word) => longer.includes(word));
 }

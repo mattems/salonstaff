@@ -30,8 +30,10 @@ change needs `myVevoAddress` in `packages/shared/src/my-vevo.ts` to write `+`.
 
 ## 2. Test it with a real VEVO email (M)
 
-Do this before telling visa holders about it. The rules that decide what's genuine
-(`homeAffairsEmail`) were written before we'd seen a VEVO email.
+Done on 2026-12-18, and it worked: the email came from `VEVO-noreply@homeaffairs.gov.au`, passed
+DMARC (the log's `my_vevo_received` says `via: "dmarc"`), and had the visa's details as a PDF. Its
+subject is "VEVO Visa Details Check for <NAME> as of <date and time> …". Repeat these steps if VEVO
+emails start being turned away.
 
 1. Sign in to the website as a job seeker. Go to Verification → Right to work, choose "A visa
    holder", then **Get my address**.
@@ -53,8 +55,15 @@ Do this before telling visa holders about it. The rules that decide what's genui
        certain characters).
    - **Nothing arrives.** VEVO may have refused the address. Try sending to your own inbox to
      compare.
-4. Write down what you found in D-08 (sender domain, PDF or not), and remove the "to confirm" note
-   from `HOME_AFFAIRS_DOMAINS`.
+4. Write down what you found in D-08 (sender, PDF or not).
+
+## Reviewing one (staff)
+
+The review panel shows the name from the email's subject beside the person's profile name. If they
+differ, it warns, and the queue says **Name differs**: a genuine VEVO email can still be someone
+else's, sent to this person's address. Open the email and check whose visa it is before approving.
+A middle name missing on either side still matches; a nickname doesn't, so look. Visa holders are told
+this beside their address, with their profile's name, before they send.
 
 ## What's kept
 

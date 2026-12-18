@@ -191,6 +191,7 @@ function RightToWork({ status, myVevoAddress }: { status: Status; myVevoAddress:
   const [basis, setBasis] = useState("citizen");
   const [changing, setChanging] = useState(false);
   const waiting = myVevoAddress !== null && status === "requires_input";
+  const profile = useMyProfile()?.profile;
   return (
     <CheckCard
       title="Right to work"
@@ -205,6 +206,7 @@ function RightToWork({ status, myVevoAddress }: { status: Status; myVevoAddress:
       ) : waiting && !changing ? (
         <MyVevoSteps
           address={myVevoAddress}
+          name={profile ? `${profile.firstName} ${profile.lastName}` : null}
           onNotVisa={() => {
             setBasis("citizen");
             setChanging(true);
@@ -255,12 +257,28 @@ function RightToWork({ status, myVevoAddress }: { status: Status; myVevoAddress:
   );
 }
 
-/** Where to send the VEVO email, and how. */
-function MyVevoSteps({ address, onNotVisa }: { address: string; onNotVisa: () => void }) {
+/**
+ * Where to send the VEVO email, and how. The name in it is matched with their profile's (D-08), so
+ * they're told which name before they send.
+ */
+function MyVevoSteps({
+  address,
+  name,
+  onNotVisa,
+}: {
+  address: string;
+  /** Their profile's name, which the VEVO email's must match. */
+  name: string | null;
+  onNotVisa: () => void;
+}) {
   async function copy() {
     try {
       await navigator.clipboard.writeText(address);
-      toast.success("Address copied");
+      toast.success("Address copied", {
+        description: name
+          ? `The name on your visa must match your profile: ${name}.`
+          : "The name on your visa must match your profile.",
+      });
     } catch {
       toast.error("Couldn't copy. Select it and copy it yourself.");
     }
@@ -276,6 +294,19 @@ function MyVevoSteps({ address, onNotVisa }: { address: string; onNotVisa: () =>
           Copy
         </Button>
       </div>
+      <p className="text-sm">
+        We'll match the name in VEVO with the name on your profile
+        {name ? (
+          <>
+            , <strong className="font-medium">{name}</strong>
+          </>
+        ) : null}
+        . If they're different (a nickname, say),{" "}
+        <Link to="/account" className="underline">
+          change your profile
+        </Link>{" "}
+        to the name on your visa before you send it. A middle name can be left out.
+      </p>
       <ol className="list-decimal space-y-1 pl-5 text-sm">
         <li>
           Open the myVEVO app, or{" "}
@@ -285,10 +316,7 @@ function MyVevoSteps({ address, onNotVisa }: { address: string; onNotVisa: () =>
           , and look up your visa.
         </li>
         <li>Choose Send Email, and paste this address as the recipient.</li>
-        <li>
-          We check your work rights, and that the name matches your profile. You'll get an email
-          when it's done.
-        </li>
+        <li>We check your work rights. You'll get an email when it's done.</li>
       </ol>
       <p className="text-muted-foreground text-sm">
         We only take emails sent from VEVO by the Department of Home Affairs, and delete yours once
