@@ -6075,8 +6075,39 @@ export interface components {
       banned_reason: string | null;
       open_flags: number;
       id_verified: boolean;
+      verification: components["schemas"]["AdminVerification"];
       created_at: string;
     };
+    /** @description A job seeker's score and checks, each the one that counts. Null for a salon account. */
+    AdminVerification: {
+      /** @description `verificationScore`, out of 100 (D-41): Mobile 20, email 15, ID 30, right to work 25, a qualification 10. */
+      score: number;
+      /** @description A verified mobile on the account. */
+      mobile: boolean;
+      /** @description A verified (real) email on the account. */
+      email: boolean;
+      /** @enum {string} */
+      identity: "not_started" | "pending" | "requires_input" | "verified" | "failed" | "expired";
+      /**
+       * @description `requires_input`: a visa holder's My VEVO check, waiting for their email (D-08).
+       * @enum {string}
+       */
+      right_to_work:
+        | "not_started"
+        | "pending"
+        | "requires_input"
+        | "verified"
+        | "failed"
+        | "expired";
+      /** @enum {string} */
+      qualification:
+        | "not_started"
+        | "pending"
+        | "requires_input"
+        | "verified"
+        | "failed"
+        | "expired";
+    } | null;
     AdminUserDetail: {
       user: components["schemas"]["AdminUser"];
       profile: {
@@ -6514,6 +6545,7 @@ export interface components {
       document_url: string | null;
       reference: string | null;
       review_note: string | null;
+      /** @description When it came to staff: when it was sent, or for My VEVO when the email arrived (while it waits, when they got their address). */
       submitted_at: string;
       decided_at: string | null;
     };

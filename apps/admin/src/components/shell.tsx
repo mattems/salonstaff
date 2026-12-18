@@ -45,6 +45,7 @@ import {
   FileUp,
   Flag,
   Hand,
+  IdCard,
   KeyRound,
   LayoutDashboard,
   type LucideIcon,
@@ -79,6 +80,7 @@ interface NavItem {
     | "/checks"
     | "/claims"
     | "/reports"
+    | "/job-seekers"
     | "/users"
     | "/play-test-accounts"
     | "/salons"
@@ -136,6 +138,7 @@ const NAV: { label: string; items: NavItem[] }[] = [
   {
     label: "Marketplace",
     items: [
+      { to: "/job-seekers", label: "Job seekers", icon: IdCard },
       { to: "/users", label: "People", icon: Users },
       { to: "/play-test-accounts", label: "Play test accounts", icon: Bot },
       { to: "/salons", label: "Salons", icon: Building2 },
@@ -159,6 +162,7 @@ const TITLES: Record<string, string> = {
   checks: "Checks",
   claims: "Claims",
   reports: "Reports",
+  "job-seekers": "Job seekers",
   users: "People",
   "play-test-accounts": "Play test accounts",
   salons: "Salons",

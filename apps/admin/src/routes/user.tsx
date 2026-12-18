@@ -16,7 +16,9 @@ import { toast } from "sonner";
 import { ActionDialog } from "@/components/action-dialog";
 import { CopyButton } from "@/components/copy-button";
 import { DetailList, EmptyList, FormError, PageHeader, Section } from "@/components/page";
+import { checkStatusLabel } from "@/components/person-review";
 import { ProfileSheet, SignIns } from "@/components/seeker-profile";
+import { VerificationScore } from "@/components/verification-score";
 import { api, errorMessage, unwrap } from "@/lib/api";
 import { confirmWithPasskey } from "@/lib/confirm";
 import { CHECK_KINDS, formatDate, formatRelative, humanize, kindLabel } from "@/lib/format";
@@ -303,9 +305,15 @@ export function UserPage() {
   return (
     <>
       <p className="text-sm">
-        <Link to="/users" className="text-muted-foreground hover:underline">
-          ← People
-        </Link>
+        {user.kind === "seeker" ? (
+          <Link to="/job-seekers" className="text-muted-foreground hover:underline">
+            ← Job seekers
+          </Link>
+        ) : (
+          <Link to="/users" className="text-muted-foreground hover:underline">
+            ← People
+          </Link>
+        )}
       </p>
       <PageHeader
         title={user.name || user.email || "No name yet"}
@@ -392,6 +400,7 @@ export function UserPage() {
             title="Checks"
             description="Only verification IDs and minimal results are kept once decided. Evidence waiting for a decision is in the Checks queue."
           >
+            {user.verification ? <VerificationScore verification={user.verification} /> : null}
             <CardTable>
               <Table>
                 <TableHeader>
@@ -408,7 +417,7 @@ export function UserPage() {
                     <TableRow key={check.id}>
                       <TableCell>{CHECK_KINDS[check.kind] ?? check.kind}</TableCell>
                       <TableCell>
-                        {humanize(check.status)}
+                        {checkStatusLabel(check.kind, check.status)}
                         {check.status === "pending" ? (
                           <Link to="/checks" className="ml-2 text-xs underline underline-offset-4">
                             Review
