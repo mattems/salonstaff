@@ -59,8 +59,8 @@ emails start being turned away.
 
 ## Reviewing one (staff)
 
-The review panel shows the name from the email's subject beside the person's profile name. If they
-differ, it warns, and the queue says **Name differs**: a genuine VEVO email can still be someone
+The review panel's checklist ticks the name from the email's subject when it matches the person's profile name. If they
+differ, it shows a red cross, and the queue says **Name differs**: a genuine VEVO email can still be someone
 else's, sent to this person's address. Open the email and check whose visa it is before approving.
 A middle name missing on either side still matches; a nickname doesn't, so look. Visa holders are told
 this beside their address, with their profile's name, before they send.

@@ -115,9 +115,15 @@ function Pager(props: {
 }
 
 /** Label and value pairs, for a detail page. Empty values show as a dash. */
-export function DetailList(props: { items: [string, ReactNode][] }) {
+export function DetailList(props: {
+  items: [string, ReactNode][];
+  /** No padding of its own: in a panel, where its rows line up with the headings above them. */
+  flush?: boolean;
+}) {
   return (
-    <dl className="grid grid-cols-[minmax(8rem,auto)_1fr] gap-x-4 gap-y-2 p-4 text-sm">
+    <dl
+      className={`grid grid-cols-[minmax(8rem,auto)_1fr] gap-x-4 gap-y-2 text-sm ${props.flush ? "" : "p-4"}`}
+    >
       {props.items.map(([label, value]) => (
         <div key={label} className="contents">
           <dt className="text-muted-foreground">{label}</dt>
