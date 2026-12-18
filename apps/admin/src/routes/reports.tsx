@@ -121,7 +121,7 @@ function Review(props: { report: Report; position: string | null; onDecided: () 
           {props.position ? ` · ${props.position}` : null}
         </SheetDescription>
       </SheetHeader>
-      <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-4">
+      <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-4">
         {report.salon.reports > 1 ? (
           <Alert>
             <AlertDescription>
@@ -132,6 +132,7 @@ function Review(props: { report: Report; position: string | null; onDecided: () 
         <div className="flex flex-col gap-3">
           <h3 className="text-sm font-medium">The report</h3>
           <DetailList
+            flush
             items={[
               ["Reason", REASONS[report.reason] ?? report.reason],
               ["In their words", report.note || null],
@@ -160,6 +161,7 @@ function Review(props: { report: Report; position: string | null; onDecided: () 
         <div className="flex flex-col gap-3">
           <h3 className="text-sm font-medium">The salon</h3>
           <DetailList
+            flush
             items={[
               [
                 "Salon",
@@ -177,7 +179,7 @@ function Review(props: { report: Report; position: string | null; onDecided: () 
             ]}
           />
         </div>
-        <div className="flex flex-col gap-3 pb-4">
+        <div className="flex flex-col gap-3">
           <h3 className="text-sm font-medium">
             The conversation when reported ({report.messages.length} messages)
           </h3>
@@ -311,7 +313,7 @@ export function ReportsPage() {
       </Section>
       {pager(reports.data?.next_cursor)}
       <Sheet open={current !== null} onOpenChange={(open) => (open ? null : setReviewing(null))}>
-        <SheetContent className="gap-0 sm:max-w-lg">
+        <SheetContent className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-2xl">
           {current ? (
             <Review
               report={current}

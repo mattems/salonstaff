@@ -263,7 +263,7 @@ function Review(props: { claim: Claim; position: string | null; onDecided: () =>
           {props.position ? ` · ${props.position}` : null}
         </SheetDescription>
       </SheetHeader>
-      <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-4">
+      <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-4">
         {open ? (
           <Alert>
             <AlertDescription>
@@ -278,6 +278,7 @@ function Review(props: { claim: Claim; position: string | null; onDecided: () =>
             <StatusBadge status={claim.status} />
           </div>
           <DetailList
+            flush
             items={[
               ["Their contact", `${claim.contact_name} · ${claim.contact_phone}`],
               ["ABN given", <AbnGiven key="abn" claim={claim} />],
@@ -295,6 +296,7 @@ function Review(props: { claim: Claim; position: string | null; onDecided: () =>
         <div className="flex flex-col gap-3">
           <h3 className="text-sm font-medium">The listing</h3>
           <DetailList
+            flush
             items={[
               [
                 "Salon",
@@ -446,7 +448,7 @@ export function ClaimsPage() {
       </Section>
       {pager(claims.data?.next_cursor)}
       <Sheet open={current !== null} onOpenChange={(open) => (open ? null : setReviewing(null))}>
-        <SheetContent className="gap-0 sm:max-w-lg">
+        <SheetContent className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-2xl">
           {current ? (
             <Review
               claim={current}

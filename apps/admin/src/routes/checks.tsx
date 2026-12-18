@@ -40,7 +40,8 @@ import {
   PersonReview,
   StatusBadge,
 } from "@/components/person-review";
-import { NameDiffers, VevoName } from "@/components/vevo-name";
+import { ReviewChecklist } from "@/components/review-checklist";
+import { NameDiffers, vevoName } from "@/components/vevo-name";
 import { ApiProblem, api, errorMessage, unwrap } from "@/lib/api";
 import { CHECK_KINDS, formatDate, humanize } from "@/lib/format";
 import { type Check, checksQuery, refreshAll } from "@/lib/queries";
@@ -93,15 +94,18 @@ function sent(check: Check) {
   return "–";
 }
 
-/** What staff check before approving a right-to-work check. */
-function rightToWorkHint(check: Check) {
-  if (check.provider === "my_vevo") {
-    return "Home Affairs sent this email (we take no other). Check that the visa is current, that it lets them work (full, or limited with its conditions), and that the name matches their profile.";
-  }
-  if ((check.details as { basis?: unknown }).basis === "visa") {
-    return "Sent before visa holders emailed their VEVO details: look up the grant number in VEVO before approving. If it can't be found, reject it (Other) and ask them to send their VEVO email from their account.";
-  }
-  return "Citizens and permanent residents declare it, backed by their Australian or NZ mobile (D-08): nothing more to check.";
+/**
+ * What's worth a row in "What they sent": not an empty field. For a VEVO email, the checklist says
+ * it's from Home Affairs and whose name is in it, so the sender, and the subject when its name was
+ * read, aren't either.
+ */
+function detailsShown(check: Check) {
+  const entries = Object.entries(check.details).filter(
+    ([, value]) => value !== null && value !== undefined && value !== "",
+  );
+  if (check.provider !== "my_vevo") return entries;
+  const named = Boolean(vevoName(check)?.name);
+  return entries.filter(([key]) => key !== "emailFrom" && !(key === "emailSubject" && named));
 }
 
 /** Fetches the certificate through the API (so it passes the staff gate) and opens it in a new tab. */
@@ -288,15 +292,16 @@ function Review(props: { check: Check; position: string | null; onDecided: () =>
           {props.position ? ` · ${props.position}` : null}
         </SheetDescription>
       </SheetHeader>
-      <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-4">
+      <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-4">
         <div className="flex flex-col gap-3">
           <div className="flex items-center gap-2">
             <h3 className="mr-auto text-sm font-medium">What they sent</h3>
             <StatusBadge status={check.status} label={checkStatusLabel(check.kind, check.status)} />
           </div>
           <DetailList
+            flush
             items={[
-              ...Object.entries(check.details).map(
+              ...detailsShown(check).map(
                 ([key, value]) => [LABELS[key] ?? key, show(key, value)] as [string, string],
               ),
               ...(check.reference
@@ -308,27 +313,18 @@ function Review(props: { check: Check; position: string | null; onDecided: () =>
                 : []),
             ]}
           />
-          <VevoName check={check} />
+          {open ? (
+            <div className="rounded-md border p-3">
+              <ReviewChecklist check={check} />
+            </div>
+          ) : null}
           {check.document_url ? (
             <Button variant="outline" onClick={() => openDocument(check)}>
               <FileText />
               {check.provider === "my_vevo" ? "Open the VEVO email" : "Open the document"}
             </Button>
           ) : awaitingEmail(check) ? (
-            <p className="text-sm text-muted-foreground">
-              Waiting for their email from VEVO. It comes to the queue when it arrives.
-            </p>
-          ) : open ? (
-            <p className="text-sm text-muted-foreground">No document sent.</p>
-          ) : null}
-          {check.kind === "right_to_work" && open ? (
-            <p className="text-sm text-muted-foreground">{rightToWorkHint(check)}</p>
-          ) : null}
-          {check.kind === "qualification" && open ? (
-            <p className="text-sm text-muted-foreground">
-              The name on the certificate should match their profile, and their ID check if they've
-              done one.
-            </p>
+            <p className="text-sm text-muted-foreground">Waiting for their VEVO email.</p>
           ) : null}
         </div>
         <Separator />
@@ -457,7 +453,7 @@ export function ChecksPage() {
       </Section>
       {pager(checks.data?.next_cursor)}
       <Sheet open={current !== null} onOpenChange={(open) => (open ? null : setReviewing(null))}>
-        <SheetContent className="gap-0 sm:max-w-lg">
+        <SheetContent className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-2xl">
           {current ? (
             <Review
               check={current}

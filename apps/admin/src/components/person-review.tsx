@@ -76,6 +76,7 @@ export function PersonReview(props: {
         </Alert>
       ) : null}
       <DetailList
+        flush
         items={[
           [
             "Name",

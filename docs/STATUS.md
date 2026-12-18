@@ -8,6 +8,14 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- Admin: the Checks review panel is wider and says less (2026-12-18). Instead of paragraphs, a
+  checklist: a green tick for what's passed (sent by Home Affairs, the VEVO name matches), a red
+  cross for what hasn't (the name is someone else's), an empty circle for what staff look at in the
+  email (visa current, lets them work). Empty fields, the VEVO sender and (once its name is read)
+  the subject are no longer listed. The Checks, Reports and Claims panels were stuck at 384px: the
+  sheet's own width rule outranked theirs; they're now up to 672px. Their padding is even too: the
+  body has 16px all round, and their detail rows line up with the headings and the header
+  (`DetailList flush`) instead of sitting 16px further in.
 - My VEVO: the first real VEVO email worked (2026-12-18). It came from
   `VEVO-noreply@homeaffairs.gov.au`, passed DMARC and had a PDF, so only `homeaffairs.gov.au` is
   taken now (`HOME_AFFAIRS_DOMAINS`), not Home Affairs' older domains. Recorded in D-08 and the runbook.
