@@ -35,7 +35,7 @@ import {
   Section,
   useCursors,
 } from "@/components/page";
-import { PersonReview, StatusBadge } from "@/components/person-review";
+import { checkStatusLabel, PersonReview, StatusBadge } from "@/components/person-review";
 import { ApiProblem, api, errorMessage, unwrap } from "@/lib/api";
 import { CHECK_KINDS, formatDate, humanize } from "@/lib/format";
 import { type Check, checksQuery, refreshAll } from "@/lib/queries";
@@ -86,6 +86,17 @@ function sent(check: Check) {
       : humanize(basis);
   }
   return "–";
+}
+
+/** What staff check before approving a right-to-work check. */
+function rightToWorkHint(check: Check) {
+  if (check.provider === "my_vevo") {
+    return "Home Affairs sent this email (we take no other). Check that the visa is current, that it lets them work (full, or limited with its conditions), and that the name matches their profile.";
+  }
+  if ((check.details as { basis?: unknown }).basis === "visa") {
+    return "Sent before visa holders emailed their VEVO details: look up the grant number in VEVO before approving. If it can't be found, reject it (Other) and ask them to send their VEVO email from their account.";
+  }
+  return "Citizens and permanent residents declare it, backed by their Australian or NZ mobile (D-08): nothing more to check.";
 }
 
 /** Fetches the certificate through the API (so it passes the staff gate) and opens it in a new tab. */
@@ -268,7 +279,7 @@ function Review(props: { check: Check; position: string | null; onDecided: () =>
           {CHECK_KINDS[check.kind] ?? check.kind}: {check.person.name || "No name"}
         </SheetTitle>
         <SheetDescription>
-          Sent {formatDate(check.submitted_at)}
+          {awaitingEmail(check) ? "Got their address" : "Sent"} {formatDate(check.submitted_at)}
           {props.position ? ` · ${props.position}` : null}
         </SheetDescription>
       </SheetHeader>
@@ -276,7 +287,7 @@ function Review(props: { check: Check; position: string | null; onDecided: () =>
         <div className="flex flex-col gap-3">
           <div className="flex items-center gap-2">
             <h3 className="mr-auto text-sm font-medium">What they sent</h3>
-            <StatusBadge status={check.status} />
+            <StatusBadge status={check.status} label={checkStatusLabel(check.kind, check.status)} />
           </div>
           <DetailList
             items={[
@@ -305,15 +316,12 @@ function Review(props: { check: Check; position: string | null; onDecided: () =>
             <p className="text-sm text-muted-foreground">No document sent.</p>
           ) : null}
           {check.kind === "right_to_work" && open ? (
-            <p className="text-sm text-muted-foreground">
-              {check.provider === "my_vevo"
-                ? "Home Affairs sent this email (we take no other). Check that the visa is current, that it lets them work (full, or limited with its conditions), and that the name matches their profile."
-                : "Citizens and permanent residents: nothing more to check. Visa holders: confirm their work conditions on the VEVO entitlement they sent before approving."}
-            </p>
+            <p className="text-sm text-muted-foreground">{rightToWorkHint(check)}</p>
           ) : null}
           {check.kind === "qualification" && open ? (
             <p className="text-sm text-muted-foreground">
-              The name on the certificate should match their ID check.
+              The name on the certificate should match their profile, and their ID check if they've
+              done one.
             </p>
           ) : null}
         </div>
@@ -348,7 +356,7 @@ export function ChecksPage() {
     <>
       <PageHeader
         title="Checks"
-        description="Right-to-work and qualification checks waiting for a decision. ID checks are automatic (Vericheck)."
+        description="Right-to-work and qualification checks waiting for a decision. A visa holder's comes in when their VEVO email arrives. ID checks are decided by Vericheck, not here."
       >
         <Button
           variant="outline"
@@ -370,7 +378,6 @@ export function ChecksPage() {
                 <TableHead>Person</TableHead>
                 <TableHead>Check</TableHead>
                 <TableHead>What they sent</TableHead>
-                <TableHead>ID check</TableHead>
                 <TableHead>Sent</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>
@@ -387,7 +394,14 @@ export function ChecksPage() {
                   onClick={() => setReviewing(check)}
                 >
                   <TableCell>
-                    <div className="font-medium">{check.person.name || "No name"}</div>
+                    <div className="font-medium">
+                      {check.person.name || "No name"}
+                      {check.person.id_verified ? (
+                        <Badge variant="secondary" className="ml-2">
+                          ID checked
+                        </Badge>
+                      ) : null}
+                    </div>
                     {check.person.email ? (
                       <div className="text-xs text-muted-foreground">{check.person.email}</div>
                     ) : null}
@@ -404,18 +418,14 @@ export function ChecksPage() {
                       />
                     ) : null}
                   </TableCell>
-                  <TableCell>
-                    {check.person.id_verified ? (
-                      <Badge>Verified</Badge>
-                    ) : (
-                      <Badge variant="outline">Not verified</Badge>
-                    )}
-                  </TableCell>
                   <TableCell className="whitespace-nowrap">
                     {formatDate(check.submitted_at)}
                   </TableCell>
                   <TableCell>
-                    <StatusBadge status={check.status} />
+                    <StatusBadge
+                      status={check.status}
+                      label={checkStatusLabel(check.kind, check.status)}
+                    />
                   </TableCell>
                   <TableCell className="text-right">
                     <Button

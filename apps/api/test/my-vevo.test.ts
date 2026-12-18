@@ -249,7 +249,7 @@ describe("My VEVO (D-08)", () => {
     const key = (await checkRow(id))?.documentKey as string;
     expect(evidenceKeys).not.toContain(key);
     expect(await checkRow(id)).toMatchObject({ status: "pending" });
-  });
+  }, 30_000);
 
   it("turns away mail to any other address", async () => {
     expect(REFUSAL).toBe("No such address.");

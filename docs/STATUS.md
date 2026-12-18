@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-17_
+_Last updated: 2026-12-18_
 
 ## Where things stand
 
@@ -8,9 +8,20 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- Admin: Job seekers, and Checks brought up to date (2026-12-18).
+  - **Job seekers** (Marketplace, `/job-seekers`): only job seekers, newest first, with each one's
+    verification score out of 100 and where their right to work, qualification and ID checks are
+    up to; search and the banned/flagged filter as on People, which still lists everyone. A job
+    seeker's page and the review panels show the score and its parts. `GET /admin/v1/users` and a
+    person's page carry `verification` (null for a salon account), from `summariesFor`.
+  - **Checks:** a visa holder's waiting check reads "Waiting for VEVO email" (not "Requires input")
+    and is dated from when they got their address, then from when the email arrived; the ID column
+    is gone (an "ID checked" tag by the name instead, as the ID check is off at launch); the
+    review hints no longer describe the old visa flow, and a qualification's name is matched
+    against the profile.
 - My VEVO refusals say only "No such address." (2026-12-17), whatever the reason, so a bounce
   doesn't tell anyone probing which addresses are real or that only Home Affairs gets in; the reason
-  stays in the Worker's logs (`inbound_email_refused`). Not yet deployed.
+  stays in the Worker's logs (`inbound_email_refused`). Deployed 2026-12-17.
 - Visa holders' work rights by My VEVO email (D-08, 2026-12-17): on Verification, "A visa holder"
   gets an address of their own (`vevo-k7x2m9qd4h@salonstaff.com.au`) with a Copy button and the
   steps; they send their visa details to it from the myVEVO app or VEVO. Email Routing hands it to

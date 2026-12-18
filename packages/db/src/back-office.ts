@@ -662,6 +662,9 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
     users: {
       find: userById,
 
+      /** Job seekers' verification (D-41): each one's score and where each check is up to. */
+      verificationOf: (ids: string[]) => checks(db).summariesFor(ids),
+
       /**
        * Newest first. `q` matches the email, name, phone number or a verification ID
        * (`SSV-…`).

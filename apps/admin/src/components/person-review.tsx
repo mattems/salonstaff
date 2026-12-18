@@ -4,11 +4,21 @@ import { Badge } from "@salonstaff/ui/components/badge";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { DetailList, FormError } from "@/components/page";
+import { VerificationScore } from "@/components/verification-score";
 import { errorMessage } from "@/lib/api";
 import { CHECK_KINDS, formatDate, humanize, kindLabel } from "@/lib/format";
 import { jobRolesQuery, userQuery } from "@/lib/queries";
 
-export function StatusBadge({ status }: { status: string }) {
+/**
+ * A check's status in words. A right-to-work check that `requires_input` is a visa holder's My VEVO
+ * check, waiting for their email (D-08).
+ */
+export const checkStatusLabel = (kind: string, status: string) =>
+  kind === "right_to_work" && status === "requires_input"
+    ? "Waiting for VEVO email"
+    : humanize(status);
+
+export function StatusBadge({ status, label }: { status: string; label?: string }) {
   const variant =
     status === "verified" || status === "approved"
       ? "default"
@@ -17,7 +27,7 @@ export function StatusBadge({ status }: { status: string }) {
         : status === "not_started"
           ? "outline"
           : "secondary";
-  return <Badge variant={variant}>{humanize(status)}</Badge>;
+  return <Badge variant={variant}>{label ?? humanize(status)}</Badge>;
 }
 
 /**
@@ -99,6 +109,7 @@ export function PersonReview(props: {
         ]}
       />
       <h3 className="text-sm font-medium">Their verification</h3>
+      {d?.user.verification ? <VerificationScore verification={d.user.verification} /> : null}
       {d ? (
         <ul className="flex flex-col gap-2 text-sm">
           {d.checks.some((other) => other.kind === "identity") ? null : (
@@ -125,7 +136,10 @@ export function PersonReview(props: {
                 <span className="font-mono text-xs text-muted-foreground">{other.reference}</span>
               ) : null}
               <span className="text-xs text-muted-foreground">{formatDate(other.created_at)}</span>
-              <StatusBadge status={other.status} />
+              <StatusBadge
+                status={other.status}
+                label={checkStatusLabel(other.kind, other.status)}
+              />
             </li>
           ))}
         </ul>

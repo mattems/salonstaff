@@ -4,7 +4,7 @@
  */
 import { createRoute, z } from "@hono/zod-openapi";
 import { signSessionToken } from "@salonstaff/auth";
-import type { AdminFlag, AdminUser, BackOffice, FilesToDelete } from "@salonstaff/db";
+import type { AdminFlag, AdminUser, BackOffice, CheckSummary, FilesToDelete } from "@salonstaff/db";
 import {
   ACCOUNT_KINDS,
   ApiError,
@@ -13,6 +13,8 @@ import {
   profilePath,
   salonPath,
   shareLinkWorks,
+  VERIFICATION_SCORE_PARTS,
+  VERIFICATION_STATUSES,
 } from "@salonstaff/shared";
 import type { Context } from "hono";
 import type { AppEnv } from "../env";
@@ -45,6 +47,27 @@ const Kind = z.enum(ACCOUNT_KINDS).openapi({
 });
 const LIST = "/admin/v1/users";
 
+const Status = z.enum(VERIFICATION_STATUSES);
+
+const Verification = z
+  .object({
+    score: z
+      .number()
+      .int()
+      .openapi({
+        description: `\`verificationScore\`, out of 100 (D-41): ${VERIFICATION_SCORE_PARTS}.`,
+      }),
+    mobile: z.boolean().openapi({ description: "A verified mobile on the account." }),
+    email: z.boolean().openapi({ description: "A verified (real) email on the account." }),
+    identity: Status,
+    right_to_work: Status.openapi({
+      description:
+        "`requires_input`: a visa holder's My VEVO check, waiting for their email (D-08).",
+    }),
+    qualification: Status,
+  })
+  .openapi("AdminVerification");
+
 const User = z
   .object({
     id: z.string().openapi({ example: "usr_01k6q2x8h4f7tbn3m9vz5cdr0e" }),
@@ -66,6 +89,10 @@ const User = z
     banned_reason: z.string().nullable(),
     open_flags: z.number().int(),
     id_verified: z.boolean(),
+    verification: Verification.nullable().openapi({
+      description:
+        "A job seeker's score and checks, each the one that counts. Null for a salon account.",
+    }),
     created_at: z.string(),
   })
   .openapi("AdminUser");
@@ -233,6 +260,7 @@ function userJson(row: {
   lastName: string | null;
   openFlags: number;
   idVerified: boolean;
+  verification: CheckSummary | null;
 }) {
   const { user } = row;
   const profileName = [row.firstName, row.lastName].filter(Boolean).join(" ");
@@ -247,8 +275,23 @@ function userJson(row: {
     banned_reason: user.suspendedReason,
     open_flags: Number(row.openFlags),
     id_verified: Boolean(row.idVerified),
+    verification: row.verification
+      ? {
+          score: row.verification.score,
+          mobile: row.verification.mobile,
+          email: row.verification.email,
+          identity: row.verification.identity,
+          right_to_work: row.verification.rightToWork,
+          qualification: row.verification.qualification,
+        }
+      : null,
     created_at: user.createdAt.toISOString(),
   };
+}
+
+/** Job seekers' verification, by user ID: salon accounts have none. */
+async function verificationOf(data: BackOffice, people: { id: string; kind: string }[]) {
+  return data.users.verificationOf(people.filter((u) => u.kind === "seeker").map((u) => u.id));
 }
 
 const flagJson = (flag: AdminFlag) => ({
@@ -265,7 +308,10 @@ async function findUser(c: Context<AppEnv>, data: BackOffice): Promise<AdminUser
 
 /** The person as the list shows them, after a change. */
 async function userRow(data: BackOffice, user: AdminUser) {
-  const detail = await data.users.detail(user.id);
+  const [detail, verification] = await Promise.all([
+    data.users.detail(user.id),
+    verificationOf(data, [user]),
+  ]);
   return userJson({
     user,
     appReview: detail?.appReview ?? false,
@@ -274,6 +320,7 @@ async function userRow(data: BackOffice, user: AdminUser) {
     openFlags: detail?.flags.filter((f) => !f.resolvedAt).length ?? 0,
     idVerified:
       detail?.checks.some((ch) => ch.kind === "identity" && ch.status === "verified") ?? false,
+    verification: verification.get(user.id) ?? null,
   });
 }
 
@@ -320,8 +367,17 @@ admin.openapi(
       banned,
       flagged,
     });
+    const verification = await verificationOf(
+      data,
+      rows.slice(0, limit).map((row) => row.user),
+    );
     return c.json(
-      page(rows, limit, (row: SearchRow) => row.user.id, userJson),
+      page(
+        rows,
+        limit,
+        (row: SearchRow) => row.user.id,
+        (row) => userJson({ ...row, verification: verification.get(row.user.id) ?? null }),
+      ),
       200,
     );
   },
@@ -342,6 +398,7 @@ admin.openapi(
     const { data } = await requireStaff(c, "users:read");
     const d = await data.users.detail(pathId(c, "user", LIST));
     if (!d) missing("person", LIST);
+    const verification = await verificationOf(data, [d.user]);
     const decided = (status: string) => status === "verified" || status === "failed";
     return c.json(
       {
@@ -352,6 +409,7 @@ admin.openapi(
           lastName: d.profile?.lastName ?? null,
           openFlags: d.flags.filter((f) => !f.resolvedAt).length,
           idVerified: d.checks.some((ch) => ch.kind === "identity" && ch.status === "verified"),
+          verification: verification.get(d.user.id) ?? null,
         }),
         profile: d.profile
           ? {

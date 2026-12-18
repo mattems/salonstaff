@@ -1,6 +1,6 @@
 import { env } from "cloudflare:test";
 import { schema } from "@salonstaff/db";
-import { encodeId } from "@salonstaff/shared";
+import { encodeId, type VerificationStatus, verificationScore } from "@salonstaff/shared";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import type { Env } from "../src/env";
@@ -104,6 +104,59 @@ describe("finding people", () => {
     const paged = await admin<Page<User>>(support, "GET", "/users?limit=1");
     expect(paged.body.data).toHaveLength(1);
     expect(paged.body.next_cursor).toBeTruthy();
+  });
+
+  it("gives a job seeker's verification: the score and each check; none for a salon account", async () => {
+    const support = await staffMember("support");
+    const cara = await someone("Cara");
+    const owner = await someone("Cal", "employer");
+    await seedCheck(cara.uuid, {
+      kind: "identity",
+      provider: "mock",
+      status: "verified",
+      result: { nameMatched: true },
+    });
+    // A visa holder's My VEVO check, waiting for their email (D-08).
+    await seedCheck(cara.uuid, {
+      provider: "my_vevo",
+      providerRef: crypto.randomUUID().slice(0, 10),
+      status: "requires_input",
+      result: { basis: "visa" },
+    });
+    type Verification = {
+      score: number;
+      mobile: boolean;
+      email: boolean;
+      identity: VerificationStatus;
+      right_to_work: VerificationStatus;
+      qualification: VerificationStatus;
+    };
+    const found = await admin<Page<User & { verification: Verification | null }>>(
+      support,
+      "GET",
+      `/users?q=${encodeURIComponent(cara.email)}&kind=seeker`,
+    );
+    const v = found.body.data[0]?.verification as Verification;
+    expect(v).toMatchObject({
+      identity: "verified",
+      right_to_work: "requires_input",
+      qualification: "not_started",
+    });
+    expect(v.score).toBe(verificationScore({ ...v, rightToWork: v.right_to_work }));
+    expect(v.score).toBeGreaterThanOrEqual(30);
+    const page = await admin<{ user: { verification: Verification | null } }>(
+      support,
+      "GET",
+      `/users/${cara.id}`,
+    );
+    expect(page.body.user.verification).toEqual(v);
+
+    const salon = await admin<Page<User & { verification: Verification | null }>>(
+      support,
+      "GET",
+      `/users?q=${encodeURIComponent(owner.email)}`,
+    );
+    expect(salon.body.data[0]).toMatchObject({ kind: "salon", verification: null });
   });
 
   it("shows a person's page: checks without evidence, applications, salons and flags", async () => {

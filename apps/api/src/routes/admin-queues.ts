@@ -72,7 +72,10 @@ const Check = z
     }),
     reference: z.string().nullable(),
     review_note: z.string().nullable(),
-    submitted_at: z.string(),
+    submitted_at: z.string().openapi({
+      description:
+        "When it came to staff: when it was sent, or for My VEVO when the email arrived (while it waits, when they got their address).",
+    }),
     decided_at: z.string().nullable(),
   })
   .openapi("AdminCheck");
@@ -99,7 +102,10 @@ function checkJson(row: CheckRow) {
     document_url: check.documentKey ? `${CHECKS}/${id}/document` : null,
     reference: check.reference,
     review_note: check.reviewNote,
-    submitted_at: check.createdAt.toISOString(),
+    submitted_at:
+      typeof check.result.receivedAt === "string"
+        ? check.result.receivedAt
+        : check.createdAt.toISOString(),
     decided_at: iso(check.decidedAt),
   };
 }
