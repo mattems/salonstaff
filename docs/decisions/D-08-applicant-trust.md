@@ -14,7 +14,11 @@ details as a PDF (about 45 KB). Its subject names the visa holder and the time o
 `[SEC=OFFICIAL:Sensitive, ACCESS=Personal-Privacy]`. So only `homeaffairs.gov.au` is taken now. A genuine
 VEVO email can still be someone else's (a friend sends theirs to your address), so the review shows the
 name from the subject beside the person's profile name and warns when they differ (`vevoNameMatches`):
-a hint for staff, who decide.
+a hint for staff, who decide. **The PDF is read too (2026-12-18):** the Worker takes its text out
+(`apps/api/src/lib/pdf-text.ts`) and `vevoDetailsOf` reads the name, when it was checked, the visa's
+status, expiry and period of stay, and its work entitlements and conditions; never its document or grant
+number. They're kept with the check until staff decide, and the review ticks or crosses each
+(`vevoVerdicts`): a check more than 7 days older than the email is crossed, in case it's someone's old one.
 
 **Decision.** At launch we keep bots, spam and ineligible applicants away from salons with basic, cheap layers. The full plan is in `docs/applicant-trust.md`.
 - **Bot protection:** Cloudflare Turnstile on sign-up, profile and apply, plus caps on applications per account.

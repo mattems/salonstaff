@@ -165,3 +165,190 @@ export function vevoNameMatches(vevoName: string, profileName: string): boolean 
   const [shorter, longer] = vevo.length <= profile.length ? [vevo, profile] : [profile, vevo];
   return shorter.length >= 2 && shorter.every((word) => longer.includes(word));
 }
+
+/**
+ * What a VEVO email's PDF says (VEVO's "Visa Details Check"), as far as staff need it to decide:
+ * whose visa, when it was checked, whether it's in effect and whether it lets them work. Never
+ * its document or grant number (D-03). Kept with the check only until staff decide.
+ */
+export interface VevoDetails {
+  /** As VEVO writes it: given names, then the family name in capitals. */
+  name: string | null;
+  /** When the VEVO check was done (its "Valid as at"), e.g. `2026-12-18`. */
+  checkedOn: string | null;
+  /** "Visa status": `In Effect` while the visa is current. */
+  status: string | null;
+  /** The visa's expiry date, if it has one, e.g. `2027-03-01`. */
+  expiresOn: string | null;
+  /** "Period of stay", e.g. `Indefinite`. */
+  stay: string | null;
+  /** What its work entitlements say. */
+  work: "unlimited" | "limited" | "none" | null;
+  /** Its visa conditions' numbers, e.g. `8105`. */
+  conditions: string[];
+}
+
+const MONTHS = [
+  "january",
+  "february",
+  "march",
+  "april",
+  "may",
+  "june",
+  "july",
+  "august",
+  "september",
+  "october",
+  "november",
+  "december",
+];
+
+/** A date as VEVO writes it ("15 October 2024", "December 18, 2026", "15/10/2024"), as `2024-10-15`. */
+function vevoDate(text: string | null | undefined): string | null {
+  if (!text) return null;
+  const iso = (year: string, month: number, day: string) =>
+    month >= 1 && month <= 12 && Number(day) >= 1 && Number(day) <= 31
+      ? `${year}-${String(month).padStart(2, "0")}-${day.padStart(2, "0")}`
+      : null;
+  const monthOf = (name: string) =>
+    MONTHS.findIndex((m) => m.startsWith(name.toLowerCase()) && name.length >= 3) + 1;
+  let match = /\b(\d{1,2}) ([A-Za-z]{3,9}),? (\d{4})\b/.exec(text);
+  if (match?.[1] && match[2] && match[3]) return iso(match[3], monthOf(match[2]), match[1]);
+  match = /\b([A-Za-z]{3,9}) (\d{1,2}),? (\d{4})\b/.exec(text);
+  if (match?.[1] && match[2] && match[3]) return iso(match[3], monthOf(match[1]), match[2]);
+  match = /\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/.exec(text);
+  if (match?.[1] && match[2] && match[3]) return iso(match[3], Number(match[2]), match[1]);
+  return null;
+}
+
+/** Headings in a VEVO PDF that end the section above them. */
+const VEVO_HEADINGS =
+  /^(work entitlements|workplace rights|study entitlements|visa conditions|conditions|important information|visa details check)$/i;
+
+/**
+ * Reads a VEVO PDF's text, given as lines of cells left to right (a label, then its value): what
+ * `pdfTextLines` gets out of it. Null when it isn't a VEVO Visa Details Check.
+ */
+export function vevoDetailsOf(lines: string[][]): VevoDetails | null {
+  const text = lines.map((cells) => cells.join(" ").replace(/\s+/g, " ").trim());
+  if (!text.some((line) => /VEVO/.test(line))) return null;
+  const label = (cells: string[]) => (cells[0] ?? "").trim().replace(/:$/, "").toLowerCase();
+  const row = (test: (label: string) => boolean) => {
+    const cells = lines.find((cells) => cells.length > 1 && test(label(cells)));
+    return cells?.slice(1).join(" ").replace(/\s+/g, " ").trim() || null;
+  };
+  /** The lines under a heading, up to the next. */
+  const section = (heading: RegExp) => {
+    const start = text.findIndex((line) => heading.test(line));
+    if (start < 0) return [];
+    const rest = text.slice(start + 1);
+    const end = rest.findIndex((line) => VEVO_HEADINGS.test(line));
+    return rest.slice(0, end < 0 ? 8 : end);
+  };
+
+  const given = row((l) => l.startsWith("given name"));
+  const family = row((l) => l === "family name");
+  const name = [given, family].filter(Boolean).join(" ") || null;
+  // The first "valid as at" may wrap before its year (the intro): take the first that reads.
+  const checkedOn =
+    text
+      .filter((line) => /valid as at/i.test(line))
+      .map((line) => vevoDate(line.replace(/^.*valid as at:?/i, "")))
+      .find(Boolean) ?? null;
+  const conditions = section(/^(visa )?conditions$/i)
+    .map((line) => /^(\d{4})\b/.exec(line)?.[1])
+    .filter((code): code is string => Boolean(code));
+  const entitlements = section(/^work entitlements$/i).join(" ");
+  const work = /\bunlimited\b/i.test(entitlements)
+    ? "unlimited"
+    : /\bno work\b|\bnot (?:permitted|entitled|allowed) to work\b|\bmust not work\b|\bno entitlement/i.test(
+          entitlements,
+        ) || conditions.includes("8101")
+      ? "none"
+      : entitlements.trim()
+        ? "limited"
+        : null;
+  const details: VevoDetails = {
+    name,
+    checkedOn,
+    status: row((l) => l === "visa status"),
+    expiresOn: vevoDate(row((l) => /\bexpiry\b|\bexpires?\b/.test(l))),
+    stay: row((l) => l === "period of stay"),
+    work,
+    conditions,
+  };
+  return details.name || details.status || details.work ? details : null;
+}
+
+/** How long before it's sent a VEVO check may have been done: older, it may be someone's old email. */
+export const VEVO_FRESH_DAYS = 7;
+
+export type VevoVerdict = "passed" | "failed" | "look";
+
+/**
+ * What a VEVO email shows, as passed, failed or for staff to look at in the PDF (D-08): whose visa
+ * it is, whether the check is recent, whether the visa is in effect and whether it lets them work.
+ * Without the PDF's details (an email before they were read, or a PDF that couldn't be), only the
+ * subject's name is known and the rest is for staff. Hints for staff, who decide.
+ */
+export function vevoVerdicts(input: {
+  details: VevoDetails | null;
+  /** The name in the email's subject, if there's no name from the PDF. */
+  subjectName: string | null;
+  /** The person's profile name. */
+  profileName: string;
+  /** When the email came, ISO. */
+  receivedAt: string | null;
+  /** Today, `YYYY-MM-DD`. */
+  today: string;
+}) {
+  const { details, today } = input;
+  const name = details?.name ?? input.subjectName;
+  const day = 24 * 60 * 60 * 1000;
+  const received = (input.receivedAt ?? today).slice(0, 10);
+  const checkedDaysBefore = details?.checkedOn
+    ? Math.round((Date.parse(received) - Date.parse(details.checkedOn)) / day)
+    : null;
+  const inEffect = details?.status ? /^in effect$/i.test(details.status) : null;
+  const expired = Boolean(details?.expiresOn && details.expiresOn < today);
+  return {
+    name: {
+      verdict: (!name
+        ? "look"
+        : vevoNameMatches(name, input.profileName)
+          ? "passed"
+          : "failed") as VevoVerdict,
+      name,
+    },
+    checked:
+      checkedDaysBefore === null || !details?.checkedOn
+        ? null
+        : {
+            // A day either side: the check's date is Canberra's, the email's time UTC.
+            verdict: (checkedDaysBefore >= -1 && checkedDaysBefore <= VEVO_FRESH_DAYS
+              ? "passed"
+              : "failed") as VevoVerdict,
+            on: details.checkedOn,
+          },
+    visa: {
+      verdict: (inEffect === null
+        ? "look"
+        : inEffect && !expired
+          ? "passed"
+          : "failed") as VevoVerdict,
+      status: details?.status ?? null,
+      expiresOn: details?.expiresOn ?? null,
+      expired,
+      stay: details?.stay ?? null,
+    },
+    work: {
+      verdict: (details?.work === "unlimited"
+        ? "passed"
+        : details?.work === "none"
+          ? "failed"
+          : "look") as VevoVerdict,
+      work: details?.work ?? null,
+      conditions: details?.conditions ?? [],
+    },
+  };
+}

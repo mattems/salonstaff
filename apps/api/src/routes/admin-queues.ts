@@ -61,7 +61,7 @@ const Check = z
     }),
     details: z.record(z.string(), z.unknown()).openapi({
       description:
-        "What they sent: the basis for right to work, and for a visa the VEVO email's sender (`emailFrom`), subject (`emailSubject`) and when it came (`receivedAt`); or the qualification's title. Once decided only a minimal result is left. Older visa checks may have `visaGrantNumber` and `passportCountry`.",
+        "What they sent: the basis for right to work, and for a visa the VEVO email's sender (`emailFrom`), subject (`emailSubject`), when it came (`receivedAt`) and what its PDF says (`vevo`: name, when it was checked, status, expiry, work rights and conditions; absent if it couldn't be read); or the qualification's title. Once decided only a minimal result is left. Older visa checks may have `visaGrantNumber` and `passportCountry`.",
     }),
     provider: z.string().openapi({
       description:

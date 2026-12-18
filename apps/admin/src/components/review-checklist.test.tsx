@@ -13,7 +13,7 @@ const check = (subject: string | null, provider = "my_vevo", kind = "right_to_wo
 const vevo = (name: string) =>
   `VEVO Visa Details Check for ${name} as of Friday December 18, 2026 17:39:07 (AEDT) Canberra, Australia (GMT +1100) [SEC=OFFICIAL:Sensitive, ACCESS=Personal-Privacy]`;
 /** The checklist as a screen reader says it, one item a line. */
-const items = (c: ReturnType<typeof check>) =>
+const items = (c: Parameters<typeof ReviewChecklist>[0]["check"]) =>
   [...renderToStaticMarkup(<ReviewChecklist check={c} />).matchAll(/<li[^>]*>(.*?)<\/li>/g)].map(
     (match) =>
       (match[1] ?? "")
@@ -21,6 +21,26 @@ const items = (c: ReturnType<typeof check>) =>
         .replace(/&#x27;/g, "'")
         .trim(),
   );
+
+/** A My VEVO check whose PDF was read, sent today, with `vevo` changed. */
+const read = (change: Record<string, unknown> = {}) => ({
+  ...check(vevo("Alex Jordan TAYLOR")),
+  details: {
+    basis: "visa",
+    emailSubject: vevo("Alex Jordan TAYLOR"),
+    receivedAt: new Date().toISOString(),
+    vevo: {
+      name: "Alex Jordan TAYLOR",
+      checkedOn: new Date().toISOString().slice(0, 10),
+      status: "In Effect",
+      expiresOn: null,
+      stay: "Indefinite",
+      work: "unlimited",
+      conditions: [],
+      ...change,
+    },
+  },
+});
 
 describe("what to check, as ticks, crosses and circles", () => {
   it("ticks the name when the VEVO email's is theirs", () => {
@@ -56,5 +76,29 @@ describe("what to check, as ticks, crosses and circles", () => {
       "To check:Name on the certificate is Alex Taylor",
       "To check:It's the qualification they named",
     ]);
+  });
+
+  it("ticks or crosses the visa and work rights when the PDF was read", () => {
+    const today = new Date().toISOString().slice(0, 10);
+    expect(items(read()).map((item) => item.replace(/ \d.*$/, " <date>"))).toEqual([
+      "Passed:Sent by Home Affairs",
+      "Passed:Checked in VEVO <date>",
+      "Passed:Name matches: Alex Jordan TAYLOR",
+      "Passed:Visa in effect, no end date",
+      "Passed:Unlimited work rights",
+    ]);
+    expect(items(read({ status: "Ceased" }))[3]).toBe("Failed:Visa status: Ceased");
+    expect(items(read({ expiresOn: "2020-01-01" }))[3]).toBe("Failed:Visa expired 1 Jan 2020");
+    expect(items(read({ work: "none", conditions: ["8101"] }))[4]).toBe(
+      "Failed:No work rights: 8101",
+    );
+    expect(items(read({ work: "limited", conditions: ["8105"] }))[4]).toBe(
+      "To check:Limited work rights: 8105: check they suit",
+    );
+    expect(items(read({ checkedOn: "2020-01-01" }))[1]).toBe(
+      "Failed:Checked in VEVO 1 Jan 2020: too old, ask for a new one",
+    );
+    expect(items(read({ name: "Sam LEE" }))[2]).toBe("Failed:Name is Sam LEE, not Alex Taylor");
+    expect(today).toMatch(/^\d{4}-/);
   });
 });

@@ -5,9 +5,16 @@
  * turned away. Nothing in an email is trusted until Cloudflare's checks say Home Affairs sent it.
  */
 import { checks, type Db } from "@salonstaff/db";
-import { homeAffairsEmail, myVevoTokenOf, randomBase62 } from "@salonstaff/shared";
+import {
+  homeAffairsEmail,
+  myVevoTokenOf,
+  randomBase62,
+  type VevoDetails,
+  vevoDetailsOf,
+} from "@salonstaff/shared";
 import PostalMime, { type Email } from "postal-mime";
 import type { Env } from "../env";
+import { pdfTextLines } from "./pdf-text";
 
 /** The largest email we take. A VEVO email is a page or two. */
 export const MAX_EMAIL_BYTES = 10 * 1024 * 1024;
@@ -76,6 +83,8 @@ export async function receiveEmail(
 
   const evidence = evidenceOf(email);
   if (!evidence) return refuse("empty");
+  // What the PDF says, so staff see at once whether it passes (D-08). Not read, staff read it.
+  const vevo = evidence.type === "application/pdf" ? await readVevo(evidence.bytes) : null;
   const key = `${randomBase62(18)}.${evidence.ext}`;
   await env.PRIVATE.put(key, evidence.bytes, {
     httpMetadata: { contentType: evidence.type, cacheControl: "private, no-store" },
@@ -84,7 +93,12 @@ export async function receiveEmail(
   try {
     receipt = await checks(db).receiveMyVevo(
       token,
-      { documentKey: key, from: email.from?.address ?? "", subject: email.subject?.trim() || null },
+      {
+        documentKey: key,
+        from: email.from?.address ?? "",
+        subject: email.subject?.trim() || null,
+        vevo,
+      },
       { type: "system" },
     );
   } catch (error) {
@@ -96,8 +110,27 @@ export async function receiveEmail(
     return refuse(receipt.outcome === "unknown" ? "unknown_address" : "closed");
   }
   if (receipt.replacedKey) await env.PRIVATE.delete(receipt.replacedKey);
-  log("info", "my_vevo_received", { check: receipt.check.id, via: verdict.via });
+  log("info", "my_vevo_received", {
+    check: receipt.check.id,
+    via: verdict.via,
+    read: Boolean(vevo),
+  });
   return "filed";
+}
+
+/**
+ * What a VEVO email's PDF says (`vevoDetailsOf`), or null if it can't be read: if VEVO changes its
+ * PDF, emails still file and staff read them, and the log says so (`my_vevo_unread`).
+ */
+async function readVevo(pdf: Uint8Array): Promise<VevoDetails | null> {
+  try {
+    const details = vevoDetailsOf(await pdfTextLines(pdf));
+    if (!details) log("warn", "my_vevo_unread", { bytes: pdf.length });
+    return details;
+  } catch (error) {
+    log("warn", "my_vevo_unread", { bytes: pdf.length, error: String(error) });
+    return null;
+  }
 }
 
 /**

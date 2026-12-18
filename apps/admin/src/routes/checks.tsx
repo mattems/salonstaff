@@ -41,7 +41,7 @@ import {
   StatusBadge,
 } from "@/components/person-review";
 import { ReviewChecklist } from "@/components/review-checklist";
-import { NameDiffers, vevoName } from "@/components/vevo-name";
+import { NameDiffers, vevoOf } from "@/components/vevo-name";
 import { ApiProblem, api, errorMessage, unwrap } from "@/lib/api";
 import { CHECK_KINDS, formatDate, humanize } from "@/lib/format";
 import { type Check, checksQuery, refreshAll } from "@/lib/queries";
@@ -96,16 +96,18 @@ function sent(check: Check) {
 
 /**
  * What's worth a row in "What they sent": not an empty field. For a VEVO email, the checklist says
- * it's from Home Affairs and whose name is in it, so the sender, and the subject when its name was
- * read, aren't either.
+ * it's from Home Affairs, whose name is in it and what its PDF says, so the sender, the PDF's
+ * details, and the subject when a name was read, aren't either.
  */
 function detailsShown(check: Check) {
   const entries = Object.entries(check.details).filter(
     ([, value]) => value !== null && value !== undefined && value !== "",
   );
   if (check.provider !== "my_vevo") return entries;
-  const named = Boolean(vevoName(check)?.name);
-  return entries.filter(([key]) => key !== "emailFrom" && !(key === "emailSubject" && named));
+  const named = Boolean(vevoOf(check)?.name.name);
+  return entries.filter(
+    ([key]) => key !== "emailFrom" && key !== "vevo" && !(key === "emailSubject" && named),
+  );
 }
 
 /** Fetches the certificate through the API (so it passes the staff gate) and opens it in a new tab. */

@@ -6,8 +6,12 @@ import {
   myVevoAddress,
   myVevoTokenOf,
   parseAuthenticationResults,
+  type VevoDetails,
+  type VevoVerdict,
+  vevoDetailsOf,
   vevoNameMatches,
   vevoNameOf,
+  vevoVerdicts,
 } from "./my-vevo";
 
 describe("myVevoAddress / myVevoTokenOf (D-08)", () => {
@@ -210,5 +214,150 @@ describe("vevoNameMatches (D-08)", () => {
     ["Alex TAYLOR", "", false],
   ])("%s / %s → %s", (vevo, profile, matches) => {
     expect(vevoNameMatches(vevo, profile)).toBe(matches);
+  });
+});
+
+/**
+ * A VEVO PDF's text as `pdfTextLines` gives it: laid out as the first real one (2026-12-18), with
+ * made-up details. `rows` replace or add to its table; `work` is the Work entitlements sentence.
+ */
+function vevoLines(
+  options: { rows?: [string, string][]; work?: string[]; conditions?: string[][] } = {},
+): string[][] {
+  const rows = new Map<string, string>([
+    ["Family name", "TAYLOR"],
+    ["Given name(s)", "Alex Jordan"],
+    ["Visa description", "PROVISIONAL RESIDENT"],
+    ["Document number", "000000000"],
+    ["Visa class / subclass", "UK / 820"],
+    ["Visa grant date", "15 October 2024"],
+    ["Visa status", "In Effect"],
+    ["Period of stay", "Indefinite"],
+  ]);
+  for (const [label, value] of options.rows ?? []) rows.set(label, value);
+  return [
+    ["OFFICIAL: Sensitive"],
+    ["Visa Entitlement Verification Online (VEVO)"],
+    ["Visa Details Check"],
+    [
+      "This document contains the result of a Visa Entitlement Verification Online (VEVO) Visa Details Check and is valid as at Friday December 18,",
+    ],
+    ["2026 17:39:07 (AEDT) Canberra, Australia (GMT +1100)."],
+    ["Visa Details Check"],
+    ["Valid as at Friday December 18, 2026 17:39:07 (AEDT) Canberra, Australia (GMT +1100)"],
+    ...[...rows].map(([label, value]) => [label, value]),
+    ["Work entitlements"],
+    ...(options.work ?? ["The Visa Holder has unlimited Work Entitlements"]).map((line) => [line]),
+    ["Workplace rights"],
+    ["All employees in Australia are protected by workplace laws, including visa holders."],
+    ...(options.conditions ? [["Visa conditions"], ...options.conditions] : []),
+    ["Study entitlements"],
+    ["The Visa Holder has unlimited Study Entitlements"],
+  ];
+}
+
+describe("vevoDetailsOf (D-08)", () => {
+  it("reads a VEVO PDF as the first real one came", () => {
+    expect(vevoDetailsOf(vevoLines())).toEqual({
+      name: "Alex Jordan TAYLOR",
+      checkedOn: "2026-12-18",
+      status: "In Effect",
+      expiresOn: null,
+      stay: "Indefinite",
+      work: "unlimited",
+      conditions: [],
+    } satisfies VevoDetails);
+  });
+
+  it("never keeps the document or grant number", () => {
+    expect(JSON.stringify(vevoDetailsOf(vevoLines()))).not.toMatch(/000000000|2024-10-15/);
+  });
+
+  it.each([
+    [["Visa expiry date", "1 March 2027"], { expiresOn: "2027-03-01" }],
+    [["Visa expiry date", "01/03/2027"], { expiresOn: "2027-03-01" }],
+    [["Visa status", "Ceased"], { status: "Ceased" }],
+    [["Period of stay", "Until 1 March 2027"], { stay: "Until 1 March 2027" }],
+  ] as [[string, string], Partial<VevoDetails>][])("reads %s", (row, details) => {
+    expect(vevoDetailsOf(vevoLines({ rows: [row] }))).toMatchObject(details);
+  });
+
+  it.each([
+    [["The Visa Holder has unlimited Work Entitlements"], undefined, "unlimited"],
+    [["The Visa Holder has limited Work Entitlements"], undefined, "limited"],
+    [
+      ["Limited to 48 hours a fortnight while their course is in session"],
+      [["8105", "Work limitation"]],
+      "limited",
+    ],
+    [["The Visa Holder has no Work Entitlements"], undefined, "none"],
+    [["See visa conditions"], [["8101", "No work"]], "none"],
+    [[], undefined, null],
+  ] as [string[], string[][] | undefined, VevoDetails["work"]][])(
+    "work: %s → %s",
+    (work, conditions, expected) => {
+      const details = vevoDetailsOf(vevoLines({ work, ...(conditions ? { conditions } : {}) }));
+      expect(details?.work).toBe(expected);
+      if (conditions) expect(details?.conditions).toEqual(conditions.map((c) => c[0]));
+    },
+  );
+
+  it("is null for anything that isn't a VEVO PDF", () => {
+    expect(vevoDetailsOf([["Invoice"], ["Total", "$10"]])).toBeNull();
+    expect(vevoDetailsOf([])).toBeNull();
+  });
+});
+
+describe("vevoVerdicts (D-08)", () => {
+  const details = vevoDetailsOf(vevoLines()) as VevoDetails;
+  const base = {
+    details,
+    subjectName: null,
+    profileName: "Alex Taylor",
+    receivedAt: "2026-12-18T06:39:07Z",
+    today: "2026-12-19",
+  };
+  const verdicts = (change: Partial<typeof base> = {}, detailsChange: Partial<VevoDetails> = {}) =>
+    vevoVerdicts({
+      ...base,
+      ...change,
+      details: change.details ?? { ...details, ...detailsChange },
+    });
+
+  it("passes a current visa with unlimited work, checked the day it was sent, in their name", () => {
+    const v = verdicts();
+    expect([v.name.verdict, v.checked?.verdict, v.visa.verdict, v.work.verdict]).toEqual([
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+    ]);
+  });
+
+  it.each([
+    ["someone else's name", {}, { name: "Sam LEE" }, "name", "failed"],
+    ["a check a month before it was sent", {}, { checkedOn: "2026-11-18" }, "checked", "failed"],
+    ["a check 7 days before", {}, { checkedOn: "2026-12-11" }, "checked", "passed"],
+    ["Canberra's date a day ahead", {}, { checkedOn: "2026-12-19" }, "checked", "passed"],
+    ["a ceased visa", {}, { status: "Ceased" }, "visa", "failed"],
+    ["an expired visa", {}, { expiresOn: "2026-12-01" }, "visa", "failed"],
+    ["a visa until next year", {}, { expiresOn: "2027-03-01" }, "visa", "passed"],
+    ["no work", {}, { work: "none" }, "work", "failed"],
+    ["limited work", {}, { work: "limited", conditions: ["8105"] }, "work", "look"],
+  ] as [
+    string,
+    Partial<typeof base>,
+    Partial<VevoDetails>,
+    "name" | "checked" | "visa" | "work",
+    VevoVerdict,
+  ][])("%s", (_, change, detailsChange, key, verdict) => {
+    expect(verdicts(change, detailsChange)[key]?.verdict).toBe(verdict);
+  });
+
+  it("leaves all but the subject's name to staff without the PDF's details", () => {
+    const v = vevoVerdicts({ ...base, details: null, subjectName: "Alex TAYLOR" });
+    expect(v.name).toEqual({ verdict: "passed", name: "Alex TAYLOR" });
+    expect(v.checked).toBeNull();
+    expect([v.visa.verdict, v.work.verdict]).toEqual(["look", "look"]);
   });
 });

@@ -8,6 +8,13 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- My VEVO: the PDF is read (2026-12-18). The Worker takes the text out of a VEVO email's PDF
+  (`apps/api/src/lib/pdf-text.ts`; it's Apache FOP, plain Helvetica, so no PDF library) and
+  `vevoDetailsOf` reads the name, when it was checked, visa status, expiry, period of stay, work
+  entitlements and conditions, never the document or grant number. Kept in the check's `vevo` until
+  staff decide. The review checklist ticks or crosses each (`vevoVerdicts`): checked within 7 days
+  of the email, visa in effect, unlimited work (limited is left to staff with its conditions), the
+  name from the PDF. A PDF that can't be read logs `my_vevo_unread` and is left to staff, as before.
 - Admin: the Checks review panel is wider and says less (2026-12-18). Instead of paragraphs, a
   checklist: a green tick for what's passed (sent by Home Affairs, the VEVO name matches), a red
   cross for what hasn't (the name is someone else's), an empty circle for what staff look at in the
