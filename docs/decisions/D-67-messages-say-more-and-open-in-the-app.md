@@ -51,7 +51,7 @@ hiring; and job seekers are better off in the app.
 - **Android signing keys' SHA-256 fingerprints** (Play Console → App integrity → App signing: the
   app signing key's, and the upload key's to try `--apk` builds) into
   `APP.androidCertFingerprints`: added 2026-12-19, after Play Console warned that 14 deep links
-  weren't verified. Until a website with them is deployed, Android opens these links in the browser.
+  weren't verified; deployed the same day (#131). Google caches the file for an hour.
 - New builds of the app (`bun run testflight`, `bun run play`): the links are native config. Xcode
   adds Associated Domains to the App ID itself (automatic signing).
 - Resend's click tracking must stay off: a link rewritten to Resend's domain doesn't open the app.
