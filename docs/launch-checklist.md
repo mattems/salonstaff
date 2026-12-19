@@ -153,8 +153,8 @@ Ordered by what most likely grows sign-ups:
 - [ ] **Send the website's visitors to the app**: the Smart App Banner (`apple-itunes-app` meta tag) and
       "Get the app" on job, salon and home pages. Universal links and Android app links are built
       (D-67: emails' links and shared jobs open in the app; the job seeker's sign-in offers the app);
-      the Android fingerprints are in packages/shared/src/app-links.ts (2026-12-19); **M:** deploy
-      the website, Recheck on Play Console's Deep links page, then new builds.
+      the Android fingerprints are in packages/shared/src/app-links.ts, deployed 2026-12-19; **M:**
+      Recheck on Play Console's Deep links page, then new builds.
 - [ ] **Profile reminders**: a push and email a day and a week after an unfinished setup, with the next
       thing to add (`profileStrength` already knows it). STATUS lists reminders as "later".
 - [ ] **The post image in the app** (Instagram and TikTok), as the website draws it. Every shared profile

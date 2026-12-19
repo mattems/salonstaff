@@ -242,8 +242,8 @@ website still shows its holding page (D-37); the ID check is off (D-29).
   (`StoreBadges`, files in `apps/web/src/assets/badges/`) and a sheet to sign in here with a mobile; `?as=employer` is Salon sign in in the same look; brand fields shared
   with the contact form (`components/brand/field.tsx`); job seekers' own links go straight there. Tests: API (email content), shared (which paths open the app), email template.
   Not tried on a phone. No migration; no API change to routes. The Android signing keys'
-  SHA-256 fingerprints are in packages/shared/src/app-links.ts (2026-12-19, not yet deployed:
-  Play Console warns until they are); new app builds for the links.
+  SHA-256 fingerprints are in packages/shared/src/app-links.ts and deployed (2026-12-19, #131);
+  new app builds for the links.
 - A contact form, For salons in the style guide, and salon buttons by account (D-66, 2026-12-13):
   `POST /v1/contact` (website and app) emails support@ with reply-to the sender: what
   it's about (`CONTACT_SUBJECTS`), name, email and/or phone, how to reply, the message, the page,
