@@ -1,7 +1,7 @@
 # D-76 One business, one team, one bill
 
 **Status:** Accepted and built (2026-12-15). Revised 2026-12-16: an account can be on several
-businesses, with a switcher (point 2). Not yet deployed. Replaces D-11's teams and per-salon
+businesses, with a switcher (point 2). Deployed 2026-12-19. Replaces D-11's teams and per-salon
 billing, and D-20's "one business … was considered and not chosen". Amends D-04, D-32 and D-62.
 
 **Problem.** Each salon had its own team, listings, free period, Stripe customer and invoices. The

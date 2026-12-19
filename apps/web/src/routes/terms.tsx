@@ -32,7 +32,7 @@ function Terms() {
     </Link>
   );
   return (
-    <DocPage title="Terms of use" description="Last updated 15 December 2026.">
+    <DocPage title="Terms of use" description="Last updated 19 December 2026.">
       <p>
         {BRAND.name} connects people looking for work in hair, barbering, beauty and nails with
         salons in Australia, on salonstaff.com.au and in the {BRAND.name} app for iPhone and
@@ -316,7 +316,7 @@ function Terms() {
             We're not responsible for failures caused by things beyond our reasonable control, like
             an outage at a service we rely on.
           </li>
-          <li>These terms are governed by the laws in force in Australia.</li>
+          <li>These terms are governed by the laws in force in Victoria, Australia.</li>
         </ul>
       </DocSection>
     </DocPage>

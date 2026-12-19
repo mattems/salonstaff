@@ -1,6 +1,6 @@
 # D-70 Help, the terms, privacy and the other pages of writing in the brand
 
-**Status:** Accepted and built (2026-12-14). Not yet deployed.
+**Status:** Accepted and built (2026-12-14). Deployed 2026-12-19.
 
 **Problem.** The public site was half in the style guide (D-63, D-64, D-67) and half plain shadcn:
 following Help, Terms or Privacy from the new footer dropped you onto a page with another header,

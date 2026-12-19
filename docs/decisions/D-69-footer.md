@@ -1,6 +1,6 @@
 # D-69 The footer: links in columns, the name along the bottom, credits on their own page
 
-**Status:** Accepted and built (2026-12-14). Not yet deployed.
+**Status:** Accepted and built (2026-12-14). Deployed 2026-12-19.
 
 **Problem.** The redesigned pages' footer (D-63) was one line of links with a paragraph of data
 credits under it. Matt wanted a footer like a reference he liked (columns of links, a rule, the

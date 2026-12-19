@@ -1,6 +1,6 @@
 # D-75 One palette: teal, with rose as the one accent
 
-**Status:** Accepted and built (2026-12-15). Not yet deployed. Amends D-63, D-64 and D-73.
+**Status:** Accepted and built (2026-12-15). Deployed 2026-12-19. Amends D-63, D-64 and D-73.
 
 **Problem.** The brand pages had picked up more colours than the brand: a sage green beside the
 teal (the salon tile, featured jobs, covers), two teals written as hex in the markup, and a beige

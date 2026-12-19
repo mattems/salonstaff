@@ -1,11 +1,14 @@
 # Status
 
-_Last updated: 2026-12-18_
+_Last updated: 2026-12-19_
 
 ## Where things stand
 
 Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybee (decision D-01).
 The earlier Next.js version was replaced; its behaviour is being carried over.
+
+**Deployed 2026-12-19:** everything on `main` through D-78 (#130), migrations included. The
+website still shows its holding page (D-37); the ID check is off (D-29).
 
 ### Built
 - My VEVO: an email that passes everything approves itself (D-78, 2026-12-18). Read from its PDF,
@@ -80,9 +83,8 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   unchanged. API: `POST /v1/me/checks/right-to-work/my-vevo`, `myVevoAddress` on `Checks`; the
   old endpoint answers a visa with a 400 pointing there (older app builds). No migration (the
   address's token is the check's `provider_ref`). 6 new API tests and the rule's table tests.
-  **M:** after deploying, send the catch-all to the Worker and test with a real VEVO email
-  (docs/runbooks/my-vevo-email.md): the Home Affairs sender domains are a guess until then. The
-  app needs a new build. Not yet deployed.
+  The catch-all goes to the Worker and the first real VEVO email worked (2026-12-18,
+  docs/runbooks/my-vevo-email.md). The app needs a new build.
 - Every page of the salon area reviewed for hairdressers (D-77, 2026-12-16): plain words ("Hi" and
   your first name, "Messages to answer", "Job type", "5 years' experience", the verification score with a
   bar and the checks in words), no keyboard hints or IP addresses on screen. Applicants has its
@@ -98,8 +100,7 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   Catch me up and Send. Stages have colours: New teal, Viewed plain, Shortlisted and Interview
   amber, Hired green, Not progressing red. An AI catch-up has a purple to green border and folds
   at once, saved in the background rather than reloading the conversation. Live jobs list ending soonest first. Tried in a browser
-  (wide and phone). Not yet
-  deployed.
+  (wide and phone).
 - The salon area in the brand's colours, starting with its frame (D-77, 2026-12-16): still shadcn,
   but teal where it had blue, warm ink and hairlines where it had cool greys, across every page of
   `/employer` (set in `styles.css` while the frame is on the page, so menus and dialogs follow). The
@@ -108,14 +109,13 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   its logo or initials, the business switcher with the business's initials, and Help and Contact us
   in the account menu. The teal S beside the menu button on a phone. The pages' own layouts are
   unchanged. Tried in a browser (wide, collapsed, phone, the switcher, Messages, the contact form).
-  Not yet deployed.
 - The salon area tidied after D-76 (2026-12-16): the sidebar's Team and Billing are under
   "Business" (a one-salon owner saw their salon's name three times); a salon's page drops the
   Listings and Applicants cards (listings are the business's, on Billing and Post a job; the jobs
   table counts applicants) and shows the ABN on its own line, wrapping rather than cut off; Salon
   details shows only a suspended or removed notice, "We're checking your salon" staying on the
   salon's page and Post a job. The app's salon screen drops its Listings line. Tried in a browser
-  and the iOS simulator. Not yet deployed.
+  and the iOS simulator.
 - Several businesses per account, with a switcher (D-76 revised, 2026-12-16): joining a team never
   means leaving one, a manager of one business can own another, and adding or claiming a salon says
   which business it joins (one you own, or a new one; up to 3 started per account). The switcher
@@ -130,14 +130,13 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   owner3's business too, to see the switcher. 4 new API tests, others updated. Tried in a browser
   as owner1 (switching, links into the other business, Team, Billing, Add a salon's choice), and
   in the iOS simulator (the same, and the Jobs tab following). The app needs a new build (with
-  D-76). Not yet deployed.
+  D-76).
 - The phone menu on the brand pages (2026-12-16, D-63): the S and "Salon Staff" at the top beside
   the close button; signed in, who you are (photo, name, email) over your account's links in a
   hairline box (with the unread count on Inbox), then the site's under Browse; signed out, the
   site's links. Sign out, or Post a job and Sign in, as pills at the bottom. The page you're on is
   the teal-tinted row. In the header, the name and the links are trimmed to their capitals
   (`text-box`), so each sits on the S's and the pills' centre line; they sat up to 1.5px high.
-  Not yet deployed.
 - One business, one team, one bill (D-76, 2026-12-15): every salon on Salon Staff belongs to one
   business, made with its first salon. The business holds the team (owners reach every salon;
   managers reach all salons or the ones ticked, and pay only with Can pay), the listings, a free
@@ -152,29 +151,27 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   shows its business and team; credits and free periods go to the business; Move to another
   business (passkey). Migration 0036 groups today's salons into businesses by who shares them,
   sums their listings and copies open invites. The seed adds `manager1@salonstaff.test`, a
-  manager of one of Willow & Ash's two salons. 15 new API tests. **M:** run the migration and
-  re-seed; the app needs a new build for the business team and requests (older builds keep
-  working through the per-salon team routes). Not yet tried in a browser or the simulator. Not
-  yet deployed.
+  manager of one of Willow & Ash's two salons. 15 new API tests. The app
+  needs a new build for the business team and requests (older builds keep
+  working through the per-salon team routes). Not yet tried in a browser or the simulator.
 - Addresses name the state (D-74, 2026-12-15): `/jobs/victoria`, `/salons/new-south-wales/…`,
   where they had the code (`/jobs/vic`). The old ones 301 to the new, keeping the rest (a claim
   page its `/claim`); a role's slug can't be a state's name or code. Migration 0035 copies the
   rename redirects to the new form. The app's universal links and Android filters list the names;
-  a build from before opens a job ad link in its in-app browser. **M:** run the migration; Android
-  follows with the next app build. Not yet deployed.
+  a build from before opens a job ad link in its in-app browser. Android
+  follows with the next app build.
 - One palette (D-75, 2026-12-15): sage is gone, its places (the salon tile, featured jobs, empty
   covers, the dark share page's tile) take the brand's pale teal; the stray hex teals are
   `teal-dark`; rows and soft pills light with `teal-tint` on hover instead of beige. The palette is
   written at the top of `styles.css`. The app call to action's title is in the serif: "Find your
   / *perfect role*" and "Hire / *between clients*", with a shorter line, and the tiles' lines are
-  shorter too. The app's sage is pale teal too (`tileTeal`), with the next app build. Not yet
-  deployed.
+  shorter too. The app's sage is pale teal too (`tileTeal`), with the next app build.
 - The app's call to action (D-73, 2026-12-15): a teal panel on the home page (after Latest jobs)
   and For salons (after How it works) with the store badges and a phone playing a 16 second story
   of the app: for job seekers, finding a job, applying and the salon writing back; for salons, a
   new applicant, their profile and a message. A salon's account sees the salon side on the home
   page. Plays only while on screen, never with reduced motion (`components/brand/app-promo.tsx`,
-  `.app-demo` in styles.css). Not yet deployed.
+  `.app-demo` in styles.css).
 - Terms and privacy checked against SEEK's (terms of 20 Jul 2026, privacy of 30 Nov 2026), both
   now dated 15 December 2026. Terms add: keeping details current, no sharing accounts, suspension
   of a misused account, scraping and AI training, harmful code and getting round limits, AI-made
@@ -188,11 +185,11 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   and a sale of the business, Stripe's payment records, the limits of security, browsing without
   an account, and how access, correction and complaints are handled. Both open by naming Studio 372
   Pty Ltd with its ABN and ACN, Salon Staff being its registered business name (`BRAND.company`,
-  `abn`, `acn`). Still needed from **M:** the state whose law governs the terms. Not yet deployed.
+  `abn`, `acn`). Victoria's law governs the terms (Matt, 2026-12-19).
 - No small capitals label over a page's title (2026-12-15): gone from the pages of writing
   (`DocPage`), the email-link pages (`FormPage`), sign-in, For salons and the share page's two
   cards at the bottom. The labels that are a section's own heading (a job ad's About the role,
-  the jobs filters) stay. Not yet deployed.
+  the jobs filters) stay.
 - Job roles managed in the admin portal (D-72, 2026-12-14): the roles moved from the code
   (`JOB_ROLES`) into `job_roles` (migration 0034 adds the 16 built-in ones, with their slugs).
   Admin → Job roles: owners add, rename, regroup, reorder, mark popular, change a slug (the old
@@ -200,20 +197,20 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   each one's live jobs, jobs and profiles. A retired role isn't offered for new jobs or profiles
   (the API refuses it); those that have it keep it. Read from `GET /v1/site/job-roles` (website)
   and `jobRoles` on `GET /v1/me` (app). The website's home page chips and listing filters follow
-  the popular ticks. 8 API tests. **M:** run the migration; the app needs a new build to follow
-  changes (older builds keep the built-in list). Not yet deployed.
+  the popular ticks. 8 API tests. The app needs a new build to follow
+  changes (older builds keep the built-in list).
 - The endorsement form, team invites and claiming a salon in the style guide (D-71, 2026-12-14):
   `/endorse/…`, `/invite`, `/claim/verify` and `/salons/…/claim` have the brand's frame and a
   sign-in-like layout (`FormPage`, `Sheet` in `components/brand/form-page.tsx`), with new brand
   form pieces (`BrandTextArea`, `BrandSelectField`, `BrandCheckbox`, `BrandNotice`) and one
   brand dialog (`BrandDialogContent`). The claim form takes the look of its page, so the salon
   area's add-a-salon wizard stays shadcn. Words and behaviour unchanged. Still plain: the
-  signed-in areas. No API change. Not yet deployed.
+  signed-in areas. No API change.
 - Help, Terms, Privacy, How we verify, Why Salon Staff and Data sources in the style guide (D-70,
   2026-12-14): the brand's header, footer and bone ground, the title in the serif, sans section
   headings, teal links, pills (`DocPage` in `components/brand/doc-page.tsx`). Words unchanged.
   The same look in the app's in-app view and on the holding page. The 404 and error pages take
-  their frame's look. Frame rules now in `lib/frames.ts`. No API change. Not yet deployed.
+  their frame's look. Frame rules now in `lib/frames.ts`. No API change.
 - A new footer, and the data credits on their own page (D-69, 2026-12-14). The redesigned pages'
   footer is now four columns of links (Salon Staff, The app with the store links, Hiring by who's
   signed in, Help), a rule with the S and "© year Salon Staff. All rights reserved.", and "Salon
@@ -221,14 +218,13 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   shrinking from twice its size with the scroll, behind the links, sharp and its own size only at
   the very bottom (not with reduced motion). The Overture, ABS and ABR
   credits left both footers for `/data-sources` (a plain page; their licences still need credit),
-  linked from both. No API change. Not yet deployed.
+  linked from both. No API change.
 - Photos on the home page (D-68, 2026-12-14): on a wide screen (`xl`) a teal panel beside the
   headline and search, with three photos fading from one to the next (stylist, barber, facial)
   and a random featured job (linked), Verified salons and an example profile floating over it,
   all drifting a few pixels with the mouse (`components/brand/hero-panel.tsx`, photos from
   Unsplash in `apps/web/src/assets/home/`). The search runs onto the panel's edge; "Australia" in teal italic;
-  the search button's corners follow the box's. Smaller screens unchanged. No API change. Not yet
-  deployed.
+  the search button's corners follow the box's. Smaller screens unchanged. No API change.
 - `bun run stripe:listen` (scripts/stripe-listen.ts, 2026-12-13): forwards the Stripe sandbox's
   checkout events to the local API alongside `bun dev`, and warns if `STRIPE_WEBHOOK_SECRET` in
   apps/api/.dev.vars isn't the CLI's or `BILLING` is off (runbooks/stripe.md).
@@ -245,9 +241,9 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   rose and sage tiles; `?as=seeker` leads with the official App Store and Google Play badges
   (`StoreBadges`, files in `apps/web/src/assets/badges/`) and a sheet to sign in here with a mobile; `?as=employer` is Salon sign in in the same look; brand fields shared
   with the contact form (`components/brand/field.tsx`); job seekers' own links go straight there. Tests: API (email content), shared (which paths open the app), email template.
-  Not tried on a phone. No migration; no API change to routes. **M:** the Android signing keys'
-  SHA-256 fingerprints into packages/shared/src/app-links.ts (D-67; the App Store ID is in); new
-  app builds for the links; deploy the website. Not yet deployed.
+  Not tried on a phone. No migration; no API change to routes. The Android signing keys'
+  SHA-256 fingerprints are in packages/shared/src/app-links.ts (2026-12-19, not yet deployed:
+  Play Console warns until they are); new app builds for the links.
 - A contact form, For salons in the style guide, and salon buttons by account (D-66, 2026-12-13):
   `POST /v1/contact` (website and app) emails support@ with reply-to the sender: what
   it's about (`CONTACT_SUBJECTS`), name, email and/or phone, how to reply, the message, the page,
@@ -261,7 +257,7 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   salon" (For salons, the home and salon tiles, Why Salon Staff) go by who is signed in
   (`lib/salon-cta.ts`): a salon's account straight to `/employer/jobs/new` (or onboarding with no
   salon), signed out to the salon sign-in, a job seeker's gets none (For salons says it needs a
-  salon account). 9 API tests. No migration. Not yet deployed. In the app, Settings → Help →
+  salon account). 9 API tests. No migration. In the app, Settings → Help →
   Contact us (job seekers and salons) opens a sheet (`app/(app)/contact.tsx`, `?subject=` chooses
   one, `page` is `app:<from>`): the same fields and rules (`contactMessageSchema`), prefilled from
   the account (Phone chosen when there's no email), the API's hint on a 429 or 502, and "Message
@@ -273,8 +269,7 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   verify, linked as "Why Salon Staff" from both footers. In Matt's words: made for a creative
   industry, better than SEEK at a price salons can pay (no prices, ours or SEEK's), resumes against
   a Salon Staff profile, easier hiring, Salon Staff is back (started in 2011, rebuilt), Australian
-  owned and built in Melbourne. Ends with Make your profile and Post a job. Not yet
-  deployed.
+  owned and built in Melbourne. Ends with Make your profile and Post a job.
 - Payments on in production (D-32, 2026-12-13): `BILLING` is `on` in `productionVars`, with the live
   Stripe key, webhook secret and GST rate set (runbooks/stripe.md, rewritten for pay per job).
   Listings stay free while "Free job listings" is on; featuring a job is paid. With it (#105):
@@ -290,7 +285,7 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   migration). Checkout charges the price when it starts; the billing page, the home page, For
   salons, onboarding and "Feature for …" read it (`features` now carries both prices). Prices are
   gone from the OpenAPI and admin help text. 1 new API test (dry runs only: other files check what a
-  checkout charges). Not yet deployed.
+  checkout charges).
 - The salon pages in the style guide (D-64, 2026-12-13): every `/salons…` listing and search, and a
   salon's page, now in the D-63 look and frame. Salon cards with a strip of the cover, the logo over
   it, two lines of About and "N jobs open"; state pills, Hiring now (now keeps the state or suburb:
@@ -298,7 +293,7 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   under them. A salon's page has the job ad's cover and logo, the name in the serif, Website,
   Instagram and TikTok, About, its jobs as job cards, and a contact card in the app's rows with the
   verified note. The claim pages keep the plain frame. Loaders, titles and JSON-LD unchanged; no API
-  change. Not yet deployed.
+  change.
 - The public site in the style guide (D-63, 2026-12-13): the home page, every `/jobs…` listing and
   search, and the job ad now look like the app (artifact "Public site mockups"): bone, ink pills,
   the serif for each page's headline, the app's job card (Featured on sage, Applied and Saved), a
@@ -306,7 +301,7 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   apply card and dialog by `viewer` with Save and Apply now along the bottom on a phone. Only these
   pages have the new header, footer and bone ground (`publicFrame` in `__root.tsx`); every other
   page keeps today's until it's redesigned. Pieces in `apps/web/src/components/brand/`. Loaders,
-  titles, canonical tags and JSON-LD unchanged; no API change. Not yet deployed.
+  titles, canonical tags and JSON-LD unchanged; no API change.
 - Dependencies updated 2026-12-12. Monorepo: everything to its latest, including **Hono 5** (no code
   changes: we used none of what it removed, and its type changes didn't touch us), better-auth
   1.7.30 (still pinned exactly; bug fixes only), TanStack Router 1.171, Vite 8.4.2, the Cloudflare
@@ -315,7 +310,6 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   58.1.3 and the versions SDK 58 asks for (React Native 0.88.2, expo-router 58.1, react-native-screens
   4.31, @expo/ui 58.1.2…); needs a new development build. @expo/ui 58.1 opens Android's bottom
   sheet (`SelectSheet`) at its content height rather than part way: check it on the emulator.
-  Not yet deployed.
 - Checking a salon, and a private directory (D-62, 2026-12-12): a salon is **checked** once whoever
   runs it proves it (a first claim by a code to the listing's own email, mobile or landline, or
   staff). An unchecked salon posts at once and reads and messages its applicants, but sees no
@@ -331,8 +325,7 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   found only when adding a salon (`claimableSalon()`, `/v1/salons/matches`), and the 409 for a
   listed ABN names the listing's ID (website and app read it). Migration 0033 (listings claimed
   earlier count as checked). Closes S-13. Not built yet: D-62's warnings about a close name or a
-  shared ABN, and linking a salon added as new to its listing. Not tried on a device. Not yet
-  deployed.
+  shared ABN, and linking a salon added as new to its listing. Not tried on a device.
 - Two kinds of account (D-61, 2026-12-12): every account is a job seeker's or a salon's, fixed when
   it's made, replacing D-41's two sides on one account. A mobile code makes or signs in to a job
   seeker's account; an email code, Google or Apple a salon's. Email and mobile are unique per kind,
@@ -351,18 +344,17 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   second account, `APP_REVIEW_MOBILE` (a job seeker's). Migration 0032. **Before deploying:**
   delete production's accounts in the admin portal, then `bun run deploy` (runs the migration),
   then make the reviewer accounts again and set `APP_REVIEW_MOBILE`. Locally: `bun db:seed` again.
-  Not yet deployed.
 - Share pages have a design (D-60, 2026-12-12): `/p/<code>` is now a landing page in its own frame
   (no site header or footer; a Dashboard link for anyone signed in; a footer inviting people to make
   their own profile or list a job), in one of three styles the job seeker picks in Visibility and
   sharing on the web and in the app: Editorial (the default), Profile card or Lookbook. `?style=`
   previews one without saving. Contact moved into a dialog; on a phone Contact and Share stay at the
   bottom. New column `seeker_profiles.share_style` (migration 0031) and the Instrument Serif font
-  on the web. In the app, the job seeker's own profile header is centred. Not yet deployed.
+  on the web. In the app, the job seeker's own profile header is centred.
 - Play test accounts know Google's fetchers (D-59, 2026-12-12): once deployed, the screen missed
   ten robot accounts from 9–12 Dec, all from addresses in Google's published list of its fetchers
   for its own products (74.125.209–214.x, 192.178.15.x), not Test Lab's. Those blocks are now part
-  of the rule (exactly as published, merged where they touch). Not yet deployed.
+  of the rule (exactly as published, merged where they touch).
 - Play test accounts (D-59, 2026-12-12): a new admin screen lists the accounts Google Play's
   pre-launch report leaves behind when it tests an Android upload, and deletes the ones staff tick in
   one go (owners only; the dialog lists every account that will go, then asks for a passkey bound
@@ -550,8 +542,8 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
   settings in Vite's `production` mode, local ones otherwise) in place of `wrangler.jsonc`; all three
   build with the Cloudflare Vite plugin 2.0 (the API has a `vite.config.ts` now); `bun run deploy` runs
   `bunx cf deploy`; the API's tests read the new config. Runbooks use `cf workers secrets update`. All
-  tests pass and each app's `cf deploy --dry-run` lists the right bindings; not yet deployed, and
-  `bun dev` with the new API dev server not yet tried.
+  tests pass and each app's `cf deploy --dry-run` lists the right bindings; deploys and `bun dev`
+  use it.
 - App Review's account in admin (2026-12-09): the admin counts it as a job seeker, as the API
   does (D-28): `backOffice` takes `reviewEmail` (from `APP_REVIEW_EMAIL`) for its sides, the Side
   filter and the overview's job seeker count, and the list and person page badge it "App Review".
@@ -1242,11 +1234,12 @@ deploy, testing on a phone, growth).
 ### Known issues
 - Security audit (2026-11-27): 34 findings in docs/security-audit.md. Most are fixed (its "Where it stands" lists them; migrations 0012 and 0013); what's left needs Matt's decision, a setting in Stripe, Twilio or R2, or is listed there as not done.
 - Not yet tried for real: SMS to the old number after a mobile change (Twilio), and the share
-  page's preview card on Facebook, LinkedIn or WhatsApp (needs a deploy).
+  page's preview card on Facebook, LinkedIn or WhatsApp (share pages stay open behind the holding
+  page, so it can be tried now).
 - Not yet heard: the message tone, in a browser or on a phone (the website build emits it; the app
   needs a dev build with `expo-audio`). Not yet seen: the app's in-app message notice (needs a real push).
-- Not yet tried: a live conversation on a real iPhone through `bun run ios:device`'s forwarder, and a
-  deployed one through the website's service binding (both tried locally in the browser and simulator).
+- Not yet tried: a live conversation on a real iPhone through `bun run ios:device`'s forwarder (locally).
+  A deployed one, a salon on the website with a job seeker, worked on 2026-12-19.
 - Not yet tried in a browser: the Team page, invite page and employer account page (API tests cover the
   flows). The salon area's Overview, Jobs, Post a job, Applicants and Messages were tried locally with two
   salons, on desktop and phone widths.
@@ -1260,8 +1253,9 @@ deploy, testing on a phone, growth).
   as Return, as the simulator types; at a person's speed it keeps up.
 - Not yet tried for real: connecting Google/Apple from the account page (needs keys; the API side is
   Better Auth's `link-social`).
-- Not yet tried for real: Google/Apple sign-in, Twilio SMS, a live Stripe payment, Vericheck, ABR lookup (all need keys),
-  and a deploy.
+- Not yet tried for real: a live Stripe payment, Vericheck (off at launch, D-29) and the ABR lookup.
+  Tried against production (2026-12-19): SMS sign-up and the whole setup, Google/Apple sign-in,
+  pushes on iPhone and Android, photo and portfolio upload (HEIC too), Write with AI, a live conversation.
 - Not yet tried on PlanetScale: migration 0003 creates a PL/pgSQL trigger function (plain Postgres; should work).
 
 ### Decided, deferred (not built)
@@ -1297,7 +1291,7 @@ deploy, testing on a phone, growth).
   `stripe_subscription_id`, `subscription_status`, `subscription_current_period_end` and the
   `launch_terms` table.
 - Drop the salon billing columns (`salons.listing_credits`, `free_until`, `stripe_customer_id`) and
-  the `salon_invites` table in a later migration, once D-76 is deployed.
+  the `salon_invites` table in a later migration, now that D-76 is deployed (2026-12-19).
 - Drop `salons.owner_id` in a later migration, once deployed code no longer reads it (D-11). Likewise
   `seeker_profiles.phone`, `pay_expectation` and `qualifications` (D-13), and `application_messages`,
   `applications.last_message_at`/`salon_read_at`/`seeker_read_at` and `profile_contacts.message`/`read_at`
@@ -1314,6 +1308,6 @@ deploy, testing on a phone, growth).
   `wrangler.jsonc`; wrangler gets an account-owned API token from 1Password through `.envrc` (direnv); the
   domain is registered with AWS, DNS on Cloudflare. The runbook now covers moving the zone into it, Workers Paid, Hyperdrive with caching off, the private bucket's
   35-day rule, Email Routing for `support@`/`hello@`/`appreview@`, DMARC and the www redirect.
-- Google, Apple, APNs, Firebase, Twilio, Stripe and Resend keys, and the Play upload key (Matt sets them).
-- Mobile app: not tried on a physical Android phone or iPhone; Google/Apple sign-in and connecting them not tried
-  (needs keys and a development build). No post image for Instagram/TikTok (the website draws it).
+- Keys: all set (2026-12-19) except Vericheck's live key, needed once the ID check is turned on (D-29).
+- Mobile app: tried on a real iPhone and Android phone against production (2026-12-19); still in TestFlight
+  and Play internal testing, not released. No post image for Instagram/TikTok (the website draws it).

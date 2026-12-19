@@ -46,8 +46,20 @@ describe("app links (D-67)", () => {
     });
   });
 
-  it("claims nothing on Android without the signing keys' fingerprints", () => {
-    expect(assetLinks()).toEqual([]);
+  it("names the Android app with its signing, Deep links and upload keys", () => {
+    const [link] = assetLinks();
+    expect(link?.relation).toEqual(["delegate_permission/common.handle_all_urls"]);
+    expect(link?.target.package_name).toBe("au.com.salonstaff.app");
+    expect(link?.target.sha256_cert_fingerprints).toEqual(
+      expect.arrayContaining([
+        "F8:65:F2:2A:06:61:C3:C2:8D:1A:38:54:22:3A:E1:CB:E2:B9:7B:DD:9C:ED:A3:2E:DD:74:DA:B7:01:85:7A:87",
+        "7A:4B:B8:9A:C6:20:BE:9A:18:44:0E:5D:9B:65:53:F1:94:09:F2:F6:BA:D5:67:C2:A3:9A:9F:20:3D:5A:EA:3B",
+        "F3:3E:67:E2:D2:A0:69:37:FA:F5:7A:2F:E2:33:C4:1C:90:D2:6F:66:B1:AA:AB:97:6F:E8:DB:12:AB:71:7B:0C",
+      ]),
+    );
+    for (const fingerprint of link?.target.sha256_cert_fingerprints ?? []) {
+      expect(fingerprint).toMatch(/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
+    }
     expect(PLAY_STORE_URL).toBe(
       "https://play.google.com/store/apps/details?id=au.com.salonstaff.app",
     );

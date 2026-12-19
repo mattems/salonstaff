@@ -1,6 +1,6 @@
 # D-71 The endorsement, invite and claim pages in the brand
 
-**Status:** Accepted and built (2026-12-14). Not yet deployed.
+**Status:** Accepted and built (2026-12-14). Deployed 2026-12-19.
 
 **Problem.** D-70 left four public pages in plain shadcn: the ones a link in an email opens
 (writing an endorsement, joining a salon's team, confirming a claim) and a salon's claim page.

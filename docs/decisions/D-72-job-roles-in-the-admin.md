@@ -1,6 +1,6 @@
 # D-72 Job roles are managed in the admin portal
 
-**Status:** Accepted and built (2026-12-14). Not yet deployed. Amends D-07's "role slugs are a
+**Status:** Accepted and built (2026-12-14). Deployed 2026-12-19. Amends D-07's "role slugs are a
 fixed list".
 
 **Problem.** The job roles (Hairdresser / Stylist, Barber, Lash & Brow Technician…) were a list

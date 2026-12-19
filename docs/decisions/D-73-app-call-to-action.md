@@ -1,6 +1,6 @@
 # D-73 The app's call to action: a phone showing the app at work
 
-**Status:** Accepted and built (2026-12-15). Not yet deployed.
+**Status:** Accepted and built (2026-12-15). Deployed 2026-12-19.
 
 **Problem.** The app is on the App Store and Google Play, but the website only said so on
 sign-in. Neither the home page nor For salons told anyone there was an app, or showed what it does.

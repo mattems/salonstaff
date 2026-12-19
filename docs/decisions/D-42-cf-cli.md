@@ -1,6 +1,6 @@
 # D-42 The `cf` CLI instead of Wrangler
 
-**Status:** Accepted (2026-12-09). Not yet deployed with it.
+**Status:** Accepted (2026-12-09). Deployed with it since 2026-12-19.
 
 **Decision.** The three Workers are configured, built and deployed with Cloudflare's `cf` CLI (1.0) and
 the Cloudflare Vite plugin 2.0, which replace Wrangler. Wrangler is gone from the repo.

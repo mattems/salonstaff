@@ -23,7 +23,15 @@ export const APP = {
    * upload key's, to try `--apk` builds). Android opens links in the app only once it has checked
    * them against these; with none, they open in the browser.
    */
-  androidCertFingerprints: [] as string[],
+  androidCertFingerprints: [
+    // App signing key (App integrity → App signing): Play signs installs from the store with it.
+    "F8:65:F2:2A:06:61:C3:C2:8D:1A:38:54:22:3A:E1:CB:E2:B9:7B:DD:9C:ED:A3:2E:DD:74:DA:B7:01:85:7A:87",
+    // The one Play Console's Deep links page asks for (2026-12-19). Not the app signing key; most
+    // likely Internal app sharing's. Keep it, or the Deep links page keeps warning.
+    "7A:4B:B8:9A:C6:20:BE:9A:18:44:0E:5D:9B:65:53:F1:94:09:F2:F6:BA:D5:67:C2:A3:9A:9F:20:3D:5A:EA:3B",
+    // Upload key (`--apk` builds installed by hand); the bundles in apps/mobile/build are signed with it.
+    "F3:3E:67:E2:D2:A0:69:37:FA:F5:7A:2F:E2:33:C4:1C:90:D2:6F:66:B1:AA:AB:97:6F:E8:DB:12:AB:71:7B:0C",
+  ] as string[],
 } as const;
 
 export const APP_STORE_URL = `https://apps.apple.com/au/app/id${APP_STORE_ID}`;
