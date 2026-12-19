@@ -1,6 +1,6 @@
 # D-68 Photos on the home page: a teal panel beside the search
 
-**Status:** Accepted and built (2026-12-14). Not yet deployed. Mockups: artifact "Home page hero
+**Status:** Accepted and built (2026-12-14). Deployed 2026-12-19. Mockups: artifact "Home page hero
 mockups", https://claude.ai/artifact/Azo45pT4WUS4eLe99n6Xta (B is the one built; A, C and D were the
 other directions).
 

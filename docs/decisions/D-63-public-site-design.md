@@ -1,6 +1,6 @@
 # D-63 The public site in the style guide: home, job listings and job ads
 
-**Status:** Accepted and built (2026-12-13). Not yet deployed. Mockups (desktop and phone, with
+**Status:** Accepted and built (2026-12-13). Deployed 2026-12-19. Mockups (desktop and phone, with
 links between them): artifact "Public site mockups", https://claude.ai/artifact/KhZbDFtpk1Jj5gA7GCPKq7.
 
 **Decision.** The website's public pages take the app's style guide (D-43–D-45, the "Salon Staff"

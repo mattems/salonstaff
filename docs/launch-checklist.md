@@ -55,16 +55,17 @@ Follow docs/runbooks/first-deploy.md, then each service's runbook.
 - [x] The zone in the new account (nameservers `maisie`/`peter` at the `.au` registry, domain with AWS);
       the account API token in 1Password, loaded by `.envrc` (2026-12-06).
 - [x] Workers Paid (first-deploy.md §1, 2026-12-06).
-- [ ] Email Routing (`support@`, `hello@`, `appreview@`), Resend's records and DMARC, the www redirect
+- [x] Email Routing (`support@`, `hello@`, `appreview@`), Resend's records and DMARC, the www redirect
       (first-deploy.md §3b). Done 2026-12-06: Email Routing on (MX, SPF) with `support@` and `hello@`;
       Resend's records; DMARC `p=none`. 2026-12-17: the reports went to `support@` too, and Gmail throttled
-      everything forwarded from the domain; **M:** take `mailto:support@salonstaff.com.au` out of the
-      `_dmarc` record's `rua=`, keeping DMARC Management's address. **M:** `appreview@` before the first
-      App Store submission; Resend showing the domain Verified. The www redirect (301, keeps the path and
+      the reports forwarded from the domain; since 2026-12-19 `rua=` is DMARC Management's address
+      alone. Tried 2026-12-19: mail to `support@` and `hello@` and the contact form arrive in Gmail
+      (Google's retries of the old reports still fail, and stop on their own). `appreview@` set up and
+      Resend showing the domain Verified (2026-12-19). The www redirect (301, keeps the path and
       query) is on. 2026-12-12: DMARC Management on, and `/.well-known/security.txt` served (Contact
       `support@`; renew its Expires date in the dashboard before it passes). Bot Fight Mode stays off (D-58).
-- [ ] My VEVO (D-08): Email Routing's catch-all → Worker `salonstaff-api`, then a test with a real VEVO
-      email from someone on a visa (runbooks/my-vevo-email.md).
+- [x] My VEVO (D-08): Email Routing's catch-all → Worker `salonstaff-api`, then a test with a real VEVO
+      email from someone on a visa (runbooks/my-vevo-email.md). Worked 2026-12-18.
 - [ ] DMARC to `p=quarantine` once DMARC Management shows only Resend sending as the domain
       (first-deploy.md §3b), then `p=reject`.
 - [x] PlanetScale database, roles, Hyperdrive (planetscale.md, 2026-12-06): `salonstaff-production` in AWS Sydney, Postgres 18, single node PS-5 (consider high availability before launch); Hyperdrive connects as the read/write-only app role, caching off; the migrator URL loads from 1Password via `.envrc`.
@@ -74,24 +75,30 @@ Follow docs/runbooks/first-deploy.md, then each service's runbook.
 - [x] Cloudflare Access on the admin portal (cloudflare-access.md): team `salonstaff`, Admin application with a `Staff` email policy; team domain and AUD in `apps/api/wrangler.jsonc` (2026-12-06).
 - [x] Holding page on `salonstaff.com.au` until the website is finished (D-37, built 2026-12-06).
       **M:** set `HOLDING_PREVIEW_KEY` (first-deploy.md §5).
-- [ ] Secrets: `AUTH_SECRET`, Resend (domain verified: SPF, DKIM), Twilio Verify (twilio.md), APNs key
+- [x] Secrets: `AUTH_SECRET`, Resend (domain verified: SPF, DKIM), Twilio Verify (twilio.md), APNs key
       (push-notifications.md), Apple sign-in (set-up-sign-in.md), Vericheck production keys (vericheck.md;
       later: the ID check is off at launch, D-29),
       `ANTHROPIC_API_KEY`, `ABR_GUID`. Google sign-in and Stripe can wait.
       Set (2026-12-07): `AUTH_SECRET`, `RESEND_API_KEY`, `ABR_GUID`, Twilio (the "Salon Staff Production"
       subaccount; an SMS sign-in against production works), and the website's `HOLDING_PREVIEW_KEY`.
       Also set: `ANTHROPIC_API_KEY`, and the APNs and Apple keys (pushes and Apple sign-in work from TestFlight).
-- [ ] Twilio geo permissions (Australia, and New Zealand for SMS) and a spend cap (S-04). Geo permissions set 2026-12-07.
-- [ ] Twilio sender ID `SalonStaff` registered for Australia (ACMA's register, up to 15 business days;
+      Since then Google sign-in, Firebase and Stripe (live). Left: Vericheck's live key, once the ID check is
+      turned on (D-29).
+- [ ] Twilio geo permissions (Australia, and New Zealand for SMS) and a spend cap (S-04). Geo permissions set 2026-12-07. **M:** the spend cap.
+- [x] Twilio sender ID `SalonStaff` registered for Australia (ACMA's register, up to 15 business days;
       submitted 2026-12-07). Until it's approved, codes come from Twilio's `TWVerify` without our name.
       Once approved: select it in the Verify service, and consider it as `TWILIO_FROM` (twilio.md).
+      Approved and selected in the Verify service (2026-12-19).
 - [ ] `bun run deploy` (first run 2026-12-06; the script now builds the website for production); first
-      staff member; directory import.
-- [ ] Checks in first-deploy.md pass. 2026-12-06: `/readyz` ok, the holding page and the paths that stay
-      open, robots, security headers, admin behind Access. **M:** the preview cookie (whole site, sitemap),
-      an email code arriving.
+      staff member; directory import. Deployed again 2026-12-19 with everything through D-78; the first
+      staff member is in. **M:** the directory import.
+- [x] Checks in first-deploy.md pass. 2026-12-06: `/readyz` ok, the holding page and the paths that stay
+      open, robots, security headers, admin behind Access. 2026-12-19: the preview cookie (whole site,
+      sitemap) and an email code arriving.
 
 ## 4. App Store (M)
+
+The words and answers are drafted in [store-listing.md](store-listing.md) (2026-12-19).
 
 - [ ] App ID with Sign in with Apple; app record in App Store Connect (testflight.md §1).
 - [ ] `bun run testflight`; internal testers.
@@ -106,7 +113,8 @@ Follow docs/runbooks/first-deploy.md, then each service's runbook.
 
 ## 4b. Google Play (M), if Android launches too
 
-Follow docs/runbooks/play-store.md.
+Follow docs/runbooks/play-store.md; the listing and App content answers are in
+[store-listing.md](store-listing.md).
 
 - [x] Play developer account for Studio 372 (D-U-N-S verified); the app created in Play Console.
 - [x] Upload key made at `~/keys/salonstaff-upload.jks`, its password and a copy in the 1Password item "Salon Staff Upload Key (Google)" (play-store.md §1).
@@ -121,16 +129,17 @@ Follow docs/runbooks/play-store.md.
 
 All listed as "not yet tried" in STATUS.md:
 
-- [ ] Sign up by SMS code (Twilio Verify), then the whole setup (name to Face ID).
+- [x] Sign up by SMS code (Twilio Verify), then the whole setup (name to Face ID). Worked 2026-12-19.
 - [x] Sign in with Apple (2026-12-07, TestFlight), and Google on iPhone and Android. Registered for
       Apple's private email relay (set-up-sign-in.md, Apple step 5).
-- [ ] Push notifications from APNs (a message from a salon, tapped open), and on Android from Firebase.
-- [ ] On Android: setup, the ID check's camera screens, photo upload, Google sign-in, the back button.
+- [x] Push notifications from APNs (a message from a salon, tapped open), and on Android from Firebase. Both worked 2026-12-19.
+- [x] On Android: setup, the ID check's camera screens, photo upload, Google sign-in, the back button.
+      Worked 2026-12-19 (the ID check's screens wait until it's turned on).
 - [ ] The ID check in Vericheck's native screens, approved and declined: once it's turned on (D-29).
 - [ ] With the ID check off (the default): it isn't on Verification in the app or on the website.
-- [ ] Photo and portfolio upload (including HEIC from the camera roll).
-- [ ] "Write with AI" against Anthropic.
-- [ ] A live conversation with a salon on the website.
+- [x] Photo and portfolio upload (including HEIC from the camera roll). Worked 2026-12-19.
+- [x] "Write with AI" against Anthropic. Worked 2026-12-19.
+- [x] A live conversation with a salon on the website. Worked 2026-12-19.
 - [ ] The share link's preview card in WhatsApp, Instagram DMs and Facebook.
 - [ ] Deleting the account from the app.
 
@@ -144,7 +153,8 @@ Ordered by what most likely grows sign-ups:
 - [ ] **Send the website's visitors to the app**: the Smart App Banner (`apple-itunes-app` meta tag) and
       "Get the app" on job, salon and home pages. Universal links and Android app links are built
       (D-67: emails' links and shared jobs open in the app; the job seeker's sign-in offers the app);
-      **M:** the Android fingerprints in packages/shared/src/app-links.ts, then new builds.
+      the Android fingerprints are in packages/shared/src/app-links.ts (2026-12-19); **M:** deploy
+      the website, Recheck on Play Console's Deep links page, then new builds.
 - [ ] **Profile reminders**: a push and email a day and a week after an unfinished setup, with the next
       thing to add (`profileStrength` already knows it). STATUS lists reminders as "later".
 - [ ] **The post image in the app** (Instagram and TikTok), as the website draws it. Every shared profile

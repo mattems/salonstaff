@@ -1,6 +1,6 @@
 # D-78 A VEVO email that passes everything approves itself, and staff double-check it
 
-**Status:** Accepted and built (2026-12-18). Not yet deployed. Amends D-03 (how long a VEVO email
+**Status:** Accepted and built (2026-12-18). Deployed 2026-12-19. Amends D-03 (how long a VEVO email
 is kept) and D-08 (who decides a visa holder's right to work).
 
 **Problem.** Since the Worker reads the VEVO PDF (D-08), most emails come with every item ticked,

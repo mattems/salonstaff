@@ -1,7 +1,7 @@
 # D-67 Message emails say more, links open the app, and sign-in asks who you are
 
-**Status:** Accepted (2026-12-13). Built; not yet deployed. App links need new builds of the app
-and two values only Matt has (below).
+**Status:** Accepted (2026-12-13). Built; deployed 2026-12-19. App links need new builds of the app;
+the two values only Matt has (below) are in.
 
 **Problem.** The email a job seeker got when a salon wrote to them said "Someone from Salon Studio
 372", the message and a Reply button: not which job, where the salon is, or where their
@@ -50,7 +50,8 @@ hiring; and job seekers are better off in the app.
 - App Store ID 6843852861 (`APP_STORE_ID` in packages/shared/src/app-links.ts), from Matt.
 - **Android signing keys' SHA-256 fingerprints** (Play Console → App integrity → App signing: the
   app signing key's, and the upload key's to try `--apk` builds) into
-  `APP.androidCertFingerprints`. Until then Android opens these links in the browser.
+  `APP.androidCertFingerprints`: added 2026-12-19, after Play Console warned that 14 deep links
+  weren't verified. Until a website with them is deployed, Android opens these links in the browser.
 - New builds of the app (`bun run testflight`, `bun run play`): the links are native config. Xcode
   adds Associated Domains to the App ID itself (automatic signing).
 - Resend's click tracking must stay off: a link rewritten to Resend's domain doesn't open the app.

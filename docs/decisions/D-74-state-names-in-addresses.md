@@ -1,6 +1,6 @@
 # D-74 Addresses name the state
 
-**Status:** Accepted and built (2026-12-15). Not yet deployed. Amends D-07's `{state}`.
+**Status:** Accepted and built (2026-12-15). Deployed 2026-12-19. Amends D-07's `{state}`.
 
 **Problem.** Public addresses used the state's code: `/jobs/vic`, `/salons/nsw/surry-hills/…`.
 Matt wanted the name instead ("victoria instead of vic").

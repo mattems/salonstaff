@@ -1,6 +1,6 @@
 # D-60 Share pages have a design, in three styles the job seeker picks
 
-**Status:** Accepted (2026-12-12). Not yet deployed.
+**Status:** Accepted (2026-12-12). Deployed 2026-12-19.
 
 **Decision.** A job seeker's share page (`/p/<code>`, D-13) is their online résumé: a landing page
 for the people they send it to, not a page of the site. It is the website's first designed page;

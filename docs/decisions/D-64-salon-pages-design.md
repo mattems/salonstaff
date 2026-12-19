@@ -1,6 +1,6 @@
 # D-64 The salon pages in the style guide
 
-**Status:** Accepted and built (2026-12-13). Not yet deployed. Mockups (desktop and phone, beside
+**Status:** Accepted and built (2026-12-13). Deployed 2026-12-19. Mockups (desktop and phone, beside
 D-63's): artifact "Public site mockups", https://claude.ai/artifact/KhZbDFtpk1Jj5gA7GCPKq7.
 
 **Decision.** The salon pages come next after D-63: every `/salons…` listing (the root, a state, a

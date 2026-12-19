@@ -105,8 +105,8 @@ bunx cf workers secrets update APP_REVIEW_CODE --worker salonstaff-api
 ```
 In App Store Connect → the version → **App Review Information**, tick "Sign-in required" and give the
 mobile as the user name and the code as the password, with this note: "The app has two kinds of
-account. To look for work: tap Get started, then Looking for work, enter this mobile and tap Send
-code, then enter the password as the code. To hire: sign out, tap Get started, then Hiring for a
+account. To look for work: tap Get started, then Looking for work, enter this mobile and tap Text
+me a code, then enter the password as the code. To hire: sign out, tap Get started, then Hiring for a
 salon, enter <the email> and tap Email me a code, then enter the same code. No text or email is
 sent."
 
