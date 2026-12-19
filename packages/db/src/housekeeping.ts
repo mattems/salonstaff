@@ -25,6 +25,8 @@ export function housekeeping(db: Db) {
   return {
     /** Closes checks nobody reviewed in time. Returns the PRIVATE bucket keys to delete. */
     purgeStaleEvidence: (days = EVIDENCE_RETENTION_DAYS) => checks(db).purgeStale(days),
+    /** VEVO emails that approved themselves and weren't double-checked in time (D-78). */
+    lapseDoubleChecks: (days?: number) => checks(db).lapseDoubleChecks(days),
 
     /** Claims a salon's owners didn't answer in time go to staff (D-62). */
     claimsOwnersDidntAnswer: () => claims(db).ownersDidntAnswer(),

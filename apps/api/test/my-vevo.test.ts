@@ -1,10 +1,11 @@
 import { env } from "cloudflare:test";
 import { checks, housekeeping, schema } from "@salonstaff/db";
+import type { EmailMessage } from "@salonstaff/email";
 import { decodeId, encodeId } from "@salonstaff/shared";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { type InboundEmail, REFUSAL, receiveEmail } from "../src/lib/inbound-email";
-import { PDF, type Person, seekerWithProfile, vevoPdf } from "./fixtures";
+import { PDF, type Person, profileInput, seekerWithProfile, vevoPdf } from "./fixtures";
 import { createTestApp, query, withDb } from "./helpers";
 import { admin, staffMember } from "./staff";
 
@@ -64,6 +65,9 @@ function vevoEmail(
   ].join("\r\n");
 }
 
+/** The notices the email handler sent: when a VEVO email approves itself (D-78). */
+const mailed: EmailMessage[] = [];
+
 /** Hands a message to the Worker's email handler, as Email Routing does. */
 async function deliver(to: string, raw: string) {
   let rejected: string | null = null;
@@ -76,7 +80,15 @@ async function deliver(to: string, raw: string) {
       rejected = reason;
     },
   };
-  const outcome = await withDb((db) => receiveEmail(message, env, db));
+  const outcome = await withDb((db) =>
+    receiveEmail(message, env, db, {
+      emailSender: {
+        send: async (sent) => {
+          mailed.push(sent);
+        },
+      },
+    }),
+  );
   return { outcome, rejected: rejected as string | null };
 }
 
@@ -85,6 +97,18 @@ const checkRow = (id: string) =>
     async (db) =>
       (await db.select().from(schema.seekerChecks).where(eq(schema.seekerChecks.id, id)))[0],
   );
+
+/** A visa holder whose profile says Alex Taylor, the name in `vevoPdf`'s made-up PDF. */
+async function alexTaylor(app: ReturnType<typeof createTestApp>, name: string) {
+  const person = await app.person(name);
+  const saved = await person.api(
+    "PUT",
+    "/v1/me/profile",
+    profileInput({ firstName: "Alex", lastName: "Taylor" }),
+  );
+  expect(saved.status).toBe(200);
+  return person;
+}
 
 async function startMyVevo(seeker: Person) {
   const started = await seeker.api<Checks>("POST", "/v1/me/checks/right-to-work/my-vevo");
@@ -196,6 +220,7 @@ describe("My VEVO (D-08)", () => {
   });
 
   it("reads what the VEVO PDF says for staff, never its numbers, and forgets it on decision", async () => {
+    // Sam Tester's profile, Alex Taylor's VEVO: it waits for staff.
     const seeker = await seekerWithProfile(app, "ReadPdf");
     const { address, id } = await startMyVevo(seeker);
     const pdf = await vevoPdf();
@@ -204,7 +229,7 @@ describe("My VEVO (D-08)", () => {
     expect(filed?.result).toMatchObject({
       vevo: {
         name: "Alex Jordan TAYLOR",
-        checkedOn: "2026-12-18",
+        checkedOn: new Date().toISOString().slice(0, 10),
         status: "In Effect",
         expiresOn: null,
         stay: "Indefinite",
@@ -230,6 +255,125 @@ describe("My VEVO (D-08)", () => {
       decision: "verified",
     });
     expect((await checkRow(id))?.result).toEqual({ basis: "visa", checkedVia: "VEVO" });
+  });
+
+  it("approves a VEVO email that passes everything, and staff double-check it (D-78)", async () => {
+    const seeker = await alexTaylor(app, "Approved");
+    const { address, id } = await startMyVevo(seeker);
+    expect(await deliver(address, vevoEmail(address, { pdf: await vevoPdf() }))).toEqual({
+      outcome: "approved",
+      rejected: null,
+    });
+    const approved = await checkRow(id);
+    expect(approved).toMatchObject({ status: "verified", reviewedBy: null });
+    expect(approved?.reference).toMatch(/^SSV-/);
+    expect(approved?.result).toMatchObject({
+      approvedAutomatically: true,
+      vevo: { work: "unlimited" },
+    });
+    const key = approved?.documentKey as string;
+    expect(await env.PRIVATE.head(key)).not.toBeNull();
+
+    // Verified at once, and told so as when staff verify it.
+    expect((await seeker.api<Checks>("GET", "/v1/me/checks")).body.verification).toMatchObject({
+      rightToWork: "verified",
+      rightToWorkCheckedVia: "VEVO",
+    });
+    expect(mailed.find((m) => m.to === seeker.email)?.subject).toBe(
+      "Your right to work is verified",
+    );
+
+    // Staff find it in the double-check list, not the queue, and open its email.
+    const support = await staffMember("support");
+    const listed = async (status: string) =>
+      (
+        await admin<{ data: { id: string }[] }>(
+          support,
+          "GET",
+          `/checks?status=${status}&limit=100`,
+        )
+      ).body.data.some((c) => c.id === encodeId("check", id));
+    expect(await listed("double_check")).toBe(true);
+    expect(await listed("pending")).toBe(false);
+    const queues = await admin<{ double_checks: number }>(support, "GET", "/queues");
+    expect(queues.body.double_checks).toBeGreaterThanOrEqual(1);
+    expect((await admin(support, "GET", `/checks/${encodeId("check", id)}/document`)).status).toBe(
+      200,
+    );
+    // It's decided already: there's nothing to decide.
+    const decided = await admin(support, "POST", `/checks/${encodeId("check", id)}/decision`, {
+      decision: "verified",
+    });
+    expect(decided.status).toBe(409);
+
+    // It looks right: the email goes, as on any decision, and the approval stands.
+    const looked = await admin(support, "POST", `/checks/${encodeId("check", id)}/double-checked`);
+    expect(looked.status).toBe(200);
+    expect(await env.PRIVATE.head(key)).toBeNull();
+    const after = await checkRow(id);
+    expect(after).toMatchObject({ status: "verified", documentKey: null });
+    expect(after?.result).toEqual({ basis: "visa", checkedVia: "VEVO" });
+    expect(after?.reviewedBy).not.toBeNull();
+    expect(await listed("double_check")).toBe(false);
+    const again = await admin(support, "POST", `/checks/${encodeId("check", id)}/double-checked`);
+    expect(again.status).toBe(409);
+
+    // The address is spent.
+    expect((await deliver(address, vevoEmail(address, { pdf: await vevoPdf() }))).outcome).toBe(
+      "closed",
+    );
+  });
+
+  it("leaves to staff a VEVO email that doesn't pass everything", async () => {
+    for (const [name, pdf] of [
+      ["Limited", { work: "The Visa Holder has limited Work Entitlements" }],
+      ["Stale", { checkedOn: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) }],
+    ] as const) {
+      const seeker = await alexTaylor(app, name);
+      const { address, id } = await startMyVevo(seeker);
+      expect(
+        (await deliver(address, vevoEmail(address, { pdf: await vevoPdf(pdf) }))).outcome,
+      ).toBe("filed");
+      expect(await checkRow(id)).toMatchObject({ status: "pending" });
+      expect(mailed.some((m) => m.to === seeker.email)).toBe(false);
+    }
+  });
+
+  it("deletes the email when staff unverify a check that approved itself", async () => {
+    const seeker = await alexTaylor(app, "Unverified");
+    const { address, id } = await startMyVevo(seeker);
+    expect((await deliver(address, vevoEmail(address, { pdf: await vevoPdf() }))).outcome).toBe(
+      "approved",
+    );
+    const key = (await checkRow(id))?.documentKey as string;
+    const support = await staffMember("support");
+    const unverified = await admin(support, "POST", `/checks/${encodeId("check", id)}/unverify`, {
+      reason: "This VEVO check is for someone else.",
+    });
+    expect(unverified.status).toBe(200);
+    expect(await env.PRIVATE.head(key)).toBeNull();
+    const after = await checkRow(id);
+    expect(after).toMatchObject({ status: "failed", documentKey: null, reference: null });
+    expect(after?.result).toEqual({ basis: "visa", checkedVia: "VEVO" });
+  });
+
+  it("deletes the email of one nobody double-checked in 14 days, and the approval stands", async () => {
+    const seeker = await alexTaylor(app, "Lapsed");
+    const { address, id } = await startMyVevo(seeker);
+    expect((await deliver(address, vevoEmail(address, { pdf: await vevoPdf() }))).outcome).toBe(
+      "approved",
+    );
+    const key = (await checkRow(id))?.documentKey as string;
+    const { evidenceKeys: early } = await withDb((db) => housekeeping(db).lapseDoubleChecks());
+    expect(early).not.toContain(key);
+    await query(
+      sql`update seeker_checks set decided_at = now() - interval '15 days' where id = ${id}`,
+    );
+    const { evidenceKeys } = await withDb((db) => housekeeping(db).lapseDoubleChecks());
+    expect(evidenceKeys).toContain(key);
+    const after = await checkRow(id);
+    expect(after).toMatchObject({ status: "verified", documentKey: null });
+    expect(after?.result).toEqual({ basis: "visa", checkedVia: "VEVO" });
   });
 
   it("turns away anything Home Affairs didn't send", async () => {

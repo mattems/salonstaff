@@ -4,7 +4,14 @@
  * keep the rules (D-03, D-04); these routes add the staff gate, the files and the notices.
  */
 import { createRoute, z } from "@hono/zod-openapi";
-import { awaitingEmail, type BackOffice, checks, claims, recordAudit } from "@salonstaff/db";
+import {
+  awaitingDoubleCheck,
+  awaitingEmail,
+  type BackOffice,
+  checks,
+  claims,
+  recordAudit,
+} from "@salonstaff/db";
 import {
   ApiError,
   CHECK_REJECT_REASON_VALUES,
@@ -14,9 +21,11 @@ import {
   type ReviewedCheckKind,
   rejectionMessage,
   salonPath,
+  VEVO_DOUBLE_CHECK_DAYS,
 } from "@salonstaff/shared";
 import type { Context } from "hono";
 import type { AppEnv } from "../env";
+import { checkDecidedNotice, KIND_NAMES } from "../lib/check-notices";
 import { appUrl, notify, tellOwnersAboutClaim } from "../lib/notify";
 import { problemResponse } from "../lib/openapi";
 import { decodeCursor, PaginationQuery } from "../lib/pagination";
@@ -117,10 +126,12 @@ admin.openapi(
     path: CHECKS,
     summary: "Checks for staff to decide",
     description:
-      "Right-to-work and qualification checks. `pending` (the default): waiting for a decision, oldest first. `all`: every one, newest first (a My VEVO check still waiting for its email shows here as `requires_input`). Identity checks are decided by Vericheck and aren't here.",
+      "Right-to-work and qualification checks. `pending` (the default): waiting for a decision, oldest first. `double_check`: VEVO emails that approved themselves (D-78), verified and waiting for staff to double-check them, oldest first. `all`: every one, newest first (a My VEVO check still waiting for its email shows here as `requires_input`). Identity checks are decided by Vericheck and aren't here.",
     tags: ["Admin"],
     request: {
-      query: PaginationQuery.extend({ status: z.enum(["pending", "all"]).default("pending") }),
+      query: PaginationQuery.extend({
+        status: z.enum(["pending", "double_check", "all"]).default("pending"),
+      }),
     },
     responses: { 200: ok(Page(Check), "A page of checks"), ...errors },
   }),
@@ -141,7 +152,7 @@ admin.openapi(
     path: `${CHECKS}/{id}/document`,
     summary: "A check's evidence",
     description:
-      "The certificate, or the VEVO email (its PDF, or the email as HTML or text), from the private bucket, never cached. Only while the check waits for a decision: deciding deletes it.",
+      "The certificate, or the VEVO email (its PDF, or the email as HTML or text), from the private bucket, never cached. Only while the check waits for a decision, or for a double-check (D-78): deciding or double-checking deletes it.",
     tags: ["Admin"],
     request: { params: IdParams },
     responses: {
@@ -188,8 +199,6 @@ admin.openapi(
     });
   },
 );
-
-const KIND_NAMES = { right_to_work: "right to work", qualification: "qualification" } as const;
 
 admin.openapi(
   createRoute({
@@ -273,28 +282,51 @@ admin.openapi(
     );
     await deleteFiles(c, { media: [], private: evidenceKeys });
     const [after] = await data.checks.list({ limit: 1, status: "all", id });
-    const kind = KIND_NAMES[row.check.kind as keyof typeof KIND_NAMES] ?? "check";
     notify(
       c,
       await checks(await c.get("db")()).contactOf(row.user.id),
-      decision === "verified"
-        ? {
-            topic: "account",
-            subject: `Your ${kind} is verified`,
-            title: `Your ${kind} is verified`,
-            body: "Salons will see it on your profile when you apply.",
-            action: "See your checks",
-            url: appUrl(c, "/account/verify"),
-          }
-        : {
-            topic: "account",
-            subject: `We couldn't verify your ${kind}`,
-            title: `We couldn't verify your ${kind}`,
-            body: `${note ?? ""} You can send it again from your account.`.trim(),
-            action: "Try again",
-            url: appUrl(c, "/account/verify"),
-          },
+      checkDecidedNotice(c, row.check.kind, decision, note),
     );
+    return c.json(checkJson(after ?? row), 200);
+  },
+);
+
+admin.openapi(
+  createRoute({
+    method: "post",
+    path: `${CHECKS}/{id}/double-checked`,
+    summary: "Double-check a check that approved itself",
+    description:
+      "A VEVO email whose PDF passed everything approves itself and waits in `status=double_check` (D-78). This says staff looked at it and it's right: the email is deleted from the private bucket and what was noted from it from the record, as on any decision. If it isn't right, unverify it instead. Audited (`check.double_checked`).",
+    tags: ["Admin"],
+    request: { params: IdParams },
+    responses: {
+      200: ok(Check, "The check, double-checked"),
+      ...errors,
+      ...notFound,
+      409: problemResponse("It isn't waiting for a double-check"),
+    },
+  }),
+  async (c) => {
+    const { data, staff, actor } = await requireStaff(c, "checks:review");
+    const id = pathId(c, "check", CHECKS);
+    const [row] = await data.checks.list({ limit: 1, status: "all", id });
+    if (!row) missing("check", CHECKS);
+    if (!awaitingDoubleCheck(row.check)) {
+      throw new ApiError("conflict", {
+        detail: "This check isn't waiting for a double-check",
+        hint: `Reload the list: someone may have double-checked or unverified it, or its email was deleted after ${VEVO_DOUBLE_CHECK_DAYS} days.`,
+      });
+    }
+    if (c.get("dryRun")) {
+      return c.json(checkJson({ ...row, check: { ...row.check, documentKey: null } }), 200);
+    }
+    const { evidenceKeys } = await checks(await c.get("db")()).doubleChecked(id, staff.id, {
+      ip: actor.ip,
+      requestId: actor.requestId,
+    });
+    await deleteFiles(c, { media: [], private: evidenceKeys });
+    const [after] = await data.checks.list({ limit: 1, status: "all", id });
     return c.json(checkJson(after ?? row), 200);
   },
 );
@@ -308,7 +340,7 @@ admin.openapi(
     path: `${CHECKS}/{id}/unverify`,
     summary: "Unverify a check",
     description:
-      "Takes back a passed check of any kind (ID, right to work, a qualification): it fails with `reason`, its verification ID goes, and it stops counting. The person is emailed the reason and asked to verify it again from their account. For an ID check, Vericheck forgets the person first (D-25). Audited (`check.unverified`).",
+      "Takes back a passed check of any kind (ID, right to work, a qualification): it fails with `reason`, its verification ID goes, and it stops counting. The person is emailed the reason and asked to verify it again from their account. For an ID check, Vericheck forgets the person first (D-25); a VEVO email kept for a double-check is deleted (D-78). Audited (`check.unverified`).",
     tags: ["Admin"],
     request: {
       params: IdParams,
@@ -355,7 +387,8 @@ admin.openapi(
     // Vericheck forgets their face first, so verifying again starts afresh (D-25).
     if (check.kind === "identity" && check.personId) await forgetPeople(c, [check.personId]);
     const db = await c.get("db")();
-    const after = await checks(db).unverify(id, reason, actor);
+    const { check: after, evidenceKeys } = await checks(db).unverify(id, reason, actor);
+    await deleteFiles(c, { media: [], private: evidenceKeys });
     const kind = CHECK_NAMES[check.kind as keyof typeof CHECK_NAMES] ?? "check";
     // No topic: it always goes, as they can't switch off hearing that a verification was taken back.
     notify(c, await checks(db).contactOf(check.userId), {

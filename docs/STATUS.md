@@ -8,6 +8,11 @@ Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybe
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
 ### Built
+- My VEVO: an email that passes everything approves itself (D-78, 2026-12-18). Read from its PDF,
+  checked in VEVO within 7 days, their name, a visa in effect and unlimited work: verified at once,
+  and they're emailed as when staff approve. Staff double-check it in Checks → Double-check (Looks
+  right, or Unverify…), and its email is kept until then, 14 days at most (the daily clean-up then
+  deletes it and the approval stands). Anything else waits for staff as before.
 - My VEVO: the PDF is read (2026-12-18). The Worker takes the text out of a VEVO email's PDF
   (`apps/api/src/lib/pdf-text.ts`; it's Apache FOP, plain Helvetica, so no PDF library) and
   `vevoDetailsOf` reads the name, when it was checked, visa status, expiry, period of stay, work

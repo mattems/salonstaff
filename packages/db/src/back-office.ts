@@ -42,7 +42,7 @@ import {
   sum,
 } from "drizzle-orm";
 import { type Actor, type Executor, recordAudit } from "./audit";
-import { checks, verificationScoreSql } from "./checks";
+import { awaitingDoubleCheckSql, checks, verificationScoreSql } from "./checks";
 import type { Db } from "./index";
 import { jobRolesOffice } from "./job-roles";
 import { contains } from "./like";
@@ -437,7 +437,7 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
 
   /** What is waiting for staff: the counts beside the portal's menu. */
   async function queues() {
-    const [[checks], [toCheck], [claims], [reports]] = await Promise.all([
+    const [[checks], [doubleChecks], [toCheck], [claims], [reports]] = await Promise.all([
       db
         .select({ n: count() })
         .from(seekerChecks)
@@ -447,6 +447,7 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
             inArray(seekerChecks.kind, [...REVIEWED_CHECK_KINDS]),
           ),
         ),
+      db.select({ n: count() }).from(seekerChecks).where(awaitingDoubleCheckSql()),
       db.select({ n: count() }).from(salons).where(waitingForCheck()),
       db.select({ n: count() }).from(salonClaims).where(eq(salonClaims.status, "pending_review")),
       db
@@ -456,6 +457,7 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
     ]);
     return {
       pendingChecks: checks?.n ?? 0,
+      doubleChecks: doubleChecks?.n ?? 0,
       pendingCheck: toCheck?.n ?? 0,
       pendingClaims: claims?.n ?? 0,
       openReports: reports?.n ?? 0,
@@ -1728,14 +1730,18 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
         return row ?? null;
       },
 
-      /** Right-to-work and qualification checks, oldest first when pending, else newest first. */
+      /**
+       * Right-to-work and qualification checks, oldest first when waiting for staff, else newest
+       * first. `double_check`: VEVO emails that approved themselves, for staff to double-check
+       * (D-78).
+       */
       list(options: {
         limit: number;
         before?: string | undefined;
-        status: "pending" | "all";
+        status: "pending" | "double_check" | "all";
         id?: string | undefined;
       }) {
-        const pending = options.status === "pending";
+        const waiting = options.status !== "all";
         return db
           .select({
             check: seekerChecks,
@@ -1755,16 +1761,20 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
           .where(
             and(
               inArray(seekerChecks.kind, [...REVIEWED_CHECK_KINDS]),
-              pending ? inArray(seekerChecks.status, OPEN_CHECK_STATUSES) : undefined,
+              options.status === "pending"
+                ? inArray(seekerChecks.status, OPEN_CHECK_STATUSES)
+                : options.status === "double_check"
+                  ? awaitingDoubleCheckSql()
+                  : undefined,
               options.id ? eq(seekerChecks.id, options.id) : undefined,
               options.before
-                ? pending
+                ? waiting
                   ? gt(seekerChecks.id, options.before)
                   : lt(seekerChecks.id, options.before)
                 : undefined,
             ),
           )
-          .orderBy(pending ? seekerChecks.id : desc(seekerChecks.id))
+          .orderBy(waiting ? seekerChecks.id : desc(seekerChecks.id))
           .limit(options.limit);
       },
     },

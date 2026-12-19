@@ -23,6 +23,12 @@ import type { AppEnv } from "../env";
 import { pushSenderFromEnv } from "./push";
 import { realEmail } from "./views";
 
+/**
+ * What sending a notice needs of a request: its settings and its senders, database and after-work
+ * (`c.get`). The email handler, which has no request, stands one in (`inbound-email.ts`).
+ */
+export type NoticeContext = Pick<Context<AppEnv>, "env" | "get">;
+
 export interface Notice {
   subject: string;
   title: string;
@@ -72,7 +78,7 @@ const emailOf = (to: string, { email, ...message }: Omit<Notice, "topic">) =>
 
 /** Which channels someone wants this topic by, in one read. No topic: both, always. */
 async function wantedBy(
-  c: Context<AppEnv>,
+  c: NoticeContext,
   userId: string,
   topic: NotificationTopic | undefined,
 ): Promise<{ push: boolean; email: boolean }> {
@@ -83,7 +89,7 @@ async function wantedBy(
 
 /** Whether someone wants this topic by this channel. No topic: always. */
 async function wanted(
-  c: Context<AppEnv>,
+  c: NoticeContext,
   userId: string,
   topic: NotificationTopic | undefined,
   channel: "push" | "email",
@@ -98,7 +104,7 @@ async function wanted(
  * they add an email, as the app's Settings say (D-24). Runs after the response; a failure is
  * logged and never fails the request.
  */
-export function notify(c: Context<AppEnv>, contact: Contact | null, notice: Notice): void {
+export function notify(c: NoticeContext, contact: Contact | null, notice: Notice): void {
   if (!contact) {
     logPush(c, { topic: notice.topic, skipped: "no_account" });
     return;
@@ -146,7 +152,7 @@ export function notify(c: Context<AppEnv>, contact: Contact | null, notice: Noti
  * want this topic by push. A phone Apple says is gone is forgotten.
  */
 export function push(
-  c: Context<AppEnv>,
+  c: NoticeContext,
   userId: string,
   message: { title: string; body: string; url: string },
   topic?: NotificationTopic,
@@ -171,7 +177,7 @@ export function push(
  * number for the app's icon, so it's right while the app is closed; the app keeps it right after.
  */
 async function pushTo(
-  c: Context<AppEnv>,
+  c: NoticeContext,
   sender: NonNullable<ReturnType<typeof pushSenderFromEnv>>,
   userId: string,
   topic: NotificationTopic | undefined,
@@ -226,7 +232,7 @@ const PUSHES_AT_ONCE = 20;
  * links to the job's public page, which the app opens as its own job screen. Runs after the
  * response, a few phones at a time; a failure is logged and never fails the request.
  */
-export function announceJob(c: Context<AppEnv>, jobId: string): void {
+export function announceJob(c: NoticeContext, jobId: string): void {
   const topic = "new_jobs" as const;
   const sender = pushSenderFromEnv(c.env, c.get("email"));
   if (!sender) {
@@ -293,7 +299,7 @@ interface PushOutcome {
  * Otherwise a phone that stops getting pushes leaves no trace.
  */
 function logPush(
-  c: Context<AppEnv>,
+  c: NoticeContext,
   push: {
     topic: NotificationTopic | undefined;
     phones?: PushOutcome[];
@@ -319,7 +325,7 @@ function logPush(
  * business email).
  */
 export function sendEmail(
-  c: Context<AppEnv>,
+  c: NoticeContext,
   to: string | { email: string; userId: string },
   notice: Notice,
 ): void {
@@ -335,7 +341,7 @@ export function sendEmail(
 }
 
 /** A text to a number that may no longer be an account's (the old mobile, after a change). */
-export function sendSms(c: Context<AppEnv>, to: string, body: string): void {
+export function sendSms(c: NoticeContext, to: string, body: string): void {
   const task = (async () => {
     await c
       .get("sms")()
@@ -345,7 +351,7 @@ export function sendSms(c: Context<AppEnv>, to: string, body: string): void {
 }
 
 /** A phone call that reads out `say` (a claim code to a salon's landline, D-22). */
-export function placeCall(c: Context<AppEnv>, to: string, say: string): void {
+export function placeCall(c: NoticeContext, to: string, say: string): void {
   const task = (async () => {
     await c
       .get("sms")()
@@ -354,7 +360,7 @@ export function placeCall(c: Context<AppEnv>, to: string, say: string): void {
   c.get("background")(task);
 }
 
-function logFailure(c: Context<AppEnv>, error: unknown) {
+function logFailure(c: NoticeContext, error: unknown) {
   console.error(
     JSON.stringify({
       level: "error",
@@ -366,14 +372,14 @@ function logFailure(c: Context<AppEnv>, error: unknown) {
 }
 
 /** A link into the website. */
-export const appUrl = (c: Context<AppEnv>, path: string) => `${c.env.APP_ORIGIN}${path}`;
+export const appUrl = (c: NoticeContext, path: string) => `${c.env.APP_ORIGIN}${path}`;
 
 /**
  * Asks a salon's owners to answer a claim on it (D-62): someone proved control with a code to the
  * listing's details, or asked for a check, and only an owner's yes adds them.
  */
 export function askOwnersAboutClaim(
-  c: Context<AppEnv>,
+  c: NoticeContext,
   owners: Contact[],
   salon: { id: string; name: string },
   claimant: string,
@@ -391,7 +397,7 @@ export function askOwnersAboutClaim(
 
 /** Tells a claimed salon's other owners that someone else became an owner too (D-11). */
 export function tellOwnersAboutClaim(
-  c: Context<AppEnv>,
+  c: NoticeContext,
   owners: Contact[],
   salon: { id: string; name: string },
   claimant: string,

@@ -37,7 +37,8 @@ const page = <P extends string>(path: P) => ({ getParentRoute: () => rootRoute, 
 const overviewRoute = createRoute({ ...page("/"), component: OverviewPage });
 const checksRoute = createRoute({
   ...page("/checks"),
-  validateSearch: (search): { show?: "all" } => (search.show === "all" ? { show: "all" } : {}),
+  validateSearch: (search): { show?: "all" | "double_check" } =>
+    search.show === "all" || search.show === "double_check" ? { show: search.show } : {},
   component: ChecksPage,
 });
 const claimsRoute = createRoute({

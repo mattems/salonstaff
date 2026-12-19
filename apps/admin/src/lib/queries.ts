@@ -162,7 +162,10 @@ export const paymentsQuery = (cursor: string | undefined) =>
       ),
   });
 
-export const checksQuery = (status: "pending" | "all", cursor: string | undefined) =>
+export const checksQuery = (
+  status: "pending" | "double_check" | "all",
+  cursor: string | undefined,
+) =>
   queryOptions({
     queryKey: ["checks", status, cursor ?? null],
     placeholderData: keepPreviousData,

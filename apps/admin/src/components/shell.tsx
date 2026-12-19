@@ -96,8 +96,8 @@ interface NavItem {
   toCheck?: boolean;
   /** Hidden from staff without it. */
   needs?: StaffPermission;
-  /** A count of waiting items beside it. */
-  count?: keyof Queues;
+  /** A count of waiting items beside it: of one kind, or several added up. */
+  count?: keyof Queues | (keyof Queues)[];
 }
 
 const NAV: { label: string; items: NavItem[] }[] = [
@@ -110,7 +110,7 @@ const NAV: { label: string; items: NavItem[] }[] = [
         label: "Checks",
         icon: FileCheck,
         needs: "checks:review",
-        count: "pending_checks",
+        count: ["pending_checks", "double_checks"],
       },
       {
         to: "/salons",
@@ -366,7 +366,9 @@ export function Shell() {
                 {group.items
                   .filter((item) => !item.needs || can(staff, item.needs))
                   .map((item) => {
-                    const count = item.count ? (queues.data?.[item.count] ?? 0) : 0;
+                    const count = [item.count ?? []]
+                      .flat()
+                      .reduce((sum, key) => sum + (queues.data?.[key] ?? 0), 0);
                     return (
                       <SidebarMenuItem key={item.label}>
                         <SidebarMenuButton asChild tooltip={item.label} isActive={isActive(item)}>

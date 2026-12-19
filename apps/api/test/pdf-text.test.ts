@@ -18,13 +18,20 @@ describe("pdfTextLines", () => {
   it("gives what vevoDetailsOf needs (D-08)", async () => {
     expect(vevoDetailsOf(await pdfTextLines(await vevoPdf()))).toEqual({
       name: "Alex Jordan TAYLOR",
-      checkedOn: "2026-12-18",
+      checkedOn: new Date().toISOString().slice(0, 10),
       status: "In Effect",
       expiresOn: null,
       stay: "Indefinite",
       work: "unlimited",
       conditions: [],
     });
+  });
+
+  it("reads the day it was checked in VEVO", async () => {
+    const checkedOn = new Date("2026-02-01T00:00:00Z");
+    expect(vevoDetailsOf(await pdfTextLines(await vevoPdf({ checkedOn })))?.checkedOn).toBe(
+      "2026-02-01",
+    );
   });
 
   it("reads nothing from a PDF without text, or from something that isn't a PDF", async () => {

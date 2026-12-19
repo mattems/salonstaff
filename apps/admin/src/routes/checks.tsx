@@ -20,12 +20,14 @@ import {
   TableHeader,
   TableRow,
 } from "@salonstaff/ui/components/table";
+import { Tabs, TabsList, TabsTrigger } from "@salonstaff/ui/components/tabs";
 import { Textarea } from "@salonstaff/ui/components/textarea";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { FileText } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { ActionDialog } from "@/components/action-dialog";
 import {
   DetailList,
   EmptyList,
@@ -44,7 +46,7 @@ import { ReviewChecklist } from "@/components/review-checklist";
 import { NameDiffers, vevoOf } from "@/components/vevo-name";
 import { ApiProblem, api, errorMessage, unwrap } from "@/lib/api";
 import { CHECK_KINDS, formatDate, humanize } from "@/lib/format";
-import { type Check, checksQuery, refreshAll } from "@/lib/queries";
+import { type Check, checksQuery, queuesQuery, refreshAll } from "@/lib/queries";
 
 const LABELS: Record<string, string> = {
   basis: "Basis",
@@ -79,11 +81,25 @@ const awaitingEmail = (check: { status: string; provider: string }) =>
 const isOpen = (check: { status: string; provider: string }) =>
   check.status === "pending" || (check.status === "requires_input" && !awaitingEmail(check));
 
+/**
+ * A VEVO email that approved itself (D-78): verified already, and kept for staff to double-check
+ * until they do (or for 14 days).
+ */
+const awaitingDoubleCheck = (check: Check) =>
+  check.provider === "my_vevo" && check.status === "verified" && Boolean(check.document_url);
+
+/** Waiting for staff: to decide, or to double-check. */
+const needsYou = (check: Check) => isOpen(check) || awaitingDoubleCheck(check);
+
 /** One line for the table: the qualification's title, or the right-to-work basis. */
 function sent(check: Check) {
   const { title, basis, passportCountry } = check.details as Record<string, unknown>;
   if (check.provider === "my_vevo") {
-    return awaitingEmail(check) ? "Visa · waiting for their VEVO email" : "Visa · VEVO email";
+    return awaitingEmail(check)
+      ? "Visa · waiting for their VEVO email"
+      : awaitingDoubleCheck(check)
+        ? "Visa · VEVO email, approved automatically"
+        : "Visa · VEVO email";
   }
   if (typeof title === "string") return title;
   if (typeof basis === "string") {
@@ -106,7 +122,9 @@ function detailsShown(check: Check) {
   if (check.provider !== "my_vevo") return entries;
   const named = Boolean(vevoOf(check)?.name.name);
   return entries.filter(
-    ([key]) => key !== "emailFrom" && key !== "vevo" && !(key === "emailSubject" && named),
+    ([key]) =>
+      !["emailFrom", "vevo", "approvedAutomatically"].includes(key) &&
+      !(key === "emailSubject" && named),
   );
 }
 
@@ -280,9 +298,70 @@ function DecisionForm(props: { check: Check; onDecided: () => void }) {
   );
 }
 
+/**
+ * A VEVO email that approved itself (D-78): it looks right, or unverify it. Either way its email is
+ * deleted.
+ */
+function DoubleCheckForm(props: { check: Check; onDone: () => void }) {
+  const { check } = props;
+  const looked = useMutation({
+    mutationFn: async () =>
+      unwrap(
+        await api.POST("/admin/v1/checks/{id}/double-checked", {
+          params: { path: { id: check.id } },
+        }),
+      ),
+    onSuccess: async () => {
+      toast.success("Double-checked");
+      props.onDone();
+      await refreshAll();
+    },
+  });
+  const problem = looked.error instanceof ApiProblem ? looked.error : null;
+  return (
+    <SheetFooter className="border-t">
+      <FormError message={looked.error ? errorMessage(looked.error) : null} hint={problem?.hint} />
+      <div className="flex gap-2 [&>*]:flex-1">
+        <Button disabled={looked.isPending} onClick={() => looked.mutate()}>
+          {looked.isPending ? "Working…" : "Looks right"}
+        </Button>
+        <ActionDialog
+          label="Unverify…"
+          variant="destructive"
+          destructive
+          title="Unverify their right to work"
+          confirm="Unverify"
+          description={`It stops counting and its verification ID${check.reference ? ` (${check.reference})` : ""} goes. They're emailed your reason and asked to verify it again from their account.`}
+          reason={{
+            label: "Reason (sent to them)",
+            placeholder: "e.g. This VEVO check is for someone else.",
+            required: true,
+            hint: "They get it as you write it. Recorded in the audit log.",
+          }}
+          run={async (reason) =>
+            unwrap(
+              await api.POST("/admin/v1/checks/{id}/unverify", {
+                params: { path: { id: check.id } },
+                body: { reason },
+              }),
+            )
+          }
+          done="Check unverified, and they've been told"
+          onDone={props.onDone}
+        />
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Everything in their VEVO email passed, so they're verified already. Either way its email is
+        deleted, and if nobody double-checks it, it's deleted after 14 days anyway.
+      </p>
+    </SheetFooter>
+  );
+}
+
 function Review(props: { check: Check; position: string | null; onDecided: () => void }) {
   const { check } = props;
   const open = isOpen(check);
+  const doubleCheck = awaitingDoubleCheck(check);
   return (
     <>
       <SheetHeader className="border-b">
@@ -291,6 +370,7 @@ function Review(props: { check: Check; position: string | null; onDecided: () =>
         </SheetTitle>
         <SheetDescription>
           {awaitingEmail(check) ? "Got their address" : "Sent"} {formatDate(check.submitted_at)}
+          {doubleCheck ? " · approved automatically" : null}
           {props.position ? ` · ${props.position}` : null}
         </SheetDescription>
       </SheetHeader>
@@ -315,7 +395,7 @@ function Review(props: { check: Check; position: string | null; onDecided: () =>
                 : []),
             ]}
           />
-          {open ? (
+          {open || doubleCheck ? (
             <div className="rounded-md border p-3">
               <ReviewChecklist check={check} />
             </div>
@@ -332,7 +412,11 @@ function Review(props: { check: Check; position: string | null; onDecided: () =>
         <Separator />
         <PersonReview title="The person" person={check.person} checkId={check.id} />
       </div>
-      {open ? <DecisionForm key={check.id} check={check} onDecided={props.onDecided} /> : null}
+      {open ? (
+        <DecisionForm key={check.id} check={check} onDecided={props.onDecided} />
+      ) : doubleCheck ? (
+        <DoubleCheckForm key={check.id} check={check} onDone={props.onDecided} />
+      ) : null}
     </>
   );
 }
@@ -340,14 +424,15 @@ function Review(props: { check: Check; position: string | null; onDecided: () =>
 export function ChecksPage() {
   const { show: which } = useSearch({ from: "/checks" });
   const navigate = useNavigate({ from: "/checks" });
-  const status = which === "all" ? "all" : "pending";
+  const status = which ?? "pending";
   const { cursor, reset, pager } = useCursors();
   const checks = useQuery(checksQuery(status, cursor));
+  const queues = useQuery(queuesQuery);
   const rows = checks.data?.data ?? [];
   const [reviewing, setReviewing] = useState<Check | null>(null);
   // The row's latest copy, once a refresh brings it; the one opened if it has left the list.
   const current = reviewing ? (rows.find((row) => row.id === reviewing.id) ?? reviewing) : null;
-  const waiting = rows.filter(isOpen);
+  const waiting = rows.filter(needsYou);
   const index = current ? waiting.findIndex((row) => row.id === current.id) : -1;
 
   /** After a decision, on to the next one waiting, or close when there are none. */
@@ -360,18 +445,26 @@ export function ChecksPage() {
     <>
       <PageHeader
         title="Checks"
-        description="Right-to-work and qualification checks waiting for a decision. A visa holder's comes in when their VEVO email arrives. ID checks are decided by Vericheck, not here."
+        description="Right-to-work and qualification checks waiting for a decision. A visa holder's comes in when their VEVO email arrives, and approves itself if everything in it passes: double-check those. ID checks are decided by Vericheck, not here."
       >
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => {
+        <Tabs
+          value={status}
+          onValueChange={(value) => {
             reset();
-            navigate({ search: status === "all" ? {} : { show: "all" } });
+            navigate({
+              search: value === "pending" ? {} : { show: value as "all" | "double_check" },
+            });
           }}
         >
-          {status === "all" ? "Show waiting only" : "Show all"}
-        </Button>
+          <TabsList>
+            <TabsTrigger value="pending">Waiting</TabsTrigger>
+            <TabsTrigger value="double_check">
+              Double-check
+              {queues.data?.double_checks ? ` (${queues.data.double_checks})` : null}
+            </TabsTrigger>
+            <TabsTrigger value="all">All</TabsTrigger>
+          </TabsList>
+        </Tabs>
       </PageHeader>
       <FormError message={checks.isError ? errorMessage(checks.error) : null} />
       <Section>
@@ -435,13 +528,17 @@ export function ChecksPage() {
                   <TableCell className="text-right">
                     <Button
                       size="sm"
-                      variant={isOpen(check) ? "default" : "outline"}
+                      variant={needsYou(check) ? "default" : "outline"}
                       onClick={(event) => {
                         event.stopPropagation();
                         setReviewing(check);
                       }}
                     >
-                      {isOpen(check) ? "Review" : "View"}
+                      {isOpen(check)
+                        ? "Review"
+                        : awaitingDoubleCheck(check)
+                          ? "Double-check"
+                          : "View"}
                     </Button>
                   </TableCell>
                 </TableRow>
@@ -450,7 +547,13 @@ export function ChecksPage() {
           </Table>
         </CardTable>
         {checks.isSuccess && rows.length === 0 ? (
-          <EmptyList>{status === "pending" ? "All caught up." : "No checks yet."}</EmptyList>
+          <EmptyList>
+            {status === "pending"
+              ? "All caught up."
+              : status === "double_check"
+                ? "Nothing to double-check."
+                : "No checks yet."}
+          </EmptyList>
         ) : null}
       </Section>
       {pager(checks.data?.next_cursor)}
@@ -459,7 +562,11 @@ export function ChecksPage() {
           {current ? (
             <Review
               check={current}
-              position={index >= 0 ? `${index + 1} of ${waiting.length} waiting here` : null}
+              position={
+                index >= 0
+                  ? `${index + 1} of ${waiting.length} ${status === "double_check" ? "to double-check" : "waiting"} here`
+                  : null
+              }
               onDecided={next}
             />
           ) : null}

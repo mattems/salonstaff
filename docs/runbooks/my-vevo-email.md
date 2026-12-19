@@ -72,12 +72,23 @@ circles for you to check in the PDF: VEVO may have changed its layout, so look a
 `vevoDetailsOf` in `packages/shared/src/my-vevo.ts`. Visa holders are told
 this beside their address, with their profile's name, before they send.
 
+### Double-checking one that approved itself (D-78)
+
+When every item ticks (the name, checked within 7 days, a visa in effect, unlimited work rights),
+the email approves itself: the person is verified and told at once, and it waits in **Checks →
+Double-check**. Open it, open the VEVO email, and click **Looks right**, or **Unverify…** with a
+reason they're sent. Either way the email is deleted. Limited work rights, a cross or a PDF that
+couldn't be read still come to **Waiting** for you to decide.
+
 ## What's kept
 
 - While it waits for staff: the email's PDF if it has one (VEVO's own record), else the email itself
   as HTML or text, in `salonstaff-private`. The check notes the sender, subject and time.
 - Once decided: only the basis (`visa`), how it was checked (`VEVO`), the outcome, the date and, if
   it passed, the verification ID (D-03). The file is deleted.
+- One that approved itself (D-78) keeps the file and what was noted until staff double-check it or
+  unverify it, then it's deleted as above. If nobody does within 14 days, the daily clean-up deletes
+  it and the approval stands.
 - If nobody decides within 30 days of the email arriving, the daily clean-up closes the check as failed and deletes the
   file. A check still waiting for its email holds nothing, so it stays and the address keeps working.
 - A second email before staff decide takes the first one's place. After the decision the address

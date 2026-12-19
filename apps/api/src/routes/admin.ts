@@ -170,6 +170,9 @@ const Queues = z
       .number()
       .int()
       .openapi({ description: "Right-to-work and qualification checks waiting for a decision." }),
+    double_checks: z.number().int().openapi({
+      description: "VEVO emails that approved themselves, for staff to double-check (D-78).",
+    }),
     pending_check: z.number().int().openapi({
       description: "Salons to check (D-62): on Salon Staff, not checked yet, with a job posted.",
     }),
@@ -224,11 +227,13 @@ export const realEmail = (email: string | null | undefined) =>
 
 const queuesJson = (q: {
   pendingChecks: number;
+  doubleChecks: number;
   pendingCheck: number;
   pendingClaims: number;
   openReports: number;
 }) => ({
   pending_checks: q.pendingChecks,
+  double_checks: q.doubleChecks,
   pending_check: q.pendingCheck,
   pending_claims: q.pendingClaims,
   open_reports: q.openReports,

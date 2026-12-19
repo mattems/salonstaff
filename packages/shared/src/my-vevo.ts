@@ -352,3 +352,20 @@ export function vevoVerdicts(input: {
     },
   };
 }
+
+/**
+ * How long a VEVO email that approved itself is kept for staff to double-check (D-78). Not
+ * double-checked by then, the email is deleted and the approval stands.
+ */
+export const VEVO_DOUBLE_CHECK_DAYS = 14;
+
+/**
+ * Whether a VEVO email approves itself, without waiting for staff (D-78): its PDF was read and
+ * everything in it passed, a check from the last week, their name, a visa in effect and
+ * unlimited work. Anything else, limited work included, waits for staff. Staff double-check
+ * what approved itself afterwards.
+ */
+export function vevoApprovesItself(verdicts: ReturnType<typeof vevoVerdicts>): boolean {
+  const { name, checked, visa, work } = verdicts;
+  return [name, checked, visa, work].every((item) => item?.verdict === "passed");
+}
