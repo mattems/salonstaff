@@ -5,7 +5,8 @@
  *
  * The data rule (D-03): once a check is decided only its verification ID (`SSV-…`), outcome, date
  * and a minimal result are kept. Certificates and VEVO emails are deleted on decision, or after
- * 30 days if nobody decides. A passed Vericheck check also keeps its signed receipt and the
+ * 30 days if nobody decides. One exception (D-78): a VEVO email whose PDF passes everything
+ * approves itself, and is kept until staff double-check it, for 14 days at most. A passed Vericheck check also keeps its signed receipt and the
  * remembered person's ID (D-25). The receipt is the proof of the pass, so it holds what was asked
  * for: the name on the document and the age result. Never a birth date, document number or image.
  */
@@ -19,11 +20,14 @@ import {
   type RightToWorkBasis,
   type RightToWorkInput,
   VERIFICATION_SCORE_WEIGHTS,
+  VEVO_DOUBLE_CHECK_DAYS,
   type VerificationStatus,
   type VevoDetails,
   verificationLevel,
   verificationReference,
   verificationScore,
+  vevoApprovesItself,
+  vevoVerdicts,
 } from "@salonstaff/shared";
 import { and, asc, count, desc, eq, gt, inArray, isNotNull, sql } from "drizzle-orm";
 import { type Actor, type Executor, recordAudit } from "./audit";
@@ -114,14 +118,65 @@ export const MY_VEVO = "my_vevo";
 export const awaitingEmail = (row: Pick<Check, "provider" | "status">) =>
   row.provider === MY_VEVO && row.status === "requires_input";
 
+/**
+ * A VEVO email that approved itself (D-78), waiting for staff to double-check it: verified, and
+ * still holding its email. Any other decided check holds no file.
+ */
+export const awaitingDoubleCheck = (row: Pick<Check, "provider" | "status" | "documentKey">) =>
+  row.provider === MY_VEVO && row.status === "verified" && row.documentKey !== null;
+
+/** `awaitingDoubleCheck` as a condition, for lists and counts. */
+export const awaitingDoubleCheckSql = () =>
+  and(
+    eq(seekerChecks.provider, MY_VEVO),
+    eq(seekerChecks.status, "verified"),
+    isNotNull(seekerChecks.documentKey),
+  );
+
+/**
+ * Whether a VEVO email approves itself for this person (D-78): its PDF was read, and everything
+ * in it passes against their profile name (`vevoApprovesItself`).
+ */
+async function approvesItself(
+  tx: Executor,
+  userId: string,
+  vevo: VevoDetails | null | undefined,
+  receivedAt: Date,
+): Promise<boolean> {
+  if (!vevo) return false;
+  const [person] = await tx
+    .select({
+      firstName: seekerProfiles.firstName,
+      lastName: seekerProfiles.lastName,
+      name: users.name,
+    })
+    .from(users)
+    .leftJoin(seekerProfiles, eq(seekerProfiles.userId, users.id))
+    .where(eq(users.id, userId));
+  const profileName =
+    [person?.firstName, person?.lastName].filter(Boolean).join(" ") || person?.name || "";
+  return vevoApprovesItself(
+    vevoVerdicts({
+      details: vevo,
+      subjectName: null,
+      profileName,
+      receivedAt: receivedAt.toISOString(),
+      today: receivedAt.toISOString().slice(0, 10),
+    }),
+  );
+}
+
 /** What an email to a My VEVO address did. */
 export type MyVevoReceipt =
   /** No check has that address. */
   | { outcome: "unknown" }
   /** Its check is decided: the address is spent. */
   | { outcome: "closed" }
-  /** Filed for staff. `replacedKey`: an earlier email for the same check, to delete. */
-  | { outcome: "filed"; check: Check; replacedKey: string | null };
+  /**
+   * Filed for staff, or `approved` (D-78): everything in its PDF passed, so it's verified now and
+   * staff double-check it. `replacedKey`: an earlier email for the same check, to delete.
+   */
+  | { outcome: "filed"; check: Check; replacedKey: string | null; approved: boolean };
 
 /** The check that counts for each kind: a pass beats a later failed retry, otherwise the newest. */
 function latestByKind(rows: Check[]): Partial<Record<CheckKind, Check>> {
@@ -553,7 +608,8 @@ export function checks(db: Db) {
      * An email to a My VEVO address, already found to come from Home Affairs and stored in the
      * PRIVATE bucket (`documentKey`): it goes to staff. A second email before they decide takes
      * the first's place. Only the sender, subject, time and what its PDF says (`vevo`: never a
-     * document or grant number) are noted, and only until the decision.
+     * document or grant number) are noted, and only until the decision. If everything in its PDF
+     * passes it approves itself, and waits for staff to double-check it instead (D-78).
      */
     async receiveMyVevo(
       token: string,
@@ -579,17 +635,23 @@ export function checks(db: Db) {
           .for("update");
         if (!row) return { outcome: "unknown" };
         if (!OPEN.includes(row.status)) return { outcome: "closed" };
+        const receivedAt = new Date();
+        const approved = await approvesItself(tx, row.userId, email.vevo, receivedAt);
         const [updated] = await tx
           .update(seekerChecks)
           .set({
-            status: "pending",
+            status: approved ? "verified" : "pending",
+            ...(approved
+              ? { reference: row.reference ?? verificationReference(), decidedAt: receivedAt }
+              : {}),
             documentKey: email.documentKey,
             result: {
               basis: "visa",
               emailFrom: email.from,
               emailSubject: email.subject,
-              receivedAt: new Date().toISOString(),
+              receivedAt: receivedAt.toISOString(),
               ...(email.vevo ? { vevo: email.vevo } : {}),
+              ...(approved ? { checkedVia: "VEVO", approvedAutomatically: true } : {}),
             },
           })
           .where(eq(seekerChecks.id, row.id))
@@ -601,7 +663,22 @@ export function checks(db: Db) {
           before: { status: row.status },
           after: { kind: "right_to_work", provider: MY_VEVO, replaced: Boolean(row.documentKey) },
         });
-        return { outcome: "filed", check: updated as Check, replacedKey: row.documentKey };
+        if (approved) {
+          await recordAudit(tx, actor, {
+            action: "check.verified",
+            targetType: "check",
+            targetId: row.id,
+            before: { status: row.status, kind: row.kind },
+            after: { status: "verified" },
+            reason: "Approved automatically: everything in the VEVO email passed (D-78)",
+          });
+        }
+        return {
+          outcome: "filed",
+          check: updated as Check,
+          replacedKey: row.documentKey,
+          approved,
+        };
       });
     },
 
@@ -758,9 +835,10 @@ export function checks(db: Db) {
     /**
      * Staff take back a passed check: it fails with `reason`, which the person is told, so it no
      * longer counts and they verify it again. Its verification ID goes. An ID check also loses its
-     * receipt and Vericheck's remembered person: the caller has Vericheck forget them first.
+     * receipt and Vericheck's remembered person: the caller has Vericheck forget them first. A VEVO
+     * email kept for a double-check (D-78) goes too: the caller deletes the returned file.
      */
-    async unverify(checkId: string, reason: string, actor: Actor): Promise<Check> {
+    async unverify(checkId: string, reason: string, actor: Actor): Promise<ReviewOutcome> {
       return db.transaction(async (tx) => {
         const [row] = await tx
           .select()
@@ -796,7 +874,7 @@ export function checks(db: Db) {
                       ? { nameMatched: row.result.nameMatched }
                       : {},
                 }
-              : {}),
+              : { result: minimalResult(row), documentKey: null }),
             reviewedBy: actor.type === "staff" && actor.id ? actor.id : row.reviewedBy,
             reviewNote: reason,
             decidedAt: new Date(),
@@ -820,7 +898,97 @@ export function checks(db: Db) {
           after: { status: "failed" },
           reason,
         });
-        return updated as Check;
+        return {
+          check: updated as Check,
+          evidenceKeys: row.documentKey ? [row.documentKey] : [],
+        };
+      });
+    },
+
+    /**
+     * Staff double-checked a VEVO email that approved itself (D-78), and it's right: the email and
+     * what was noted from it go, as when staff decide one. The caller deletes the returned file.
+     */
+    async doubleChecked(
+      checkId: string,
+      staffId: string,
+      context: Omit<Actor, "type" | "id"> = {},
+    ): Promise<ReviewOutcome> {
+      return db.transaction(async (tx) => {
+        const [row] = await tx
+          .select()
+          .from(seekerChecks)
+          .where(eq(seekerChecks.id, checkId))
+          .for("update");
+        if (!row) {
+          throw new ApiError("not_found", {
+            detail: "No check with that ID",
+            hint: "Pick a check from the Double-check list.",
+          });
+        }
+        if (!awaitingDoubleCheck(row)) {
+          throw new ApiError("conflict", {
+            detail: "This check isn't waiting for a double-check",
+            hint: `Reload the list: someone may have double-checked or unverified it, or its email was deleted after ${VEVO_DOUBLE_CHECK_DAYS} days.`,
+          });
+        }
+        const [updated] = await tx
+          .update(seekerChecks)
+          .set({ result: minimalResult(row), documentKey: null, reviewedBy: staffId })
+          .where(eq(seekerChecks.id, row.id))
+          .returning();
+        await recordAudit(
+          tx,
+          { ...context, type: "staff", id: staffId },
+          {
+            action: "check.double_checked",
+            targetType: "check",
+            targetId: row.id,
+            before: { status: row.status, kind: row.kind },
+            after: { status: row.status },
+          },
+        );
+        return { check: updated as Check, evidenceKeys: [row.documentKey as string] };
+      });
+    },
+
+    /**
+     * Data retention (D-78): a VEVO email that approved itself and wasn't double-checked within
+     * `days` is deleted, with what was noted from it. The approval stands. Returns the PRIVATE
+     * bucket keys the caller must delete.
+     */
+    async lapseDoubleChecks(
+      days = VEVO_DOUBLE_CHECK_DAYS,
+    ): Promise<{ lapsed: number; evidenceKeys: string[] }> {
+      const cutoff = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+      return db.transaction(async (tx) => {
+        const lapsed = await tx
+          .select()
+          .from(seekerChecks)
+          .where(and(awaitingDoubleCheckSql(), sql`${seekerChecks.decidedAt} < ${cutoff}`))
+          .for("update");
+        for (const row of lapsed) {
+          await tx
+            .update(seekerChecks)
+            .set({ result: minimalResult(row), documentKey: null })
+            .where(eq(seekerChecks.id, row.id));
+          await recordAudit(
+            tx,
+            { type: "system" },
+            {
+              action: "check.double_check_lapsed",
+              targetType: "check",
+              targetId: row.id,
+              before: { status: row.status, kind: row.kind },
+              after: { status: row.status },
+              reason: `Not double-checked within ${days} days: the VEVO email is deleted, the approval stands`,
+            },
+          );
+        }
+        return {
+          lapsed: lapsed.length,
+          evidenceKeys: lapsed.flatMap((row) => (row.documentKey ? [row.documentKey] : [])),
+        };
       });
     },
 

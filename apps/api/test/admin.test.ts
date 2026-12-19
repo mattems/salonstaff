@@ -83,6 +83,7 @@ const BODIES: Record<string, unknown> = {
   "GET /admin/v1/checks": undefined,
   "GET /admin/v1/checks/{id}/document": undefined,
   "POST /admin/v1/checks/{id}/decision": { decision: "verified" },
+  "POST /admin/v1/checks/{id}/double-checked": undefined,
   "POST /admin/v1/checks/{id}/unverify": { reason: "Testing" },
   "GET /admin/v1/claims": undefined,
   "POST /admin/v1/claims/{id}/approve": {},
@@ -397,6 +398,7 @@ describe("overview", () => {
     expect(Array.isArray(body.newest)).toBe(true);
     const queues = await admin<Body>(matt, "GET", "/queues");
     expect(Object.keys(queues.body).sort()).toEqual([
+      "double_checks",
       "open_reports",
       "pending_check",
       "pending_checks",

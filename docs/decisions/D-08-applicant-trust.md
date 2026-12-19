@@ -19,6 +19,8 @@ a hint for staff, who decide. **The PDF is read too (2026-12-18):** the Worker t
 status, expiry and period of stay, and its work entitlements and conditions; never its document or grant
 number. They're kept with the check until staff decide, and the review ticks or crosses each
 (`vevoVerdicts`): a check more than 7 days older than the email is crossed, in case it's someone's old one.
+**An email where everything passes approves itself (D-78, 2026-12-18)**, and staff double-check it
+afterwards; anything else waits for staff.
 
 **Decision.** At launch we keep bots, spam and ineligible applicants away from salons with basic, cheap layers. The full plan is in `docs/applicant-trust.md`.
 - **Bot protection:** Cloudflare Turnstile on sign-up, profile and apply, plus caps on applications per account.

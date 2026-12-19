@@ -65,11 +65,33 @@ export const VEVO_ROWS: [string, string][] = [
 /**
  * A VEVO PDF as Home Affairs makes it (D-08): Apache FOP, Helvetica, each page's text in a Flate
  * stream with every label and value moved into place by `cm`, values drawn before their labels.
- * Made-up details; `rows` replace `VEVO_ROWS`, `work` is the Work entitlements sentence.
+ * Made-up details; `rows` replace `VEVO_ROWS`, `work` is the Work entitlements sentence, and
+ * `checkedOn` the day it was checked in VEVO (today, by default).
  */
 export async function vevoPdf(
-  options: { rows?: [string, string][]; work?: string } = {},
+  options: { rows?: [string, string][]; work?: string; checkedOn?: Date } = {},
 ): Promise<Uint8Array> {
+  // As VEVO writes it: "Friday December 18, 2026 17:39:07 (AEDT)".
+  const on = options.checkedOn ?? new Date();
+  const [weekday, month] = [
+    ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][on.getUTCDay()],
+    [
+      "January",
+      "February",
+      "March",
+      "April",
+      "May",
+      "June",
+      "July",
+      "August",
+      "September",
+      "October",
+      "November",
+      "December",
+    ][on.getUTCMonth()],
+  ];
+  const day = `${weekday} ${month} ${on.getUTCDate()},`;
+  const time = `${on.getUTCFullYear()} 17:39:07 (AEDT) Canberra, Australia (GMT +1100)`;
   const literal = (text: string) => text.replace(/[\\()]/g, (c) => `\\${c}`);
   const text = (x: number, y: number, value: string) =>
     `q\n1 0 0 1 ${x} ${y} cm\nBT\n/F1 9 Tf\n1 0 0 -1 0 0 Tm [(${literal(value)})] TJ\nET\nQ\n`;
@@ -80,14 +102,10 @@ export async function vevoPdf(
     text(
       66,
       90,
-      "This document contains the result of a VEVO Visa Details Check and is valid as at Friday December 18,",
+      `This document contains the result of a VEVO Visa Details Check and is valid as at ${day}`,
     ),
-    text(66, 100, "2026 17:39:07 (AEDT) Canberra, Australia (GMT +1100)."),
-    text(
-      280,
-      400,
-      "Valid as at Friday December 18, 2026 17:39:07 (AEDT) Canberra, Australia (GMT +1100)",
-    ),
+    text(66, 100, `${time}.`),
+    text(280, 400, `Valid as at ${day} ${time}`),
     ...rows.flatMap(([label, value], i) => [
       text(286, 415 + i * 15.3, value),
       text(66, 415 + i * 15.3, label),

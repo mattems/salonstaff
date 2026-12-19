@@ -3,8 +3,10 @@
  * The only mail we take is a visa holder's work rights, sent from Home Affairs' VEVO to their own
  * My VEVO address (D-08): it is filed in the private bucket for staff, and everything else is
  * turned away. Nothing in an email is trusted until Cloudflare's checks say Home Affairs sent it.
+ * If everything in its PDF passes it approves itself, and staff double-check it (D-78).
  */
 import { checks, type Db } from "@salonstaff/db";
+import type { EmailSender } from "@salonstaff/email";
 import {
   homeAffairsEmail,
   myVevoTokenOf,
@@ -13,8 +15,12 @@ import {
   vevoDetailsOf,
 } from "@salonstaff/shared";
 import PostalMime, { type Email } from "postal-mime";
-import type { Env } from "../env";
+import type { Env, Variables } from "../env";
+import { emailSenderFromEnv } from "./auth-config";
+import { checkDecidedNotice } from "./check-notices";
+import { type NoticeContext, notify } from "./notify";
 import { pdfTextLines } from "./pdf-text";
+import { smsSenderFromEnv } from "./sms";
 
 /** The largest email we take. A VEVO email is a page or two. */
 export const MAX_EMAIL_BYTES = 10 * 1024 * 1024;
@@ -31,6 +37,8 @@ export interface InboundEmail {
 /** What happened to an email, for the logs and the tests. */
 export type InboundOutcome =
   | "filed"
+  /** Filed, and everything in its PDF passed: verified now, for staff to double-check (D-78). */
+  | "approved"
   | "unknown_address"
   | "too_large"
   | "not_home_affairs"
@@ -55,8 +63,10 @@ export async function receiveEmail(
   message: InboundEmail,
   env: Env,
   db: Db,
+  /** Tests catch the notices here instead of sending them. */
+  options: { emailSender?: EmailSender } = {},
 ): Promise<InboundOutcome> {
-  const refuse = (outcome: Exclude<InboundOutcome, "filed">, extra: object = {}) => {
+  const refuse = (outcome: Exclude<InboundOutcome, "filed" | "approved">, extra: object = {}) => {
     message.setReject(REFUSAL);
     log("warn", "inbound_email_refused", { outcome, ...extra });
     return outcome;
@@ -114,8 +124,53 @@ export async function receiveEmail(
     check: receipt.check.id,
     via: verdict.via,
     read: Boolean(vevo),
+    approved: receipt.approved,
   });
-  return "filed";
+  if (!receipt.approved) return "filed";
+  // Told as when staff verify it, before the handler returns and the database closes.
+  const notices = noticeContext(env, db, options.emailSender);
+  notify(
+    notices.c,
+    await checks(db).contactOf(receipt.check.userId),
+    checkDecidedNotice(notices.c, receipt.check.kind, "verified"),
+  );
+  await notices.settled();
+  return "approved";
+}
+
+/**
+ * Stands in for a request's context, so the email handler sends notices as the API does: the same
+ * email and SMS senders, its own database connection, and after-work it waits for (`settled`).
+ */
+function noticeContext(env: Env, db: Db, emailSender?: EmailSender) {
+  const tasks: Promise<unknown>[] = [];
+  let email = emailSender;
+  const sender = () => {
+    email ??= emailSenderFromEnv(env);
+    return email;
+  };
+  const variables: Partial<Variables> = {
+    requestId: `email-${crypto.randomUUID()}`,
+    db: async () => db,
+    background: (task) => {
+      tasks.push(task);
+    },
+    email: sender,
+    sms: () => smsSenderFromEnv(env, sender),
+  };
+  const c = {
+    env,
+    get: (key: keyof Variables) => {
+      if (!(key in variables)) throw new Error(`The email handler has no ${key}`);
+      return variables[key];
+    },
+  } as NoticeContext;
+  return {
+    c,
+    settled: async () => {
+      await Promise.allSettled(tasks);
+    },
+  };
 }
 
 /**

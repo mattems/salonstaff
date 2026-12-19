@@ -8,6 +8,7 @@ import {
   parseAuthenticationResults,
   type VevoDetails,
   type VevoVerdict,
+  vevoApprovesItself,
   vevoDetailsOf,
   vevoNameMatches,
   vevoNameOf,
@@ -359,5 +360,37 @@ describe("vevoVerdicts (D-08)", () => {
     expect(v.name).toEqual({ verdict: "passed", name: "Alex TAYLOR" });
     expect(v.checked).toBeNull();
     expect([v.visa.verdict, v.work.verdict]).toEqual(["look", "look"]);
+  });
+});
+
+describe("vevoApprovesItself (D-78)", () => {
+  const details = vevoDetailsOf(vevoLines()) as VevoDetails;
+  const approves = (change: Partial<VevoDetails> | null, profileName = "Alex Taylor") =>
+    vevoApprovesItself(
+      vevoVerdicts({
+        details: change === null ? null : { ...details, ...change },
+        subjectName: "Alex Jordan TAYLOR",
+        profileName,
+        receivedAt: "2026-12-18T06:39:07Z",
+        today: "2026-12-18",
+      }),
+    );
+
+  it("approves a VEVO email only when everything in its PDF passes", () => {
+    expect(approves({})).toBe(true);
+  });
+
+  it.each<[string, Partial<VevoDetails> | null, string?]>([
+    ["a PDF that couldn't be read, even with the name in the subject", null],
+    ["someone else's name", {}, "Sam Lee"],
+    ["a check a month old", { checkedOn: "2026-11-18" }],
+    ["no date for the check", { checkedOn: null }],
+    ["a visa no longer in effect", { status: "Ceased" }],
+    ["an expired visa", { expiresOn: "2026-12-01" }],
+    ["limited work, for staff to judge", { work: "limited", conditions: ["8105"] }],
+    ["no work", { work: "none", conditions: ["8101"] }],
+    ["work entitlements it couldn't read", { work: null }],
+  ])("leaves it to staff for %s", (_, change, profileName) => {
+    expect(approves(change, profileName)).toBe(false);
   });
 });

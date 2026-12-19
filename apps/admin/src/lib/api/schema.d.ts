@@ -3234,7 +3234,7 @@ export interface paths {
     };
     /**
      * Checks for staff to decide
-     * @description Right-to-work and qualification checks. `pending` (the default): waiting for a decision, oldest first. `all`: every one, newest first (a My VEVO check still waiting for its email shows here as `requires_input`). Identity checks are decided by Vericheck and aren't here.
+     * @description Right-to-work and qualification checks. `pending` (the default): waiting for a decision, oldest first. `double_check`: VEVO emails that approved themselves (D-78), verified and waiting for staff to double-check them, oldest first. `all`: every one, newest first (a My VEVO check still waiting for its email shows here as `requires_input`). Identity checks are decided by Vericheck and aren't here.
      */
     get: {
       parameters: {
@@ -3243,7 +3243,7 @@ export interface paths {
           limit?: number;
           /** @description The `next_cursor` from the previous page. Omit for the first page. */
           cursor?: string;
-          status?: "pending" | "all";
+          status?: "pending" | "double_check" | "all";
         };
         header?: never;
         path?: never;
@@ -3291,7 +3291,7 @@ export interface paths {
     };
     /**
      * A check's evidence
-     * @description The certificate, or the VEVO email (its PDF, or the email as HTML or text), from the private bucket, never cached. Only while the check waits for a decision: deciding deletes it.
+     * @description The certificate, or the VEVO email (its PDF, or the email as HTML or text), from the private bucket, never cached. Only while the check waits for a decision, or for a double-check (D-78): deciding or double-checking deletes it.
      */
     get: {
       parameters: {
@@ -3431,6 +3431,74 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/admin/v1/checks/{id}/double-checked": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Double-check a check that approved itself
+     * @description A VEVO email whose PDF passed everything approves itself and waits in `status=double_check` (D-78). This says staff looked at it and it's right: the email is deleted from the private bucket and what was noted from it from the record, as on any decision. If it isn't right, unverify it instead. Audited (`check.double_checked`).
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description The check, double-checked */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["AdminCheck"];
+          };
+        };
+        /** @description Not through Cloudflare Access, not staff, the staff role does not allow this, or it needs confirming with a passkey (`confirmation_required`) */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Nothing with that ID */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description It isn't waiting for a double-check */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/admin/v1/checks/{id}/unverify": {
     parameters: {
       query?: never;
@@ -3442,7 +3510,7 @@ export interface paths {
     put?: never;
     /**
      * Unverify a check
-     * @description Takes back a passed check of any kind (ID, right to work, a qualification): it fails with `reason`, its verification ID goes, and it stops counting. The person is emailed the reason and asked to verify it again from their account. For an ID check, Vericheck forgets the person first (D-25). Audited (`check.unverified`).
+     * @description Takes back a passed check of any kind (ID, right to work, a qualification): it fails with `reason`, its verification ID goes, and it stops counting. The person is emailed the reason and asked to verify it again from their account. For an ID check, Vericheck forgets the person first (D-25); a VEVO email kept for a double-check is deleted (D-78). Audited (`check.unverified`).
      */
     post: {
       parameters: {
@@ -6095,6 +6163,8 @@ export interface components {
     AdminQueues: {
       /** @description Right-to-work and qualification checks waiting for a decision. */
       pending_checks: number;
+      /** @description VEVO emails that approved themselves, for staff to double-check (D-78). */
+      double_checks: number;
       /** @description Salons to check (D-62): on Salon Staff, not checked yet, with a job posted. */
       pending_check: number;
       /** @description Listing claims waiting for staff review. */

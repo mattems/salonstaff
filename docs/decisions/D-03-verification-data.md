@@ -15,6 +15,8 @@ also keeps Vericheck's signed receipt and person ID.
 - **Qualification:** the certificate sits in a private R2 bucket only until staff decide, then it's deleted; we
   keep the qualification's title.
 - Evidence for checks nobody reviews within 30 days is deleted by the daily cron.
+- One exception (D-78, 2026-12-18): a VEVO email that passes everything approves itself, and is kept
+  until staff double-check it, 14 days at most.
 - Salons see the verification IDs and badges, never documents.
 
 **Why.** Matt: "once verified we should not store the users verification documents, only a verification id."

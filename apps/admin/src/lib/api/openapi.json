@@ -5207,6 +5207,10 @@
             "type": "integer",
             "description": "Right-to-work and qualification checks waiting for a decision."
           },
+          "double_checks": {
+            "type": "integer",
+            "description": "VEVO emails that approved themselves, for staff to double-check (D-78)."
+          },
           "pending_check": {
             "type": "integer",
             "description": "Salons to check (D-62): on Salon Staff, not checked yet, with a job posted."
@@ -5220,7 +5224,13 @@
             "description": "Job seekers' reports of salons' messages not yet decided (D-28)."
           }
         },
-        "required": ["pending_checks", "pending_check", "pending_claims", "open_reports"]
+        "required": [
+          "pending_checks",
+          "double_checks",
+          "pending_check",
+          "pending_claims",
+          "open_reports"
+        ]
       },
       "AdminStaffMember": {
         "type": "object",
@@ -10731,7 +10741,7 @@
     "/admin/v1/checks": {
       "get": {
         "summary": "Checks for staff to decide",
-        "description": "Right-to-work and qualification checks. `pending` (the default): waiting for a decision, oldest first. `all`: every one, newest first (a My VEVO check still waiting for its email shows here as `requires_input`). Identity checks are decided by Vericheck and aren't here.",
+        "description": "Right-to-work and qualification checks. `pending` (the default): waiting for a decision, oldest first. `double_check`: VEVO emails that approved themselves (D-78), verified and waiting for staff to double-check them, oldest first. `all`: every one, newest first (a My VEVO check still waiting for its email shows here as `requires_input`). Identity checks are decided by Vericheck and aren't here.",
         "tags": ["Admin"],
         "parameters": [
           {
@@ -10761,7 +10771,7 @@
           {
             "schema": {
               "type": "string",
-              "enum": ["pending", "all"],
+              "enum": ["pending", "double_check", "all"],
               "default": "pending"
             },
             "required": false,
@@ -10808,7 +10818,7 @@
     "/admin/v1/checks/{id}/document": {
       "get": {
         "summary": "A check's evidence",
-        "description": "The certificate, or the VEVO email (its PDF, or the email as HTML or text), from the private bucket, never cached. Only while the check waits for a decision: deciding deletes it.",
+        "description": "The certificate, or the VEVO email (its PDF, or the email as HTML or text), from the private bucket, never cached. Only while the check waits for a decision, or for a double-check (D-78): deciding or double-checking deletes it.",
         "tags": ["Admin"],
         "parameters": [
           {
@@ -10970,10 +10980,69 @@
         }
       }
     },
+    "/admin/v1/checks/{id}/double-checked": {
+      "post": {
+        "summary": "Double-check a check that approved itself",
+        "description": "A VEVO email whose PDF passed everything approves itself and waits in `status=double_check` (D-78). This says staff looked at it and it's right: the email is deleted from the private bucket and what was noted from it from the record, as on any decision. If it isn't right, unverify it instead. Audited (`check.double_checked`).",
+        "tags": ["Admin"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The check, double-checked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCheck"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not through Cloudflare Access, not staff, the staff role does not allow this, or it needs confirming with a passkey (`confirmation_required`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing with that ID",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It isn't waiting for a double-check",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/v1/checks/{id}/unverify": {
       "post": {
         "summary": "Unverify a check",
-        "description": "Takes back a passed check of any kind (ID, right to work, a qualification): it fails with `reason`, its verification ID goes, and it stops counting. The person is emailed the reason and asked to verify it again from their account. For an ID check, Vericheck forgets the person first (D-25). Audited (`check.unverified`).",
+        "description": "Takes back a passed check of any kind (ID, right to work, a qualification): it fails with `reason`, its verification ID goes, and it stops counting. The person is emailed the reason and asked to verify it again from their account. For an ID check, Vericheck forgets the person first (D-25); a VEVO email kept for a double-check is deleted (D-78). Audited (`check.unverified`).",
         "tags": ["Admin"],
         "parameters": [
           {

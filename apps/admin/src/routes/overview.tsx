@@ -35,9 +35,23 @@ export function OverviewPage() {
               label="Checks to decide"
               value={n(o.queues.pending_checks)}
               detail={
-                <Link to="/checks" className="underline underline-offset-4">
-                  Open the queue
-                </Link>
+                <>
+                  <Link to="/checks" className="underline underline-offset-4">
+                    Open the queue
+                  </Link>
+                  {o.queues.double_checks > 0 ? (
+                    <>
+                      {" · "}
+                      <Link
+                        to="/checks"
+                        search={{ show: "double_check" }}
+                        className="underline underline-offset-4"
+                      >
+                        {n(o.queues.double_checks)} to double-check
+                      </Link>
+                    </>
+                  ) : null}
+                </>
               }
             />
             <Stat
