@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * API information
-         * @description Where to find the documentation and the machine-readable description of this API.
+         * @description Which API this is, and, in local development, where to find its reference and OpenAPI document.
          */
         get: {
             parameters: {
@@ -10327,8 +10327,10 @@ export interface components {
             version: string;
             /** @enum {string} */
             environment: "local" | "production";
-            docs_url: string;
-            openapi_url: string;
+            /** @description The API reference. Local development only: null deployed. */
+            docs_url: string | null;
+            /** @description The OpenAPI document. Local development only: null deployed. */
+            openapi_url: string | null;
         };
         Me: {
             /** @example usr_01k6q2x8h4f7tbn3m9vz5cdr0e */

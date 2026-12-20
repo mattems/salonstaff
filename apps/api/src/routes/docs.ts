@@ -1,5 +1,6 @@
 /**
- * The API reference at /docs. It is the one page the API serves, and it runs a third-party
+ * The API reference at /docs, in local development only (D-79): deployed, it and
+ * `/v1/openapi.json` are 404s. It is the one page the API serves, and it runs a third-party
  * script, on an origin that carries the session cookie. So the script is pinned to a version
  * and a hash, the page gets a content security policy that allows only that script and the
  * inline line that starts it, and "try it" requests go straight to us, never through Scalar's
@@ -10,6 +11,7 @@ import { BRAND } from "@salonstaff/shared";
 import { Scalar } from "@scalar/hono-api-reference";
 import { Hono } from "hono";
 import type { AppEnv } from "../env";
+import { isLocal } from "../lib/local";
 
 /** The exact file, not the package root: jsDelivr re-minifies the root, which would break the hash. */
 export const SCALAR_SCRIPT =
@@ -41,6 +43,7 @@ function newNonce(): string {
 export const docs = new Hono<AppEnv>();
 
 docs.get("/docs", async (c) => {
+  if (!isLocal(c.env)) return c.notFound();
   const nonce = newNonce();
   const page = Scalar({
     url: "/v1/openapi.json",

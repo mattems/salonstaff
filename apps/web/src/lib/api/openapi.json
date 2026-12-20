@@ -23,10 +23,12 @@
             "enum": ["local", "production"]
           },
           "docs_url": {
-            "type": "string"
+            "type": ["string", "null"],
+            "description": "The API reference. Local development only: null deployed."
           },
           "openapi_url": {
-            "type": "string"
+            "type": ["string", "null"],
+            "description": "The OpenAPI document. Local development only: null deployed."
           }
         },
         "required": ["name", "version", "environment", "docs_url", "openapi_url"]
@@ -5079,7 +5081,7 @@
     "/v1": {
       "get": {
         "summary": "API information",
-        "description": "Where to find the documentation and the machine-readable description of this API.",
+        "description": "Which API this is, and, in local development, where to find its reference and OpenAPI document.",
         "tags": ["Meta"],
         "responses": {
           "200": {
