@@ -1228,9 +1228,10 @@ website still shows its holding page (D-37); the ID check is off (D-29).
 - Cloudflare's security suggestions (2026-12-12): `/.well-known/security.txt` served from the
   dashboard (Contact `support@`), DMARC Management on (DMARC still `p=none`; to `p=quarantine` once
   the reports show only Resend), Bot Fight Mode left off on purpose (D-58). First-deploy.md §3b.
-- Store screenshots (2026-12-19): eight for each store, iPhone 6.9-inch and Play 9:16, from local
-  demo data with Unsplash photos (not in git, `apps/mobile/build/store/`). What they show and how to
-  retake them: docs/store-listing.md.
+- Store screenshots (2026-12-19): eight for each store, iPhone 6.3-inch (Apple's required size) and
+  6.9-inch, and Play 9:16, from local demo data with Unsplash photos, in `apps/mobile/store/` with
+  Play's icon and feature graphic (and its HTML source). What they show and how to retake them:
+  docs/store-listing.md.
 Job seekers first, in the app (iOS and Android): docs/launch-checklist.md (decisions, what App Review needs, keys and
 deploy, testing on a phone, growth).
 
