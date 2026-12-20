@@ -177,12 +177,16 @@ the website, or by email).
 
 ### Graphics
 App icon 512×512 PNG, feature graphic 1024×500 (no transparency), and 2–8 phone screenshots in 9:16
-(1080×1920).
+(1080×1920). All of them are in `apps/mobile/store/`: `play-icon-512.png`, and
+`play-feature-graphic.png` with its source, `play-feature-graphic.html` (the brand's fonts and the
+home page's stylist-at-basin photo, from the repo). To change the graphic, edit the HTML and render
+it at 1024×500 with headless Chrome (`--window-size=1024,500 --screenshot`), after `bun install`.
 
 ## Screenshots
-Apple: iPhone only (the app doesn't run on iPad), the 6.9-inch size (1320×2868), up to 10. Play:
-9:16, 1080×1920. Take them from demo data, never a real person's profile. Taken 19 Dec 2026, in
-`apps/mobile/build/store/ios/` and `android/` (not in git), in order:
+Apple: iPhone only (the app doesn't run on iPad), up to 10 a size. The required size is the 6.1"/6.3"
+display (1206×2622): `apps/mobile/store/ios-medium/`, the 6.9-inch ones scaled down. The 6.9-inch
+display (1320×2868, `ios/`) is optional; give it too, for the largest phones. Play: 9:16, 1080×1920
+(`android/`). Take them from demo data, never a real person's profile. Taken 19 Dec 2026, in order:
 
 1. Jobs (the Jobs tab)
 2. A job ad, with its pay and Apply (Willow & Ash, Senior Stylist)
@@ -201,7 +205,8 @@ salonstaff.com.au. Photos are from Unsplash (free licence): Jess `IF9TK5Uy-KI`, 
 `W6cwaL7PMSw`, `KBoUUqE97r8`, `TETR8YLSqt4`, `_0acJIzFw-0`; Willow & Ash's cover is the home page's
 stylist-at-basin photo. Android: `adb shell wm size 1080x1920` for 9:16, System UI demo mode for a
 clean status bar, and the app set to Light in Settings. Both stores refuse transparency: flatten
-with `magick in.png -background white -alpha remove -alpha off out.png`.
+with `magick in.png -background white -alpha remove -alpha off out.png`. For the 6.3-inch size:
+`magick in.png -resize x2622 -gravity center -crop 1206x2622+0+0 +repage out.png`.
 
 ## Before submitting
 - The salon invite screen's "Can pay for jobs" says "With your business's card, on the website"
