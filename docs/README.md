@@ -21,5 +21,5 @@
 | [applicant-trust.md](applicant-trust.md) | Proposal: stopping bots, spam and applicants without work rights or not in Australia |
 | [idmatch-research.md](idmatch-research.md) | Research: IDMatch/DVS, applying as a business user, identity provider shortlist |
 
-The API reference is generated from the code: http://localhost:8890/docs locally,
-https://api.salonstaff.com.au/docs deployed.
+The API reference is generated from the code: http://localhost:8890/docs. Local only: the deployed
+API doesn't serve it (D-79).

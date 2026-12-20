@@ -5,7 +5,7 @@
 | Host | Worker | Notes |
 |---|---|---|
 | `salonstaff.com.au` | `apps/web` (TanStack Start, SSR) | Forwards `/api/*` to the API over a service binding, so the session cookie lives on this host only |
-| `api.salonstaff.com.au` | `apps/api` (Hono) | `/v1/*` for the mobile app (bearer token), Stripe webhooks, `/docs` |
+| `api.salonstaff.com.au` | `apps/api` (Hono) | `/v1/*` for the mobile app (bearer token), Stripe webhooks; `/docs` locally only (D-79) |
 | `admin.salonstaff.com.au` | `apps/admin` (SPA assets + a forwarding Worker) | Behind Cloudflare Access; forwards only `/api/admin/v1/*` to the API |
 | `cdn.salonstaff.com.au` | R2 bucket `salonstaff-media` (public) | Profile photos, portfolios, salon logos |
 

@@ -11,6 +11,9 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
 website still shows its holding page (D-37); the ID check is off (D-29).
 
 ### Built
+- The API reference is local only (D-79, 2026-12-20). `/docs` and `/v1/openapi.json` are 404s
+  wherever `isLocal` isn't true, and `/v1`'s `docs_url` and `openapi_url` are null there. Locally
+  nothing changes (http://localhost:8890/docs). Pentest tests cover both. Not deployed yet.
 - Packages updated (2026-12-20): every workspace to the newest release in its range (cf 1.2.0,
   Hono 5.0.3, Stripe 23.4, Biome 2.6.11, TypeScript 7.1, Vite 8.4.4, the Cloudflare plugins),
   better-auth 1.7.31, and the app to Expo SDK 58's expected versions (`npx expo install --fix`:

@@ -4048,8 +4048,10 @@ export interface components {
       version: string;
       /** @enum {string} */
       environment: "local" | "production";
-      docs_url: string;
-      openapi_url: string;
+      /** @description The API reference. Local development only: null deployed. */
+      docs_url: string | null;
+      /** @description The OpenAPI document. Local development only: null deployed. */
+      openapi_url: string | null;
     };
     Me: {
       /** @example usr_01k6q2x8h4f7tbn3m9vz5cdr0e */

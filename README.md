@@ -23,7 +23,7 @@ common commands and the local accounts.
 | http://localhost:4100 | Springboard |
 | http://localhost:5300 | The website (salonstaff.com.au) |
 | http://localhost:5301 | The admin portal (admin.salonstaff.com.au) |
-| http://localhost:8890/docs | API reference (`/v1/openapi.json` for machines) |
+| http://localhost:8890/docs | API reference (`/v1/openapi.json` for machines). Local only: not deployed (D-79) |
 | http://localhost:8890/readyz | API can reach its database |
 | http://localhost:8036 | Mailpit: every email and SMS code sent locally |
 

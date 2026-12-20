@@ -4,6 +4,7 @@ import { secureHeaders } from "hono/secure-headers";
 import { timing } from "hono/timing";
 import type { JWTVerifyGetKey } from "jose";
 import { allowedOrigins } from "./lib/actor";
+import { isLocal } from "./lib/local";
 import { createRouter } from "./lib/router";
 import { staffGate } from "./lib/staff-context";
 import { type AuthOptions, authContext } from "./middleware/auth";
@@ -176,9 +177,15 @@ export function createApp(options: AppOptions = {}) {
   app.route("/", devRoutes);
   app.route("/", admin);
 
-  app.get("/v1/openapi.json", (c) =>
-    c.json({ ...openApiDocument(app, "public"), servers: [{ url: new URL(c.req.url).origin }] }),
-  );
+  // Local development only, like /docs (D-79). `bun run api:types` builds the clients' types from
+  // the code, not from here.
+  app.get("/v1/openapi.json", (c) => {
+    if (!isLocal(c.env)) return c.notFound();
+    return c.json({
+      ...openApiDocument(app, "public"),
+      servers: [{ url: new URL(c.req.url).origin }],
+    });
+  });
   app.route("/", docs);
 
   return app;
