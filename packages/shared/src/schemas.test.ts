@@ -3,6 +3,7 @@ import { formatYearsWanted } from "./constants";
 import {
   applySchema,
   contactMessageSchema,
+  endorsementSchema,
   isAccountMobile,
   jobInputSchema,
   normaliseMobile,
@@ -128,5 +129,28 @@ describe("a job's minimum experience (D-35)", () => {
     [3, "3+ years' experience"],
   ])("words %s as %s", (value, words) => {
     expect(formatYearsWanted(value)).toBe(words);
+  });
+});
+
+describe("endorsementSchema", () => {
+  const written = {
+    name: "Olive Owner",
+    title: "Salon owner",
+    salonName: "Inner West Hair",
+    relationship: "managed",
+    body: "Sam ran our colour bar for three years and trained every apprentice we had.",
+  };
+  // Happy to be contacted means a phone salons can call (a referee's feedback, 2026-12-20).
+  it.each([
+    ["contact, with a phone", { contactOk: true, phone: "0412 345 678" }, true],
+    ["contact, no phone", { contactOk: true }, false],
+    ["contact, an empty phone", { contactOk: true, phone: "  " }, false],
+    ["contact, a phone that isn't one", { contactOk: true, phone: "12345" }, false],
+    ["no contact, no phone", { contactOk: false }, true],
+    ["no contact, with a phone", { contactOk: false, phone: "02 9000 1234" }, true],
+  ])("%s", (_, fields, ok) => {
+    const result = endorsementSchema.safeParse({ ...written, ...fields });
+    expect(result.success).toBe(ok);
+    if (!result.success) expect(result.error.issues[0]?.path).toEqual(["phone"]);
   });
 });

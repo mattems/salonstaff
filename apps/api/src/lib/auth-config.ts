@@ -65,9 +65,15 @@ async function apple(env: Env) {
   };
 }
 
+/** The last problem with App Review's settings that was logged: once, not on every request. */
+let reviewProblemLogged: string | undefined;
+
 /**
  * App Review's fixed-code accounts (D-28, D-61), when set: a salon's (`email`) and a job seeker's
- * (`mobile`), sharing one code.
+ * (`mobile`), sharing one code. A malformed setting turns both off and logs
+ * `app_review_misconfigured` naming the setting (never its value). It doesn't throw: every request
+ * that reads the session builds the auth config, so throwing here took the whole API down
+ * (2026-12-20).
  */
 export function reviewAccount(
   env: Env,
@@ -76,15 +82,24 @@ export function reviewAccount(
   const email = env.APP_REVIEW_EMAIL?.trim().toLowerCase() || undefined;
   const mobile = env.APP_REVIEW_MOBILE?.replace(/\s/g, "") || undefined;
   const code = env.APP_REVIEW_CODE?.trim() ?? "";
-  if (
-    !/^\d{6}$/.test(code) ||
-    (!email && !mobile) ||
-    (email && !/^[^\s@]+@[^\s@]+$/.test(email)) ||
-    (mobile && !isAccountMobile(mobile))
-  )
-    throw new ConfigurationError(
-      "APP_REVIEW_CODE (six digits) goes with APP_REVIEW_EMAIL (an email address), APP_REVIEW_MOBILE (an Australian or NZ mobile, +61…), or both.",
-    );
+  const problems = [
+    !/^\d{6}$/.test(code) && "APP_REVIEW_CODE isn't six digits",
+    !email && !mobile && "APP_REVIEW_EMAIL and APP_REVIEW_MOBILE are both missing",
+    email && !/^[^\s@]+@[^\s@]+$/.test(email) && "APP_REVIEW_EMAIL isn't an email address",
+    mobile &&
+      !isAccountMobile(mobile) &&
+      "APP_REVIEW_MOBILE isn't an Australian or NZ mobile in +61 or +64 form",
+  ].filter((problem): problem is string => typeof problem === "string");
+  if (problems.length > 0) {
+    const message = problems.join("; ");
+    if (reviewProblemLogged !== message) {
+      reviewProblemLogged = message;
+      console.error(
+        JSON.stringify({ level: "error", event: "app_review_misconfigured", problems }),
+      );
+    }
+    return undefined;
+  }
   return { email, mobile, code };
 }
 

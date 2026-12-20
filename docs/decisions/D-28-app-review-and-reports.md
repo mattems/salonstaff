@@ -11,7 +11,10 @@ email (a salon's) and `APP_REVIEW_MOBILE` (a job seeker's), with the same fixed 
   usual limits on codes still apply (5 tries a code, codes per address an hour and a day), and its
   sign-ins are in the audit log like anyone's. While they're set, the account counts as having a
   verified mobile (2026-12-07), so the reviewer can apply for a job (D-08 needs one, and they can't
-  receive an SMS); salons see no number on its applications.
+  receive an SMS); salons see no number on its applications. A malformed setting (a code that isn't
+  six digits, a mobile not in `+614…` form) turns both review accounts off and logs
+  `app_review_misconfigured` with the setting's name (2026-12-20); it used to throw from the auth
+  config, which every session read builds, and took the whole API down.
 - **Blocking a salon:** from a conversation (the app's menu, the website's inbox), or with
   `PUT /v1/me/blocked-salons/{salonId}`. A blocked salon is hidden from too, and even after an
   application it can't message the job seeker or see their number: it sees only the applications

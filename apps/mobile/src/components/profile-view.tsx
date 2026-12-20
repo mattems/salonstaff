@@ -6,7 +6,7 @@ import {
 } from '@salonstaff/shared';
 import { type Href, useRouter } from 'expo-router';
 import { Fragment, type ReactNode, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 
 import { Card } from '@/components/card';
 import { EditButton, type EditTarget } from '@/components/edit-button';
@@ -239,6 +239,7 @@ export function ProfileView({
                   {e.refereeTitle ? `, ${e.refereeTitle}` : ''}
                   {e.salonName ? ` · ${e.salonName}` : ''}
                 </Text>
+                {e.contact ? <RefereeContact contact={e.contact} /> : null}
               </View>
             </Fragment>
           ))}
@@ -261,6 +262,40 @@ function EmptySection({ title, hint, href }: { title: string; hint: string; href
         {hint}
       </Text>
     </Card>
+  );
+}
+
+/**
+ * How to reach a referee who agreed to be contacted, as the website shows it. The API sends it
+ * only to a salon the job seeker applied to (D-13), so their own profile never has it.
+ */
+function RefereeContact({ contact }: { contact: { email: string; phone: string | null } }) {
+  const open = (url: string) => () => void Linking.openURL(url).catch(() => {});
+  return (
+    <Text variant="small" color="textSecondary">
+      Happy to be contacted:{' '}
+      <Text
+        variant="small"
+        color="brand"
+        accessibilityRole="link"
+        onPress={open(`mailto:${contact.email}`)}
+      >
+        {contact.email}
+      </Text>
+      {contact.phone ? (
+        <>
+          {' · '}
+          <Text
+            variant="small"
+            color="brand"
+            accessibilityRole="link"
+            onPress={open(`tel:${contact.phone.replace(/[^\d+]/g, '')}`)}
+          >
+            {contact.phone}
+          </Text>
+        </>
+      ) : null}
+    </Text>
   );
 }
 

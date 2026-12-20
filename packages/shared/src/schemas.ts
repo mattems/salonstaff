@@ -364,34 +364,41 @@ export const endorsementRequestSchema = z.object({
 export type EndorsementRequestInput = z.infer<typeof endorsementRequestSchema>;
 
 /** What a referee writes through their link. */
-export const endorsementSchema = z.object({
-  name: trimmed(80).min(1, "Required"),
-  /** Their own role, e.g. "Salon owner". */
-  title: trimmed(80).min(1, "Required"),
-  /** Where they worked together (or where the referee works). */
-  salonName: trimmed(120).min(1, "Required"),
-  relationship: z.enum(ENDORSEMENT_RELATIONSHIP_VALUES),
-  body: trimmed(1000).min(40, "Write at least a couple of sentences (40 characters)"),
-  /** Salons the job seeker applies to may contact them. */
-  contactOk: z.boolean().default(false),
-  /**
-   * When they're on a salon's team on Salon Staff: show that salon (linked) with the
-   * endorsement. Off unless they choose it, so writing one doesn't say where they work.
-   */
-  showSalon: z.boolean().default(false),
-  phone: z
-    .string()
-    .trim()
-    .optional()
-    .transform((v, ctx) => {
-      if (!v) return undefined;
-      const digits = v.replace(/[^\d+]/g, "");
-      if (!/^(\+?61|0)\d{9}$/.test(digits)) {
-        ctx.addIssue({ code: "custom", message: "Enter an Australian phone number" });
-      }
-      return digits;
-    }),
-});
+export const endorsementSchema = z
+  .object({
+    name: trimmed(80).min(1, "Required"),
+    /** Their own role, e.g. "Salon owner". */
+    title: trimmed(80).min(1, "Required"),
+    /** Where they worked together (or where the referee works). */
+    salonName: trimmed(120).min(1, "Required"),
+    relationship: z.enum(ENDORSEMENT_RELATIONSHIP_VALUES),
+    body: trimmed(1000).min(40, "Write at least a couple of sentences (40 characters)"),
+    /** Salons the job seeker applies to may contact them, by `phone` (required then) or email. */
+    contactOk: z.boolean().default(false),
+    /**
+     * When they're on a salon's team on Salon Staff: show that salon (linked) with the
+     * endorsement. Off unless they choose it, so writing one doesn't say where they work.
+     */
+    showSalon: z.boolean().default(false),
+    phone: z
+      .string()
+      .trim()
+      .optional()
+      .transform((v, ctx) => {
+        if (!v) return undefined;
+        const digits = v.replace(/[^\d+]/g, "");
+        if (!/^(\+?61|0)\d{9}$/.test(digits)) {
+          ctx.addIssue({ code: "custom", message: "Enter an Australian phone number" });
+        }
+        return digits;
+      }),
+  })
+  // Salons reach a referee who's happy to be contacted by phone: a box ticked with no number left
+  // them nothing to call (a referee's feedback, 2026-12-20).
+  .refine((v) => !v.contactOk || Boolean(v.phone), {
+    path: ["phone"],
+    message: "Add your phone so salons can contact you",
+  });
 export type EndorsementInput = z.infer<typeof endorsementSchema>;
 
 /** A salon's message to a job seeker, emailed with reply-to the sender (D-13). */

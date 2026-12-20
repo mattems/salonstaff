@@ -133,8 +133,9 @@ export interface Env {
    * App Review's accounts (D-28, D-61): Apple's reviewer signs in to a salon's account as
    * APP_REVIEW_EMAIL, and to a job seeker's as APP_REVIEW_MOBILE (E.164, e.g. +61400000000), each
    * with APP_REVIEW_CODE (six digits) instead of a code sent there. The code and at least one of
-   * the others, or none (the default: no such accounts). Remove them once the app is approved, and
-   * set them again for the next submission.
+   * the others, or none (the default: no such accounts). A malformed one turns both accounts off
+   * and logs `app_review_misconfigured`. Remove them once the app is approved, and set them again
+   * for the next submission.
    */
   APP_REVIEW_EMAIL?: string;
   APP_REVIEW_MOBILE?: string;
