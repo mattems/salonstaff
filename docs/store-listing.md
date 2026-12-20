@@ -40,7 +40,7 @@ hairdresser,hairdressing,colourist,beautician,therapist,nail,lash,brow,apprentic
 ```
 Salon Staff is where hair and beauty people find their next job in Australia. Stylists, colourists, barbers, beauty therapists, nail and lash techs: make one profile, apply in a tap and chat with the salon in the app.
 
-LOOKING FOR WORK
+Looking for work
 • Jobs near you: hair, barbering, beauty and nail jobs at salons across Australia, with the pay when the salon shows it.
 • Apply in a tap: your profile goes with every application, so there's no CV to write each time.
 • Chat with salons: know the moment a salon replies, and block or report a salon at any time.
@@ -53,13 +53,13 @@ LOOKING FOR WORK
 
 Free for job seekers.
 
-HIRING FOR A SALON
+Hiring for a salon
 • Post a job and know the moment someone applies.
 • See each applicant's work, experience and checks, and message them back.
 • Every applicant has a verified Australian or New Zealand mobile and has confirmed they can work in Australia.
 • Run your salons with your team: invite managers and work from one account.
 
-NO ADS, NO SELLING YOUR DATA
+No ads, and we don't sell your data
 Salon Staff is owned and built in Melbourne. We don't show ads, sell your information or track you across other apps.
 
 Questions? support@salonstaff.com.au
@@ -181,15 +181,27 @@ App icon 512×512 PNG, feature graphic 1024×500 (no transparency), and 2–8 ph
 
 ## Screenshots
 Apple: iPhone only (the app doesn't run on iPad), the 6.9-inch size (1320×2868), up to 10. Play:
-9:16, 1080×1920. Take them from the seeded demo data, never a real person's profile. In order:
+9:16, 1080×1920. Take them from demo data, never a real person's profile. Taken 19 Dec 2026, in
+`apps/mobile/build/store/ios/` and `android/` (not in git), in order:
 
-1. Jobs near you (the Jobs tab)
-2. A job ad, with its pay and Apply
+1. Jobs (the Jobs tab)
+2. A job ad, with its pay and Apply (Willow & Ash, Senior Stylist)
 3. A conversation with a salon
-4. A profile with its portfolio
-5. The share link's page
-6. Verification, with the checks passed
-7. For salons: the applicants of a job
+4. The Profile tab, with its numbers
+5. Your profile, at the portfolio
+6. Visibility and sharing: the share link and its QR code
+7. Verification, with the checks passed
+8. For salons: the applicants of a job (Willow & Ash, Senior Colourist)
+
+To retake them: the job seeker is Jess Harper (`jess.harper@salonstaff.test`) in the local database;
+the salon side is Willow & Ash's second owner (`owner2@`, "Hannah Moore"). Sign in with the API's
+dev-login and the `salonstaff://dev-sign-in?token=…` link, never an SMS code (local texts go to a real
+phone). Start Metro with `EXPO_PUBLIC_SITE_URL=https://salonstaff.com.au` so the share link reads
+salonstaff.com.au. Photos are from Unsplash (free licence): Jess `IF9TK5Uy-KI`, the portfolio
+`W6cwaL7PMSw`, `KBoUUqE97r8`, `TETR8YLSqt4`, `_0acJIzFw-0`; Willow & Ash's cover is the home page's
+stylist-at-basin photo. Android: `adb shell wm size 1080x1920` for 9:16, System UI demo mode for a
+clean status bar, and the app set to Light in Settings. Both stores refuse transparency: flatten
+with `magick in.png -background white -alpha remove -alpha off out.png`.
 
 ## Before submitting
 - The salon invite screen's "Can pay for jobs" says "With your business's card, on the website"
