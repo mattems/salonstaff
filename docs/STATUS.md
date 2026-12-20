@@ -11,6 +11,19 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
 website still shows its holding page (D-37); the ID check is off (D-29).
 
 ### Built
+- A referee who's happy to be contacted must give a phone (2026-12-20, a referee's feedback). On
+  `/endorse/…`, ticking "Salons they apply to may contact me" makes "Your phone" required;
+  `endorsementSchema` refuses the box without one ("Add your phone so salons can contact you"),
+  so the API does too. Table tests in `schemas.test.ts`, and the API's endorsement test. The app's
+  salon side now shows them too, as the website does: "Happy to be contacted: email · phone" under
+  the endorsement (tappable), only for a salon with an application from them that isn't withdrawn,
+  and only if the referee agreed (the API's `candidate`). Not tried on a phone yet.
+- A malformed App Review secret no longer takes the API down (2026-12-20). On 2026-12-20 an
+  `APP_REVIEW_MOBILE` not in `+614…` form made `reviewAccount` throw from the auth config, which
+  every request that reads the session builds, so production answered 500 everywhere but routes
+  like `/v1/site/features` until it was set again. Now a malformed setting turns both review
+  accounts off and logs `app_review_misconfigured` (the setting's name, never its value); tests
+  cover a bad code and a bad mobile (D-28, testflight.md).
 - My VEVO: an email that passes everything approves itself (D-78, 2026-12-18). Read from its PDF,
   checked in VEVO within 7 days, their name, a visa in effect and unlimited work: verified at once,
   and they're emailed as when staff approve. Staff double-check it in Checks → Double-check (Looks

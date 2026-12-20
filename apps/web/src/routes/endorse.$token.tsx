@@ -36,6 +36,7 @@ function Endorse() {
   const { me } = Route.useRouteContext();
   const action = useAction();
   const [done, setDone] = useState(false);
+  const [contactOk, setContactOk] = useState(false);
   const e = action.errors;
 
   if (done || !ask) {
@@ -136,13 +137,19 @@ function Endorse() {
             hint="Their skills, how they are with clients and the team. They can show or hide it, but not change it."
             error={e.body}
           />
-          <BrandCheckbox label="Salons they apply to may contact me about them" name="contactOk" />
+          <BrandCheckbox
+            label="Salons they apply to may contact me about them"
+            name="contactOk"
+            checked={contactOk}
+            onChange={(event) => setContactOk(event.currentTarget.checked)}
+          />
           <BrandField
-            label="Your phone (optional)"
+            label={contactOk ? "Your phone" : "Your phone (optional)"}
             name="phone"
             type="tel"
             autoComplete="tel"
-            hint="Only for salons they apply to, and only if you tick the box above. Your email goes to them the same way."
+            required={contactOk}
+            hint="Needed if you tick the box above. Only salons they apply to see it, with your email."
             error={e.phone}
           />
           <BrandCheckbox

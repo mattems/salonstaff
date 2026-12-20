@@ -110,6 +110,11 @@ me a code, then enter the password as the code. To hire: sign out, tap Get start
 salon, enter <the email> and tap Email me a code, then enter the same code. No text or email is
 sent."
 
+The mobile must be `+614` and eight digits (`+61491570156`, not `0491…` or `+610491…`) and the code
+exactly six digits. If any of the three is malformed, both review accounts are off: their sign-in
+sends a real code like anyone's, and `bunx cf workers tail salonstaff-api` shows
+`app_review_misconfigured` with the setting's name. Everyone else's sign-in carries on.
+
 Sign in with both once yourself: set up the job seeker's profile, and add or claim a salon on the
 salon account with a job, so the reviewer sees full ones. Once the build is approved, delete the
 three secrets (`bunx cf workers secrets delete <NAME> --worker salonstaff-api`); set them again,

@@ -1,6 +1,6 @@
 import { LIMITS } from "@salonstaff/shared";
 import { sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { addMobile, type Person, profileInput, salonOwner, seekerWithProfile } from "./fixtures";
 import { APP_ORIGIN, codeFor, createTestApp, query } from "./helpers";
 
@@ -363,12 +363,45 @@ describe("App Review's account (D-28)", () => {
     if (codeFor(sent, email) !== "246810") expect(fixed.status).toBeGreaterThanOrEqual(400);
   });
 
-  it("refuses a code that isn't six digits", async () => {
-    const { call } = createTestApp({ env: { ...review, APP_REVIEW_CODE: "1234" } });
-    const asked = await call(
-      "/v1/auth/email-otp/send-verification-otp",
-      json({ email: reviewEmail, type: "sign-in" }),
-    );
-    expect(asked.status).toBe(500);
-  });
+  // A malformed setting once threw from the auth config, which every session read builds, so the
+  // whole API answered 500 (2026-12-20). Now it turns the review accounts off and nothing else.
+  it.each([
+    [
+      "a code that isn't six digits",
+      { APP_REVIEW_CODE: "not-a-code" },
+      "APP_REVIEW_CODE",
+      "not-a-code",
+    ],
+    [
+      "a mobile with its leading 0",
+      { APP_REVIEW_MOBILE: "0491570156" },
+      "APP_REVIEW_MOBILE",
+      "0491570156",
+    ],
+  ])(
+    "turns the review accounts off for %s, and the API keeps working",
+    async (_, bad, name, value) => {
+      const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const { call, sent } = createTestApp({ env: { ...review, ...bad } });
+        // The review address gets a random code by email, like anyone else's.
+        const asked = await call(
+          "/v1/auth/email-otp/send-verification-otp",
+          json({ email: reviewEmail, type: "sign-in" }),
+        );
+        expect(asked.status).toBe(200);
+        expect(codeFor(sent, reviewEmail)).toMatch(/^\d{6}$/);
+        // Reading the session, and the routes that do, still work.
+        expect((await call("/v1/auth/get-session")).status).toBe(200);
+        expect((await call("/v1/jobs")).status).toBe(200);
+        // Logged by the setting's name, never its value.
+        const logged = errors.mock.calls.map((args) => args.map(String).join(" ")).join("\n");
+        expect(logged).toContain("app_review_misconfigured");
+        expect(logged).toContain(name);
+        expect(logged).not.toContain(value);
+      } finally {
+        errors.mockRestore();
+      }
+    },
+  );
 });

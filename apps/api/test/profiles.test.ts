@@ -448,6 +448,14 @@ describe("endorsements", () => {
       body: JSON.stringify({ ...written, body: "Great." }),
     });
     expect(tooShort.status).toBe(400);
+    // Happy to be contacted, with no phone: salons would have nothing to call.
+    const noPhone = await app.call(`/v1/endorsements/${token}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: APP_ORIGIN },
+      body: JSON.stringify({ ...written, phone: "" }),
+    });
+    expect(noPhone.status).toBe(400);
+    expect(JSON.stringify(await noPhone.json())).toContain("phone");
     const write = () =>
       app.call(`/v1/endorsements/${token}`, {
         method: "POST",

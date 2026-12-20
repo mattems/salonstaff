@@ -44,7 +44,8 @@
   - The job seeker asks someone by email.
   - The referee writes it through a one-time link, which proves the address is theirs (30 days).
     They say how they know the job seeker and where they worked together, and whether salons
-    the job seeker applies to may contact them.
+    the job seeker applies to may contact them. If they may, a phone is required (2026-12-20, from
+    a referee: ticking the box with no number left salons nothing to call).
   - The job seeker can show or hide it but never edit it.
   - Limits: at most 5 shown, one per referee address, never the job seeker's own address, and
     5 requests a day.
