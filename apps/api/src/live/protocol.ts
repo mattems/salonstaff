@@ -13,8 +13,7 @@ export interface Participant {
 
 /** Sent to the open views. */
 export type LiveEvent =
-  | { type: "message"; message: unknown }
-  | { type: "typing"; from: Side; name: string };
+  { type: "message"; message: unknown } | { type: "typing"; from: Side; name: string };
 
 /** How the API passes the room who's connecting. */
 export const PARTICIPANT_HEADER = "X-Live-Participant";

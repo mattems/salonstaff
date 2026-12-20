@@ -17,7 +17,7 @@
   },
   "devDependencies": {
     "@salonstaff/config": "workspace:*",
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.2",
     "vitest": "^4.1.12"
   }
 }

@@ -11,6 +11,14 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
 website still shows its holding page (D-37); the ID check is off (D-29).
 
 ### Built
+- Packages updated (2026-12-20): every workspace to the newest release in its range (cf 1.2.0,
+  Hono 5.0.3, Stripe 23.4, Biome 2.6.11, TypeScript 7.1, Vite 8.4.4, the Cloudflare plugins),
+  better-auth 1.7.31, and the app to Expo SDK 58's expected versions (`npx expo install --fix`:
+  expo 58.1.4, expo-router 58.1.1, expo-notifications 58.1.12, @expo/ui 58.2, worklets 0.13.3).
+  Biome 2.6.11 rewraps some union types (8 files). Left: Vitest 5 (a major). `bun run ci` passes.
+  Already there, not from this: `expo lint`'s set-state-in-effect in `src/lib/salons.tsx`, and
+  expo-doctor's missing `expo-asset` peer (for expo-audio) and duplicates via the linked Vericheck SDK.
+  The app's native packages changed, so a new dev build is needed locally.
 - A referee who's happy to be contacted must give a phone (2026-12-20, a referee's feedback). On
   `/endorse/…`, ticking "Salons they apply to may contact me" makes "Your phone" required;
   `endorsementSchema` refuses the box without one ("Add your phone so salons can contact you"),

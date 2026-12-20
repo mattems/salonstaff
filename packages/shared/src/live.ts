@@ -8,8 +8,7 @@ export type LiveSide = "salon" | "seeker";
 
 /** What the API sends down the socket. */
 export type LiveEvent<M> =
-  | { type: "message"; message: M }
-  | { type: "typing"; from: LiveSide; name: string };
+  { type: "message"; message: M } | { type: "typing"; from: LiveSide; name: string };
 
 export const LIVE_TIMING = {
   /** A view says its person is still typing at most this often. */

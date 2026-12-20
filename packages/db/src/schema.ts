@@ -810,11 +810,7 @@ export const salonInvites = pgTable(
  * no answer it goes to staff (`pending_review`).
  */
 export type ClaimStatus =
-  | "pending_email"
-  | "pending_owners"
-  | "pending_review"
-  | "approved"
-  | "rejected";
+  "pending_email" | "pending_owners" | "pending_review" | "approved" | "rejected";
 /** `phone`: texted to the listing's mobile. `call`: read out in a call to its landline. */
 export type ClaimProof = "email" | "phone" | "call";
 
