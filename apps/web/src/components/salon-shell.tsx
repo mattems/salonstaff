@@ -81,14 +81,7 @@ export type SalonSummary = Schemas["MySalonWithInbox"];
 export type BusinessSummary = Schemas["Business"];
 
 type Section =
-  | "overview"
-  | "jobs"
-  | "applicants"
-  | "messages"
-  | "team"
-  | "billing"
-  | "account"
-  | "onboarding";
+  "overview" | "jobs" | "applicants" | "messages" | "team" | "billing" | "account" | "onboarding";
 
 interface HiringItem {
   section: Section;

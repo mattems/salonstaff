@@ -440,15 +440,10 @@ export async function getSession(auth: Auth, headers: Headers): Promise<CurrentS
 
 /** Why an email change was refused, in words the API can turn into its own errors. */
 export type EmailChangeProblem =
-  | "same"
-  | "invalid_code"
-  | "expired"
-  | "too_many_attempts"
-  | "in_use";
+  "same" | "invalid_code" | "expired" | "too_many_attempts" | "in_use";
 
 export type EmailChangeResult =
-  | { ok: true; headers: Headers }
-  | { ok: false; problem: EmailChangeProblem };
+  { ok: true; headers: Headers } | { ok: false; problem: EmailChangeProblem };
 
 function emailChangeProblem(error: unknown): EmailChangeProblem | null {
   if (!(error instanceof APIError)) return null;

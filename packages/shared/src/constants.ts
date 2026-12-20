@@ -272,8 +272,7 @@ export const CHECK_REJECT_REASONS = {
 } as const;
 export type ReviewedCheckKind = keyof typeof CHECK_REJECT_REASONS;
 export type CheckRejectReason =
-  | (typeof CHECK_REJECT_REASONS)[ReviewedCheckKind][number]["value"]
-  | "other";
+  (typeof CHECK_REJECT_REASONS)[ReviewedCheckKind][number]["value"] | "other";
 export const CHECK_REJECT_REASON_VALUES = [
   ...new Set([
     ...Object.values(CHECK_REJECT_REASONS).flatMap((list) => list.map((r) => r.value)),

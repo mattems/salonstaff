@@ -22,8 +22,7 @@ export interface RichSpan {
 export type RichLine = RichSpan[];
 
 export type RichBlock =
-  | { type: "paragraph"; lines: RichLine[] }
-  | { type: "bullets" | "numbers"; items: RichLine[] };
+  { type: "paragraph"; lines: RichLine[] } | { type: "bullets" | "numbers"; items: RichLine[] };
 
 const BULLET = /^\s*[-•]\s+(.*)$/;
 const NUMBER = /^\s*\d{1,3}[.)]\s+(.*)$/;

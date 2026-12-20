@@ -276,12 +276,7 @@ export const MOBILE_ONLY_MESSAGE =
 // ---------- Applying ----------
 
 export type ApplyBlocker =
-  | "login"
-  | "salon_account"
-  | "applied"
-  | "profile"
-  | "mobile"
-  | "qualification";
+  "login" | "salon_account" | "applied" | "profile" | "mobile" | "qualification";
 
 export interface EligibilityInput {
   signedIn: boolean;
