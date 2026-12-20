@@ -209,9 +209,11 @@ with `magick in.png -background white -alpha remove -alpha off out.png`. For the
 `magick in.png -resize x2622 -gravity center -crop 1206x2622+0+0 +repage out.png`.
 
 ## Before submitting
-- The salon invite screen's "Can pay for jobs" says "With your business's card, on the website"
-  (`apps/mobile/src/app/(app)/hire/invite/[salonId].tsx`). App Review can reject a pointer to buying
-  outside the app (guideline 3.1.1): drop "on the website" before the build that goes to review.
+- Keep "Free job listings" on while a build is in review. App Review can reject a pointer to buying
+  outside the app (guideline 3.1.1), and with listings paid for, three places in the salon side say
+  to pay on the website: the job form's note (`components/job-form.tsx`), publishing a job without
+  a listing, and an owner's payment requests (`hire/job/[salonId]/[id].tsx`). The invite screen's
+  "Can pay for jobs" no longer says "on the website" (2026-12-20).
 - The licensed welcome video (launch-checklist.md §2).
 - Apple's Social Media and Shared Location answers are our reading of Apple's definitions; ask App
   Review if a reviewer questions them.

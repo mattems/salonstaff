@@ -134,7 +134,7 @@ export default function InviteScreen() {
           ) : null}
           <MenuRow
             title="Can pay for jobs"
-            subtitle="With your business’s card, on the website"
+            subtitle="With your business’s card"
             right={
               <Switch
                 value={canPay}
