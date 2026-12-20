@@ -11,6 +11,10 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
 website still shows its holding page (D-37); the ID check is off (D-29).
 
 ### Built
+- Cloudflare Access on the admin portal signs in with Google (2026-12-20, from a pentest). Was
+  an emailed one-time PIN, so the portal was only as safe as the inbox. Now Google only, a
+  policy that also requires the Google login method, and 12-hour sessions (were 24). Set in the
+  dashboard, no code change: `docs/runbooks/cloudflare-access.md` describes it.
 - The API reference is local only (D-79, 2026-12-20). `/docs` and `/v1/openapi.json` are 404s
   wherever `isLocal` isn't true, and `/v1`'s `docs_url` and `openapi_url` are null there. Locally
   nothing changes (http://localhost:8890/docs). Pentest tests cover both. Not deployed yet.

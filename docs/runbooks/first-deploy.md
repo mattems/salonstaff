@@ -114,5 +114,5 @@ Add the same address to the Access policy. Import directory listings from the ad
 - https://api.salonstaff.com.au/readyz → `{"status":"ok"}`
 - https://salonstaff.com.au shows the holding page (D-37); `/privacy` and `/terms` open; with your preview
   cookie the whole site loads and `/sitemap.xml` lists jobs and salons.
-- https://admin.salonstaff.com.au asks for an email PIN first.
+- https://admin.salonstaff.com.au goes to Google sign-in first (Cloudflare Access).
 - Sign up with an email code; the code arrives from Resend.
