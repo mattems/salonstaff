@@ -1,23 +1,28 @@
 # Status
 
-_Last updated: 2026-12-20_
+_Last updated: 2026-12-21_
 
 ## Where things stand
 
 Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybee (decision D-01).
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
-**Deployed 2026-12-19:** everything on `main` through D-78 (#130), migrations included. The
+**Deployed 2026-12-20:** everything on `main` through D-79 (#138), migrations included. The
 website still shows its holding page (D-37); the ID check is off (D-29).
 
 ### Built
+- Three fixes from the 2026-12-20 pentest (2026-12-21, `docs/security-audit.md`). CORS sends
+  `Access-Control-Allow-Credentials` only alongside an allowed origin (Hono's `cors` sent it to
+  any). Deployed, `/v1` gives only its name and version, not `environment` or the docs links. A
+  401 carries `WWW-Authenticate: Bearer`. Tests in `pentest.test.ts`; lint, typecheck and the
+  API's tests pass. Not deployed yet.
 - Cloudflare Access on the admin portal signs in with Google (2026-12-20, from a pentest). Was
   an emailed one-time PIN, so the portal was only as safe as the inbox. Now Google only, a
   policy that also requires the Google login method, and 12-hour sessions (were 24). Set in the
   dashboard, no code change: `docs/runbooks/cloudflare-access.md` describes it.
 - The API reference is local only (D-79, 2026-12-20). `/docs` and `/v1/openapi.json` are 404s
-  wherever `isLocal` isn't true, and `/v1`'s `docs_url` and `openapi_url` are null there. Locally
-  nothing changes (http://localhost:8890/docs). Pentest tests cover both. Not deployed yet.
+  wherever `isLocal` isn't true, and `/v1` doesn't link to them there. Locally nothing changes
+  (http://localhost:8890/docs). Pentest tests cover both.
 - Packages updated (2026-12-20): every workspace to the newest release in its range (cf 1.2.0,
   Hono 5.0.3, Stripe 23.4, Biome 2.6.11, TypeScript 7.1, Vite 8.4.4, the Cloudflare plugins),
   better-auth 1.7.31, and the app to Expo SDK 58's expected versions (`npx expo install --fix`:

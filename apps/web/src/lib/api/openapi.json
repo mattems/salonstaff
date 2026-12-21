@@ -20,18 +20,19 @@
           },
           "environment": {
             "type": "string",
-            "enum": ["local", "production"]
+            "enum": ["local"],
+            "description": "Local development only: left out deployed."
           },
           "docs_url": {
-            "type": ["string", "null"],
-            "description": "The API reference. Local development only: null deployed."
+            "type": "string",
+            "description": "The API reference. Local development only."
           },
           "openapi_url": {
-            "type": ["string", "null"],
-            "description": "The OpenAPI document. Local development only: null deployed."
+            "type": "string",
+            "description": "The OpenAPI document. Local development only."
           }
         },
-        "required": ["name", "version", "environment", "docs_url", "openapi_url"]
+        "required": ["name", "version"]
       },
       "Me": {
         "type": "object",
@@ -5081,7 +5082,7 @@
     "/v1": {
       "get": {
         "summary": "API information",
-        "description": "Which API this is, and, in local development, where to find its reference and OpenAPI document.",
+        "description": "Which API this is. Locally, also that it is local and where its reference and OpenAPI document are.",
         "tags": ["Meta"],
         "responses": {
           "200": {
