@@ -1,4 +1,6 @@
 import type { VevoVerdict } from "@salonstaff/shared";
+import { Checkbox } from "@salonstaff/ui/components/checkbox";
+import { Label } from "@salonstaff/ui/components/label";
 import { Circle, CircleCheck, CircleX } from "lucide-react";
 import type { ReactNode } from "react";
 import { type VevoCheck, vevoOf } from "@/components/vevo-name";
@@ -109,8 +111,26 @@ const ICONS = {
 };
 const SAID = { passed: "Passed", failed: "Failed", look: "To check" };
 
-/** The checklist: a tick for passed, a red cross for failed, an empty circle for yours to check. */
-export function ReviewChecklist(props: { check: ReviewCheck }) {
+/** Whether staff tick an item before approving: everything that hasn't passed already. */
+export const needsTick = (item: Item) => item.state !== "passed";
+
+/**
+ * Whether a check can be approved: every item that needs a tick has one. A crossed item can be
+ * ticked too, when staff have looked and it's right anyway (a name shortened in VEVO, say).
+ */
+export const allTicked = (items: Item[], ticked: readonly boolean[]) =>
+  items.every((item, index) => !needsTick(item) || ticked[index] === true);
+
+/**
+ * The checklist: a tick for passed, a red cross for failed, an empty circle for yours to check.
+ * With `onTick`, deciding a check: what hasn't passed is a box staff tick once they've checked it.
+ */
+export function ReviewChecklist(props: {
+  check: ReviewCheck;
+  ticked?: readonly boolean[];
+  onTick?: (index: number, ticked: boolean) => void;
+}) {
+  const { onTick, ticked = [] } = props;
   return (
     <ul className="flex flex-col gap-2 text-sm" aria-label="What to check">
       {checklistOf(props.check).map((item, index) => (
@@ -119,9 +139,25 @@ export function ReviewChecklist(props: { check: ReviewCheck }) {
           key={index}
           className={`flex items-center gap-2 ${item.state === "failed" ? "text-destructive" : ""}`}
         >
-          {ICONS[item.state]}
-          <span className="sr-only">{SAID[item.state]}:</span>
-          <span>{item.label}</span>
+          {onTick && needsTick(item) ? (
+            <>
+              <Checkbox
+                id={`check-item-${index}`}
+                checked={ticked[index] === true}
+                onCheckedChange={(value) => onTick(index, value === true)}
+              />
+              <Label htmlFor={`check-item-${index}`} className="leading-snug font-normal">
+                <span className="sr-only">{SAID[item.state]}:</span>
+                {item.label}
+              </Label>
+            </>
+          ) : (
+            <>
+              {ICONS[item.state]}
+              <span className="sr-only">{SAID[item.state]}:</span>
+              <span>{item.label}</span>
+            </>
+          )}
         </li>
       ))}
     </ul>

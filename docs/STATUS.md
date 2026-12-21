@@ -11,6 +11,11 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
 included. The website still shows its holding page (D-37); the ID check is off (D-29).
 
 ### Built
+- Admin: approving a check needs every item on its checklist ticked (2026-12-21, Matt). In the Checks
+  review panel, everything without a green tick is a box staff tick once they've checked it,
+  red crosses included (a VEVO name that's only shortened, say); Approve stays off until they're
+  all ticked. Ticks are only in the panel, not stored. Reject and the double-check panel are
+  unchanged. Tests in `review-checklist.test.tsx`; Matt tried it locally.
 - The ID check by photos (D-80, 2026-12-21; not deployed, and off until Matt turns it on). Vericheck
   is parked. Job seekers send a photo of the front of their ID and a selfie holding it (website and
   app: `POST /v1/me/checks/identity/photos`); staff check them side by side in the admin's Checks,

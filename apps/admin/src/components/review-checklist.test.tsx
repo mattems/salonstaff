@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { ReviewChecklist } from "./review-checklist";
+import { allTicked, checklistOf, needsTick, ReviewChecklist } from "./review-checklist";
 import { NameDiffers } from "./vevo-name";
 
 /** A My VEVO check as the queue has it, the person's profile saying Alex Taylor. */
@@ -100,5 +100,37 @@ describe("what to check, as ticks, crosses and circles", () => {
     );
     expect(items(read({ name: "Sam LEE" }))[2]).toBe("Failed:Name is Sam LEE, not Alex Taylor");
     expect(today).toMatch(/^\d{4}-/);
+  });
+});
+
+describe("approving needs every item ticked", () => {
+  const idCheck = { ...check(null, "manual", "identity"), details: {} };
+
+  it("asks for a tick on everything that hasn't passed, crosses included", () => {
+    const vevoItems = checklistOf(read({ name: "Sam LEE" }));
+    expect(vevoItems.map(needsTick)).toEqual([false, false, true, false, false]);
+    expect(allTicked(vevoItems, [])).toBe(false);
+    expect(allTicked(vevoItems, [false, false, true])).toBe(true);
+  });
+
+  it("is ready straight away when everything passed already", () => {
+    const citizen = { ...check(null, "staff"), details: { basis: "citizen" } };
+    expect(allTicked(checklistOf(citizen), [])).toBe(true);
+  });
+
+  it("waits for all five on an ID check", () => {
+    const items = checklistOf(idCheck);
+    expect(items).toHaveLength(5);
+    expect(allTicked(items, [true, true, true, true])).toBe(false);
+    expect(allTicked(items, [true, true, true, true, true])).toBe(true);
+  });
+
+  it("shows a box for each one staff tick, and ticks what's ticked", () => {
+    const html = renderToStaticMarkup(
+      <ReviewChecklist check={idCheck} ticked={[true]} onTick={() => {}} />,
+    );
+    expect(html.match(/role="checkbox"/g)).toHaveLength(5);
+    expect(html.match(/aria-checked="true"/g)).toHaveLength(1);
+    expect(renderToStaticMarkup(<ReviewChecklist check={idCheck} />)).not.toContain("checkbox");
   });
 });

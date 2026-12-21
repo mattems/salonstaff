@@ -72,6 +72,10 @@ circles for you to check in the PDF: VEVO may have changed its layout, so look a
 `vevoDetailsOf` in `packages/shared/src/my-vevo.ts`. Visa holders are told
 this beside their address, with their profile's name, before they send.
 
+Everything without a green tick is a box to tick once you've checked it, and Approve stays off until
+they're all ticked. A red cross can be ticked too, when you've looked and it's right anyway (a
+shortened name, say). If it isn't, reject.
+
 ### Double-checking one that approved itself (D-78)
 
 When every item ticks (the name, checked within 7 days, a visa in effect, unlimited work rights),
