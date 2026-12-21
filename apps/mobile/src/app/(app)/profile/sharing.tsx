@@ -233,7 +233,7 @@ function ShareLink({
   );
 }
 
-// ---------- How the page looks (D-60) ----------
+// ---------- Your resume: how the share page looks (D-60) ----------
 
 function PageStyle({
   value,
@@ -263,9 +263,12 @@ function PageStyle({
     }
   }
 
-  /** Their page as anyone with the link sees it, in the style chosen, over the app. */
-  function preview() {
-    void WebBrowser.openBrowserAsync(siteUrl(`${sharePath}?style=${choice ?? value}`), {
+  /**
+   * Their page as anyone with the link sees it, in the style given, over the app. Nothing is saved:
+   * they can try each style before choosing one (`?style=`, as on the website).
+   */
+  function preview(style: SharePageStyle) {
+    void WebBrowser.openBrowserAsync(siteUrl(`${sharePath}?style=${style}`), {
       presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET,
       dismissButtonStyle: 'done',
     });
@@ -274,9 +277,14 @@ function PageStyle({
   return (
     <View style={styles.section}>
       <Text variant="overline" color="textMuted">
-        How your page looks
+        Your resume
       </Text>
-      <RadioList options={STYLE_OPTIONS} value={choice ?? value} onChange={choose} />
+      <RadioList
+        options={STYLE_OPTIONS}
+        value={choice ?? value}
+        onChange={choose}
+        action={{ label: 'Preview', icon: 'eye', onPress: preview }}
+      />
       {saving ? (
         <View style={styles.saving} accessibilityLiveRegion="polite">
           <ActivityIndicator size="small" color={theme.brand} />
@@ -286,7 +294,9 @@ function PageStyle({
         </View>
       ) : null}
       <ErrorBanner message={problem} />
-      <Button title="See your page" variant="secondary" onPress={preview} />
+      <Text variant="caption" color="textMuted">
+        How your share link looks. It’s the same profile in each style: only the layout changes.
+      </Text>
     </View>
   );
 }

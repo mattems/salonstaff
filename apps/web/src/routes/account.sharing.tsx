@@ -258,7 +258,7 @@ function ShareLink({
 }
 
 // ---------------------------------------------------------------------------
-// How the page looks (D-60)
+// Your resume: how the share page looks (D-60)
 // ---------------------------------------------------------------------------
 
 function PageStyle({
@@ -272,7 +272,7 @@ function PageStyle({
   const action = useAction();
   return (
     <SectionCard
-      title="How your page looks"
+      title="Your resume"
       description="Pick a style for your share link. It's the same profile in each: only the layout changes."
     >
       <form

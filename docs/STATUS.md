@@ -11,6 +11,11 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
 included. The website still shows its holding page (D-37); the ID check is off (D-29).
 
 ### Built
+- The app's Visibility and sharing: the page styles' section is now "Your resume", and each
+  style has a Preview link that opens the share page in that style over the app without choosing
+  it (`?style=`, as the website's Preview does) (2026-12-21, Matt). It replaces the one "See your
+  page" button. `RadioList` takes an `action` for this; screen readers get it as an action of the
+  row. The website's section is renamed to match. Seen in the iOS Simulator, light and dark.
 - The app's verification score bar runs red to green (2026-12-21, Matt): the fill is the app's
   danger, warning and success colours spread over the whole bar, so a low score shows only red
   and a full one reaches green (`ProgressBar`'s `gradient`, React Native's own `linear-gradient`;
