@@ -7,15 +7,15 @@ _Last updated: 2026-12-21_
 Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybee (decision D-01).
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
-**Deployed 2026-12-20:** everything on `main` through D-79 (#138), migrations included. The
-website still shows its holding page (D-37); the ID check is off (D-29).
+**Deployed 2026-12-21:** everything on `main` through the pentest fixes (#140), migrations
+included. The website still shows its holding page (D-37); the ID check is off (D-29).
 
 ### Built
 - Three fixes from the 2026-12-20 pentest (2026-12-21, `docs/security-audit.md`). CORS sends
   `Access-Control-Allow-Credentials` only alongside an allowed origin (Hono's `cors` sent it to
   any). Deployed, `/v1` gives only its name and version, not `environment` or the docs links. A
   401 carries `WWW-Authenticate: Bearer`. Tests in `pentest.test.ts`; lint, typecheck and the
-  API's tests pass. Not deployed yet.
+  API's tests pass. Deployed 2026-12-21 and checked against the live API.
 - Cloudflare Access on the admin portal signs in with Google (2026-12-20, from a pentest). Was
   an emailed one-time PIN, so the portal was only as safe as the inbox. Now Google only, a
   policy that also requires the Google login method, and 12-hour sessions (were 24). Set in the
