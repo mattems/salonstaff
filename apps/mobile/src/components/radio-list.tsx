@@ -17,20 +17,29 @@ export type RadioOption<T extends string> = {
   disabled?: boolean;
 };
 
+/** A small link under each option's explanation that does something with it without choosing it. */
+export type RadioAction<T extends string> = {
+  label: string;
+  icon?: IconName;
+  onPress: (value: T) => void;
+};
+
 /**
  * One choice from a short list, each with a line of explanation. The chosen one stands out: a
  * faint brand background, its icon in the brand colour, and a filled circle with a tick where the
- * others have an empty one.
+ * others have an empty one. An `action` (such as Preview) sits under each explanation.
  */
 export function RadioList<T extends string>({
   options,
   value,
   onChange,
+  action,
 }: {
   options: readonly RadioOption<T>[];
   /** Nothing chosen yet when undefined. */
   value: T | undefined;
   onChange: (value: T) => void;
+  action?: RadioAction<T>;
 }) {
   const theme = useTheme();
   return (
@@ -45,6 +54,15 @@ export function RadioList<T extends string>({
               disabled={option.disabled}
               accessibilityRole="radio"
               accessibilityState={{ selected, disabled: option.disabled }}
+              // The action is inside the row, so a screen reader gets it as an action of the row.
+              accessibilityActions={action ? [{ name: 'action', label: action.label }] : undefined}
+              onAccessibilityAction={
+                action
+                  ? (event) => {
+                      if (event.nativeEvent.actionName === 'action') action.onPress(option.value);
+                    }
+                  : undefined
+              }
               style={({ pressed }) => [
                 styles.row,
                 {
@@ -70,6 +88,17 @@ export function RadioList<T extends string>({
                   <Text variant="small" color="textSecondary">
                     {option.description}
                   </Text>
+                ) : null}
+                {action ? (
+                  <Pressable
+                    onPress={() => action.onPress(option.value)}
+                    hitSlop={Spacing.two}
+                    style={({ pressed }) => [styles.action, { opacity: pressed ? 0.5 : 1 }]}>
+                    {action.icon ? <Icon name={action.icon} size={15} color={theme.brand} /> : null}
+                    <Text variant="smallStrong" color="brand">
+                      {action.label}
+                    </Text>
+                  </Pressable>
                 ) : null}
               </View>
               <View style={styles.tick}>
@@ -97,6 +126,13 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.three,
   },
   text: { flex: 1, gap: 2 },
+  action: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: Spacing.one,
+    marginTop: Spacing.one,
+  },
   tick: { width: 24, alignItems: 'center' },
   // The label's line height (bodyStrong).
   icon: { alignSelf: 'flex-start', height: 23, justifyContent: 'center' },
