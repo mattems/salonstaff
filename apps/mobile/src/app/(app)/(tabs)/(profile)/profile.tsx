@@ -6,7 +6,6 @@ import {
   type ImageSourcePropType,
   Platform,
   Pressable,
-  RefreshControl,
   StyleSheet,
   useWindowDimensions,
   View,
@@ -28,6 +27,7 @@ import { Card } from '@/components/card';
 import { Icon, type IconName } from '@/components/icon';
 import { ProfilePhoto } from '@/components/profile-photo';
 import { StaleProfileCard, strengthNote, TONE, UpNextTile } from '@/components/profile-strength';
+import { PullToRefresh, RefreshBadge } from '@/components/pull-to-refresh';
 import { PushPrompt } from '@/components/push-prompt';
 import { ErrorBanner, ErrorView, StaleBanner } from '@/components/state-views';
 import { Text } from '@/components/text';
@@ -197,14 +197,8 @@ export default function ProfileScreen() {
         contentInsetAdjustmentBehavior="never"
         scrollIndicatorInsets={{ bottom: tabBarSpace }}
         scrollEventThrottle={16}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={theme.brand}
-            colors={[theme.brand]}
-          />
-        }>
+        refreshControl={<PullToRefresh refreshing={refreshing} onRefresh={onRefresh} />}>
+        <RefreshBadge refreshing={refreshing} />
         <View style={{ height: identityHeight }}>
           <Pressable
             onPress={() => router.push(profile ? '/profile/photo' : '/edit-profile')}

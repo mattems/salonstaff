@@ -39,7 +39,12 @@ export function VerificationScore({
           </Text>
         </Text>
       </View>
-      <ProgressBar value={v.score / 100} />
+      {/* Red to green across the bar: how far it reaches shows in its colour. */}
+      <ProgressBar
+        value={v.score / 100}
+        gradient={[theme.danger, theme.warning, theme.success]}
+        style={styles.bar}
+      />
       <View style={styles.list}>
         {parts.map((part) => {
           const soon = part.part === 'identity' && !idCheckOffered && !part.passed;
@@ -85,6 +90,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   wrap: { gap: Spacing.three },
   top: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.three },
+  // Thicker than other bars, so its colour reads.
+  bar: { height: 6 },
   list: { gap: Spacing.two },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   points: { minWidth: 32, textAlign: 'right', fontVariant: ['tabular-nums'] },

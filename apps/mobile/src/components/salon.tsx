@@ -134,59 +134,54 @@ export function ApplicantRow({
   const name = person ? `${person.firstName} ${person.lastName}` : 'Deleted account';
   const v = applicant.verification;
   const verified = v.identity === 'verified' && v.rightToWork === 'verified';
+  const unread = applicant.unreadMessages;
+  const where = [showJob ? applicant.job.title : null, showSalon ? applicant.salon.name : null]
+    .filter(Boolean)
+    .join(' · ');
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${name}, ${applicationLabel(applicant.status)}${applicant.unreadMessages ? ', unread messages' : ''}`}
+      accessibilityLabel={`${name}, ${applicationLabel(applicant.status)}${unread ? ', unread messages' : ''}`}
       style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}>
-      <View
-        style={[
-          styles.dot,
-          { backgroundColor: applicant.unreadMessages > 0 ? theme.brand : 'transparent' },
-        ]}
-      />
-      <ProfilePhoto
-        photoUrl={person?.photoUrl}
-        firstName={person?.firstName}
-        lastName={person?.lastName}
-        size={40}
-      />
+      {/* Unread replies: a dot on the photo, so rows without one don't sit further in. */}
+      <View>
+        <ProfilePhoto
+          photoUrl={person?.photoUrl}
+          firstName={person?.firstName}
+          lastName={person?.lastName}
+          size={AVATAR}
+        />
+        {unread > 0 ? (
+          <View style={[styles.unread, { backgroundColor: theme.brand, borderColor: theme.surface }]} />
+        ) : null}
+      </View>
       <View style={styles.flex}>
         <View style={styles.titleRow}>
           <Text variant="bodyStrong" numberOfLines={1} style={styles.shrink}>
             {name}
           </Text>
           {verified ? <VerifiedTick /> : null}
-          <View style={styles.flex} />
-          <Pill
-            label={applicationLabel(applicant.status)}
-            tone={APPLICATION_TONES[applicant.status]}
-          />
         </View>
-        {showJob || showSalon ? (
+        {where || person?.headline ? (
           <Text variant="small" color="textSecondary" numberOfLines={1}>
-            {[showJob ? applicant.job.title : null, showSalon ? applicant.salon.name : null]
-              .filter(Boolean)
-              .join(' · ')}
-          </Text>
-        ) : person?.headline ? (
-          <Text variant="small" color="textSecondary" numberOfLines={1}>
-            {person.headline}
+            {where || person?.headline}
           </Text>
         ) : null}
         <Text variant="caption" color="textMuted" numberOfLines={1}>
-          {person?.headline && (showJob || showSalon) ? `${person.headline} · ` : ''}
+          {person?.headline && where ? `${person.headline} · ` : ''}
           {person ? `${person.yearsExperience ?? 0} yrs · ` : ''}
-          Score {v.score}/100 · Applied {timeAgo(applicant.createdAt)}
-          {applicant.unreadMessages > 0
-            ? ` · ${applicant.unreadMessages} unread ${applicant.unreadMessages === 1 ? 'reply' : 'replies'}`
-            : ''}
+          Applied {timeAgo(applicant.createdAt)}
+          {unread > 0 ? ` · ${unread} unread ${unread === 1 ? 'reply' : 'replies'}` : ''}
         </Text>
       </View>
+      <Pill label={applicationLabel(applicant.status)} tone={APPLICATION_TONES[applicant.status]} />
     </Pressable>
   );
 }
+
+/** A row's photo: small, so the name and job have the room. */
+const AVATAR = 32;
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
@@ -202,5 +197,13 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.three,
   },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  dot: { width: 8, height: 8, borderRadius: 4, marginTop: 7 },
+  unread: {
+    position: 'absolute',
+    top: -2,
+    right: -2,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    borderWidth: 2,
+  },
 });

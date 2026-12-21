@@ -17,7 +17,6 @@ import {
   Modal,
   Platform,
   Pressable,
-  RefreshControl,
   ScrollView,
   StyleSheet,
   View,
@@ -26,6 +25,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
+import { PullToRefresh, RefreshBadge } from '@/components/pull-to-refresh';
 import { SegmentedControl } from '@/components/segmented-control';
 import { ErrorBanner, ErrorView, LoadingView, StaleBanner } from '@/components/state-views';
 import { RowDivider } from '@/components/swipe-row';
@@ -111,14 +111,8 @@ export default function VerificationScreen() {
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         contentInsetAdjustmentBehavior="automatic"
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={refresh}
-            tintColor={theme.brand}
-            colors={[theme.brand]}
-          />
-        }>
+        refreshControl={<PullToRefresh refreshing={refreshing} onRefresh={refresh} />}>
+        <RefreshBadge refreshing={refreshing} />
         <StaleBanner message={error} onRetry={reload} />
         {/* The score and its points, one line on what salons see, and the how (D-52). */}
         <StepCard>
