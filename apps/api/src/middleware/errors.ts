@@ -18,6 +18,9 @@ function respond(c: Context<AppEnv>, error: ApiError): Response {
   const problem = error.toProblem({ requestId: c.get("requestId") });
   return c.body(JSON.stringify(problem), error.status as ContentfulStatusCode, {
     "Content-Type": "application/problem+json",
+    // A 401 says how to sign in (RFC 9110): the app's bearer token. The website's cookie needs no
+    // telling, and Bearer never makes a browser ask for a password (pentest 2026-12-20).
+    ...(error.status === 401 ? { "WWW-Authenticate": "Bearer" } : {}),
   });
 }
 

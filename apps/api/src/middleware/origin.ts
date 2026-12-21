@@ -9,19 +9,21 @@ import { allowedOrigins } from "../lib/actor";
  * same-origin through its /api proxy). The admin API answers the admin portal alone.
  */
 export function corsPolicy(): MiddlewareHandler<AppEnv> {
-  const forApps = appCors(true, allowedOrigins);
-  const forAdmin = appCors(true, (c) => (c.env.ADMIN_ORIGIN ? [c.env.ADMIN_ORIGIN] : []));
+  const forApps = appCors(allowedOrigins);
+  const forAdmin = appCors((c) => (c.env.ADMIN_ORIGIN ? [c.env.ADMIN_ORIGIN] : []));
   return (c, next) =>
     new URL(c.req.url).pathname.startsWith("/admin/") ? forAdmin(c, next) : forApps(c, next);
 }
 
+/**
+ * An allowed origin is named back, with credentials allowed; any other caller gets neither. Hono's
+ * `cors` would send Allow-Credentials to everyone, so each kind of caller has its own (pentest
+ * 2026-12-20).
+ */
 function appCors(
-  credentials: boolean,
   origins: (c: Parameters<MiddlewareHandler<AppEnv>>[0]) => string[],
 ): MiddlewareHandler<AppEnv> {
-  return cors({
-    origin: (origin, c) => (origins(c).includes(origin) ? origin : null),
-    credentials,
+  const options = {
     allowMethods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
     allowHeaders: ["Content-Type", "Authorization", "Idempotency-Key"],
     exposeHeaders: [
@@ -32,7 +34,11 @@ function appCors(
       "Dry-Run",
     ],
     maxAge: 600,
-  });
+  };
+  const allowed = cors({ ...options, origin: (origin) => origin, credentials: true });
+  const other = cors({ ...options, origin: () => null, credentials: false });
+  return (c, next) =>
+    origins(c).includes(c.req.header("Origin") ?? "") ? allowed(c, next) : other(c, next);
 }
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);

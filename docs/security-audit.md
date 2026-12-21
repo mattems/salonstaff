@@ -1,5 +1,22 @@
 # Security audit: findings to fix
 
+## Pentest 2026-12-20 (outside probes of salonstaff.com.au, 20 findings)
+
+No critical or high findings. Done:
+- The API reference and OpenAPI document are local only (D-79, deployed 2026-12-20).
+- Cloudflare Access on the admin portal signs in with Google only, with 12-hour sessions
+  (`docs/runbooks/cloudflare-access.md`).
+- **Fixed in code 2026-12-21, not yet deployed,** each with a test in `pentest.test.ts`:
+  - CORS sent `Access-Control-Allow-Credentials: true` to every origin, allowed or not. Browsers
+    still refused them (no `Access-Control-Allow-Origin`), but now it goes only with an allowed
+    origin (`middleware/origin.ts`).
+  - Deployed, `/v1` said `"environment": "production"`. Now it gives only name and version; the
+    environment and the docs links are local only (`routes/root.ts`).
+  - A 401 had no `WWW-Authenticate`. Now `Bearer` (`middleware/errors.ts`).
+
+The rest were by design (an unlisted salon's jobs stay public, D-38) or not findings. Five the
+pentest couldn't settle still need probing: try them against local development, not production.
+
 ## Audit 2026-12-11 (main at 6882cb0)
 
 **Status: everything below is fixed in code (2026-12-11, not yet committed or deployed),** with a
