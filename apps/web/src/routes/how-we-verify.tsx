@@ -18,9 +18,9 @@ export const Route = createFileRoute("/how-we-verify")({
 });
 
 // The same explanation as the app's How we verify screen (D-46). It must say what the code does:
-// change it with D-03, D-08 and D-25, and with the privacy policy.
+// change it with D-03, D-08, D-25 and D-80, and with the privacy policy.
 function HowWeVerify() {
-  const { idCheck } = Route.useLoaderData();
+  const { idCheck, idCheckMethod } = Route.useLoaderData();
   return (
     <DocPage
       title="How we verify documents"
@@ -32,7 +32,22 @@ function HowWeVerify() {
         profile as a badge.
       </p>
 
-      {idCheck && (
+      {idCheck && idCheckMethod === "manual" && (
+        <DocSection title="Identity">
+          <p>
+            Send a photo of your ID (a driver licence, passport or photo card) and a selfie holding
+            it, in the app or on the website. Our team checks the name matches your profile, the
+            selfie matches the ID's photo, it hasn't expired and you're 16 or older.
+          </p>
+          <p>
+            Only our team sees the photos. Both are deleted as soon as we've decided, and after 30
+            days if we haven't. We keep a verification ID, the date and the result, never the
+            photos, your document number or your date of birth. You can cover the licence or card
+            number with a finger: we don't need it.
+          </p>
+        </DocSection>
+      )}
+      {idCheck && idCheckMethod === "vericheck" && (
         <DocSection title="Identity">
           <p>
             You take a photo of your driver licence or passport and a short selfie, in the app or on

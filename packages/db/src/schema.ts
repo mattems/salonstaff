@@ -514,7 +514,10 @@ export const seekerChecks = pgTable(
     kind: text("kind").$type<CheckKind>().notNull(),
     reference: text("reference").unique(),
     status: text("status").$type<VerificationStatus>().notNull().default("pending"),
-    /** `vericheck`, `stripe` (before D-25), `mock` (local only) or `manual` (reviewed by staff). */
+    /**
+     * `vericheck`, `stripe` (before D-25), `mock` (local only) or `manual` (reviewed by staff:
+     * right to work, a qualification, or an ID check's photos, D-80).
+     */
     provider: text("provider").notNull(),
     /** The provider's session ID (Vericheck's `ses_…`). */
     providerRef: text("provider_ref"),
@@ -530,8 +533,13 @@ export const seekerChecks = pgTable(
      * Vericheck when the account closes or its checks are reset (D-25).
      */
     personId: text("person_id"),
-    /** A certificate in the private bucket, only until a decision is made. */
+    /**
+     * The evidence in the private bucket, only until a decision is made: a certificate, a VEVO
+     * email, or for a manual ID check the photo of their ID (D-80).
+     */
     documentKey: text("document_key"),
+    /** A manual ID check's selfie holding their ID (D-80), likewise only until a decision. */
+    selfieKey: text("selfie_key"),
     /** For a qualification: the education entry it verifies. Kept (null) if the entry is removed. */
     educationId: uuid("education_id").references(() => seekerEducation.id, {
       onDelete: "set null",

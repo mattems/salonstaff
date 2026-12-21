@@ -42,7 +42,13 @@ import {
   sum,
 } from "drizzle-orm";
 import { type Actor, type Executor, recordAudit } from "./audit";
-import { awaitingDoubleCheckSql, checks, verificationScoreSql } from "./checks";
+import {
+  awaitingDoubleCheckSql,
+  checks,
+  evidenceOf,
+  reviewedByStaffSql,
+  verificationScoreSql,
+} from "./checks";
 import type { Db } from "./index";
 import { jobRolesOffice } from "./job-roles";
 import { contains } from "./like";
@@ -114,7 +120,6 @@ export const ADMIN_JOB_FILTERS = [
 export type AdminJobFilter = (typeof ADMIN_JOB_FILTERS)[number];
 
 /** Kinds of check staff review by hand. Identity is automatic (Vericheck). */
-export const REVIEWED_CHECK_KINDS = ["right_to_work", "qualification"] as const;
 /** A check still waiting for a decision. */
 /** Waiting for staff. A My VEVO check waiting for its email (`requires_input`) isn't, yet (D-08). */
 const OPEN_CHECK_STATUSES: VerificationStatus[] = ["pending"];
@@ -340,10 +345,17 @@ async function deleteUserIn(
     .select({ key: portfolioItems.imageKey })
     .from(portfolioItems)
     .where(eq(portfolioItems.userId, user.id));
-  const evidence = await tx
-    .select({ key: seekerChecks.documentKey })
-    .from(seekerChecks)
-    .where(and(eq(seekerChecks.userId, user.id), isNotNull(seekerChecks.documentKey)));
+  const evidence = (
+    await tx
+      .select({ documentKey: seekerChecks.documentKey, selfieKey: seekerChecks.selfieKey })
+      .from(seekerChecks)
+      .where(
+        and(
+          eq(seekerChecks.userId, user.id),
+          or(isNotNull(seekerChecks.documentKey), isNotNull(seekerChecks.selfieKey)),
+        ),
+      )
+  ).flatMap((row) => evidenceOf(row).map((key) => ({ key })));
   const { deleted: made, unclaimed: claimedListings } = await releaseSalonsOf(
     tx,
     user.id,
@@ -441,12 +453,7 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
       db
         .select({ n: count() })
         .from(seekerChecks)
-        .where(
-          and(
-            inArray(seekerChecks.status, OPEN_CHECK_STATUSES),
-            inArray(seekerChecks.kind, [...REVIEWED_CHECK_KINDS]),
-          ),
-        ),
+        .where(and(inArray(seekerChecks.status, OPEN_CHECK_STATUSES), reviewedByStaffSql())),
       db.select({ n: count() }).from(seekerChecks).where(awaitingDoubleCheckSql()),
       db.select({ n: count() }).from(salons).where(waitingForCheck()),
       db.select({ n: count() }).from(salonClaims).where(eq(salonClaims.status, "pending_review")),
@@ -957,8 +964,8 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
 
       /**
        * Clears every verification check they have (identity, work rights, qualifications), so they
-       * start again from not verified. Returns the PRIVATE bucket keys of any certificate still
-       * waiting for a decision, for the caller to delete.
+       * start again from not verified. Returns the PRIVATE bucket keys of any certificate or ID
+       * photo still waiting for a decision, for the caller to delete.
        */
       /** The people Vericheck remembers for them: forgotten before they or their checks go. */
       rememberedPeople: (user: AdminUser) => checks(db).rememberedPeople(user.id),
@@ -972,7 +979,11 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
           const removed = await tx
             .delete(seekerChecks)
             .where(eq(seekerChecks.userId, user.id))
-            .returning({ kind: seekerChecks.kind, documentKey: seekerChecks.documentKey });
+            .returning({
+              kind: seekerChecks.kind,
+              documentKey: seekerChecks.documentKey,
+              selfieKey: seekerChecks.selfieKey,
+            });
           await recordAudit(tx, actor, {
             action: "user.verifications_reset",
             targetType: "user",
@@ -982,7 +993,7 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
           });
           return {
             removed: removed.length,
-            evidenceKeys: removed.flatMap((r) => (r.documentKey ? [r.documentKey] : [])),
+            evidenceKeys: removed.flatMap(evidenceOf),
           };
         });
       },
@@ -1731,7 +1742,7 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
       },
 
       /**
-       * Right-to-work and qualification checks, oldest first when waiting for staff, else newest
+       * Checks staff decide (right to work, qualifications, ID photos: D-80), oldest first when waiting for staff, else newest
        * first. `double_check`: VEVO emails that approved themselves, for staff to double-check
        * (D-78).
        */
@@ -1760,7 +1771,7 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
           .leftJoin(seekerProfiles, eq(seekerProfiles.userId, users.id))
           .where(
             and(
-              inArray(seekerChecks.kind, [...REVIEWED_CHECK_KINDS]),
+              reviewedByStaffSql(),
               options.status === "pending"
                 ? inArray(seekerChecks.status, OPEN_CHECK_STATUSES)
                 : options.status === "double_check"

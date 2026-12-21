@@ -75,6 +75,16 @@ export function checklistOf(check: ReviewCheck): Item[] {
       },
     ];
   }
+  if (check.kind === "identity") {
+    // Photos of their ID and a selfie holding it (D-80): everything is yours to see.
+    return [
+      { state: "look", label: <>Name on the ID is {theirs} (a shortened first name is fine)</> },
+      { state: "look", label: "The selfie is the same person as the ID's photo" },
+      { state: "look", label: "They're holding the same ID in the selfie" },
+      { state: "look", label: "A driver licence, passport or photo card, not expired" },
+      { state: "look", label: "They're 16 or older" },
+    ];
+  }
   if (check.kind === "right_to_work") {
     const { basis } = (check.details ?? {}) as { basis?: unknown };
     // Sent before My VEVO: a grant number to look up (D-08).

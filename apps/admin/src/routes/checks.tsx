@@ -25,7 +25,7 @@ import { Textarea } from "@salonstaff/ui/components/textarea";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { FileText } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ActionDialog } from "@/components/action-dialog";
 import {
@@ -91,9 +91,14 @@ const awaitingDoubleCheck = (check: Check) =>
 /** Waiting for staff: to decide, or to double-check. */
 const needsYou = (check: Check) => isOpen(check) || awaitingDoubleCheck(check);
 
-/** One line for the table: the qualification's title, or the right-to-work basis. */
+/** One line for the table: the qualification's title, the right-to-work basis, or ID photos. */
 function sent(check: Check) {
   const { title, basis, passportCountry } = check.details as Record<string, unknown>;
+  if (check.kind === "identity") {
+    return check.document_url || check.selfie_url
+      ? "Photo of their ID, and a selfie holding it"
+      : "ID photos (deleted)";
+  }
   if (check.provider === "my_vevo") {
     return awaitingEmail(check)
       ? "Visa · waiting for their VEVO email"
@@ -128,16 +133,21 @@ function detailsShown(check: Check) {
   );
 }
 
-/** Fetches the certificate through the API (so it passes the staff gate) and opens it in a new tab. */
+/** One of a check's files, through the API so it passes the staff gate (and is audited). */
+async function evidence(check: Check, which: "document" | "selfie"): Promise<Blob> {
+  const options = { params: { path: { id: check.id } }, parseAs: "blob" as const };
+  return unwrap(
+    which === "selfie"
+      ? await api.GET("/admin/v1/checks/{id}/selfie", options)
+      : await api.GET("/admin/v1/checks/{id}/document", options),
+  ) as unknown as Blob;
+}
+
+/** Fetches the certificate and opens it in a new tab. */
 async function openDocument(check: Check) {
   const tab = window.open("", "_blank");
   try {
-    const blob = unwrap(
-      await api.GET("/admin/v1/checks/{id}/document", {
-        params: { path: { id: check.id } },
-        parseAs: "blob",
-      }),
-    ) as unknown as Blob;
+    const blob = await evidence(check, "document");
     const url = URL.createObjectURL(blob);
     if (tab) tab.location.href = url;
     else window.location.href = url;
@@ -145,6 +155,47 @@ async function openDocument(check: Check) {
     tab?.close();
     toast.error(errorMessage(error));
   }
+}
+
+/**
+ * One of an ID check's photos (D-80), shown in the panel to compare them side by side. Fetched
+ * once while the panel is open (each fetch is in the audit log); click it to open it full size.
+ */
+function IdPhoto(props: { check: Check; which: "document" | "selfie"; label: string }) {
+  const { check, which } = props;
+  const photo = useQuery({
+    queryKey: ["check-evidence", check.id, which],
+    queryFn: () => evidence(check, which),
+    staleTime: Number.POSITIVE_INFINITY,
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!photo.data) return;
+    const objectUrl = URL.createObjectURL(photo.data);
+    setUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [photo.data]);
+  return (
+    <figure className="flex min-w-0 flex-1 flex-col gap-1.5">
+      <figcaption className="text-xs text-muted-foreground">{props.label}</figcaption>
+      {url ? (
+        <a href={url} target="_blank" rel="noreferrer" title="Open full size">
+          <img
+            src={url}
+            alt={props.label}
+            className="max-h-80 w-full rounded-md border bg-muted object-contain"
+          />
+        </a>
+      ) : (
+        <div className="flex h-48 items-center justify-center rounded-md border bg-muted p-3 text-center text-sm text-muted-foreground">
+          {photo.isError ? errorMessage(photo.error) : "Loading…"}
+        </div>
+      )}
+    </figure>
+  );
 }
 
 type Decision =
@@ -187,7 +238,11 @@ function DecisionForm(props: { check: Check; onDecided: () => void }) {
             value={note}
             onChange={(event) => setNote(event.target.value)}
             placeholder={
-              kind === "right_to_work" ? "VEVO, full work rights" : "Checked with the RTO"
+              kind === "identity"
+                ? "NSW licence, current"
+                : kind === "right_to_work"
+                  ? "VEVO, full work rights"
+                  : "Checked with the RTO"
             }
             maxLength={500}
             rows={2}
@@ -219,7 +274,9 @@ function DecisionForm(props: { check: Check; onDecided: () => void }) {
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">
-          Approving gives it a verification ID salons see. Either way the evidence is deleted.
+          {kind === "identity"
+            ? "Approve only if everything on the list is right. Approving gives it a verification ID salons see. Either way both photos are deleted."
+            : "Approving gives it a verification ID salons see. Either way the evidence is deleted."}
         </p>
       </SheetFooter>
     );
@@ -400,7 +457,17 @@ function Review(props: { check: Check; position: string | null; onDecided: () =>
               <ReviewChecklist check={check} />
             </div>
           ) : null}
-          {check.document_url ? (
+          {check.kind === "identity" && check.document_url && check.selfie_url ? (
+            <div className="flex gap-3">
+              <IdPhoto key={`${check.id}-id`} check={check} which="document" label="Their ID" />
+              <IdPhoto
+                key={`${check.id}-selfie`}
+                check={check}
+                which="selfie"
+                label="Selfie holding it"
+              />
+            </div>
+          ) : check.document_url ? (
             <Button variant="outline" onClick={() => openDocument(check)}>
               <FileText />
               {check.provider === "my_vevo" ? "Open the VEVO email" : "Open the document"}
@@ -445,7 +512,7 @@ export function ChecksPage() {
     <>
       <PageHeader
         title="Checks"
-        description="Right-to-work and qualification checks waiting for a decision. A visa holder's comes in when their VEVO email arrives, and approves itself if everything in it passes: double-check those. ID checks are decided by Vericheck, not here."
+        description="ID photos, right-to-work and qualification checks waiting for a decision. A visa holder's comes in when their VEVO email arrives, and approves itself if everything in it passes: double-check those. ID checks by Vericheck are decided there, not here."
       >
         <Tabs
           value={status}

@@ -2,12 +2,13 @@
 import { schema } from "@salonstaff/db";
 import { and, eq } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
-import { profileInput } from "./fixtures";
+import { form, PNG, profileInput } from "./fixtures";
 import { APP_ORIGIN, createTestApp, withDb } from "./helpers";
 import { admin, SKIP, staffMember } from "./staff";
 
 type Settings = {
   id_check: boolean;
+  id_check_method: string;
   free_listings: boolean;
   listing_price_cents: number;
   featured_price_cents: number;
@@ -15,6 +16,7 @@ type Settings = {
 type Me = {
   features: {
     idCheck: boolean;
+    idCheckMethod: string;
     freeListings: boolean;
     listingPriceCents: number;
     featuredPriceCents: number;
@@ -22,15 +24,23 @@ type Me = {
 };
 // The prices as they start (D-65). Like free listings, they're only changed here as a dry run: other
 // files check what a checkout charges.
-const prices = { listing_price_cents: 4900, featured_price_cents: 2900 };
-const featurePrices = { listingPriceCents: 4900, featuredPriceCents: 2900 };
+const prices = { id_check_method: "manual", listing_price_cents: 4900, featured_price_cents: 2900 };
+const featurePrices = {
+  idCheckMethod: "manual",
+  listingPriceCents: 4900,
+  featuredPriceCents: 2900,
+};
 
 // The switch is one row for the whole site. Only this file changes it, and it's left off, as
 // it starts. "Free job listings" (D-32) is only ever tried as a dry run: every test that posts a
 // job relies on it being on.
 afterAll(async () => {
   const owner = await staffMember("owner");
-  await admin(owner, "PATCH", "/settings", { id_check: false, confirmation: SKIP });
+  await admin(owner, "PATCH", "/settings", {
+    id_check: false,
+    id_check_method: "manual",
+    confirmation: SKIP,
+  });
 });
 
 describe("site settings", () => {
@@ -140,6 +150,64 @@ describe("site settings", () => {
     const local = await mo.api<{ url: string }>("POST", "/v1/me/checks/identity", {});
     expect(local.status).toBe(200);
     expect(local.body.url).toContain("/dev/mock-identity");
+  });
+
+  it("deployed, takes ID photos only while the ID check is on and done by photos (D-80)", async () => {
+    const owner = await staffMember("owner");
+    const app = createTestApp();
+    const ivy = await app.person("Ivy");
+    expect((await ivy.api("PUT", "/v1/me/profile", profileInput())).status).toBe(200);
+    const login = await app.call("/v1/auth/dev-login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: APP_ORIGIN },
+      body: JSON.stringify({ email: ivy.email, role: "seeker" }),
+    });
+    const { token } = (await login.json()) as { token: string };
+    const deployed = async (path: string, body: FormData | string) => {
+      const response = await app.call(
+        path,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            ...(typeof body === "string" ? { "Content-Type": "application/json" } : {}),
+          },
+          body,
+        },
+        { ENVIRONMENT: "production" },
+      );
+      return { status: response.status, body: (await response.json()) as { detail: string } };
+    };
+    const photos = () =>
+      form({
+        front: { bytes: PNG, name: "front.png", type: "image/png" },
+        selfie: { bytes: PNG, name: "selfie.png", type: "image/png" },
+      });
+    const PHOTOS = "/v1/me/checks/identity/photos?dry_run=true";
+    const set = (change: Record<string, unknown>) =>
+      admin(owner, "PATCH", "/settings", { ...change, confirmation: SKIP });
+
+    try {
+      await set({ id_check: false, id_check_method: "manual" });
+      expect((await deployed(PHOTOS, photos())).status).toBe(503);
+
+      // On, by photos: the photos are taken, and an app that only knows Vericheck is told why not.
+      await set({ id_check: true });
+      expect((await deployed(PHOTOS, photos())).status).toBe(201);
+      const vericheck = await deployed("/v1/me/checks/identity", "{}");
+      expect(vericheck.status).toBe(503);
+      expect(vericheck.body.detail).toContain("photos");
+
+      // By Vericheck: no photos.
+      await set({ id_check_method: "vericheck" });
+      expect((await deployed(PHOTOS, photos())).status).toBe(503);
+      expect((await admin<Settings>(owner, "GET", "/settings")).body.id_check_method).toBe(
+        "vericheck",
+      );
+      expect((await set({ id_check_method: "stripe" })).status).toBe(400);
+    } finally {
+      await set({ id_check: false, id_check_method: "manual" });
+    }
   });
 
   it("lets an owner set the prices, in whole cents from $1 to $1,000 (D-65)", async () => {

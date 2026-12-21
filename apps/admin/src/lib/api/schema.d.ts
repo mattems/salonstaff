@@ -3234,7 +3234,7 @@ export interface paths {
     };
     /**
      * Checks for staff to decide
-     * @description Right-to-work and qualification checks. `pending` (the default): waiting for a decision, oldest first. `double_check`: VEVO emails that approved themselves (D-78), verified and waiting for staff to double-check them, oldest first. `all`: every one, newest first (a My VEVO check still waiting for its email shows here as `requires_input`). Identity checks are decided by Vericheck and aren't here.
+     * @description ID checks by photos (D-80), right-to-work and qualification checks. `pending` (the default): waiting for a decision, oldest first. `double_check`: VEVO emails that approved themselves (D-78), verified and waiting for staff to double-check them, oldest first. `all`: every one, newest first (a My VEVO check still waiting for its email shows here as `requires_input`). ID checks by Vericheck are decided there and aren't here.
      */
     get: {
       parameters: {
@@ -3291,7 +3291,7 @@ export interface paths {
     };
     /**
      * A check's evidence
-     * @description The certificate, or the VEVO email (its PDF, or the email as HTML or text), from the private bucket, never cached. Only while the check waits for a decision, or for a double-check (D-78): deciding or double-checking deletes it.
+     * @description The certificate, the photo of their ID (D-80), or the VEVO email (its PDF, or the email as HTML or text), from the private bucket, never cached. Only while the check waits for a decision, or for a double-check (D-78): deciding or double-checking deletes it. Audited (`check.document_viewed`).
      */
     get: {
       parameters: {
@@ -3313,6 +3313,7 @@ export interface paths {
             "application/pdf": string;
             "image/jpeg": string;
             "image/png": string;
+            "image/webp": string;
             "text/html": string;
             "text/plain": string;
           };
@@ -3345,6 +3346,70 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/admin/v1/checks/{id}/selfie": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * An ID check's selfie
+     * @description The selfie holding their ID, for an ID check by photos (D-80), from the private bucket, never cached. Only while the check waits for a decision: deciding deletes it. Audited (`check.document_viewed`, `file: selfie`).
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description The selfie */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/pdf": string;
+            "image/jpeg": string;
+            "image/png": string;
+            "image/webp": string;
+            "text/html": string;
+            "text/plain": string;
+          };
+        };
+        /** @description Not through Cloudflare Access, not staff, the staff role does not allow this, or it needs confirming with a passkey (`confirmation_required`) */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description No such check, or it has no selfie (any more) */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/admin/v1/checks/{id}/decision": {
     parameters: {
       query?: never;
@@ -3356,7 +3421,7 @@ export interface paths {
     put?: never;
     /**
      * Decide a check
-     * @description `verified` gives it a verification ID; `note` optionally says how it was checked. `failed` needs a `reason` from `CHECK_REJECT_REASONS` for the check's kind (`note` adds to it), or `other` with `note` saying why; no `reason` counts as `other`. The person is told. Either way the evidence is deleted: the certificate or VEVO email from the private bucket, and what was noted about it from the record (D-03).
+     * @description `verified` gives it a verification ID; `note` optionally says how it was checked. Approve ID photos (D-80) only when the name on the ID is theirs, the selfie matches its photo, it hasn't expired and they're 16 or older. `failed` needs a `reason` from `CHECK_REJECT_REASONS` for the check's kind (`note` adds to it), or `other` with `note` saying why; no `reason` counts as `other`. The person is told. Either way the evidence is deleted: the certificate, VEVO email or ID photos from the private bucket, and what was noted about it from the record (D-03).
      */
     post: {
       parameters: {
@@ -3374,11 +3439,16 @@ export interface paths {
             decision: "verified" | "failed";
             /** @enum {string} */
             reason?:
+              | "unreadable"
+              | "name_mismatch"
+              | "face_mismatch"
+              | "no_id_in_selfie"
+              | "id_expired"
+              | "not_photo_id"
+              | "under_16"
               | "no_work_rights"
               | "visa_not_found"
               | "visa_expired"
-              | "name_mismatch"
-              | "unreadable"
               | "wrong_qualification"
               | "not_a_certificate"
               | "other";
@@ -3510,7 +3580,7 @@ export interface paths {
     put?: never;
     /**
      * Unverify a check
-     * @description Takes back a passed check of any kind (ID, right to work, a qualification): it fails with `reason`, its verification ID goes, and it stops counting. The person is emailed the reason and asked to verify it again from their account. For an ID check, Vericheck forgets the person first (D-25); a VEVO email kept for a double-check is deleted (D-78). Audited (`check.unverified`).
+     * @description Takes back a passed check of any kind (ID, right to work, a qualification): it fails with `reason`, its verification ID goes, and it stops counting. The person is emailed the reason and asked to verify it again from their account. For an ID check by Vericheck, Vericheck forgets the person first (D-25); a VEVO email kept for a double-check is deleted (D-78). Audited (`check.unverified`).
      */
     post: {
       parameters: {
@@ -3995,8 +4065,13 @@ export interface paths {
       requestBody: {
         content: {
           "application/json": {
-            /** @description The optional ID check through Vericheck (D-25). Off: the website and app don't offer it, and the privacy policy leaves Vericheck out. */
+            /** @description The optional ID check (D-29). Off: the website and app don't offer it, and the privacy policy leaves it out. */
             id_check?: boolean;
+            /**
+             * @description How the ID check is done while it's on (D-80): `manual`, a photo of their ID and a selfie holding it, checked by staff in Checks; or `vericheck`, Vericheck's capture screens (D-25). The app picks this up when it loads the account; apps from before D-80 only know Vericheck.
+             * @enum {string}
+             */
+            id_check_method?: "manual" | "vericheck";
             /** @description Every salon publishes jobs free (D-32). Off: a job needs a listing credit, or a free period staff gave the salon. */
             free_listings?: boolean;
             /** @description A job listing, live for 30 days, in Australian cents with GST included (D-65). Checkouts started after a change use the new price. */
@@ -4223,8 +4298,13 @@ export interface components {
       createdAt: string;
     };
     Features: {
-      /** @description Whether the optional ID check (Vericheck, D-25) is offered. When false, don't show it or ask for it. */
+      /** @description Whether the optional ID check is offered. When false, don't show it or ask for it. */
       idCheck: boolean;
+      /**
+       * @description How the ID check is done while it's offered (D-80): `manual`, a photo of the ID and a selfie holding it, sent with POST /v1/me/checks/identity/photos for staff to check; or `vericheck`, Vericheck's capture screens (POST /v1/me/checks/identity, D-25).
+       * @enum {string}
+       */
+      idCheckMethod: "manual" | "vericheck";
       /** @description Whether every salon publishes jobs free right now (D-32). When false, a job needs a listing credit. */
       freeListings: boolean;
       /**
@@ -4767,7 +4847,7 @@ export interface components {
       createdAt: string;
       decidedAt: string | null;
       /**
-       * @description For a `failed` check: why, as you were told when it was decided. Null for any other status, and for an ID check (its provider gives no reason).
+       * @description For a `failed` check: why, as you were told when it was decided. Null for any other status, and for an ID check by Vericheck (it gives no reason).
        * @example The name on the certificate doesn't match your profile.
        */
       message: string | null;
@@ -6686,24 +6766,26 @@ export interface components {
       /** @example chk_01k6q2x8h4f7tbn3m9vz5cdr0e */
       id: string;
       /** @enum {string} */
-      kind: "right_to_work" | "qualification";
+      kind: "identity" | "right_to_work" | "qualification";
       status: string;
       person: {
         id: string;
         name: string;
         email: string | null;
         phone: string | null;
-        /** @description Their ID check has passed (Vericheck). */
+        /** @description Their ID check has passed. */
         id_verified: boolean;
       };
-      /** @description What they sent: the basis for right to work, and for a visa the VEVO email's sender (`emailFrom`), subject (`emailSubject`), when it came (`receivedAt`) and what its PDF says (`vevo`: name, when it was checked, status, expiry, work rights and conditions; absent if it couldn't be read); or the qualification's title. Once decided only a minimal result is left. Older visa checks may have `visaGrantNumber` and `passportCountry`. */
+      /** @description What they sent (nothing for ID photos): the basis for right to work, and for a visa the VEVO email's sender (`emailFrom`), subject (`emailSubject`), when it came (`receivedAt`) and what its PDF says (`vevo`: name, when it was checked, status, expiry, work rights and conditions; absent if it couldn't be read); or the qualification's title. Once decided only a minimal result is left. Older visa checks may have `visaGrantNumber` and `passportCountry`. */
       details: {
         [key: string]: unknown;
       };
-      /** @description `manual` (sent from the website or app) or `my_vevo` (a visa, by the visa holder's email from VEVO, D-08). */
+      /** @description `manual` (sent from the website or app: for an ID check, its photos, D-80) or `my_vevo` (a visa, by the visa holder's email from VEVO, D-08). */
       provider: string;
-      /** @description The evidence, from the private bucket, while it waits for a decision: the certificate, or for My VEVO the VEVO email (its PDF if it had one, else the email itself). */
+      /** @description The evidence, from the private bucket, while it waits for a decision: the certificate, the photo of their ID, or for My VEVO the VEVO email (its PDF if it had one, else the email itself). */
       document_url: string | null;
+      /** @description An ID check's selfie holding the same ID (D-80), from the private bucket while it waits for a decision. */
+      selfie_url: string | null;
       reference: string | null;
       review_note: string | null;
       /** @description When it came to staff: when it was sent, or for My VEVO when the email arrived (while it waits, when they got their address). */
@@ -6790,8 +6872,13 @@ export interface components {
       decided_at: string | null;
     };
     AdminSettings: {
-      /** @description The optional ID check through Vericheck (D-25). Off: the website and app don't offer it, and the privacy policy leaves Vericheck out. */
+      /** @description The optional ID check (D-29). Off: the website and app don't offer it, and the privacy policy leaves it out. */
       id_check: boolean;
+      /**
+       * @description How the ID check is done while it's on (D-80): `manual`, a photo of their ID and a selfie holding it, checked by staff in Checks; or `vericheck`, Vericheck's capture screens (D-25). The app picks this up when it loads the account; apps from before D-80 only know Vericheck.
+       * @enum {string}
+       */
+      id_check_method: "manual" | "vericheck";
       /** @description Every salon publishes jobs free (D-32). Off: a job needs a listing credit, or a free period staff gave the salon. */
       free_listings: boolean;
       /** @description A job listing, live for 30 days, in Australian cents with GST included (D-65). Checkouts started after a change use the new price. */

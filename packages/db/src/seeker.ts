@@ -47,6 +47,7 @@ import {
   type CheckSummary,
   type EducationCheck,
   educationChecks,
+  evidenceOf,
   summarise,
   verifiedContactFor,
   verifiedContactOf,
@@ -1650,9 +1651,7 @@ export function seeker(db: Db, userId: string) {
           ...portfolio.map((p) => p.imageKey),
           ...created.flatMap((s) => [s.logoKey, s.heroKey]),
         ].filter((key): key is string => Boolean(key));
-        const privateKeys = checkRows
-          .map((c) => c.documentKey)
-          .filter((key): key is string => Boolean(key));
+        const privateKeys = checkRows.flatMap(evidenceOf);
         return { mediaKeys, privateKeys };
       });
     },

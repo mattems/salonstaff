@@ -3,11 +3,12 @@
  * `settings.changed`.
  */
 
-import { confirmationTargets, PRICING } from "@salonstaff/shared";
+import { confirmationTargets, type IdCheckMethod, PRICING } from "@salonstaff/shared";
 import { Alert, AlertDescription, AlertTitle } from "@salonstaff/ui/components/alert";
 import { Button } from "@salonstaff/ui/components/button";
 import { Input } from "@salonstaff/ui/components/input";
 import { Label } from "@salonstaff/ui/components/label";
+import { RadioGroup, RadioGroupItem } from "@salonstaff/ui/components/radio-group";
 import { Switch } from "@salonstaff/ui/components/switch";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -20,6 +21,7 @@ import { can, meQuery, queryClient, settingsQuery } from "@/lib/queries";
 
 interface Change {
   id_check?: boolean;
+  id_check_method?: IdCheckMethod;
   free_listings?: boolean;
   listing_price_cents?: number;
   featured_price_cents?: number;
@@ -42,6 +44,12 @@ export function SettingsPage() {
       queryClient.setQueryData(settingsQuery.queryKey, after);
       if (body.id_check !== undefined) {
         toast.success(after.id_check ? "ID checks are on" : "ID checks are off");
+      } else if (body.id_check_method !== undefined) {
+        toast.success(
+          after.id_check_method === "manual"
+            ? "ID checks are photos you check"
+            : "ID checks are by Vericheck",
+        );
       } else if (body.free_listings !== undefined) {
         toast.success(after.free_listings ? "Job listings are free" : "Job listings are paid");
       } else {
@@ -68,6 +76,7 @@ export function SettingsPage() {
   }
 
   const idCheck = settings.data?.id_check ?? false;
+  const idCheckMethod = settings.data?.id_check_method ?? "manual";
   const freeListings = settings.data?.free_listings ?? true;
   return (
     <>
@@ -99,12 +108,12 @@ export function SettingsPage() {
       <Section title="Verification">
         <div className="flex items-start justify-between gap-6 p-4">
           <div className="grid gap-1">
-            <Label htmlFor="id-check">ID checks (Vericheck)</Label>
+            <Label htmlFor="id-check">ID checks</Label>
             <p className="text-sm text-muted-foreground">
               The optional ID check that earns job seekers the "ID verified" badge. Off: the website
-              and app don't offer it, it leaves profile strength, and the privacy policy leaves
-              Vericheck out. Before turning it on, set Vericheck's live key, and update the App
-              Store privacy label and Google Play's data safety form.
+              and app don't offer it, it leaves profile strength, and the privacy policy leaves it
+              out. Before turning it on, update the App Store privacy label and Google Play's data
+              safety form, and release the app that asks for photos (D-80).
             </p>
           </div>
           <Switch
@@ -113,6 +122,32 @@ export function SettingsPage() {
             disabled={!settings.data || change.isPending}
             onCheckedChange={(on) => change.mutate({ id_check: on })}
           />
+        </div>
+        <div className="grid gap-3 border-t p-4">
+          <div className="grid gap-1">
+            <Label>How</Label>
+            <p className="text-sm text-muted-foreground">
+              Photos: a photo of their ID and a selfie holding it, which you check in Checks; both
+              are deleted when you decide (D-80). Vericheck: its capture screens decide, once its
+              live key is set (D-25).
+            </p>
+          </div>
+          <RadioGroup
+            value={idCheckMethod}
+            disabled={!settings.data || change.isPending}
+            onValueChange={(value) =>
+              value !== idCheckMethod && change.mutate({ id_check_method: value as IdCheckMethod })
+            }
+          >
+            <Label className="flex items-center gap-2 font-normal">
+              <RadioGroupItem value="manual" />
+              Photos, checked by staff
+            </Label>
+            <Label className="flex items-center gap-2 font-normal">
+              <RadioGroupItem value="vericheck" />
+              Vericheck
+            </Label>
+          </RadioGroup>
         </div>
       </Section>
     </>

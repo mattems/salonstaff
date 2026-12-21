@@ -267,6 +267,13 @@
       "when": 1797383306763,
       "tag": "0037_several-businesses",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797833276509,
+      "tag": "0038_manual-id-check",
+      "breakpoints": true
     }
   ]
 }

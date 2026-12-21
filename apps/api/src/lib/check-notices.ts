@@ -1,8 +1,9 @@
 import type { Notice, NoticeContext } from "./notify";
 import { appUrl } from "./notify";
 
-/** What a right-to-work or qualification check is called in a notice to the person. */
+/** What a check staff decide is called in a notice to the person. */
 export const KIND_NAMES = {
+  identity: "ID",
   right_to_work: "right to work",
   qualification: "qualification",
 } as const;

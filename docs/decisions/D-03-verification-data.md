@@ -1,7 +1,9 @@
 # D-03 Verification: keep the verification ID, not the documents
 
 **Status:** Accepted (2026-11-25). Identity provider replaced by Vericheck (D-25, 2026-11-29): a pass
-also keeps Vericheck's signed receipt and person ID.
+also keeps Vericheck's signed receipt and person ID. While Vericheck is parked, the ID check is by
+photos staff check (D-80, 2026-12-21): those photos sit in the private bucket until staff decide,
+like certificates, then they're deleted.
 
 **Decision.**
 - **Identity:** Stripe Identity (government ID + live selfie). ID images never reach our servers. On a pass we

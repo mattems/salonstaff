@@ -2,6 +2,8 @@
 
 **Status:** Accepted (2026-11-29). Replaces Stripe Identity in D-03. **Off at launch** (D-29,
 2026-12-03): a switch in the admin portal's Settings turns it on once Vericheck is ready.
+**Parked** (D-80, 2026-12-21): the ID check is by photos staff check until then; Settings' "How"
+picks Vericheck again.
 
 **Decision.**
 - **Who and when:** job seekers, at the existing ID check: the Verification screen (website and

@@ -1,11 +1,12 @@
 /**
- * Job seekers' verification checks: identity (Vericheck, or a mock locally), right to work
- * and qualifications (reviewed by staff). A visa's right to work is a My VEVO check (D-08): it
- * waits (`requires_input`) for the visa holder's email from VEVO, then for staff (`pending`).
+ * Job seekers' verification checks: identity (photos staff look at, D-80; or Vericheck, or a mock
+ * locally), right to work and qualifications (reviewed by staff). A visa's right to work is a My
+ * VEVO check (D-08): it waits (`requires_input`) for the visa holder's email from VEVO, then for
+ * staff (`pending`).
  *
  * The data rule (D-03): once a check is decided only its verification ID (`SSV-…`), outcome, date
- * and a minimal result are kept. Certificates and VEVO emails are deleted on decision, or after
- * 30 days if nobody decides. One exception (D-78): a VEVO email whose PDF passes everything
+ * and a minimal result are kept. Certificates, VEVO emails and ID photos are deleted on decision,
+ * or after 30 days if nobody decides. One exception (D-78): a VEVO email whose PDF passes everything
  * approves itself, and is kept until staff double-check it, for 14 days at most. A passed Vericheck check also keeps its signed receipt and the
  * remembered person's ID (D-25). The receipt is the proof of the pass, so it holds what was asked
  * for: the name on the document and the age result. Never a birth date, document number or image.
@@ -29,7 +30,7 @@ import {
   vevoApprovesItself,
   vevoVerdicts,
 } from "@salonstaff/shared";
-import { and, asc, count, desc, eq, gt, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, or, sql } from "drizzle-orm";
 import { type Actor, type Executor, recordAudit } from "./audit";
 import type { Db } from "./index";
 import {
@@ -104,9 +105,27 @@ const basisOf = (value: unknown): RightToWorkBasis | null =>
     ? (value as RightToWorkBasis)
     : null;
 
-/** Kinds staff decide. Identity is decided by the provider. */
+/** Kinds staff always decide. An ID check is theirs only when it's photos (D-80). */
 const REVIEWED: CheckKind[] = ["right_to_work", "qualification"];
 const OPEN: VerificationStatus[] = ["pending", "requires_input"];
+
+/** Checks staff decide: right to work, qualifications, and ID checks by photos (D-80). */
+export const reviewedByStaff = (row: Pick<Check, "kind" | "provider">) =>
+  REVIEWED.includes(row.kind) || (row.kind === "identity" && row.provider === "manual");
+
+/** `reviewedByStaff` as a condition, for lists and counts. */
+export const reviewedByStaffSql = () =>
+  or(
+    inArray(seekerChecks.kind, REVIEWED),
+    and(eq(seekerChecks.kind, "identity"), eq(seekerChecks.provider, "manual")),
+  );
+
+/** The files a check holds in the PRIVATE bucket: its document, and an ID check's selfie. */
+export const evidenceOf = (row: Pick<Check, "documentKey" | "selfieKey">): string[] =>
+  [row.documentKey, row.selfieKey].filter((key): key is string => Boolean(key));
+
+/** Clears a check's files, once they're deleted (or about to be). */
+const NO_EVIDENCE = { documentKey: null, selfieKey: null } as const;
 
 /**
  * A visa's right-to-work check, by the visa holder's email from VEVO (D-08). Its `providerRef` is
@@ -683,6 +702,57 @@ export function checks(db: Db) {
     },
 
     /**
+     * An ID check by photos (D-80): a photo of their ID (`documentKey`) and a selfie holding it
+     * (`selfieKey`), in the PRIVATE bucket only until staff decide. One at a time; none once
+     * their ID is verified.
+     */
+    async submitIdentityPhotos(
+      userId: string,
+      input: { documentKey: string; selfieKey: string },
+      actor: Actor,
+    ): Promise<Check> {
+      return db.transaction(async (tx) => {
+        const existing = await tx
+          .select()
+          .from(seekerChecks)
+          .where(and(eq(seekerChecks.userId, userId), eq(seekerChecks.kind, "identity")))
+          .for("update");
+        if (existing.some((row) => row.status === "verified")) {
+          throw new ApiError("conflict", {
+            detail: "Your identity is already verified",
+            hint: "Nothing more is needed. Your verification ID is in GET /v1/me/checks.",
+          });
+        }
+        if (existing.some((row) => reviewedByStaff(row) && row.status === "pending")) {
+          throw new ApiError("conflict", {
+            detail: "Your ID is already waiting for review",
+            hint: "Wait for the decision (usually within two business days) before sending another.",
+          });
+        }
+        const [row] = await tx
+          .insert(seekerChecks)
+          .values({
+            userId,
+            kind: "identity",
+            provider: "manual",
+            status: "pending",
+            documentKey: input.documentKey,
+            selfieKey: input.selfieKey,
+          })
+          .returning();
+        const check = row as Check;
+        // The audit log never holds the evidence itself.
+        await recordAudit(tx, actor, {
+          action: "check.submitted",
+          targetType: "check",
+          targetId: check.id,
+          after: { kind: "identity", provider: "manual" },
+        });
+        return check;
+      });
+    },
+
+    /**
      * A certificate for one of their education entries, in the PRIVATE bucket only until staff
      * decide. One check at a time per entry; a verified entry needs no more.
      */
@@ -753,14 +823,16 @@ export function checks(db: Db) {
       return db
         .select()
         .from(seekerChecks)
-        .where(and(eq(seekerChecks.status, "pending"), inArray(seekerChecks.kind, REVIEWED)))
+        .where(and(eq(seekerChecks.status, "pending"), reviewedByStaffSql()))
         .orderBy(asc(seekerChecks.createdAt));
     },
 
     /**
-     * Staff decide a right-to-work or qualification check. The evidence is scrubbed in the same
-     * transaction (what was noted about it, the file's key); the caller deletes the returned files
-     * (the certificate, the VEVO email) from the PRIVATE bucket.
+     * Staff decide a right-to-work or qualification check, or an ID check's photos (D-80). The
+     * evidence is scrubbed in the same transaction (what was noted about it, the files' keys);
+     * the caller deletes the returned files (the certificate, the VEVO email, the ID photo and
+     * selfie) from the PRIVATE bucket. Staff approve ID photos only when the name is theirs, so a
+     * pass keeps `nameMatched: true`.
      */
     async review(
       checkId: string,
@@ -781,10 +853,10 @@ export function checks(db: Db) {
             hint: "Pick a check from the review queue.",
           });
         }
-        if (!REVIEWED.includes(row.kind)) {
+        if (!reviewedByStaff(row)) {
           throw new ApiError("conflict", {
-            detail: "Identity checks are decided by the identity provider, not by staff",
-            hint: "Only right-to-work and qualification checks can be reviewed.",
+            detail: "This ID check is decided by the identity provider, not by staff",
+            hint: "Only ID photos, right-to-work and qualification checks can be reviewed.",
           });
         }
         if (awaitingEmail(row)) {
@@ -805,8 +877,13 @@ export function checks(db: Db) {
             status: decision,
             reference:
               decision === "verified" ? (row.reference ?? verificationReference()) : row.reference,
-            result: minimalResult(row),
-            documentKey: null,
+            result:
+              row.kind === "identity"
+                ? decision === "verified"
+                  ? { nameMatched: true }
+                  : {}
+                : minimalResult(row),
+            ...NO_EVIDENCE,
             reviewedBy: staffId,
             reviewNote: note?.trim() || null,
             decidedAt: new Date(),
@@ -825,10 +902,7 @@ export function checks(db: Db) {
             reason: note,
           },
         );
-        return {
-          check: updated as Check,
-          evidenceKeys: row.documentKey ? [row.documentKey] : [],
-        };
+        return { check: updated as Check, evidenceKeys: evidenceOf(row) };
       });
     },
 
@@ -874,7 +948,8 @@ export function checks(db: Db) {
                       ? { nameMatched: row.result.nameMatched }
                       : {},
                 }
-              : { result: minimalResult(row), documentKey: null }),
+              : { result: minimalResult(row) }),
+            ...NO_EVIDENCE,
             reviewedBy: actor.type === "staff" && actor.id ? actor.id : row.reviewedBy,
             reviewNote: reason,
             decidedAt: new Date(),
@@ -898,10 +973,7 @@ export function checks(db: Db) {
           after: { status: "failed" },
           reason,
         });
-        return {
-          check: updated as Check,
-          evidenceKeys: row.documentKey ? [row.documentKey] : [],
-        };
+        return { check: updated as Check, evidenceKeys: evidenceOf(row) };
       });
     },
 
@@ -1006,7 +1078,7 @@ export function checks(db: Db) {
           .where(
             and(
               eq(seekerChecks.status, "pending"),
-              inArray(seekerChecks.kind, REVIEWED),
+              reviewedByStaffSql(),
               // A My VEVO check waits for staff from when its email came, not from when it started.
               sql`coalesce((${seekerChecks.result}->>'receivedAt')::timestamptz, ${seekerChecks.createdAt}) < ${cutoff}`,
             ),
@@ -1018,7 +1090,7 @@ export function checks(db: Db) {
             .set({
               status: "failed",
               result: {},
-              documentKey: null,
+              ...NO_EVIDENCE,
               reviewNote: "Expired without review",
               decidedAt: new Date(),
             })
@@ -1045,7 +1117,7 @@ export function checks(db: Db) {
         }
         return {
           purged: stale.length,
-          evidenceKeys: stale.flatMap((row) => (row.documentKey ? [row.documentKey] : [])),
+          evidenceKeys: stale.flatMap(evidenceOf),
         };
       });
     },

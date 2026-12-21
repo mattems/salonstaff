@@ -11,6 +11,17 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
 included. The website still shows its holding page (D-37); the ID check is off (D-29).
 
 ### Built
+- The ID check by photos (D-80, 2026-12-21; not deployed, and off until Matt turns it on). Vericheck
+  is parked. Job seekers send a photo of the front of their ID and a selfie holding it (website and
+  app: `POST /v1/me/checks/identity/photos`); staff check them side by side in the admin's Checks,
+  with a checklist (name, face, holding it, current, 16 or older) and listed reasons to reject. The
+  photos sit in the private bucket only until the decision (or 30 days); a pass keeps the
+  verification ID and that the name matched. Settings has "How" beside the ID check's switch
+  (`idCheckMethod`: photos or Vericheck). Privacy policy, terms and How we verify (website and app)
+  follow the method that's on. Migration 0038 (`seeker_checks.selfie_key`). Tests in
+  `checks.test.ts` and `settings.test.ts`. Tried locally on the website and in the admin (send, reject,
+  send again, approve, both emails), and in the app on the iOS Simulator (photos from the library;
+  the camera needs a real phone).
 - Three fixes from the 2026-12-20 pentest (2026-12-21, `docs/security-audit.md`). CORS sends
   `Access-Control-Allow-Credentials` only alongside an allowed origin (Hono's `cors` sent it to
   any). Deployed, `/v1` gives only its name and version, not `environment` or the docs links. A

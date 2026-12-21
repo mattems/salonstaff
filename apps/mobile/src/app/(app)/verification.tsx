@@ -5,6 +5,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { File } from 'expo-file-system';
 import { type CaptureResult, VericheckCapture } from '@vericheck/react-native';
+import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
 import { useNavigation, useRouter } from 'expo-router';
 import { Fragment, useState } from 'react';
@@ -141,7 +142,16 @@ export default function VerificationScreen() {
         </StepCard>
 
         {/* Offered only while staff have it on (D-29), or for someone who already has one. */}
-        {showIdentity && (
+        {showIdentity && user.features.idCheckMethod === 'manual' ? (
+          <IdentityPhotosStep
+            status={data.verification.identity}
+            reference={data.verification.references.identity}
+            verifiedAt={data.verification.identityVerifiedAt}
+            hasProfile={hasProfile}
+            failedReason={failureReason(data.checks, (c) => c.kind === 'identity')}
+            onUpdated={update}
+          />
+        ) : showIdentity ? (
           <IdentityStep
             status={data.verification.identity}
             reference={data.verification.references.identity}
@@ -153,7 +163,7 @@ export default function VerificationScreen() {
               await refreshMe();
             }}
           />
-        )}
+        ) : null}
         <RightToWorkStep
           status={data.verification.rightToWork}
           reference={data.verification.references.rightToWork}
@@ -450,6 +460,224 @@ function IdentityStep({
           </SafeAreaView>
         ) : null}
       </Modal>
+    </VerificationStep>
+  );
+}
+
+// ---------- (a) Identity, by photos (D-80) ----------
+
+type IdPhotoKind = 'front' | 'selfie';
+type IdPhoto = { uri: string; name: string };
+
+const ID_PHOTOS: Record<IdPhotoKind, { title: string; hint: string; name: string }> = {
+  front: {
+    title: 'Your ID',
+    hint: 'The front of a driver licence, passport or photo card, all of it in the photo. Cover the number with a finger if you like.',
+    name: 'id.jpg',
+  },
+  selfie: {
+    title: 'A selfie holding it',
+    hint: 'The same ID next to your face, both clear.',
+    name: 'selfie.jpg',
+  },
+};
+
+/** Where an ID photo comes from: the camera (the front one for the selfie), or their photos. */
+function askIdPhotoSource(kind: IdPhotoKind): Promise<'camera' | 'photos' | null> {
+  const title = kind === 'front' ? 'A photo of your ID' : 'A selfie holding your ID';
+  return new Promise((resolve) => {
+    if (Platform.OS === 'ios') {
+      ActionSheetIOS.showActionSheetWithOptions(
+        { title, options: ['Take a photo', 'Choose from photos', 'Cancel'], cancelButtonIndex: 2 },
+        (i) => resolve((['camera', 'photos'] as const)[i] ?? null),
+      );
+      return;
+    }
+    Alert.alert(
+      title,
+      undefined,
+      [
+        { text: 'Cancel', style: 'cancel', onPress: () => resolve(null) },
+        { text: 'Choose from photos', onPress: () => resolve('photos') },
+        { text: 'Take a photo', onPress: () => resolve('camera') },
+      ],
+      { cancelable: true, onDismiss: () => resolve(null) },
+    );
+  });
+}
+
+/** An ID photo, which the picker saves as a JPEG (the API takes JPG, PNG or WebP, not HEIC). */
+async function pickIdPhoto(kind: IdPhotoKind): Promise<IdPhoto | { tooBig: true } | null> {
+  const source = await askIdPhotoSource(kind);
+  if (!source) return null;
+  const options: ImagePicker.ImagePickerOptions = {
+    mediaTypes: ['images'],
+    quality: 0.85,
+    ...(kind === 'selfie' ? { cameraType: ImagePicker.CameraType.front } : {}),
+  };
+  let result: ImagePicker.ImagePickerResult;
+  if (source === 'camera') {
+    const { granted } = await ImagePicker.requestCameraPermissionsAsync();
+    if (!granted) {
+      throw new Error('Salon Staff can’t use the camera. Allow it in Settings, or choose a photo.');
+    }
+    result = await ImagePicker.launchCameraAsync(options);
+  } else {
+    result = await ImagePicker.launchImageLibraryAsync(options);
+  }
+  if (result.canceled) return null;
+  const asset = result.assets[0];
+  if (!asset) return null;
+  if (asset.fileSize && asset.fileSize > MAX_UPLOAD_BYTES) return { tooBig: true };
+  return { uri: asset.uri, name: ID_PHOTOS[kind].name };
+}
+
+/**
+ * The ID check while it's done by photos (D-80): a photo of their ID and a selfie holding it,
+ * sent together for our team to check. Both are deleted on the server once they decide.
+ */
+function IdentityPhotosStep({
+  status,
+  reference,
+  verifiedAt,
+  hasProfile,
+  failedReason,
+  onUpdated,
+}: {
+  status: VerificationStatus;
+  reference?: string;
+  verifiedAt: string | null;
+  hasProfile: boolean;
+  failedReason: string | null;
+  onUpdated: (checks: Checks) => void;
+}) {
+  const theme = useTheme();
+  const router = useRouter();
+  const [photos, setPhotos] = useState<Partial<Record<IdPhotoKind, IdPhoto>>>({});
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function choose(kind: IdPhotoKind) {
+    setError(null);
+    try {
+      const picked = await pickIdPhoto(kind);
+      if (!picked) return;
+      if ('tooBig' in picked) {
+        setError('That photo is over 8MB. Take it again, or choose a smaller one.');
+        return;
+      }
+      setPhotos((prev) => ({ ...prev, [kind]: picked }));
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  }
+
+  async function send() {
+    const { front, selfie } = photos;
+    if (!front || !selfie) return;
+    setError(null);
+    setBusy(true);
+    try {
+      const checks = await api.uploadIdentityPhotos(
+        { blob: new File(front.uri), name: front.name },
+        { blob: new File(selfie.uri), name: selfie.name },
+      );
+      setPhotos({});
+      onUpdated(checks);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const canSend = status !== 'verified' && status !== 'pending';
+  return (
+    <VerificationStep
+      icon="identity"
+      title="Identity"
+      status={status}
+      description={
+        status === 'verified'
+          ? undefined
+          : status === 'pending'
+            ? 'We’re checking your photos, usually within two business days.'
+            : status === 'expired'
+              ? 'Your name changed. Verify again with ID in your new name.'
+              : 'A photo of your ID and a selfie holding it, checked by our team.'
+      }>
+      {status === 'verified' ? <Passed reference={reference} at={verifiedAt} /> : null}
+      {status === 'failed' ? (
+        <FailedHelp reason={failedReason} brief="You can send them again.">
+          We couldn’t verify your ID. Check your name in Basics matches it, then take the photos
+          again in good light.
+        </FailedHelp>
+      ) : null}
+      <ErrorBanner message={error} />
+      {canSend && !hasProfile ? (
+        <>
+          <Text variant="small" color="textSecondary">
+            Set up your profile first.
+          </Text>
+          <Button title="Set up profile" onPress={() => router.push('/edit-profile')} />
+        </>
+      ) : canSend ? (
+        <View style={styles.form}>
+          {/* Rows the full width of the card, through its padding, like qualifications. */}
+          <View style={styles.rows}>
+            {(['front', 'selfie'] as const).map((kind) => {
+              const photo = photos[kind];
+              return (
+                <Fragment key={kind}>
+                  <RowDivider />
+                  <View style={[styles.entry, styles.entryRow]}>
+                    {photo ? (
+                      <Image
+                        source={{ uri: photo.uri }}
+                        style={styles.thumb}
+                        contentFit="cover"
+                        accessibilityLabel={ID_PHOTOS[kind].title}
+                      />
+                    ) : (
+                      <View style={[styles.thumb, { backgroundColor: theme.surfaceMuted }]}>
+                        <Icon
+                          name={kind === 'front' ? 'identity' : 'camera'}
+                          size={20}
+                          color={theme.textMuted}
+                        />
+                      </View>
+                    )}
+                    <View style={styles.flex}>
+                      <Text variant="smallStrong">{ID_PHOTOS[kind].title}</Text>
+                      <Text variant="caption" color="textMuted">
+                        {ID_PHOTOS[kind].hint}
+                      </Text>
+                    </View>
+                    <Button
+                      title={photo ? 'Retake' : 'Add'}
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onPress={() => choose(kind)}
+                    />
+                  </View>
+                </Fragment>
+              );
+            })}
+            <RowDivider />
+          </View>
+          <Text variant="caption" color="textMuted">
+            Only our team sees them. Both are deleted once we’ve decided, and salons never see them.
+          </Text>
+          <Button
+            title="Send for checking"
+            icon="upload"
+            loading={busy}
+            disabled={!photos.front || !photos.selfie}
+            onPress={send}
+          />
+        </View>
+      ) : null}
     </VerificationStep>
   );
 }
@@ -928,4 +1156,12 @@ const styles = StyleSheet.create({
   rows: { marginHorizontal: -(Spacing.four + 2) },
   entry: { gap: Spacing.two, paddingHorizontal: Spacing.four + 2, paddingVertical: Spacing.three },
   entryRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  thumb: {
+    width: 56,
+    height: 56,
+    borderRadius: Radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
 });

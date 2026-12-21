@@ -214,10 +214,50 @@ export const VERIFICATION_KINDS = ["identity", "right_to_work", "qualification",
 export type VerificationKind = (typeof VERIFICATION_KINDS)[number];
 
 /**
- * Why staff reject a right-to-work or qualification check: a set list per kind, or `other` with
- * their own words. `message` is what the person is told; `rejectionMessage` in rules.ts builds it.
+ * Why staff reject a check they decide: an ID check's photos (D-80), right to work or a
+ * qualification. A set list per kind, or `other` with their own words. `message` is what the
+ * person is told; `rejectionMessage` in rules.ts builds it.
  */
 export const CHECK_REJECT_REASONS = {
+  identity: [
+    {
+      value: "unreadable",
+      label: "ID can't be read",
+      message:
+        "We couldn't read your ID in the photo. Take it again in good light, with the whole card in the frame.",
+    },
+    {
+      value: "name_mismatch",
+      label: "Name doesn't match their profile",
+      message: "The name on your ID doesn't match the name on your profile.",
+    },
+    {
+      value: "face_mismatch",
+      label: "Selfie doesn't match the ID's photo",
+      message: "We couldn't match your selfie to the photo on your ID.",
+    },
+    {
+      value: "no_id_in_selfie",
+      label: "Selfie doesn't show the ID",
+      message:
+        "Your selfie needs to show you holding the same ID, with your face and the card both clear.",
+    },
+    {
+      value: "id_expired",
+      label: "ID has expired",
+      message: "Your ID has expired. Send a current one.",
+    },
+    {
+      value: "not_photo_id",
+      label: "Not a photo ID we take",
+      message: "We need a driver licence, passport or photo card with your photo on it.",
+    },
+    {
+      value: "under_16",
+      label: "Under 16",
+      message: "You need to be 16 or older to have an account.",
+    },
+  ],
   right_to_work: [
     {
       value: "no_work_rights",
@@ -335,7 +375,7 @@ export const PRICING = {
 /** Anti-bot / anti-spam limits for job seekers. */
 export const LIMITS = {
   applicationsPerDay: 20,
-  /** Identity checks one person can start a day: each is a paid check at the provider. */
+  /** Identity checks one person can start or send a day: each costs a check at the provider, or staff's time. */
   identityChecksPerDay: 3,
   /** Salons one business may create itself (D-76). A bigger group asks support, who move more in. */
   salonsPerBusiness: 5,
@@ -799,11 +839,17 @@ export const CONTACT_FORM_LIMITS = {
  */
 export interface SiteSettings {
   /**
-   * The optional ID check through Vericheck (D-25). Off: the website and app don't offer it, it
-   * leaves profile strength, the privacy policy leaves Vericheck out, and deployed the API won't
-   * start one. Off at launch (Matt, 2026-12-03) until Vericheck is ready.
+   * The optional ID check, done as `idCheckMethod` says. Off: the website and app don't offer it,
+   * it leaves profile strength, the privacy policy leaves it out, and deployed the API won't start
+   * one. Off at launch (Matt, 2026-12-03).
    */
   idCheck: boolean;
+  /**
+   * How the ID check is done while it's offered (D-80): `manual`, a photo of their ID and a selfie
+   * holding it that staff look at, or `vericheck` (D-25). Manual until Vericheck is ready (Matt,
+   * 2026-12-21).
+   */
+  idCheckMethod: IdCheckMethod;
   /**
    * Every salon publishes jobs free (D-32). On until Matt starts charging; off, a job needs a
    * listing credit (or a free period staff gave the salon).
@@ -818,8 +864,13 @@ export interface SiteSettings {
   featuredPriceCents: number;
 }
 
+/** How the ID check is done (D-80): photos staff look at, or Vericheck (D-25). */
+export const ID_CHECK_METHODS = ["manual", "vericheck"] as const;
+export type IdCheckMethod = (typeof ID_CHECK_METHODS)[number];
+
 export const SITE_SETTING_DEFAULTS: SiteSettings = {
   idCheck: false,
+  idCheckMethod: "manual",
   freeListings: true,
   listingPriceCents: 4900,
   featuredPriceCents: 2900,

@@ -3,6 +3,7 @@ import {
   awaitingEmail,
   type Check,
   checks,
+  reviewedByStaff,
   seeker,
   siteSettings,
   type VericheckEvent,
@@ -41,9 +42,9 @@ import {
 import { verificationJson } from "../lib/views";
 
 /**
- * Verification checks: identity (Vericheck, or a mock page locally), right to work and
- * qualifications. Only the verification ID and outcome are kept once decided (D-03), and for a
- * Vericheck pass its receipt and remembered person (D-25).
+ * Verification checks: identity (photos staff check, D-80; or Vericheck, or a mock page locally),
+ * right to work and qualifications. Only the verification ID and outcome are kept once decided
+ * (D-03), and for a Vericheck pass its receipt and remembered person (D-25).
  */
 export const checksRoutes = createRouter();
 
@@ -65,7 +66,7 @@ const CheckSchema = z
     message: z.string().nullable().openapi({
       example: "The name on the certificate doesn't match your profile.",
       description:
-        "For a `failed` check: why, as you were told when it was decided. Null for any other status, and for an ID check (its provider gives no reason).",
+        "For a `failed` check: why, as you were told when it was decided. Null for any other status, and for an ID check by Vericheck (it gives no reason).",
     }),
   })
   .openapi("Check");
@@ -85,10 +86,10 @@ const ChecksSchema = z
 /**
  * Why a check failed, in the words its owner was sent. Staff's reason is stored as the message
  * they were told (`rejectionMessage`), never a note for staff only; a check nobody reviewed in
- * time says so. An ID check has none: its provider gives no reason.
+ * time says so. An ID check by Vericheck has none: it gives no reason.
  */
 function failedMessage(row: Check): string | null {
-  if (row.status !== "failed" || row.kind === "identity") return null;
+  if (row.status !== "failed" || !reviewedByStaff(row)) return null;
   if (row.reviewedBy) return row.reviewNote;
   return "We didn't get to this in time, so it has expired. Please send it again.";
 }
@@ -177,7 +178,7 @@ checksRoutes.openapi(
     path: "/v1/me/checks/identity",
     summary: "Start an identity check",
     description:
-      "Starts a Vericheck ID check (a passport or AU/NZ driver licence, and a selfie that must match it). The app runs it with `captureToken` and Vericheck's React Native screens; the website sends the person to `url`, Vericheck's own page, which sends them back to `returnUrl` afterwards (default: the website's /account/verify; the app passes `salonstaff://verify-complete`). The result arrives by webhook: re-read GET /v1/me/checks (`identity` becomes `verified` or `failed`). Needs a profile first, so the name on the ID can be compared with it. Locally without a Vericheck key, `url` is a mock page and the token is null. Deployed, it answers 503 while the ID check is turned off (`features.idCheck` on GET /v1/me, D-29).",
+      "Starts a Vericheck ID check (a passport or AU/NZ driver licence, and a selfie that must match it). The app runs it with `captureToken` and Vericheck's React Native screens; the website sends the person to `url`, Vericheck's own page, which sends them back to `returnUrl` afterwards (default: the website's /account/verify; the app passes `salonstaff://verify-complete`). The result arrives by webhook: re-read GET /v1/me/checks (`identity` becomes `verified` or `failed`). Needs a profile first, so the name on the ID can be compared with it. Locally without a Vericheck key, `url` is a mock page and the token is null. Deployed, it answers 503 while the ID check is turned off (`features.idCheck` on GET /v1/me, D-29), or done by photos instead (`features.idCheckMethod` is `manual`: POST /v1/me/checks/identity/photos, D-80).",
     tags: TAGS,
     request: jsonBody(
       z.object({
@@ -200,7 +201,9 @@ checksRoutes.openapi(
       409: problemResponse("Already verified, or no profile yet"),
       429: problemResponse("Too many ID checks today"),
       502: problemResponse("Vericheck didn't answer"),
-      503: problemResponse("Identity checks aren't set up here, or are turned off"),
+      503: problemResponse(
+        "Identity checks aren't set up here, are turned off, or are done by photos",
+      ),
     },
   }),
   async (c) => {
@@ -208,11 +211,19 @@ checksRoutes.openapi(
     const { returnUrl, testOutcome } = c.req.valid("json");
     const back = returnUrlFor(c, returnUrl);
     const db = await c.get("db")();
-    // Turned off in the admin portal (D-29). Locally it still runs, for tests and the mock page.
-    if (!isLocal(c.env) && !(await siteSettings(db).get()).idCheck) {
+    // Turned off in the admin portal (D-29), or done by photos (D-80). Locally it still runs, for
+    // tests and the mock page.
+    const settings = isLocal(c.env) ? null : await siteSettings(db).get();
+    if (settings && !settings.idCheck) {
       throw new ApiError("not_configured", {
         detail: "The ID check isn't offered at the moment",
         hint: "It's optional: nothing needs it. GET /v1/me shows `features.idCheck` once it's back.",
+      });
+    }
+    if (settings && settings.idCheckMethod !== "vericheck") {
+      throw new ApiError("not_configured", {
+        detail: "The ID check is done with photos at the moment",
+        hint: "Update the app, then send a photo of your ID and a selfie holding it (POST /v1/me/checks/identity/photos).",
       });
     }
     const me = seeker(db, session.user.id);
@@ -285,6 +296,109 @@ checksRoutes.openapi(
     url.searchParams.set("ref", ref);
     if (returnUrl) url.searchParams.set("return", back);
     return c.json({ url: url.toString(), sessionId: null, captureToken: null }, 200);
+  },
+);
+
+/** ID photos staff can open in the browser: not HEIC, which most browsers can't show. */
+const ID_PHOTO_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+
+/** Checks an ID photo before anything is stored: its size, and that staff can open it. */
+async function inspectIdPhoto(file: File, which: "front" | "selfie") {
+  const { type } = await inspectUpload(file, ["image"]);
+  if (!ID_PHOTO_TYPES.has(type)) {
+    throw new ApiError("file_not_supported", {
+      detail: `The ${which === "front" ? "photo of your ID" : "selfie"} is a HEIC image`,
+      hint: "Send a JPG, PNG or WebP photo. On an iPhone, a screenshot of it is a PNG.",
+    });
+  }
+}
+
+const idPhoto = (description: string) =>
+  z.instanceof(File).openapi({ type: "string", format: "binary", description });
+
+checksRoutes.openapi(
+  createRoute({
+    method: "post",
+    path: "/v1/me/checks/identity/photos",
+    summary: "Send your ID photos for checking",
+    description:
+      "The ID check while it's done by photos (`features.idCheckMethod` is `manual` on GET /v1/me, D-80). Staff check that the name on the ID matches your profile, the selfie matches the ID's photo, it hasn't expired and you're 16 or older. Then both photos are deleted, passed or not; only the outcome and a verification ID are kept. Not reviewed within 30 days, they're deleted and the check fails. One at a time, and up to 3 a day. Needs a profile first. JPG, PNG or WebP, 8MB at most each. Deployed, it answers 503 unless the ID check is on and done by photos (locally it always runs).",
+    tags: TAGS,
+    request: formBody(
+      z.object({
+        front: idPhoto(
+          "The front of a current driver licence, passport photo page or photo card (Australian or NZ), the whole card in frame. The licence or card number can be covered: we don't need it.",
+        ),
+        selfie: idPhoto("A selfie holding the same ID beside your face, both clear."),
+      }),
+    ),
+    responses: {
+      201: json(ChecksSchema, "Your checks"),
+      400: errors[400],
+      401: errors[401],
+      403: errors[403],
+      409: problemResponse("Already verified, already waiting for review, or no profile yet"),
+      413: problemResponse("Too large"),
+      415: problemResponse("Not a JPG, PNG or WebP photo"),
+      429: problemResponse("Too many ID checks today"),
+      503: problemResponse("The ID check isn't offered, or isn't done by photos"),
+    },
+  }),
+  async (c) => {
+    const session = await requireSeeker(c);
+    const { front, selfie } = c.req.valid("form");
+    const db = await c.get("db")();
+    if (!isLocal(c.env)) {
+      const settings = await siteSettings(db).get();
+      if (!settings.idCheck) {
+        throw new ApiError("not_configured", {
+          detail: "The ID check isn't offered at the moment",
+          hint: "It's optional: nothing needs it. GET /v1/me shows `features.idCheck` once it's back.",
+        });
+      }
+      if (settings.idCheckMethod !== "manual") {
+        throw new ApiError("not_configured", {
+          detail: "The ID check isn't done with photos at the moment",
+          hint: "Start it with POST /v1/me/checks/identity instead (`features.idCheckMethod`).",
+        });
+      }
+    }
+    if (!(await seeker(db, session.user.id).profile())) {
+      throw new ApiError("conflict", {
+        detail: "Save your profile before verifying your identity",
+        hint: "Send your name and details with PUT /v1/me/profile: the name on your ID is compared with it.",
+      });
+    }
+    // Before the dry run too: it reads the whole files like the real thing.
+    await requireUploadAllowance(c.env, session.user.id);
+    await inspectIdPhoto(front, "front");
+    await inspectIdPhoto(selfie, "selfie");
+    if (
+      !isLocal(c.env) &&
+      (await checks(db).identityStartedToday(session.user.id)) >= LIMITS.identityChecksPerDay
+    ) {
+      throw new ApiError("rate_limited", {
+        detail: `You can send your ID up to ${LIMITS.identityChecksPerDay} times a day`,
+        hint: "Try again tomorrow, or contact support if something keeps going wrong.",
+      });
+    }
+    if (c.get("dryRun")) return c.json(await checksJson(c, session.user.id), 201);
+    const stored: string[] = [];
+    try {
+      for (const file of [front, selfie]) {
+        stored.push((await storeUpload(c.env, file, { bucket: "private", allow: ["image"] })).key);
+      }
+      const [documentKey, selfieKey] = stored as [string, string];
+      await checks(db).submitIdentityPhotos(
+        session.user.id,
+        { documentKey, selfieKey },
+        userActor(c, session.user.id),
+      );
+    } catch (error) {
+      await deleteUploads(c.env, "private", stored);
+      throw error;
+    }
+    return c.json(await checksJson(c, session.user.id), 201);
   },
 );
 
