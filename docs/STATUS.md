@@ -11,6 +11,25 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
 included. The website still shows its holding page (D-37); the ID check is off (D-29).
 
 ### Built
+- The app's verification score bar runs red to green (2026-12-21, Matt): the fill is the app's
+  danger, warning and success colours spread over the whole bar, so a low score shows only red
+  and a full one reaches green (`ProgressBar`'s `gradient`, React Native's own `linear-gradient`;
+  6pt tall so the colour reads). Everywhere `VerificationScore` is: the job seeker's Verification,
+  and a salon's view of an application and a profile. Seen in the iOS Simulator, light and dark.
+- The app's Applicants tab tidied (2026-12-21, Matt). A row's photo is smaller (32pt) and starts
+  at the row's edge: unread replies are a dot on the photo, not a gap kept beside it. The
+  verification score is left off the rows for now (Matt: too much); the application still shows
+  it. A score ring was tried and kept, unused, for later (`components/score-ring.tsx`: the number
+  in a ring filled as far as the score, drawn with views as there's no SVG in the app). The job's
+  own applicants use the same row. The filters are one row of two dropdowns, the stage with its
+  count (counts for every stage in the sheet) and, on several salons, which one (`SelectSheet`, as
+  on Jobs). Seen in the iOS Simulator in light and dark; not yet tried on Android.
+- The app's pull to refresh is a small round badge with the spinner in it (2026-12-21, Matt), as
+  Android draws it. On iOS the native spinner is hidden and a `RefreshBadge` just above the content
+  is uncovered by the pull and stays while refreshing (`components/pull-to-refresh.tsx`). Android's
+  circle is the surface colour, so it's dark at night. Every screen with pull to refresh uses it.
+  Typecheck and lint pass; seen in the iOS Simulator in light and dark (Jobs, Applications,
+  Profile). Not yet tried on Android.
 - Admin: approving a check needs every item on its checklist ticked (2026-12-21, Matt). In the Checks
   review panel, everything without a green tick is a box staff tick once they've checked it,
   red crosses included (a VEVO name that's only shortened, say); Approve stays off until they're

@@ -5,9 +5,10 @@ import { ScrollView, StyleSheet } from 'react-native';
 
 import { Card } from '@/components/card';
 import { Chip } from '@/components/chip';
-import { ApplicantRow, SalonChips } from '@/components/salon';
+import { ApplicantRow } from '@/components/salon';
 import { Screen } from '@/components/screen';
 import { SearchField } from '@/components/search-field';
+import { SelectSheet } from '@/components/select-sheet';
 import { EmptyView, ErrorView, LoadingView, StaleBanner } from '@/components/state-views';
 import { RowDivider } from '@/components/swipe-row';
 import { Text } from '@/components/text';
@@ -31,6 +32,8 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: 'declined', label: 'Not progressing' },
 ];
 
+const labelOf = (value: Filter) => FILTERS.find((f) => f.value === value)?.label ?? '';
+
 /** What another screen can open the tab on: `show=new` or `show=todo`. */
 const SHOWN: Record<string, Filter> = { new: 'submitted', todo: 'todo', all: 'all' };
 
@@ -47,6 +50,7 @@ export default function ApplicantsScreen() {
   const [filter, setFilter] = useState<Filter>(() => (show && SHOWN[show]) || 'todo');
   const [search, setSearch] = useState('');
   const q = useDebounced(search.trim());
+  const [sheet, setSheet] = useState<'stage' | 'salon' | null>(null);
 
   // Opened from elsewhere on a filter (the Jobs tab's New applicants), or on one salon: taken
   // up when the link changes, as React suggests, rather than in an effect.
@@ -88,20 +92,26 @@ export default function ApplicantsScreen() {
     <Screen refreshing={refreshing} onRefresh={refresh}>
       <StaleBanner message={data ? error : null} onRetry={reload} />
       <SearchField value={search} onChangeText={setSearch} placeholder="Search by name" />
-      <SalonChips salons={salons} value={salonId} onChange={setSalonId} />
+      {/* One row: the stage (with how many) and, on several salons, which one. */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
         style={styles.filterBar}
         contentContainerStyle={styles.chips}>
-        {FILTERS.map((f) => (
+        <Chip
+          label={`${labelOf(filter)} ${count(filter)}`}
+          selected={filter !== 'all'}
+          trailingIcon="chevronDown"
+          onPress={() => setSheet('stage')}
+        />
+        {salons.length > 1 ? (
           <Chip
-            key={f.value}
-            label={`${f.label} ${count(f.value)}`}
-            selected={filter === f.value}
-            onPress={() => setFilter(f.value)}
+            label={salons.find((s) => s.id === salonId)?.name ?? 'All salons'}
+            selected={!!salonId}
+            trailingIcon="chevronDown"
+            onPress={() => setSheet('salon')}
           />
-        ))}
+        ) : null}
       </ScrollView>
       {items.length ? (
         <Card style={styles.list}>
@@ -149,6 +159,23 @@ export default function ApplicantsScreen() {
           Showing the first {items.length}. Search, or choose a salon or stage, to see the rest.
         </Text>
       ) : null}
+      <SelectSheet
+        visible={sheet === 'stage'}
+        title="Show"
+        options={FILTERS.map((f) => ({ value: f.value, label: `${f.label} (${count(f.value)})` }))}
+        value={filter}
+        onSelect={(value) => value && setFilter(value)}
+        onClose={() => setSheet(null)}
+      />
+      <SelectSheet
+        visible={sheet === 'salon'}
+        title="Salon"
+        options={salons.map((s) => ({ value: s.id, label: s.name }))}
+        value={salonId}
+        anyLabel="All salons"
+        onSelect={setSalonId}
+        onClose={() => setSheet(null)}
+      />
     </Screen>
   );
 }

@@ -1,15 +1,14 @@
 import { useRouter } from 'expo-router';
-import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
 
 import { JobCard } from '@/components/job-card';
+import { PullToRefresh, RefreshBadge } from '@/components/pull-to-refresh';
 import { EmptyView, ErrorView, LoadingView, StaleBanner } from '@/components/state-views';
 import { Spacing } from '@/constants/theme';
 import { useRequest } from '@/hooks/use-request';
-import { useTheme } from '@/hooks/use-theme';
 import { api } from '@/lib/api';
 
 export default function SavedScreen() {
-  const theme = useTheme();
   const router = useRouter();
   const { data, error, loading, refreshing, reload, refresh } = useRequest(api.mySaved, {
     refetchOnFocus: true,
@@ -27,20 +26,16 @@ export default function SavedScreen() {
       contentContainerStyle={styles.list}
       contentInsetAdjustmentBehavior="automatic"
       ItemSeparatorComponent={Separator}
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={refresh}
-          tintColor={theme.brand}
-          colors={[theme.brand]}
-        />
-      }
+      refreshControl={<PullToRefresh refreshing={refreshing} onRefresh={refresh} />}
       ListHeaderComponent={
-        data && error ? (
-          <View style={styles.stale}>
-            <StaleBanner message={error} onRetry={reload} />
-          </View>
-        ) : undefined
+        <>
+          <RefreshBadge refreshing={refreshing} inset={styles.list.paddingTop} />
+          {data && error ? (
+            <View style={styles.stale}>
+              <StaleBanner message={error} onRetry={reload} />
+            </View>
+          ) : null}
+        </>
       }
       ListEmptyComponent={
         <EmptyView

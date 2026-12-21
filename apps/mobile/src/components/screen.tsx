@@ -1,9 +1,9 @@
 import type { PropsWithChildren } from 'react';
-import { KeyboardAvoidingView, RefreshControl, ScrollView, StyleSheet } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet } from 'react-native';
 
+import { PullToRefresh, RefreshBadge } from '@/components/pull-to-refresh';
 import { Spacing } from '@/constants/theme';
 import { useKeyboardOffset } from '@/hooks/use-keyboard-offset';
-import { useTheme } from '@/hooks/use-theme';
 
 /** A scrolling screen of cards and forms that stays clear of the keyboard. */
 export function Screen({
@@ -17,7 +17,6 @@ export function Screen({
   /** Off while something on it is being dragged. */
   scrollEnabled?: boolean;
 }>) {
-  const theme = useTheme();
   const keyboardOffset = useKeyboardOffset();
   return (
     <KeyboardAvoidingView
@@ -30,15 +29,9 @@ export function Screen({
         scrollEnabled={scrollEnabled}
         contentInsetAdjustmentBehavior="automatic"
         refreshControl={
-          onRefresh ? (
-            <RefreshControl
-              refreshing={!!refreshing}
-              onRefresh={onRefresh}
-              tintColor={theme.brand}
-              colors={[theme.brand]}
-            />
-          ) : undefined
+          onRefresh ? <PullToRefresh refreshing={!!refreshing} onRefresh={onRefresh} /> : undefined
         }>
+        {onRefresh ? <RefreshBadge refreshing={!!refreshing} /> : null}
         {children}
       </ScrollView>
     </KeyboardAvoidingView>

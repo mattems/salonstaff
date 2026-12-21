@@ -12,7 +12,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  RefreshControl,
   ScrollView,
   StyleSheet,
   View,
@@ -24,6 +23,7 @@ import { Chip } from '@/components/chip';
 import { useToolbarIcon } from '@/components/header-items';
 import { JobCard } from '@/components/job-card';
 import { ProfileNudge } from '@/components/profile-strength';
+import { PullToRefresh, RefreshBadge } from '@/components/pull-to-refresh';
 import { SelectSheet } from '@/components/select-sheet';
 import { EmptyView, ErrorBanner, ErrorView, LoadingView, StaleBanner } from '@/components/state-views';
 import { Text } from '@/components/text';
@@ -224,15 +224,14 @@ export default function JobsScreen() {
         onEndReached={loadMore}
         onEndReachedThreshold={0.5}
         refreshControl={
-          <RefreshControl
+          <PullToRefresh
             refreshing={loading === 'refresh'}
             onRefresh={() => reloadFirstPage('refresh')}
-            tintColor={theme.brand}
-            colors={[theme.brand]}
           />
         }
         ListHeaderComponent={
           <View style={styles.header}>
+            <RefreshBadge refreshing={loading === 'refresh'} inset={styles.list.paddingTop} />
             {filterBar}
             <StaleBanner
               message={refreshFailed?.message}

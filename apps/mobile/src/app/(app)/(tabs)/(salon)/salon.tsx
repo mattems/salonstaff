@@ -1,13 +1,14 @@
 import * as WebBrowser from 'expo-web-browser';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { SalonLogo } from '@/components/job-card';
 import { MenuGroup, MenuRow } from '@/components/menu';
 import { Pill } from '@/components/pill';
 import { ProfilePhoto } from '@/components/profile-photo';
+import { PullToRefresh, RefreshBadge } from '@/components/pull-to-refresh';
 import { Text } from '@/components/text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -23,7 +24,6 @@ import { useSalons } from '@/lib/salons';
  * they're working in, and switches here.
  */
 export default function SalonAccountScreen() {
-  const theme = useTheme();
   const router = useRouter();
   const user = useUser();
   const { refresh, signOut } = useAuth();
@@ -57,14 +57,8 @@ export default function SalonAccountScreen() {
     <ScrollView
       contentContainerStyle={styles.content}
       contentInsetAdjustmentBehavior="automatic"
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={onRefresh}
-          tintColor={theme.brand}
-          colors={[theme.brand]}
-        />
-      }>
+      refreshControl={<PullToRefresh refreshing={refreshing} onRefresh={onRefresh} />}>
+      <RefreshBadge refreshing={refreshing} />
       <View style={styles.header}>
         <Pressable
           onPress={() => router.push('/account-photo')}

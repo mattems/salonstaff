@@ -139,6 +139,10 @@ Short rules per area. `CLAUDE.md` has the ones that apply everywhere.
   icon (`components/header-items.tsx`). On Android `Stack.Toolbar` draws only image icons, so a bare SF
   Symbol name or label shows nothing there.
 - Icons by concept from `components/icon.tsx` (SF Symbol and Material Symbol), never a bare SF name.
+- Pull to refresh is `PullToRefresh` (`components/pull-to-refresh.tsx`), never React Native's
+  `RefreshControl`, with `<RefreshBadge refreshing={…} />` first in the scrolling content (in a
+  FlatList's header, with `inset` = the list's top padding): iOS draws only a bare spinner, so the
+  badge is ours there. `Screen` does both.
 - Switches are `components/switch.tsx`, never React Native's own: it colours Android's thumb and track
   so they show on a card in light and dark.
 - Native config changes go in `app.json`, `app.config.js` or `plugins/`, never in the generated

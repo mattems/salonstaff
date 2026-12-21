@@ -9,7 +9,6 @@ import {
   BackHandler,
   Platform,
   Pressable,
-  RefreshControl,
   StyleSheet,
   useWindowDimensions,
   View,
@@ -23,6 +22,7 @@ import { useToolbarIcon } from '@/components/header-items';
 import { Icon } from '@/components/icon';
 import { profileSection } from '@/components/needs-profile';
 import { ProgressBar } from '@/components/progress-bar';
+import { PullToRefresh, RefreshBadge } from '@/components/pull-to-refresh';
 import { SortableGrid } from '@/components/sortable-grid';
 import { ErrorBanner, ErrorView, LoadingView, StaleBanner } from '@/components/state-views';
 import { Text } from '@/components/text';
@@ -292,14 +292,8 @@ function PortfolioScreen() {
         scrollEnabled={!dragging}
         scrollEventThrottle={16}
         contentInsetAdjustmentBehavior="automatic"
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={refresh}
-            tintColor={theme.brand}
-            colors={[theme.brand]}
-          />
-        }>
+        refreshControl={<PullToRefresh refreshing={refreshing} onRefresh={refresh} />}>
+        <RefreshBadge refreshing={refreshing} />
         <StaleBanner message={error} onRetry={reload} />
         {/* Above the grid: under 24 photos it would be off the screen. */}
         <ErrorBanner message={problem} />
