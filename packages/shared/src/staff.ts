@@ -132,12 +132,19 @@ export const confirmationTargets = {
   /** Site settings: the ones given, in a fixed order. */
   settings(change: {
     id_check?: boolean | undefined;
+    id_check_method?: string | undefined;
     free_listings?: boolean | undefined;
     listing_price_cents?: number | undefined;
     featured_price_cents?: number | undefined;
   }) {
     const parts = (
-      ["id_check", "free_listings", "listing_price_cents", "featured_price_cents"] as const
+      [
+        "id_check",
+        "id_check_method",
+        "free_listings",
+        "listing_price_cents",
+        "featured_price_cents",
+      ] as const
     )
       .filter((key) => change[key] !== undefined)
       .map((key) => `${key}=${change[key]}`);

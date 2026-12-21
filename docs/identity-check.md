@@ -1,5 +1,28 @@
 # The ID check: what the website and app call
 
+The ID check is done one of two ways, as `features.idCheckMethod` on `GET /v1/me` says (staff pick
+it in Settings, beside the switch that turns it on, D-29).
+
+## By photos (`manual`, D-80)
+
+```
+app ── POST /v1/me/checks/identity/photos (multipart: front, selfie) ──► API ──► private bucket
+admin ── GET /admin/v1/checks?status=pending … /document, /selfie, /decision ──► API
+app ── GET /v1/me/checks ──► API      (identity: pending → verified or failed, with `message`)
+```
+
+- `front`: the front of a driver licence, passport or photo card. `selfie`: a selfie holding the
+  same ID. JPG, PNG or WebP, 8MB at most each (not HEIC: staff's browser can't show it).
+- `201` with the same body as `GET /v1/me/checks`; `identity` is `pending` until staff decide.
+- `409`: no profile yet, already verified, or one already waiting. `415`: not a JPG, PNG or WebP.
+  `429`: more than 3 in 24 hours (deployed only). `503`: deployed, while the ID check is off or
+  done by Vericheck.
+- Staff decide it in the admin's Checks. A failed one's `message` on `GET /v1/me/checks` is the
+  reason they gave; the person is also emailed and pushed. Both photos are deleted on the decision,
+  or after 30 days undecided (the check fails).
+
+## By Vericheck (`vericheck`, D-25)
+
 Job seekers verify their ID with Vericheck (D-25). The API holds the Vericheck key; the website
 and app only ever see a session's capture link or token. The capture screens themselves are
 Vericheck's: the hosted page for the website, `@vericheck/react-native` for the app (the

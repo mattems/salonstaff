@@ -20,7 +20,7 @@ export const Route = createFileRoute("/terms")({
 // Plain English, finished without a lawyer's review (Matt, 2026-12-03). Keep it true to what the
 // product does, and consistent with the privacy policy (privacy.tsx); change the date when it changes.
 function Terms() {
-  const { idCheck } = Route.useLoaderData();
+  const { idCheck, idCheckMethod } = Route.useLoaderData();
   const support = (
     <a href={`mailto:${BRAND.supportEmail}`} className={DOC_LINK}>
       {BRAND.supportEmail}
@@ -32,7 +32,7 @@ function Terms() {
     </Link>
   );
   return (
-    <DocPage title="Terms of use" description="Last updated 19 December 2026.">
+    <DocPage title="Terms of use" description="Last updated 21 December 2026.">
       <p>
         {BRAND.name} connects people looking for work in hair, barbering, beauty and nails with
         salons in Australia, on salonstaff.com.au and in the {BRAND.name} app for iPhone and
@@ -191,8 +191,9 @@ function Terms() {
           A badge or tick on a profile says that a check was passed:{" "}
           {idCheck && (
             <>
-              <strong>ID verified</strong> (the person's identity, checked by our identity provider;
-              the ID check is optional),{" "}
+              <strong>ID verified</strong> (the person's identity, checked{" "}
+              {idCheckMethod === "manual" ? "by our staff" : "by our identity provider"}; the ID
+              check is optional),{" "}
             </>
           )}
           <strong>Work rights checked</strong> (their right to work in Australia), or a{" "}

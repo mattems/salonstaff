@@ -616,6 +616,16 @@ export const api = {
     unwrap(await client.POST('/v1/me/checks/right-to-work', { body })),
   /** A visa's work rights by My VEVO (D-08): gives `myVevoAddress`, where to email them from VEVO. */
   startMyVevo: async () => unwrap(await client.POST('/v1/me/checks/right-to-work/my-vevo')),
+  /**
+   * The ID check by photos (D-80): the front of their ID and a selfie holding it, for staff to
+   * check. Only while `features.idCheckMethod` is `manual`.
+   */
+  uploadIdentityPhotos: (front: UploadFile, selfie: UploadFile) => {
+    const form = new FormData();
+    form.append('front', front.blob, front.name);
+    form.append('selfie', selfie.blob, selfie.name);
+    return upload<Checks>('POST', '/v1/me/checks/identity/photos', form);
+  },
   /** A certificate for one of your qualifications (an education entry). */
   uploadQualification: (file: { blob: Blob; name: string }, educationId: string) => {
     const form = new FormData();

@@ -10,7 +10,7 @@ import { useUser } from '@/lib/auth';
 
 /**
  * How each check works and what happens to the documents (D-46), from the Verification screen's
- * "How we verify" link. The words follow D-03, D-08 and D-25: change them with those.
+ * "How we verify" link. The words follow D-03, D-08, D-25 and D-80: change them with those.
  */
 export default function HowWeVerifyScreen() {
   const user = useUser();
@@ -23,7 +23,20 @@ export default function HowWeVerifyScreen() {
         How we verify
       </Text>
 
-      {showIdentity ? (
+      {showIdentity && user.features.idCheckMethod === 'manual' ? (
+        <Section icon="identity" title="Identity">
+          <Point>A photo of your driver licence, passport or photo card, and a selfie holding it.</Point>
+          <Point>
+            Our team checks the name matches your profile, the selfie matches the ID’s photo, it
+            hasn’t expired and you’re 16 or older.
+          </Point>
+          <Point>Only our team sees the photos. Both are deleted once we’ve decided.</Point>
+          <Point>
+            We keep the result and a verification ID. Never your document number or birth date:
+            cover the number with a finger if you like.
+          </Point>
+        </Section>
+      ) : showIdentity ? (
         <Section icon="identity" title="Identity">
           <Point>A photo of your driver licence or passport, and a selfie.</Point>
           <Point>

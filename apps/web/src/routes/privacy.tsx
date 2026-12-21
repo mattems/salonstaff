@@ -5,7 +5,7 @@ import { api } from "@/lib/api";
 import { seo } from "@/lib/seo";
 
 export const Route = createFileRoute("/privacy")({
-  // Whether the ID check is offered (D-29): while it's off, Vericheck isn't part of the policy.
+  // Whether the ID check is offered (D-29), and how (D-80): only what's in use is in the policy.
   loader: async () => (await api.GET("/v1/site/features")).data ?? SITE_SETTING_DEFAULTS,
   head: () =>
     seo({
@@ -17,7 +17,22 @@ export const Route = createFileRoute("/privacy")({
   component: Privacy,
 });
 
-/** The ID check's part of the policy (D-25), shown only while it's offered (D-29). */
+/** The ID check by photos (D-80), shown only while it's offered that way (D-29). */
+function IdPhotos() {
+  return (
+    <p>
+      <strong>ID check (optional).</strong> You send a photo of your ID (a driver licence, passport
+      or photo card) and a selfie holding it, in the app or on the website. They're stored privately
+      and seen only by our staff, who check the name matches your profile, the selfie matches the
+      ID's photo, it hasn't expired and you're 16 or older. Both photos are deleted as soon as they
+      decide; we keep a verification ID (SSV-…), the date and the result. Never the photos, your
+      document number or your date of birth. You can cover your licence or card number before you
+      take the photo: we don't need it.
+    </p>
+  );
+}
+
+/** The ID check by Vericheck (D-25), shown only while it's offered that way (D-29). */
 function IdCheck() {
   return (
     <>
@@ -45,16 +60,19 @@ function IdCheck() {
 // does: when the product starts collecting, sharing or keeping something new, change this page (and
 // the App Store privacy label and Google Play's data safety form) in the same change, and the date.
 // `#delete-account` is the address given to Google Play for deleting an account. The ID check's
-// parts show only while staff have it on in the admin portal's Settings (D-29).
+// parts show only while staff have it on in the admin portal's Settings (D-29), and only for the
+// way it's done: photos staff check (D-80), or Vericheck (D-25).
 function Privacy() {
-  const { idCheck } = Route.useLoaderData();
+  const { idCheck, idCheckMethod } = Route.useLoaderData();
+  const vericheck = idCheck && idCheckMethod === "vericheck";
+  const photos = idCheck && idCheckMethod === "manual";
   const support = (
     <a href={`mailto:${BRAND.supportEmail}`} className={DOC_LINK}>
       {BRAND.supportEmail}
     </a>
   );
   return (
-    <DocPage title="Privacy policy" description="Last updated 15 December 2026.">
+    <DocPage title="Privacy policy" description="Last updated 21 December 2026.">
       <p>
         {BRAND.name} (salonstaff.com.au and the {BRAND.name} app for iPhone and Android) is run by{" "}
         {BRAND.company} (ABN {BRAND.abn}, ACN {BRAND.acn}), whose registered business name it is
@@ -75,8 +93,10 @@ function Privacy() {
             or websites, and we don't use it to train AI.
           </li>
           <li>
-            {idCheck && "We never keep images of your ID. "}Certificates and visa details are
-            deleted once they've been checked.
+            {vericheck && "We never keep images of your ID. "}
+            {photos
+              ? "Photos of your ID, certificates and visa details are deleted once they've been checked."
+              : "Certificates and visa details are deleted once they've been checked."}
           </li>
           <li>You choose who sees your profile, and you can delete your account at any time.</li>
         </ul>
@@ -152,7 +172,7 @@ function Privacy() {
         </p>
         <p>
           <strong>Sensitive information.</strong>{" "}
-          {idCheck ? "Apart from the ID check's face template (below), we don't" : "We don't"} ask
+          {vericheck ? "Apart from the ID check's face template (below), we don't" : "We don't"} ask
           for sensitive information, such as your health, religion, ethnic origin, sexuality,
           political views, union membership or criminal record, and you don't need to give it.
           Please leave it out of your profile, applications and messages.
@@ -171,7 +191,8 @@ function Privacy() {
             : "Work rights and qualification checks"
         }
       >
-        {idCheck && <IdCheck />}
+        {vericheck && <IdCheck />}
+        {photos && <IdPhotos />}
         <p>
           <strong>Work rights.</strong> You tell us whether you're a citizen, a permanent resident
           or on a visa. Visa holders email us their visa details from the Department of Home
@@ -235,9 +256,11 @@ function Privacy() {
           <li>
             <strong>Your verification score.</strong> It adds up the checks you've passed (
             {VERIFICATION_SCORE_PARTS}, out of 100), and salons see it with your profile.
-            {idCheck &&
+            {vericheck &&
               " Whether you pass the ID check is decided by Vericheck's software, and changing your name on your profile means doing it again."}{" "}
-            Work rights and qualifications are decided by our staff.
+            {photos
+              ? "ID checks, work rights and qualifications are decided by our staff, and changing your name on your profile means doing the ID check again."
+              : "Work rights and qualifications are decided by our staff."}
           </li>
           <li>
             <strong>Which new jobs we tell you about:</strong> while you're open to work, jobs in a
@@ -347,7 +370,7 @@ function Privacy() {
           <li>
             <strong>PlanetScale</strong> runs our database, in Sydney.
           </li>
-          {idCheck && (
+          {vericheck && (
             <li>
               <strong>Vericheck</strong> does ID checks (above).
             </li>
@@ -422,9 +445,9 @@ function Privacy() {
         <p>
           Deleting your account deletes, straight away, your profile, photos, endorsements,
           applications, conversations, reports and checks, and signs you out everywhere
-          {idCheck ? "; Vericheck deletes your face template" : ""}. A salon you created is deleted
-          with its jobs, and a directory listing you claimed goes back to being unclaimed. Messages
-          you sent for a salon stay in that salon's conversations.
+          {vericheck ? "; Vericheck deletes your face template" : ""}. A salon you created is
+          deleted with its jobs, and a directory listing you claimed goes back to being unclaimed.
+          Messages you sent for a salon stay in that salon's conversations.
         </p>
         <p>
           We keep the record of changes to accounts (what changed, when, and from which IP address),

@@ -1,0 +1,1 @@
+ALTER TABLE "seeker_checks" ADD COLUMN "selfie_key" text;

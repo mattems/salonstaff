@@ -82,6 +82,7 @@ const BODIES: Record<string, unknown> = {
   "GET /admin/v1/payments": undefined,
   "GET /admin/v1/checks": undefined,
   "GET /admin/v1/checks/{id}/document": undefined,
+  "GET /admin/v1/checks/{id}/selfie": undefined,
   "POST /admin/v1/checks/{id}/decision": { decision: "verified" },
   "POST /admin/v1/checks/{id}/double-checked": undefined,
   "POST /admin/v1/checks/{id}/unverify": { reason: "Testing" },

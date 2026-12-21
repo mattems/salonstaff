@@ -1,6 +1,7 @@
 # D-29 Site settings, and the ID check off at launch
 
-**Status:** Accepted (2026-12-03).
+**Status:** Accepted (2026-12-03). The ID check's switch got a method beside it, photos staff
+check or Vericheck (`idCheckMethod`, D-80, 2026-12-21).
 
 **Decision.**
 - **Off at launch:** the optional ID check (Vericheck, D-25) isn't offered until Vericheck is ready

@@ -182,7 +182,7 @@ Short rules per area. `CLAUDE.md` has the ones that apply everywhere.
 - Qualifications are `seeker_education` rows; a qualification check names its entry (`education_id`).
 
 ## Verification (D-03)
-- Never store ID images or document numbers after a decision. Certificates live in the private bucket only until reviewed.
+- Never store ID images or document numbers after a decision. Certificates and ID photos (D-80) live in the private bucket only until reviewed: every path that ends a check or a person deletes them (`evidenceOf` gives both of an ID check's files).
 - A visa's right to work is My VEVO (D-08): never ask for a visa grant or passport number. Whether an
   email came from Home Affairs is `homeAffairsEmail` (`packages/shared/src/my-vevo.ts`), from the
   first `Authentication-Results` only (Cloudflare's); mail it refuses is bounced, never kept.

@@ -1,10 +1,15 @@
 /**
- * Site-wide switches (D-29), such as whether the optional ID check (Vericheck) is offered and whether
+ * Site-wide switches (D-29), such as whether the optional ID check is offered, and how (D-80), and whether
  * job listings are free (D-32), and the prices (D-65). Owners change them in the admin portal's
  * Settings; every change is audited.
  */
 import { createRoute, z } from "@hono/zod-openapi";
-import { confirmationTargets, PRICING, type SiteSettings } from "@salonstaff/shared";
+import {
+  confirmationTargets,
+  ID_CHECK_METHODS,
+  PRICING,
+  type SiteSettings,
+} from "@salonstaff/shared";
 import { Confirmation, requireConfirmation } from "../lib/staff-confirmation";
 import { requireStaff } from "../lib/staff-context";
 import { admin, body, errors, ok } from "./admin";
@@ -22,7 +27,11 @@ const Settings = z
   .object({
     id_check: z.boolean().openapi({
       description:
-        "The optional ID check through Vericheck (D-25). Off: the website and app don't offer it, and the privacy policy leaves Vericheck out.",
+        "The optional ID check (D-29). Off: the website and app don't offer it, and the privacy policy leaves it out.",
+    }),
+    id_check_method: z.enum(ID_CHECK_METHODS).openapi({
+      description:
+        "How the ID check is done while it's on (D-80): `manual`, a photo of their ID and a selfie holding it, checked by staff in Checks; or `vericheck`, Vericheck's capture screens (D-25). The app picks this up when it loads the account; apps from before D-80 only know Vericheck.",
     }),
     free_listings: z.boolean().openapi({
       description:
@@ -40,6 +49,7 @@ const Settings = z
 
 const settingsJson = (s: SiteSettings) => ({
   id_check: s.idCheck,
+  id_check_method: s.idCheckMethod,
   free_listings: s.freeListings,
   listing_price_cents: s.listingPriceCents,
   featured_price_cents: s.featuredPriceCents,
@@ -74,14 +84,21 @@ admin.openapi(
   async (c) => {
     const ctx = await requireStaff(c, "settings:manage");
     const { data, staff } = ctx;
-    const { id_check, free_listings, listing_price_cents, featured_price_cents, confirmation } =
-      c.req.valid("json");
+    const {
+      id_check,
+      id_check_method,
+      free_listings,
+      listing_price_cents,
+      featured_price_cents,
+      confirmation,
+    } = c.req.valid("json");
     const actor = await requireConfirmation(
       c,
       ctx,
       "settings.change",
       confirmationTargets.settings({
         id_check,
+        id_check_method,
         free_listings,
         listing_price_cents,
         featured_price_cents,
@@ -90,6 +107,7 @@ admin.openapi(
     );
     const changes: Partial<SiteSettings> = {
       ...(id_check === undefined ? {} : { idCheck: id_check }),
+      ...(id_check_method === undefined ? {} : { idCheckMethod: id_check_method }),
       ...(free_listings === undefined ? {} : { freeListings: free_listings }),
       ...(listing_price_cents === undefined ? {} : { listingPriceCents: listing_price_cents }),
       ...(featured_price_cents === undefined ? {} : { featuredPriceCents: featured_price_cents }),

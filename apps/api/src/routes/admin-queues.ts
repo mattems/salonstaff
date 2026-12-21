@@ -1,6 +1,6 @@
 /**
- * The admin portal's queues: right-to-work and qualification checks waiting for staff, and
- * claims on directory listings. Deciding them goes through `checks(db)` and `claims(db)`, which
+ * The admin portal's queues: checks waiting for staff (ID photos, D-80; right to work;
+ * qualifications), and claims on directory listings. Deciding them goes through `checks(db)` and `claims(db)`, which
  * keep the rules (D-03, D-04); these routes add the staff gate, the files and the notices.
  */
 import { createRoute, z } from "@hono/zod-openapi";
@@ -59,26 +59,30 @@ const Note = z.string().trim().max(500);
 const Check = z
   .object({
     id: z.string().openapi({ example: "chk_01k6q2x8h4f7tbn3m9vz5cdr0e" }),
-    kind: z.enum(["right_to_work", "qualification"]),
+    kind: z.enum(["identity", "right_to_work", "qualification"]),
     status: z.string(),
     person: z.object({
       id: z.string(),
       name: z.string(),
       email: z.string().nullable(),
       phone: z.string().nullable(),
-      id_verified: z.boolean().openapi({ description: "Their ID check has passed (Vericheck)." }),
+      id_verified: z.boolean().openapi({ description: "Their ID check has passed." }),
     }),
     details: z.record(z.string(), z.unknown()).openapi({
       description:
-        "What they sent: the basis for right to work, and for a visa the VEVO email's sender (`emailFrom`), subject (`emailSubject`), when it came (`receivedAt`) and what its PDF says (`vevo`: name, when it was checked, status, expiry, work rights and conditions; absent if it couldn't be read); or the qualification's title. Once decided only a minimal result is left. Older visa checks may have `visaGrantNumber` and `passportCountry`.",
+        "What they sent (nothing for ID photos): the basis for right to work, and for a visa the VEVO email's sender (`emailFrom`), subject (`emailSubject`), when it came (`receivedAt`) and what its PDF says (`vevo`: name, when it was checked, status, expiry, work rights and conditions; absent if it couldn't be read); or the qualification's title. Once decided only a minimal result is left. Older visa checks may have `visaGrantNumber` and `passportCountry`.",
     }),
     provider: z.string().openapi({
       description:
-        "`manual` (sent from the website or app) or `my_vevo` (a visa, by the visa holder's email from VEVO, D-08).",
+        "`manual` (sent from the website or app: for an ID check, its photos, D-80) or `my_vevo` (a visa, by the visa holder's email from VEVO, D-08).",
     }),
     document_url: z.string().nullable().openapi({
       description:
-        "The evidence, from the private bucket, while it waits for a decision: the certificate, or for My VEVO the VEVO email (its PDF if it had one, else the email itself).",
+        "The evidence, from the private bucket, while it waits for a decision: the certificate, the photo of their ID, or for My VEVO the VEVO email (its PDF if it had one, else the email itself).",
+    }),
+    selfie_url: z.string().nullable().openapi({
+      description:
+        "An ID check's selfie holding the same ID (D-80), from the private bucket while it waits for a decision.",
     }),
     reference: z.string().nullable(),
     review_note: z.string().nullable(),
@@ -98,7 +102,7 @@ function checkJson(row: CheckRow) {
   const id = encodeId("check", check.id);
   return {
     id,
-    kind: check.kind as "right_to_work" | "qualification",
+    kind: check.kind,
     status: check.status,
     person: {
       id: encodeId("user", user.id),
@@ -110,6 +114,7 @@ function checkJson(row: CheckRow) {
     details: check.result,
     provider: check.provider,
     document_url: check.documentKey ? `${CHECKS}/${id}/document` : null,
+    selfie_url: check.selfieKey ? `${CHECKS}/${id}/selfie` : null,
     reference: check.reference,
     review_note: check.reviewNote,
     submitted_at:
@@ -126,7 +131,7 @@ admin.openapi(
     path: CHECKS,
     summary: "Checks for staff to decide",
     description:
-      "Right-to-work and qualification checks. `pending` (the default): waiting for a decision, oldest first. `double_check`: VEVO emails that approved themselves (D-78), verified and waiting for staff to double-check them, oldest first. `all`: every one, newest first (a My VEVO check still waiting for its email shows here as `requires_input`). Identity checks are decided by Vericheck and aren't here.",
+      "ID checks by photos (D-80), right-to-work and qualification checks. `pending` (the default): waiting for a decision, oldest first. `double_check`: VEVO emails that approved themselves (D-78), verified and waiting for staff to double-check them, oldest first. `all`: every one, newest first (a My VEVO check still waiting for its email shows here as `requires_input`). ID checks by Vericheck are decided there and aren't here.",
     tags: ["Admin"],
     request: {
       query: PaginationQuery.extend({
@@ -146,58 +151,84 @@ admin.openapi(
   },
 );
 
+/** The file types evidence comes in. */
+const FILE_CONTENT = {
+  "application/pdf": { schema: z.string().openapi({ type: "string", format: "binary" }) },
+  "image/jpeg": { schema: z.string().openapi({ type: "string", format: "binary" }) },
+  "image/png": { schema: z.string().openapi({ type: "string", format: "binary" }) },
+  "image/webp": { schema: z.string().openapi({ type: "string", format: "binary" }) },
+  "text/html": { schema: z.string() },
+  "text/plain": { schema: z.string() },
+};
+
+/**
+ * One of a check's files from the private bucket, never cached, while it waits for a decision.
+ * Who looked is on the record, like who decided it.
+ */
+async function serveEvidence(c: Context<AppEnv>, which: "document" | "selfie") {
+  const { data, actor } = await requireStaff(c, "checks:review");
+  const check = await data.checks.find(pathId(c, "check", CHECKS));
+  const key = which === "selfie" ? check?.selfieKey : check?.documentKey;
+  const object = key ? await c.env.PRIVATE.get(key) : null;
+  if (!object || !check) {
+    throw new ApiError("not_found", {
+      detail: which === "selfie" ? "This check has no selfie" : "This check has no document",
+      hint: `Files are deleted once a check is decided. Check \`${which}_url\` on the check first.`,
+    });
+  }
+  await recordAudit(await c.get("db")(), actor, {
+    action: "check.document_viewed",
+    targetType: "check",
+    targetId: check.id,
+    ...(which === "selfie" ? { after: { file: "selfie" } } : {}),
+  });
+  return new Response(object.body, {
+    headers: {
+      "Content-Type": object.httpMetadata?.contentType ?? "application/octet-stream",
+      "Content-Disposition": "inline",
+      // Whatever the file is, it can't run script or load anything on the portal's origin.
+      "Content-Security-Policy":
+        "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'",
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
+
 admin.openapi(
   createRoute({
     method: "get",
     path: `${CHECKS}/{id}/document`,
     summary: "A check's evidence",
     description:
-      "The certificate, or the VEVO email (its PDF, or the email as HTML or text), from the private bucket, never cached. Only while the check waits for a decision, or for a double-check (D-78): deciding or double-checking deletes it.",
+      "The certificate, the photo of their ID (D-80), or the VEVO email (its PDF, or the email as HTML or text), from the private bucket, never cached. Only while the check waits for a decision, or for a double-check (D-78): deciding or double-checking deletes it. Audited (`check.document_viewed`).",
     tags: ["Admin"],
     request: { params: IdParams },
     responses: {
-      200: {
-        description: "The file",
-        content: {
-          "application/pdf": { schema: z.string().openapi({ type: "string", format: "binary" }) },
-          "image/jpeg": { schema: z.string().openapi({ type: "string", format: "binary" }) },
-          "image/png": { schema: z.string().openapi({ type: "string", format: "binary" }) },
-          "text/html": { schema: z.string() },
-          "text/plain": { schema: z.string() },
-        },
-      },
+      200: { description: "The file", content: FILE_CONTENT },
       ...errors,
       404: problemResponse("No such check, or it has no document (any more)"),
     },
   }),
-  async (c) => {
-    const { data, actor } = await requireStaff(c, "checks:review");
-    const check = await data.checks.find(pathId(c, "check", CHECKS));
-    const object = check?.documentKey ? await c.env.PRIVATE.get(check.documentKey) : null;
-    if (!object || !check) {
-      throw new ApiError("not_found", {
-        detail: "This check has no document",
-        hint: "Documents are deleted once a check is decided. Check `document_url` on the check first.",
-      });
-    }
-    // Who looked at someone's certificate is on the record, like who decided it.
-    await recordAudit(await c.get("db")(), actor, {
-      action: "check.document_viewed",
-      targetType: "check",
-      targetId: check.id,
-    });
-    return new Response(object.body, {
-      headers: {
-        "Content-Type": object.httpMetadata?.contentType ?? "application/octet-stream",
-        "Content-Disposition": "inline",
-        // Whatever the file is, it can't run script or load anything on the portal's origin.
-        "Content-Security-Policy":
-          "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'",
-        "Cache-Control": "private, no-store",
-        "X-Content-Type-Options": "nosniff",
-      },
-    });
-  },
+  (c) => serveEvidence(c, "document"),
+);
+
+admin.openapi(
+  createRoute({
+    method: "get",
+    path: `${CHECKS}/{id}/selfie`,
+    summary: "An ID check's selfie",
+    description:
+      "The selfie holding their ID, for an ID check by photos (D-80), from the private bucket, never cached. Only while the check waits for a decision: deciding deletes it. Audited (`check.document_viewed`, `file: selfie`).",
+    tags: ["Admin"],
+    request: { params: IdParams },
+    responses: {
+      200: { description: "The selfie", content: FILE_CONTENT },
+      ...errors,
+      404: problemResponse("No such check, or it has no selfie (any more)"),
+    },
+  }),
+  (c) => serveEvidence(c, "selfie"),
 );
 
 admin.openapi(
@@ -206,7 +237,7 @@ admin.openapi(
     path: `${CHECKS}/{id}/decision`,
     summary: "Decide a check",
     description:
-      "`verified` gives it a verification ID; `note` optionally says how it was checked. `failed` needs a `reason` from `CHECK_REJECT_REASONS` for the check's kind (`note` adds to it), or `other` with `note` saying why; no `reason` counts as `other`. The person is told. Either way the evidence is deleted: the certificate or VEVO email from the private bucket, and what was noted about it from the record (D-03).",
+      "`verified` gives it a verification ID; `note` optionally says how it was checked. Approve ID photos (D-80) only when the name on the ID is theirs, the selfie matches its photo, it hasn't expired and they're 16 or older. `failed` needs a `reason` from `CHECK_REJECT_REASONS` for the check's kind (`note` adds to it), or `other` with `note` saying why; no `reason` counts as `other`. The person is told. Either way the evidence is deleted: the certificate, VEVO email or ID photos from the private bucket, and what was noted about it from the record (D-03).",
     tags: ["Admin"],
     request: {
       params: IdParams,
@@ -266,7 +297,10 @@ admin.openapi(
     }
     if (c.get("dryRun")) {
       return c.json(
-        checkJson({ ...row, check: { ...row.check, status: decision, documentKey: null } }),
+        checkJson({
+          ...row,
+          check: { ...row.check, status: decision, documentKey: null, selfieKey: null },
+        }),
         200,
       );
     }
@@ -331,16 +365,13 @@ admin.openapi(
   },
 );
 
-/** What a check is called in a notice to the person. */
-const CHECK_NAMES = { identity: "ID", ...KIND_NAMES } as const;
-
 admin.openapi(
   createRoute({
     method: "post",
     path: `${CHECKS}/{id}/unverify`,
     summary: "Unverify a check",
     description:
-      "Takes back a passed check of any kind (ID, right to work, a qualification): it fails with `reason`, its verification ID goes, and it stops counting. The person is emailed the reason and asked to verify it again from their account. For an ID check, Vericheck forgets the person first (D-25); a VEVO email kept for a double-check is deleted (D-78). Audited (`check.unverified`).",
+      "Takes back a passed check of any kind (ID, right to work, a qualification): it fails with `reason`, its verification ID goes, and it stops counting. The person is emailed the reason and asked to verify it again from their account. For an ID check by Vericheck, Vericheck forgets the person first (D-25); a VEVO email kept for a double-check is deleted (D-78). Audited (`check.unverified`).",
     tags: ["Admin"],
     request: {
       params: IdParams,
@@ -389,7 +420,7 @@ admin.openapi(
     const db = await c.get("db")();
     const { check: after, evidenceKeys } = await checks(db).unverify(id, reason, actor);
     await deleteFiles(c, { media: [], private: evidenceKeys });
-    const kind = CHECK_NAMES[check.kind as keyof typeof CHECK_NAMES] ?? "check";
+    const kind = KIND_NAMES[check.kind as keyof typeof KIND_NAMES] ?? "check";
     // No topic: it always goes, as they can't switch off hearing that a verification was taken back.
     notify(c, await checks(db).contactOf(check.userId), {
       subject: `Your ${kind} is no longer verified`,

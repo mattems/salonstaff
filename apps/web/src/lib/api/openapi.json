@@ -429,7 +429,12 @@
         "properties": {
           "idCheck": {
             "type": "boolean",
-            "description": "Whether the optional ID check (Vericheck, D-25) is offered. When false, don't show it or ask for it."
+            "description": "Whether the optional ID check is offered. When false, don't show it or ask for it."
+          },
+          "idCheckMethod": {
+            "type": "string",
+            "enum": ["manual", "vericheck"],
+            "description": "How the ID check is done while it's offered (D-80): `manual`, a photo of the ID and a selfie holding it, sent with POST /v1/me/checks/identity/photos for staff to check; or `vericheck`, Vericheck's capture screens (POST /v1/me/checks/identity, D-25)."
           },
           "freeListings": {
             "type": "boolean",
@@ -446,7 +451,13 @@
             "example": 2900
           }
         },
-        "required": ["idCheck", "freeListings", "listingPriceCents", "featuredPriceCents"]
+        "required": [
+          "idCheck",
+          "idCheckMethod",
+          "freeListings",
+          "listingPriceCents",
+          "featuredPriceCents"
+        ]
       },
       "JobRoleInfo": {
         "type": "object",
@@ -1645,7 +1656,7 @@
           "message": {
             "type": ["string", "null"],
             "example": "The name on the certificate doesn't match your profile.",
-            "description": "For a `failed` check: why, as you were told when it was decided. Null for any other status, and for an ID check (its provider gives no reason)."
+            "description": "For a `failed` check: why, as you were told when it was decided. Null for any other status, and for an ID check by Vericheck (it gives no reason)."
           }
         },
         "required": [
@@ -8458,7 +8469,7 @@
     "/v1/me/checks/identity": {
       "post": {
         "summary": "Start an identity check",
-        "description": "Starts a Vericheck ID check (a passport or AU/NZ driver licence, and a selfie that must match it). The app runs it with `captureToken` and Vericheck's React Native screens; the website sends the person to `url`, Vericheck's own page, which sends them back to `returnUrl` afterwards (default: the website's /account/verify; the app passes `salonstaff://verify-complete`). The result arrives by webhook: re-read GET /v1/me/checks (`identity` becomes `verified` or `failed`). Needs a profile first, so the name on the ID can be compared with it. Locally without a Vericheck key, `url` is a mock page and the token is null. Deployed, it answers 503 while the ID check is turned off (`features.idCheck` on GET /v1/me, D-29).",
+        "description": "Starts a Vericheck ID check (a passport or AU/NZ driver licence, and a selfie that must match it). The app runs it with `captureToken` and Vericheck's React Native screens; the website sends the person to `url`, Vericheck's own page, which sends them back to `returnUrl` afterwards (default: the website's /account/verify; the app passes `salonstaff://verify-complete`). The result arrives by webhook: re-read GET /v1/me/checks (`identity` becomes `verified` or `failed`). Needs a profile first, so the name on the ID can be compared with it. Locally without a Vericheck key, `url` is a mock page and the token is null. Deployed, it answers 503 while the ID check is turned off (`features.idCheck` on GET /v1/me, D-29), or done by photos instead (`features.idCheckMethod` is `manual`: POST /v1/me/checks/identity/photos, D-80).",
         "tags": ["Verification"],
         "requestBody": {
           "required": true,
@@ -8554,7 +8565,129 @@
             }
           },
           "503": {
-            "description": "Identity checks aren't set up here, or are turned off",
+            "description": "Identity checks aren't set up here, are turned off, or are done by photos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/checks/identity/photos": {
+      "post": {
+        "summary": "Send your ID photos for checking",
+        "description": "The ID check while it's done by photos (`features.idCheckMethod` is `manual` on GET /v1/me, D-80). Staff check that the name on the ID matches your profile, the selfie matches the ID's photo, it hasn't expired and you're 16 or older. Then both photos are deleted, passed or not; only the outcome and a verification ID are kept. Not reviewed within 30 days, they're deleted and the check fails. One at a time, and up to 3 a day. Needs a profile first. JPG, PNG or WebP, 8MB at most each. Deployed, it answers 503 unless the ID check is on and done by photos (locally it always runs).",
+        "tags": ["Verification"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "front": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "The front of a current driver licence, passport photo page or photo card (Australian or NZ), the whole card in frame. The licence or card number can be covered: we don't need it."
+                  },
+                  "selfie": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "A selfie holding the same ID beside your face, both clear."
+                  }
+                },
+                "required": ["front", "selfie"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Your checks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Checks"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed for this account",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already verified, already waiting for review, or no profile yet",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not a JPG, PNG or WebP photo",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many ID checks today",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The ID check isn't offered, or isn't done by photos",
             "content": {
               "application/problem+json": {
                 "schema": {

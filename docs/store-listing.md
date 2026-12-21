@@ -117,7 +117,9 @@ covers security and fraud prevention), never for tracking.
 
 Not collected: health, financial info and purchases (billing is on the website), contacts, browsing
 and search history, diagnostics (no crash or analytics SDK), sensitive info, device ID, advertising
-data. Face ID stays on the phone. When the ID check is turned on (D-29), add the identity data first.
+data. Face ID stays on the phone. Before the ID check is turned on (D-29), add the identity data:
+by photos (D-80), add "a photo of their ID and a selfie holding it" to Photos or Videos, and "identity
+documents (seen by our staff, deleted once checked)" to Other Data Types.
 
 ### App Review Information
 Tick **Sign-in required**. User name: the review mobile (`APP_REVIEW_MOBILE`, `+61…`); password: the
@@ -168,7 +170,7 @@ the website, or by email).
 | Location: Approximate location | Required | App functionality, personalisation (the suburb and postcode they type) |
 | Personal info: Name, Email address, Phone number, User IDs | Required | App functionality, account management, fraud prevention and security |
 | Personal info: Other info | Required | App functionality (right to work, experience and qualifications) |
-| Photos and videos: Photos | Optional | App functionality |
+| Photos and videos: Photos | Optional | App functionality (and, once the ID check is on by photos, D-80, fraud prevention and security: a photo of their ID and a selfie holding it, deleted once checked) |
 | Files and docs | Optional | App functionality (certificates) |
 | Messages: Other in-app messages | Optional | App functionality (with salons, and Contact us) |
 | App activity: Other user-generated content | Required | App functionality (profile, applications, endorsements, job ads) |

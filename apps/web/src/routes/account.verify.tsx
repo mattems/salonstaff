@@ -1,7 +1,8 @@
 /**
- * Verification (D-03): an identity check (Vericheck's page, or the local mock page, at the URL
- * the API returns) while it's offered (D-29), right to work (a visa by My VEVO, D-08), and
- * qualification certificates. Only the verification IDs are kept once decided.
+ * Verification (D-03): an identity check while it's offered (D-29), by photos staff check (D-80)
+ * or Vericheck's page (or the local mock page, at the URL the API returns); right to work (a visa
+ * by My VEVO, D-08); and qualification certificates. Only the verification IDs are kept once
+ * decided.
  */
 import { rightToWorkSchema, VEVO_HELP_URL } from "@salonstaff/shared";
 import { Badge } from "@salonstaff/ui/components/badge";
@@ -19,17 +20,19 @@ import { toast } from "sonner";
 import { useMyProfile } from "@/components/account-profile";
 import { AppLink } from "@/components/app-link";
 import {
+  FormError,
   FormMessage,
   formText,
   parse,
   SelectField,
   SubmitButton,
+  TextField,
   useAction,
 } from "@/components/form";
 import { Notice, PageHeader } from "@/components/page";
 import { VerificationList } from "@/components/profile-view";
 import { QualificationItem } from "@/components/qualification-check";
-import { api, type Schemas, unwrap } from "@/lib/api";
+import { api, multipart, type Schemas, unwrap } from "@/lib/api";
 import { showsIdCheck } from "@/lib/features";
 import { formatDate } from "@/lib/format";
 import { privatePage } from "@/lib/seo";
@@ -78,9 +81,19 @@ function Verify() {
       />
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-6">
-          {showsIdCheck(me.features, v.identity) && (
-            <Identity status={v.identity} hasProfile={me.profile !== null} />
-          )}
+          {showsIdCheck(me.features, v.identity) &&
+            (me.features.idCheckMethod === "manual" ? (
+              <IdentityPhotos
+                status={v.identity}
+                hasProfile={me.profile !== null}
+                failedReason={
+                  checks.checks.find((c) => c.kind === "identity" && c.status === "failed")
+                    ?.message ?? null
+                }
+              />
+            ) : (
+              <Identity status={v.identity} hasProfile={me.profile !== null} />
+            ))}
           <RightToWork status={v.rightToWork} myVevoAddress={checks.myVevoAddress} />
           <Qualifications status={v.qualification} />
         </div>
@@ -175,6 +188,103 @@ function Identity({ status, hasProfile }: { status: Status; hasProfile: boolean 
             Verify my identity
           </Button>
         </div>
+      )}
+    </CheckCard>
+  );
+}
+
+/** Photos staff can open: an iPhone's HEIC photos are turned into JPGs when they're picked here. */
+const ID_PHOTO_TYPES = "image/jpeg,image/png,image/webp";
+
+/**
+ * The ID check by photos (D-80): the front of their ID and a selfie holding it, for staff to
+ * check against their profile. Both are deleted once staff decide.
+ */
+function IdentityPhotos({
+  status,
+  hasProfile,
+  failedReason,
+}: {
+  status: Status;
+  hasProfile: boolean;
+  /** Why the last one didn't pass, as they were told. */
+  failedReason: string | null;
+}) {
+  const router = useRouter();
+  const action = useAction();
+  return (
+    <CheckCard
+      title="Identity"
+      description="A photo of your ID and a selfie holding it, checked by our team. The name on your ID is compared with your profile."
+      status={status}
+    >
+      {status === "verified" ? (
+        <p className="text-sm">Your identity is verified.</p>
+      ) : !hasProfile ? (
+        <Notice>
+          Save your profile first:{" "}
+          <AppLink href="/account" className="underline">
+            your basics
+          </AppLink>
+          .
+        </Notice>
+      ) : status === "pending" ? (
+        <p className="text-sm">
+          We're checking your photos. You'll get an email when it's done, usually within two
+          business days.
+        </p>
+      ) : (
+        <form
+          className="grid gap-4"
+          onSubmit={action.submit(async (form) => {
+            for (const [field, name] of [
+              ["front", "a photo of your ID"],
+              ["selfie", "a selfie holding it"],
+            ] as const) {
+              const file = form.get(field);
+              if (!(file instanceof File) || file.size === 0) {
+                throw new FormError(`Choose ${name} first`);
+              }
+            }
+            unwrap(await api.POST("/v1/me/checks/identity/photos", multipart(form)));
+            toast.success("Sent. We'll check it, usually within two business days.");
+            await router.invalidate();
+          })}
+        >
+          {status === "failed" && (
+            <p className="text-sm">
+              {failedReason ?? "The last check didn't go through."} You can send it again.
+            </p>
+          )}
+          {status === "expired" && (
+            <p className="text-sm">
+              Your name changed after your ID was checked, so verify it again with the ID in your
+              new name.
+            </p>
+          )}
+          <TextField
+            label="Your ID"
+            name="front"
+            type="file"
+            accept={ID_PHOTO_TYPES}
+            hint="The front of a current driver licence, passport or photo card, the whole card in the photo. Cover the licence or card number with a finger if you like: we don't need it."
+          />
+          <TextField
+            label="A selfie holding it"
+            name="selfie"
+            type="file"
+            accept={ID_PHOTO_TYPES}
+            hint="Hold the same ID next to your face, both clear."
+          />
+          <p className="text-muted-foreground text-sm">
+            Only our team sees them, to check your ID. Both photos are deleted once we've decided,
+            and salons never see them.
+          </p>
+          <FormMessage message={action.message} />
+          <div>
+            <SubmitButton pending={action.pending}>Send for checking</SubmitButton>
+          </div>
+        </form>
       )}
     </CheckCard>
   );

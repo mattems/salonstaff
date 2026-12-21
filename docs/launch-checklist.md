@@ -135,7 +135,10 @@ All listed as "not yet tried" in STATUS.md:
 - [x] Push notifications from APNs (a message from a salon, tapped open), and on Android from Firebase. Both worked 2026-12-19.
 - [x] On Android: setup, the ID check's camera screens, photo upload, Google sign-in, the back button.
       Worked 2026-12-19 (the ID check's screens wait until it's turned on).
-- [ ] The ID check in Vericheck's native screens, approved and declined: once it's turned on (D-29).
+- [ ] The ID check by photos (D-80): send them from the app (camera and photos) and the website,
+      approve one and reject one in the admin's Checks. Then release the app with it, update the
+      privacy label and data safety form, and turn it on.
+- [ ] The ID check in Vericheck's native screens, approved and declined: once Vericheck is back (D-25).
 - [ ] With the ID check off (the default): it isn't on Verification in the app or on the website.
 - [x] Photo and portfolio upload (including HEIC from the camera roll). Worked 2026-12-19.
 - [x] "Write with AI" against Anthropic. Worked 2026-12-19.

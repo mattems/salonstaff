@@ -13,13 +13,14 @@
   client per request. Workers are placed next to the database (`placement.region`). Locally: Docker
   Postgres 18 on port 54349.
 - **Files:** R2. `salonstaff-media` is public (unguessable, immutable names). `salonstaff-private` holds
-  only qualification certificates waiting for review; staff read them through the admin API, and they are
-  deleted once a decision is made.
+  only evidence waiting for review (certificates, VEVO emails, ID photos, D-80); staff read it through the
+  admin API, and it is deleted once a decision is made.
 - **Email:** Resend (Mailpit locally). **SMS and calls:** Twilio; codes by Twilio Verify (D-23). Locally, Mailpit
   (`sms+<number>@local.test`), except numbers in `TWILIO_LOCAL_ALLOW`.
 - **Billing:** Stripe Checkout + Billing portal. Off until set up.
-- **ID checks:** Vericheck (D-25), through `@vericheck/server` in the API only; the app and website get a
-  capture link or token. Results by signed webhook.
+- **ID checks:** by photos staff check (D-80) while Vericheck is parked; or Vericheck (D-25), through
+  `@vericheck/server` in the API only, where the app and website get a capture link or token and results
+  come by signed webhook. Settings picks which (`idCheckMethod`).
 - **Cron:** the API's daily trigger runs housekeeping (purges unreviewed verification evidence after 30 days).
 
 ## Sign-in (D-02)
@@ -45,7 +46,7 @@ the `staff` table, and dangerous changes need a staff passkey (D-06). Locally a 
 - Tables: `packages/db/src/schema.ts`. Access only through scopes in `packages/db/src/*` (see conventions).
 - IDs are UUIDv7 in the database and prefixed at the API edge (`usr_…`, `sln_…`, `job_…`).
 - `audit_log` records every change by people, staff and the system.
-- **Verification (D-03):** checks are `identity` (Vericheck: document + live selfie, D-25), `right_to_work`
+- **Verification (D-03):** checks are `identity` (photos of the ID and a selfie holding it, checked by staff, D-80; or Vericheck: document + live selfie, D-25), `right_to_work`
   (citizens and residents checked by staff; a visa by My VEVO: the visa holder emails their visa details from
   VEVO to an address of their own, Email Routing hands it to the API's `email` handler, which keeps only mail
   Home Affairs really sent, and staff decide, D-08) and `qualification` (certificate reviewed by staff). Once decided, only the verification ID (`SSV-XXXX-XXXX`), outcome, date and a minimal result remain

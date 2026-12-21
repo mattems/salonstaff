@@ -11,6 +11,7 @@ import {
   CONTACT_BY_VALUES,
   EMPLOYMENT_TYPE_VALUES,
   ENDORSEMENT_RELATIONSHIP_VALUES,
+  ID_CHECK_METHODS,
   JOB_ROLE_GROUP_VALUES,
   JOB_ROLE_VALUE_RE,
   MESSAGE_KINDS,
@@ -322,7 +323,11 @@ export const FeaturesSchema = z
   .object({
     idCheck: z.boolean().openapi({
       description:
-        "Whether the optional ID check (Vericheck, D-25) is offered. When false, don't show it or ask for it.",
+        "Whether the optional ID check is offered. When false, don't show it or ask for it.",
+    }),
+    idCheckMethod: z.enum(ID_CHECK_METHODS).openapi({
+      description:
+        "How the ID check is done while it's offered (D-80): `manual`, a photo of the ID and a selfie holding it, sent with POST /v1/me/checks/identity/photos for staff to check; or `vericheck`, Vericheck's capture screens (POST /v1/me/checks/identity, D-25).",
     }),
     freeListings: z.boolean().openapi({
       description:
