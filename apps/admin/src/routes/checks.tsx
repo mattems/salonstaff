@@ -42,7 +42,7 @@ import {
   PersonReview,
   StatusBadge,
 } from "@/components/person-review";
-import { ReviewChecklist } from "@/components/review-checklist";
+import { allTicked, checklistOf, needsTick, ReviewChecklist } from "@/components/review-checklist";
 import { NameDiffers, vevoOf } from "@/components/vevo-name";
 import { ApiProblem, api, errorMessage, unwrap } from "@/lib/api";
 import { CHECK_KINDS, formatDate, humanize } from "@/lib/format";
@@ -210,8 +210,16 @@ const decide = async (check: Check, input: Decision) =>
     }),
   );
 
-/** Approve in one click, or pick why it's rejected: a listed reason, or Other in your own words. */
-function DecisionForm(props: { check: Check; onDecided: () => void }) {
+/**
+ * Approve once everything on the checklist is ticked (`ready`), or pick why it's rejected: a
+ * listed reason, or Other in your own words.
+ */
+function DecisionForm(props: {
+  check: Check;
+  ready: boolean;
+  toTick: boolean;
+  onDecided: () => void;
+}) {
   const { check } = props;
   const kind = check.kind;
   const [mode, setMode] = useState<"choose" | "reject">("choose");
@@ -255,7 +263,7 @@ function DecisionForm(props: { check: Check; onDecided: () => void }) {
         <div className="flex gap-2">
           <Button
             className="flex-1"
-            disabled={action.isPending}
+            disabled={action.isPending || !props.ready}
             onClick={() => action.mutate({ decision: "verified", note })}
           >
             {action.isPending ? "Working…" : "Approve"}
@@ -274,9 +282,11 @@ function DecisionForm(props: { check: Check; onDecided: () => void }) {
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">
-          {kind === "identity"
-            ? "Approve only if everything on the list is right. Approving gives it a verification ID salons see. Either way both photos are deleted."
-            : "Approving gives it a verification ID salons see. Either way the evidence is deleted."}
+          {props.toTick
+            ? "Tick each item on the list once you've checked it, then approve. "
+            : null}
+          Approving gives it a verification ID salons see. Either way{" "}
+          {kind === "identity" ? "both photos are" : "the evidence is"} deleted.
         </p>
       </SheetFooter>
     );
@@ -419,6 +429,18 @@ function Review(props: { check: Check; position: string | null; onDecided: () =>
   const { check } = props;
   const open = isOpen(check);
   const doubleCheck = awaitingDoubleCheck(check);
+  // The checklist's ticks, for this check only: the panel moves on to the next one when decided.
+  const [ticks, setTicks] = useState<{ id: string; ticked: boolean[] }>({
+    id: check.id,
+    ticked: [],
+  });
+  const ticked = ticks.id === check.id ? ticks.ticked : [];
+  const tick = (index: number, value: boolean) => {
+    const next = [...ticked];
+    next[index] = value;
+    setTicks({ id: check.id, ticked: next });
+  };
+  const items = checklistOf(check);
   return (
     <>
       <SheetHeader className="border-b">
@@ -454,7 +476,11 @@ function Review(props: { check: Check; position: string | null; onDecided: () =>
           />
           {open || doubleCheck ? (
             <div className="rounded-md border p-3">
-              <ReviewChecklist check={check} />
+              {open ? (
+                <ReviewChecklist check={check} ticked={ticked} onTick={tick} />
+              ) : (
+                <ReviewChecklist check={check} />
+              )}
             </div>
           ) : null}
           {check.kind === "identity" && check.document_url && check.selfie_url ? (
@@ -480,7 +506,13 @@ function Review(props: { check: Check; position: string | null; onDecided: () =>
         <PersonReview title="The person" person={check.person} checkId={check.id} />
       </div>
       {open ? (
-        <DecisionForm key={check.id} check={check} onDecided={props.onDecided} />
+        <DecisionForm
+          key={check.id}
+          check={check}
+          ready={allTicked(items, ticked)}
+          toTick={items.some(needsTick)}
+          onDecided={props.onDecided}
+        />
       ) : doubleCheck ? (
         <DoubleCheckForm key={check.id} check={check} onDone={props.onDecided} />
       ) : null}

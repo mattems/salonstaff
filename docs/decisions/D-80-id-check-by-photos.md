@@ -17,8 +17,8 @@ and then we verify and then manually approve within the salonstaff admin?"
 - **Who decides:** staff, in the admin portal's Checks, with both photos side by side and a
   checklist: the name is theirs (a shortened first name is fine), the selfie is the same person as
   the ID's photo, they're holding the same ID, it's a current licence, passport or photo card, and
-  they're 16 or older (the terms' minimum). Approve only when every item is right, so a pass keeps
-  `nameMatched: true`. Reject with a listed reason (`CHECK_REJECT_REASONS.identity`) or Other: the
+  they're 16 or older (the terms' minimum). Approve stays off until staff tick every item, so a pass
+  keeps `nameMatched: true`. Reject with a listed reason (`CHECK_REJECT_REASONS.identity`) or Other: the
   person is told it, by email and push, and on Verification.
 - **What's kept (D-03 bends here):** the photos sit in the private bucket, like certificates, only
   until staff decide. They're deleted on the decision, when the account is deleted or its checks
