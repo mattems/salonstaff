@@ -6,7 +6,8 @@ No critical or high findings. Done:
 - The API reference and OpenAPI document are local only (D-79, deployed 2026-12-20).
 - Cloudflare Access on the admin portal signs in with Google only, with 12-hour sessions
   (`docs/runbooks/cloudflare-access.md`).
-- **Fixed in code 2026-12-21, not yet deployed,** each with a test in `pentest.test.ts`:
+- **Fixed and deployed 2026-12-21** (#140), each with a test in `pentest.test.ts`, and checked
+  against the live API:
   - CORS sent `Access-Control-Allow-Credentials: true` to every origin, allowed or not. Browsers
     still refused them (no `Access-Control-Allow-Origin`), but now it goes only with an allowed
     origin (`middleware/origin.ts`).
