@@ -185,30 +185,56 @@ home page's stylist-at-basin photo, from the repo). To change the graphic, edit 
 it at 1024×500 with headless Chrome (`--window-size=1024,500 --screenshot`), after `bun install`.
 
 ## Screenshots
-Apple: iPhone only (the app doesn't run on iPad), up to 10 a size. The required size is the 6.1"/6.3"
-display (1206×2622): `apps/mobile/store/ios-medium/`, the 6.9-inch ones scaled down. The 6.9-inch
-display (1320×2868, `ios/`) is optional; give it too, for the largest phones. Play: 9:16, 1080×1920
-(`android/`). Take them from demo data, never a real person's profile. Taken 19 Dec 2026, in order:
+Since 2026-12-26 each one is a headline over the real app in a plain frame, one brand colour a panel
+(the look of AppScreens' "Veya" template, in our palette and serif). Upload these, in order:
 
-1. Jobs (the Jobs tab)
-2. A job ad, with its pay and Apply (Willow & Ash, Senior Stylist)
-3. A conversation with a salon
-4. The Profile tab, with its numbers
-5. Your profile, at the portfolio
-6. Visibility and sharing: the share link and its QR code
-7. Verification, with the checks passed
-8. For salons: the applicants of a job (Willow & Ash, Senior Colourist)
+| Store | Folder (`apps/mobile/store/`) | Size |
+|---|---|---|
+| App Store, 6.1"/6.3" (required) | `ios-medium/` | 1206×2622 |
+| App Store, 6.9" (optional, give it too) | `ios/` | 1320×2868 |
+| Google Play, phone | `android/` | 1080×1920 (9:16, at most 8) |
 
-To retake them: the job seeker is Jess Harper (`jess.harper@salonstaff.test`) in the local database;
+iPhone only: the app doesn't run on iPad.
+
+1. **Find your next salon job.** The Jobs tab, over the barber photo
+2. **Apply in a tap.** A job ad (Willow & Ash, Senior Stylist)
+3. **Chat with the salon.** A conversation
+4. **Show off your work.** Your profile, at the portfolio
+5. **One profile for every job.** The Profile tab
+6. **Share it with a link.** Visibility and sharing, with the QR code
+7. **Verified, and it shows.** Verification
+8. **Hiring? See who applied.** A job's applicants, over the stylist photo
+
+To change the words, colours or order, edit `PANELS` in `apps/mobile/store/screenshots.html` (open it in
+a browser to see the whole set; `?store=android` for Play's), then from `apps/mobile`:
+
+```bash
+node scripts/store-screenshots.mjs
+```
+
+It needs Google Chrome and `bun install`, and checks each image's size and that it has no transparency.
+Keep the words to what's true in "The words" above, short (Play: under a fifth of the image), and with
+no prices, rankings or "download now".
+
+**The screens inside them** are plain captures in `apps/mobile/store/captures/` (`ios/` at 1320×2868,
+`android/` at 1080×1920). When a screen in the app changes, retake its capture and render again. Take
+them from demo data, never a real person's profile. Taken 19 Dec 2026; `07-verification` and
+`08-applicants` retaken 26 Dec, after the score bar and the applicant rows changed.
+
+To retake a capture: the job seeker is Jess Harper (`jess.harper@salonstaff.test`) in the local database;
 the salon side is Willow & Ash's second owner (`owner2@`, "Hannah Moore"). Sign in with the API's
 dev-login and the `salonstaff://dev-sign-in?token=…` link, never an SMS code (local texts go to a real
 phone). Start Metro with `EXPO_PUBLIC_SITE_URL=https://salonstaff.com.au` so the share link reads
 salonstaff.com.au. Photos are from Unsplash (free licence): Jess `IF9TK5Uy-KI`, the portfolio
 `W6cwaL7PMSw`, `KBoUUqE97r8`, `TETR8YLSqt4`, `_0acJIzFw-0`; Willow & Ash's cover is the home page's
 stylist-at-basin photo. Android: `adb shell wm size 1080x1920` for 9:16, System UI demo mode for a
-clean status bar, and the app set to Light in Settings. Both stores refuse transparency: flatten
-with `magick in.png -background white -alpha remove -alpha off out.png`. For the 6.3-inch size:
-`magick in.png -resize x2622 -gravity center -crop 1206x2622+0+0 +repage out.png`.
+clean status bar, and the app set to Light in Settings. Its debug build must be as new as the code
+(`./gradlew :app:assembleDebug` in `apps/mobile/android`), and the emulator can't reach the local API
+without a relay from 127.0.0.1:8890 to [::1]:8890. The applicants are on Willow & Ash's Senior Colourist
+job: if its listing has run out, the page says Expired and offers Relist. Restart the app after
+switching between Jess and Hannah: an open screen keeps the other account's state. iOS: hide the dev
+tools button with `xcrun simctl spawn booted defaults write au.com.salonstaff.app
+EXDevMenuShowFloatingActionButton -bool NO`. Flatten a capture with `magick in.png -background white -alpha remove -alpha off out.png`.
 
 ## Before submitting
 - Keep "Free job listings" on while a build is in review. App Review can reject a pointer to buying
