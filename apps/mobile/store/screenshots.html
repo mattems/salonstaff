@@ -1,0 +1,150 @@
+<!doctype html>
+<!--
+  The store screenshots: a headline, the real app in a plain frame, one colour a panel.
+  Rendered by `node scripts/store-screenshots.mjs` (from apps/mobile), one panel at a time:
+  screenshots.html?store=ios|android&panel=1…8. Without `panel` it shows the whole set, to look at.
+  The screens are the real captures in captures/. Which screens, words and colours: PANELS below.
+-->
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<title>Salon Staff store screenshots</title>
+<style>
+@font-face { font-family: "Instrument Serif"; src: url("../../web/node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff2"); font-style: normal; }
+@font-face { font-family: "Instrument Serif"; src: url("../../web/node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-italic.woff2"); font-style: italic; }
+@font-face { font-family: "Geist"; src: url("../../../packages/ui/node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2"); font-weight: 100 900; }
+
+/* The brand's palette (D-75), nothing else. */
+:root {
+  --bone: #faf7f5; --bone-muted: #f3eeea; --ink: #1c1917;
+  --teal: #1f4e57; --teal-dark: #173c43; --teal-soft: #dde9eb; --teal-light: #8cc3cc; --rose: #f2dfe3;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #57534e; }
+body.sheet { display: flex; gap: 12px; padding: 12px; width: max-content; }
+
+/* Every size is in --u, a pixel of the design, so one layout renders sharp at each store size. */
+.panel { position: relative; overflow: hidden; font-family: "Geist", sans-serif;
+  width: calc(var(--w) * var(--u)); height: calc(var(--h) * var(--u)); background: var(--bg); color: var(--fg); }
+.ios { --w: 1320; --h: 2868; --u: calc(100vw / 1320); }
+.android { --w: 1080; --h: 1920; --u: calc(100vw / 1080); }
+.sheet .ios { --u: calc(300px / 1320); }
+.sheet .android { --u: calc(300px / 1080); }
+
+.bone { --bg: var(--bone-muted); --fg: var(--teal); --accent: var(--teal); --sub: #57534e; --frame: var(--teal); }
+.rose { --bg: var(--rose); --fg: var(--teal-dark); --accent: var(--teal); --sub: #57534e; --frame: var(--teal-dark); }
+.soft { --bg: var(--teal-soft); --fg: var(--teal-dark); --accent: var(--teal); --sub: #57534e; --frame: var(--teal-dark); }
+.teal { --bg: var(--teal); --fg: #fff; --accent: var(--teal-light); --sub: rgba(255,255,255,.82); --frame: var(--bone); }
+.dark { --bg: var(--teal-dark); --fg: #fff; --accent: var(--teal-light); --sub: rgba(255,255,255,.82); --frame: var(--bone); }
+
+.words { position: absolute; z-index: 3; left: calc(var(--pad) * var(--u)); right: calc(var(--pad) * .5 * var(--u)); }
+h1 { margin: 0; font-family: "Instrument Serif", serif; font-weight: 400; line-height: .94; letter-spacing: -.022em;
+  font-size: calc(var(--title) * var(--u)); white-space: nowrap; }
+h1 em { color: var(--accent); }
+p { margin: calc(var(--title) * .17 * var(--u)) 0 0; font-weight: 500; letter-spacing: -.01em; line-height: 1.25;
+  font-size: calc(var(--title) * .222 * var(--u)); color: var(--sub); }
+
+.phone { position: absolute; z-index: 2; left: 50%; transform: translateX(-50%); overflow: hidden;
+  width: calc(var(--pw) * var(--u)); height: calc(var(--ph) * var(--u)); border-radius: calc(var(--r) * var(--u));
+  border: calc(var(--b) * var(--u)) solid var(--frame); background: var(--bone);
+  box-shadow: 0 calc(30 * var(--u)) calc(90 * var(--u)) rgba(23,60,67,.28); }
+.phone img { display: block; width: 100%; }
+
+.ios { --pad: 104; --title: 222; --pw: 1064; --ph: 2292; --r: 150; --b: 16; }
+.ios .words { top: calc(150 * var(--u)); }
+.ios .phone { top: calc(806 * var(--u)); }
+.ios.low { --pw: 880; --ph: 1892; --r: 126; --b: 14; }
+.ios.low .phone { top: calc(110 * var(--u)); }
+.ios.low .words { top: calc(2160 * var(--u)); }
+
+.android { --pad: 80; --title: 162; --pw: 850; --ph: 1486; --r: 84; --b: 13; }
+.android .words { top: calc(92 * var(--u)); }
+.android .phone { top: calc(520 * var(--u)); }
+.android.low { --pw: 700; --ph: 1210; --r: 70; --b: 11; }
+.android.low .phone { top: calc(70 * var(--u)); }
+.android.low .words { top: calc(1376 * var(--u)); }
+
+/* A photo panel: the photo fades into the panel's own colour on every side, with whoever is in it
+   to the right of the words and above the phone, so neither covers a face. */
+.photo img { position: absolute; z-index: 0; display: block; filter: saturate(.85) contrast(1.04);
+  width: calc(var(--photo-w) * var(--u)); left: calc(var(--photo-x) * var(--u)); top: calc(var(--photo-y) * var(--u));
+  mask-image: linear-gradient(transparent, #000 26%, #000 56%, transparent 88%), linear-gradient(to right, transparent, #000 38%);
+  mask-composite: intersect; }
+.photo::after { content: ""; position: absolute; inset: 0; background: var(--teal-dark); opacity: .3; }
+.has-photo { --sub: rgba(255,255,255,.92); }
+.has-photo p { max-width: 21em; text-wrap: balance; }
+.ios.has-photo .phone { top: calc(1112 * var(--u)); }
+.android.has-photo .phone { top: calc(760 * var(--u)); }
+.ios.barber-at-work { --photo-w: 1380; --photo-x: 330; --photo-y: 232; }
+.ios.stylist-at-basin { --photo-w: 1400; --photo-x: -20; --photo-y: 240; }
+.android.barber-at-work { --photo-w: 960; --photo-x: 330; --photo-y: 150; }
+.android.stylist-at-basin { --photo-w: 980; --photo-x: 100; --photo-y: 140; }
+
+.mark { position: absolute; z-index: 1; color: var(--accent); opacity: .13; }
+.ios .mark { height: calc(1700 * var(--u)); right: calc(-420 * var(--u)); top: calc(-420 * var(--u)); }
+.android .mark { height: calc(1200 * var(--u)); right: calc(-320 * var(--u)); top: calc(-330 * var(--u)); }
+.ios.low .mark { top: auto; bottom: calc(-420 * var(--u)); }
+.android.low .mark { top: auto; bottom: calc(-330 * var(--u)); }
+
+/* Phones moved so the panel's edge falls between things on the screen, not through them. */
+.ios.s02-job-ad { --pw: 1000; }
+.android.s02-job-ad { --pw: 814; }
+.android.s07-verification { --ph: 1168; }
+.ios.s06-share .phone { top: calc(826 * var(--u)); }
+.ios.s05-portfolio .phone { top: calc(796 * var(--u)); }
+.android.s05-portfolio .phone { top: calc(544 * var(--u)); }
+
+.ios .stamp { right: calc(90 * var(--u)); top: calc(1935 * var(--u)); }
+.android .stamp { right: calc(56 * var(--u)); top: calc(1236 * var(--u)); font-size: calc(54 * var(--u)); }
+.stamp { position: absolute; z-index: 4; transform: rotate(-8deg); color: var(--teal-light); text-align: center;
+  border: calc(5 * var(--u)) solid; border-radius: calc(22 * var(--u)); background: var(--teal);
+  padding: calc(14 * var(--u)) calc(28 * var(--u)) calc(18 * var(--u)); font-family: "Instrument Serif", serif;
+  font-size: calc(62 * var(--u)); line-height: 1; letter-spacing: -.01em; }
+.stamp small { display: block; margin-top: calc(8 * var(--u)); font: 500 calc(28 * var(--u))/1 "Geist", sans-serif; letter-spacing: 0; }
+</style>
+</head>
+<body>
+<template id="s-mark"><svg class="mark" viewBox="281 143 462 737.5"><path d="M307.7 543.2A230.5 230.5 0 1 0 512 419.5A45.5 45.5 0 0 1 472.6 351.2L438.8 331.8A84.5 84.5 0 0 0 512 458.5A191.5 191.5 0 1 1 334.2 578.8ZM364.5 594.7A157.5 157.5 0 1 0 512 492.5A118.5 118.5 0 0 1 409.4 314.8L375.6 295.2A157.5 157.5 0 0 0 512 531.5A118.5 118.5 0 1 1 399 614.2ZM431.1 627.3A84 84 0 1 0 512 566A192 192 0 0 1 345.7 278L311.9 258.5A231 231 0 0 0 512 605A45 45 0 1 1 469.3 635.8Z" fill="currentColor"/><g fill="none" stroke="currentColor" stroke-width="39"><path d="M454.1 344.5A65 65 0 0 1 577 374M389 311.3A138 138 0 0 1 650 374M323.6 278A211.5 211.5 0 0 1 723.5 374" opacity="0.0"/><path d="M454.1 344.5A65 65 0 0 1 576.9 370.6M389 311.3A138 138 0 0 1 649.8 366.8M323.6 278A211.5 211.5 0 0 1 723.2 362.9" opacity="0.002"/><path d="M454.1 344.5A65 65 0 0 1 576.6 367.2M389 311.3A138 138 0 0 1 649.2 359.6M323.6 278A211.5 211.5 0 0 1 722.3 351.9" opacity="0.005"/><path d="M454.1 344.5A65 65 0 0 1 576.2 363.8M389 311.3A138 138 0 0 1 648.3 352.4M323.6 278A211.5 211.5 0 0 1 720.9 340.9" opacity="0.007"/><path d="M454.1 344.5A65 65 0 0 1 575.6 360.5M389 311.3A138 138 0 0 1 647 345.3M323.6 278A211.5 211.5 0 0 1 718.9 330" opacity="0.009"/><path d="M454.1 344.5A65 65 0 0 1 574.8 357.2M389 311.3A138 138 0 0 1 645.3 338.3M323.6 278A211.5 211.5 0 0 1 716.3 319.3" opacity="0.011"/><path d="M454.1 344.5A65 65 0 0 1 573.8 353.9M389 311.3A138 138 0 0 1 643.2 331.4M323.6 278A211.5 211.5 0 0 1 713.1 308.6" opacity="0.013"/><path d="M454.1 344.5A65 65 0 0 1 572.7 350.7M389 311.3A138 138 0 0 1 640.8 324.5M323.6 278A211.5 211.5 0 0 1 709.5 298.2" opacity="0.015"/><path d="M454.1 344.5A65 65 0 0 1 571.4 347.6M389 311.3A138 138 0 0 1 638.1 317.9M323.6 278A211.5 211.5 0 0 1 705.2 288" opacity="0.017"/><path d="M454.1 344.5A65 65 0 0 1 569.9 344.5M389 311.3A138 138 0 0 1 635 311.3M323.6 278A211.5 211.5 0 0 1 700.4 278" opacity="0.019"/><path d="M454.1 344.5A65 65 0 0 1 568.3 341.5M389 311.3A138 138 0 0 1 631.5 305M323.6 278A211.5 211.5 0 0 1 695.2 268.2" opacity="0.021"/><path d="M454.1 344.5A65 65 0 0 1 566.5 338.6M389 311.3A138 138 0 0 1 627.7 298.8M323.6 278A211.5 211.5 0 0 1 689.4 258.8" opacity="0.023"/><path d="M454.1 344.5A65 65 0 0 1 564.6 335.8M389 311.3A138 138 0 0 1 623.6 292.9M323.6 278A211.5 211.5 0 0 1 683.1 249.7" opacity="0.025"/><path d="M454.1 344.5A65 65 0 0 1 562.5 333.1M389 311.3A138 138 0 0 1 619.2 287.2M323.6 278A211.5 211.5 0 0 1 676.4 240.9" opacity="0.027"/><path d="M454.1 344.5A65 65 0 0 1 560.3 330.5M389 311.3A138 138 0 0 1 614.6 281.7M323.6 278A211.5 211.5 0 0 1 669.2 232.5" opacity="0.029"/><path d="M454.1 344.5A65 65 0 0 1 558 328M389 311.3A138 138 0 0 1 609.6 276.4M323.6 278A211.5 211.5 0 0 1 661.6 224.4" opacity="0.032"/><path d="M454.1 344.5A65 65 0 0 1 555.5 325.7M389 311.3A138 138 0 0 1 604.3 271.4M323.6 278A211.5 211.5 0 0 1 653.5 216.8" opacity="0.034"/><path d="M454.1 344.5A65 65 0 0 1 552.9 323.5M389 311.3A138 138 0 0 1 598.8 266.8M323.6 278A211.5 211.5 0 0 1 645.1 209.6" opacity="0.036"/><path d="M454.1 344.5A65 65 0 0 1 550.2 321.4M389 311.3A138 138 0 0 1 593.1 262.4M323.6 278A211.5 211.5 0 0 1 636.3 202.9" opacity="0.038"/><path d="M454.1 344.5A65 65 0 0 1 547.4 319.5M389 311.3A138 138 0 0 1 587.2 258.3M323.6 278A211.5 211.5 0 0 1 627.2 196.6" opacity="0.041"/><path d="M454.1 344.5A65 65 0 0 1 544.5 317.7M389 311.3A138 138 0 0 1 581 254.5M323.6 278A211.5 211.5 0 0 1 617.8 190.8" opacity="0.043"/><path d="M454.1 344.5A65 65 0 0 1 541.5 316.1M389 311.3A138 138 0 0 1 574.7 251M323.6 278A211.5 211.5 0 0 1 608 185.6" opacity="0.046"/><path d="M454.1 344.5A65 65 0 0 1 538.4 314.6M389 311.3A138 138 0 0 1 568.1 247.9M323.6 278A211.5 211.5 0 0 1 598 180.8" opacity="0.049"/><path d="M454.1 344.5A65 65 0 0 1 535.3 313.3M389 311.3A138 138 0 0 1 561.5 245.2M323.6 278A211.5 211.5 0 0 1 587.8 176.5" opacity="0.052"/><path d="M454.1 344.5A65 65 0 0 1 532.1 312.2M389 311.3A138 138 0 0 1 554.6 242.8M323.6 278A211.5 211.5 0 0 1 577.4 172.9" opacity="0.055"/><path d="M454.1 344.5A65 65 0 0 1 528.8 311.2M389 311.3A138 138 0 0 1 547.7 240.7M323.6 278A211.5 211.5 0 0 1 566.7 169.7" opacity="0.058"/><path d="M454.1 344.5A65 65 0 0 1 525.5 310.4M389 311.3A138 138 0 0 1 540.7 239M323.6 278A211.5 211.5 0 0 1 556 167.1" opacity="0.062"/><path d="M454.1 344.5A65 65 0 0 1 522.2 309.8M389 311.3A138 138 0 0 1 533.6 237.7M323.6 278A211.5 211.5 0 0 1 545.1 165.1" opacity="0.065"/><path d="M454.1 344.5A65 65 0 0 1 518.8 309.4M389 311.3A138 138 0 0 1 526.4 236.8M323.6 278A211.5 211.5 0 0 1 534.1 163.7" opacity="0.07"/><path d="M454.1 344.5A65 65 0 0 1 515.4 309.1M389 311.3A138 138 0 0 1 519.2 236.2M323.6 278A211.5 211.5 0 0 1 523.1 162.8" opacity="0.074"/><path d="M454.1 344.5A65 65 0 0 1 512 309M389 311.3A138 138 0 0 1 512 236M323.6 278A211.5 211.5 0 0 1 512 162.5" opacity="0.079"/><path d="M454.1 344.5A65 65 0 0 1 508.6 309.1M389 311.3A138 138 0 0 1 504.8 236.2M323.6 278A211.5 211.5 0 0 1 500.9 162.8" opacity="0.084"/><path d="M454.1 344.5A65 65 0 0 1 505.2 309.4M389 311.3A138 138 0 0 1 497.6 236.8M323.6 278A211.5 211.5 0 0 1 489.9 163.7" opacity="0.089"/><path d="M454.1 344.5A65 65 0 0 1 501.8 309.8M389 311.3A138 138 0 0 1 490.4 237.7M323.6 278A211.5 211.5 0 0 1 478.9 165.1" opacity="0.096"/><path d="M454.1 344.5A65 65 0 0 1 498.5 310.4M389 311.3A138 138 0 0 1 483.3 239M323.6 278A211.5 211.5 0 0 1 468 167.1" opacity="0.102"/><path d="M454.1 344.5A65 65 0 0 1 495.2 311.2M389 311.3A138 138 0 0 1 476.3 240.7M323.6 278A211.5 211.5 0 0 1 457.3 169.7" opacity="0.11"/><path d="M454.1 344.5A65 65 0 0 1 491.9 312.2M389 311.3A138 138 0 0 1 469.4 242.8M323.6 278A211.5 211.5 0 0 1 446.6 172.9" opacity="0.119"/><path d="M454.1 344.5A65 65 0 0 1 488.7 313.3M389 311.3A138 138 0 0 1 462.5 245.2M323.6 278A211.5 211.5 0 0 1 436.2 176.5" opacity="0.129"/><path d="M454.1 344.5A65 65 0 0 1 485.6 314.6M389 311.3A138 138 0 0 1 455.9 247.9M323.6 278A211.5 211.5 0 0 1 426 180.8" opacity="0.14"/><path d="M454.1 344.5A65 65 0 0 1 482.5 316.1M389 311.3A138 138 0 0 1 449.3 251M323.6 278A211.5 211.5 0 0 1 416 185.6" opacity="0.153"/><path d="M454.1 344.5A65 65 0 0 1 479.5 317.7M389 311.3A138 138 0 0 1 443 254.5M323.6 278A211.5 211.5 0 0 1 406.2 190.8" opacity="0.169"/><path d="M454.1 344.5A65 65 0 0 1 476.6 319.5M389 311.3A138 138 0 0 1 436.8 258.3M323.6 278A211.5 211.5 0 0 1 396.8 196.6" opacity="0.187"/><path d="M454.1 344.5A65 65 0 0 1 473.8 321.4M389 311.3A138 138 0 0 1 430.9 262.4M323.6 278A211.5 211.5 0 0 1 387.7 202.9" opacity="0.21"/><path d="M454.1 344.5A65 65 0 0 1 471.1 323.5M389 311.3A138 138 0 0 1 425.2 266.8M323.6 278A211.5 211.5 0 0 1 378.9 209.6" opacity="0.238"/><path d="M454.1 344.5A65 65 0 0 1 468.5 325.7M389 311.3A138 138 0 0 1 419.7 271.4M323.6 278A211.5 211.5 0 0 1 370.5 216.8" opacity="0.274"/><path d="M454.1 344.5A65 65 0 0 1 466 328M389 311.3A138 138 0 0 1 414.4 276.4M323.6 278A211.5 211.5 0 0 1 362.4 224.4" opacity="0.321"/><path d="M454.1 344.5A65 65 0 0 1 463.7 330.5M389 311.3A138 138 0 0 1 409.4 281.7M323.6 278A211.5 211.5 0 0 1 354.8 232.5" opacity="0.386"/><path d="M454.1 344.5A65 65 0 0 1 461.5 333.1M389 311.3A138 138 0 0 1 404.8 287.2M323.6 278A211.5 211.5 0 0 1 347.6 240.9" opacity="0.483"/><path d="M454.1 344.5A65 65 0 0 1 459.4 335.8M389 311.3A138 138 0 0 1 400.4 292.9M323.6 278A211.5 211.5 0 0 1 340.9 249.7" opacity="0.635"/><path d="M454.1 344.5A65 65 0 0 1 457.5 338.6M389 311.3A138 138 0 0 1 396.3 298.8M323.6 278A211.5 211.5 0 0 1 334.6 258.8" opacity="0.887"/></g></svg></template>
+<script>
+const S_MARK = document.getElementById("s-mark").innerHTML;
+
+/** `screen` is the capture's file name. `low`: the phone whole at the top, the words under it. */
+const PANELS = [
+  { screen: "01-jobs", tone: "dark", photo: "barber-at-work", title: ["Find your next", "salon job."],
+    sub: "Hair, barbering, beauty and nails, across Australia" },
+  { screen: "02-job-ad", tone: "bone", title: ["Apply", "in a tap."],
+    sub: "Read the whole job, then send your profile" },
+  { screen: "03-conversation", tone: "teal", low: true, mark: true, stamp: ["Trial", "Thursday, 10am"],
+    title: ["Chat with", "the salon."], sub: "Sort out trials and interviews in the app" },
+  { screen: "05-portfolio", tone: "rose", title: ["Show off", "your work."],
+    sub: "Your portfolio and experience on one profile" },
+  { screen: "04-profile", tone: "soft", title: ["One profile", "for every job."],
+    sub: "It goes with each application, so no CV to write" },
+  { screen: "06-share", tone: "dark", mark: true, title: ["Share it", "with a link."],
+    sub: "Or let someone scan your QR code" },
+  { screen: "07-verification", tone: "bone", low: true, title: ["Verified,", "and it shows."],
+    sub: "Salons see your score, never your documents" },
+  { screen: "08-applicants", tone: "dark", photo: "stylist-at-basin", title: ["Hiring? See", "who applied."],
+    sub: "For salon owners and managers" },
+];
+
+function panel(p, store) {
+  const el = document.createElement("section");
+  el.className = ["panel", store, p.tone, `s${p.screen}`, p.low ? "low" : "", p.photo ? "has-photo" : "", p.photo ?? ""].join(" ");
+  el.innerHTML = `
+    ${p.photo ? `<div class="photo"><img src="../../web/src/assets/home/${p.photo}.webp" alt=""></div>` : ""}
+    ${p.mark ? S_MARK : ""}
+    <div class="words"><h1>${p.title[0]}<br><em>${p.title[1]}</em></h1><p>${p.sub}</p></div>
+    <div class="phone"><img src="captures/${store}/${p.screen}.png" alt=""></div>
+    ${p.stamp ? `<div class="stamp">${p.stamp[0]}<small>${p.stamp[1]}</small></div>` : ""}`;
+  return el;
+}
+
+const query = new URLSearchParams(location.search);
+const store = query.get("store") === "android" ? "android" : "ios";
+const only = Number(query.get("panel"));
+document.body.classList.toggle("sheet", !only);
+for (const p of only ? [PANELS[only - 1]] : PANELS) document.body.append(panel(p, store));
+</script>
+</body>
+</html>

@@ -11,6 +11,12 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
 included. The website still shows its holding page (D-37); the ID check is off (D-29).
 
 ### Built
+- New store screenshots (2026-12-26, Matt): a headline over the app in a plain frame, one brand
+  colour a panel, after AppScreens' "Veya" template. Eight for each store in `apps/mobile/store/`
+  (`ios-medium/`, `ios/`, `android/`), rendered from `screenshots.html` by
+  `apps/mobile/scripts/store-screenshots.mjs`; the plain captures are in `captures/`. Not uploaded.
+  Verification and a job's applicants were retaken the same day, so all eight match the app
+  (docs/store-listing.md, Screenshots).
 - The app's Settings → Help is two rows (2026-12-26, Matt): "Visit help docs" (the website's
   `/help`) and "Contact support" (the contact form, D-66). "Email support", "How we verify
   documents" and the caption under them are gone: the address is under the contact form, and How we
@@ -1307,10 +1313,8 @@ included. The website still shows its holding page (D-37); the ID check is off (
 - Cloudflare's security suggestions (2026-12-12): `/.well-known/security.txt` served from the
   dashboard (Contact `support@`), DMARC Management on (DMARC still `p=none`; to `p=quarantine` once
   the reports show only Resend), Bot Fight Mode left off on purpose (D-58). First-deploy.md §3b.
-- Store screenshots (2026-12-19): eight for each store, iPhone 6.3-inch (Apple's required size) and
-  6.9-inch, and Play 9:16, from local demo data with Unsplash photos, in `apps/mobile/store/` with
-  Play's icon and feature graphic (and its HTML source). What they show and how to retake them:
-  docs/store-listing.md.
+- Store graphics: the screenshots (above), Play's icon and its feature graphic, in
+  `apps/mobile/store/`, from local demo data with Unsplash photos: docs/store-listing.md.
 Job seekers first, in the app (iOS and Android): docs/launch-checklist.md (decisions, what App Review needs, keys and
 deploy, testing on a phone, growth).
 
