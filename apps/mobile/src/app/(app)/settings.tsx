@@ -1,5 +1,4 @@
 import {
-  BRAND,
   HELP_PATH,
   NOTIFICATION_TOPICS,
   PUSH_ONLY_TOPICS,
@@ -13,7 +12,6 @@ import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Linking,
   Platform,
   Pressable,
   Share,
@@ -355,45 +353,22 @@ function AppearanceCard() {
 
 // ---------- Help ----------
 
-/**
- * The website's help page, the contact form (D-66) and the support address, as on the website's
- * footer.
- */
+/** The website's help page, and the contact form (D-66). */
 function HelpCard() {
-  const user = useUser();
   const router = useRouter();
-  async function emailSupport() {
-    try {
-      await Linking.openURL(`mailto:${BRAND.supportEmail}`);
-    } catch {
-      // No mail app set up on this phone.
-      Alert.alert('Email us', `Write to ${BRAND.supportEmail} and we’ll get back to you.`);
-    }
-  }
   return (
     <View style={styles.section}>
       <Text variant="overline" color="textMuted">
         Help
       </Text>
       <Card style={styles.list}>
-        <LinkRow label="Help and contact" onPress={() => openSitePage(HELP_PATH)} />
+        <LinkRow label="Visit help docs" onPress={() => openSitePage(HELP_PATH)} />
         <RowDivider />
         <LinkRow
-          label="Contact us"
+          label="Contact support"
           onPress={() => router.push({ pathname: '/contact', params: { from: 'settings' } })}
         />
-        <RowDivider />
-        <LinkRow label="Email support" detail={BRAND.supportEmail} onPress={emailSupport} />
-        {user.kind === 'seeker' ? (
-          <>
-            <RowDivider />
-            <LinkRow label="How we verify documents" onPress={() => router.push('/how-we-verify')} />
-          </>
-        ) : null}
       </Card>
-      <Text variant="caption" color="textMuted">
-        Questions, a problem with the app, or a check that didn’t go through: write to us.
-      </Text>
     </View>
   );
 }
@@ -428,30 +403,14 @@ function AboutCard() {
 }
 
 /** A row that opens something, padded like the switch rows above it. */
-function LinkRow({
-  label,
-  detail,
-  onPress,
-}: {
-  label: string;
-  /** Under the label (the address it writes to). */
-  detail?: string;
-  onPress: () => void;
-}) {
+function LinkRow({ label, onPress }: { label: string; onPress: () => void }) {
   const theme = useTheme();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="link"
       style={({ pressed }) => [styles.toggle, pressed && { opacity: 0.6 }]}>
-      <View style={styles.flex}>
-        <Text>{label}</Text>
-        {detail ? (
-          <Text variant="caption" color="textMuted">
-            {detail}
-          </Text>
-        ) : null}
-      </View>
+      <Text style={styles.flex}>{label}</Text>
       <Icon name="chevronRight" size={14} color={theme.textMuted} />
     </Pressable>
   );

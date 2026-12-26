@@ -30,11 +30,12 @@ same thing in the app.
   page, plain shadcn everywhere else. Opened from a Contact link in both footers, Help, For salons'
   "Hiring a lot?" (volume pricing chosen), the billing page, How we verify and Why Salon Staff. The
   email address stays beside it, and on the privacy policy and terms.
-- **In the app, a sheet:** Settings → Help → Contact us, for job seekers and salons
+- **In the app, a sheet:** Settings → Help → Contact support, for job seekers and salons
   (`app/(app)/contact.tsx`; `?subject=` chooses one, `?from=` names the screen, sent as
   `page: app:<from>`). The same fields, validated with `contactMessageSchema`, prefilled from the
-  account, and "Message sent" with how we'll reply, as the Apply sheet. "Email support" stays
-  beside it. It collects nothing the app didn't already (name, email, phone), apart from the
+  account, and "Message sent" with how we'll reply, as the Apply sheet. The
+  address is under the form; its own "Email support" row went on 2026-12-26 (Matt: too many rows
+  doing the same thing). It collects nothing the app didn't already (name, email, phone), apart from the
   message itself: Apple's privacy label lists it as Customer Support, Play's data safety form as a
   message.
 

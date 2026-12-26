@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-21_
+_Last updated: 2026-12-26_
 
 ## Where things stand
 
@@ -11,6 +11,12 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
 included. The website still shows its holding page (D-37); the ID check is off (D-29).
 
 ### Built
+- The app's Settings → Help is two rows (2026-12-26, Matt): "Visit help docs" (the website's
+  `/help`) and "Contact support" (the contact form, D-66). "Email support", "How we verify
+  documents" and the caption under them are gone: the address is under the contact form, and How we
+  verify is on the job seeker's Verification screen and the help page. Typecheck passes; not seen
+  on a phone or simulator yet. Uploaded 2026-12-26 to TestFlight (202612260619) and Play's Internal
+  testing (263600619).
 - The app's Visibility and sharing: the page styles' section is now "Your resume", and each
   style has a Preview link that opens the share page in that style over the app without choosing
   it (`?style=`, as the website's Preview does) (2026-12-21, Matt). It replaces the one "See your
