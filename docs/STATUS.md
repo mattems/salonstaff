@@ -7,20 +7,20 @@ _Last updated: 2026-12-27_
 Rebuilding on Cloudflare (Workers + PlanetScale) with the foundations from kaybee (decision D-01).
 The earlier Next.js version was replaced; its behaviour is being carried over.
 
-**Deployed 2026-12-21:** everything on `main` through the pentest fixes (#140), migrations
-included. The website still shows its holding page (D-37); the ID check is off (D-29).
+**Deployed 2026-12-27:** everything on `main` through the App Review fixes (#148), migration 0039
+included. The same day's app went to TestFlight (202612270609) and Play's Internal testing (263610610).
+The website still shows its holding page (D-37); the ID check is on (below).
 
 **App Store (2026-12-27):** Apple answered the first submission with "Information Needed" (2.1). The
 reply, the Notes text, the recording's shot list and the gaps to fix first are in
-[app-review.md](app-review.md). Nothing is sent yet. Four gaps are fixed in the code (below); the
-welcome video, the old test jobs and the ID check switch are left. Both review accounts are filled in
+[app-review.md](app-review.md). Nothing is sent yet. Four gaps are fixed and live (below); the
+ID check switch is left. The welcome video stays for this release and is replaced in the next one. Both review accounts are filled in
 in production: Salon Studio 372 (Moonee Ponds, four jobs) and Jess Harper. Found on the way: the ID check
-is on in production, not off as above; seven old test jobs are still live there; and the website's
+is on in production, though it was meant to be off (D-29); seven old test jobs were still live there (gone the same day); and the website's
 "This is how salons see you" shows the least pay you'd take, which salons aren't sent.
 
 ### Built
-- For App Review (2026-12-27, Matt), not deployed; migration 0039. **Deploy the API before uploading the
-  app.** API tests cover the reports, blocks and filter. The app's part was tried in the iOS Simulator as a
+- For App Review (2026-12-27, Matt), deployed and uploaded that day; migration 0039. API tests cover the reports, blocks and filter. The app's part was tried in the iOS Simulator as a
   job seeker and a salon (light); not on a phone or Android.
   - Report on job ads, salons' pages and job seekers, salons can block a job seeker, and a word filter
     (D-81). The admin's Reports page shows every kind.

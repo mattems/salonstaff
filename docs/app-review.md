@@ -12,17 +12,17 @@ Connect: which build was submitted, or what's in its fields. Never put the real 
 
 ## 1. Gaps that could get it rejected again
 
-**Gaps 3 to 6 are fixed in the code (2026-12-27), not deployed or uploaded.** Deploy the API first, with
-migration 0039, then upload a new build: the new Report and Block screens need the new API. All four
-were tried in the iOS Simulator against the local API (2026-12-27), not on a phone. Gaps 1, 2 and 7
-are still open and are Matt's to do.
+**Gaps 3 to 6 are fixed (2026-12-27).** The API and website are deployed, and the fixes are in build
+202612270609 on TestFlight, the build to submit. All four were tried in the iOS Simulator against the
+local API (2026-12-27), not on a phone. Gap 2 is done. Gap 1's video stays for this release and is
+replaced in the next one (Matt, 2026-12-27). Gap 7 is still open and is Matt's to do.
 
 ### Fix before replying
 
 | # | Gap | Where | Fix |
 |---|---|---|---|
-| 1 | **The welcome video is an unlicensed Shutterstock preview.** The file in the build has "shutterstock" across it. The app darkens the video so much that it's hardly visible on screen, but Apple asks about rights to third-party material and we have none for this (5.2.1). | `apps/mobile/assets/video/welcome.mp4` and `welcome-poster.jpg`, used in `apps/mobile/src/app/(auth)/welcome.tsx:26` | License the clip or swap it. Build |
-| 2 | **Seven old test jobs are still live,** beside the review salon's four (section 2): "Testing Job" at Salon Studio 372, five at "Bella Rosa Hair" and one at "Hair", both in Fitzroy. Guideline 2.1 says to remove placeholder content. The six Fitzroy ones look like Google Play's test robot: name and postcode are the setup form's own placeholders, and one appeared 40 minutes after the 26 December build. D-59's screen misses them, as those accounts now have a salon. | Live `GET /v1/jobs`; placeholders in `apps/mobile/src/app/(app)/salon-setup/find.tsx:77` | Delete them in the admin portal, and check again after each Play upload. No build |
+| 1 | **Left for the next release (Matt, 2026-12-27). The welcome video is an unlicensed Shutterstock preview.** The file in the build has "shutterstock" across it. The app darkens the video so much that it's hardly visible on screen, but Apple asks about rights to third-party material and we have none for this (5.2.1). | `apps/mobile/assets/video/welcome.mp4` and `welcome-poster.jpg`, used in `apps/mobile/src/app/(auth)/welcome.tsx:26` | License the clip or swap it. Build |
+| 2 | **Done 2026-12-27: only the review salon's four jobs are live.** Seven old test jobs were live beside the review salon's four (section 2): "Testing Job" at Salon Studio 372, five at "Bella Rosa Hair" and one at "Hair", both in Fitzroy. Guideline 2.1 says to remove placeholder content. The six Fitzroy ones look like Google Play's test robot: name and postcode are the setup form's own placeholders, and one appeared 40 minutes after the 26 December build. D-59's screen misses them, as those accounts now have a salon. | Live `GET /v1/jobs`; placeholders in `apps/mobile/src/app/(app)/salon-setup/find.tsx:77` | Delete them in the admin portal, and check again after each Play upload. No build |
 | 3 | **Fixed: a new account couldn't be deleted until setup was finished** (5.1.1(v)). A job seeker's setup steps (until the profile is saved) and a salon's first two now offer Delete account beside "Not you? Sign out", and a salon can **Skip for now** instead of giving an ABN. | `apps/mobile/src/components/setup-screen.tsx`, `lib/delete-account.ts`, `salon-setup/find.tsx` | Done. Build |
 | 4 | **Fixed: reporting and blocking only covered a salon's messages** (1.2). Job ads and salon pages have Report, salons can report and block a job seeker, and a basic word filter covers ads, pages, profiles and messages (D-81). Photos aren't filtered: people report them. | `apps/mobile/src/app/(app)/inbox/report.tsx`, `apps/api/src/routes/reports.ts`, `packages/shared/src/objectionable.ts` | Done. Build and API |
 | 5 | **Fixed: buttons led to the holding page.** "Your salon area on the website" is gone, "View salon" opens the app's own page, and Share on a salon's job shows only once the website is open. | `(tabs)/(salon)/salon.tsx`, `inbox/[id].tsx`, `hire/job/[salonId]/[id].tsx`, `hooks/use-site-open.ts` | Done. Build |
@@ -39,7 +39,7 @@ are still open and are Matt's to do.
 | 11 | **Not tried on a real iPhone:** deleting an account (launch-checklist.md §5) and, on the salon side, sending a message, showing a number and changing a logo (STATUS.md, Known issues). Making the recording tries the first two. | |
 | 12 | **iPad.** The build is iPhone only, but Apple may still review it on an iPad, where iPhone apps run in a window (2.4.1). store-listing.md says it doesn't run there. Try it in an iPad simulator. | Archive's `UIDeviceFamily` is 1 |
 | 13 | **Screenshots** (2.3.3). The new set shows the real app, but STATUS.md says it isn't uploaded. Check which set is in App Store Connect. | `apps/mobile/store/ios-medium/` |
-| 14 | **Fixed in the code, needs a website deploy:** the privacy policy and terms said "Profile, then Delete account". It's Profile → Settings → Delete account. | `apps/web/src/routes/privacy.tsx`, `terms.tsx` |
+| 14 | **Fixed and live:** the privacy policy and terms said "Profile, then Delete account". It's Profile → Settings → Delete account. | `apps/web/src/routes/privacy.tsx`, `terms.tsx` |
 
 Already fine: account deletion exists in the app for both kinds of account, Sign in with Apple is beside
 Google, there are no payments or tracking in the app, and `/help`, `/terms` and `/privacy` open.
@@ -64,8 +64,8 @@ accounts, not a login.
   Colourist, Senior Stylist, Apprentice Hairdresser, Salon Coordinator). They close on 26 January 2027.
 - **Job seeker:** Jess Harper, with a full profile, applied for the first two. Shortlisted for Senior
   Colourist, with a message from the salon, so Report and Block can be reached.
-- **Still to do:** its ABN is the Tax Office's, and the salon's screen in the app names it: use
-  Studio 372's own. Steps 5 to 7 below. Take the jobs down once the app is approved.
+- Its ABN was the Tax Office's; Matt swapped it on 2026-12-27.
+- **Still to do:** steps 5 to 7 below. Take the jobs down once the app is approved.
 
 **The steps** (1 to 4 are done; repeat them if a reviewer deletes an account):
 
@@ -92,8 +92,8 @@ Asking for more than 5 codes an hour for one account gets "too many" (`packages/
 
 ## 3. The screen recording
 
-Record on your iPhone, on the latest iOS, with the build you're submitting (from TestFlight). Fix
-gaps 1 and 2 first: the video shows both.
+Record on your iPhone, on the latest iOS, with the build you're submitting (from TestFlight). The
+welcome video (gap 1) will be in it.
 
 **Before you start**
 - **Use a real AU or NZ mobile that has no job seeker account.** It has to receive a text. If yours has
@@ -161,7 +161,8 @@ text and also fits in 4,000 characters.
 
 **Only paste it once these are true,** as the text says so:
 - Safety and section 4 (AI): the API is deployed and the build under review has the fixes for gaps 3 to 6.
-- Section 6: the welcome video is licensed or replaced (gap 1).
+- Section 6 says nothing about the welcome video, as we have no licence for it (gap 1). Don't tell Apple
+  it's licensed until it is.
 - Section 4: the salon directory has been imported to production. launch-checklist.md still has that
   open; if it hasn't, delete the sentence starting "Our list of salons".
 - Section 5: the app is available in Australia only, as store-listing.md plans.
@@ -197,7 +198,7 @@ Payments: none in the app. Our website is set up to use Stripe for salons (see 7
 The app works the same everywhere, with no region-specific features. It is for jobs in Australia and is offered on the Australian App Store only. Job seekers need an Australian or New Zealand mobile number to register, and must confirm they can work in Australia. New salons need an Australian Business Number.
 
 6. REGULATED INDUSTRY AND THIRD-PARTY MATERIAL
-Salon Staff is not in a highly regulated industry. It is a job board run by Studio 372 Pty Ltd, not an employer or a recruitment agency. Job ads, profiles and photos are posted by users under our terms. Public business data is used under open licences. The video on the welcome screen is licensed to us. An optional ID check asks for a photo of an ID and a selfie: only our staff see them, and they are deleted once checked.
+Salon Staff is not in a highly regulated industry. It is a job board run by Studio 372 Pty Ltd, not an employer or a recruitment agency. Job ads, profiles and photos are posted by users under our terms. Public business data is used under open licences. An optional ID check asks for a photo of an ID and a selfie: only our staff see them, and they are deleted once checked.
 
 7. IN-APP PURCHASE
 None. The app sells nothing and takes no payments. It is free for job seekers, and posting jobs is currently free for salons. Our website, which is not yet open to the public, is set up to sell salons job listings and a Featured label for a job ad. Nothing is on sale there today.
