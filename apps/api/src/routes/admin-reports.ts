@@ -1,13 +1,14 @@
 /**
- * Job seekers' reports of salons' messages (D-28): a queue for staff. Deciding one only records
- * what staff did; acting on the salon (suspending it, banning someone on its team) is done from
- * the salon's or person's own page, with its own checks.
+ * Reports of salons' messages, job ads and pages, and of job seekers (D-28, D-81): a queue for
+ * staff. Deciding one only records what staff did; acting on it (taking an ad down, suspending the
+ * salon, banning someone) is done from its own page, with its own checks.
  */
 import { createRoute, z } from "@hono/zod-openapi";
 import type { BackOffice } from "@salonstaff/db";
 import {
   ApiError,
   encodeId,
+  REPORT_ABOUT,
   REPORT_OUTCOMES,
   REPORT_REASON_VALUES,
   salonPath,
@@ -35,9 +36,29 @@ const REPORTS = "/admin/v1/reports";
 const Report = z
   .object({
     id: z.string().openapi({ example: "rpt_01k6q2x8h4f7tbn3m9vz5cdr0e" }),
+    about: z.enum(REPORT_ABOUT).openapi({
+      description:
+        "What was reported: the salon's `messages`, a `job` ad, the `salon`'s page, or a `job_seeker` (reported by the salon).",
+    }),
     reason: z.enum(REPORT_REASON_VALUES),
-    note: z.string().openapi({ description: "The job seeker's own words, if any." }),
-    blocked: z.boolean().openapi({ description: "They blocked the salon as they reported it." }),
+    note: z.string().openapi({ description: "The reporter's own words, if any." }),
+    blocked: z
+      .boolean()
+      .openapi({ description: "They blocked the salon, or the job seeker, as they reported it." }),
+    reports: z.number().int().openapi({
+      description: "Every report on the same salon, or the same job seeker, this one included.",
+    }),
+    job: z
+      .object({ id: z.string(), title: z.string() })
+      .nullable()
+      .openapi({ description: "The ad, for `job`, while it exists." }),
+    job_seeker: z
+      .object({ id: z.string(), name: z.string() })
+      .nullable()
+      .openapi({ description: "Who was reported, for `job_seeker`." }),
+    copy: z.object({ title: z.string(), text: z.string() }).nullable().openapi({
+      description: "The ad's, page's or profile's words when it was reported. Null for `messages`.",
+    }),
     salon: z.object({
       id: z.string(),
       name: z.string(),
@@ -45,10 +66,6 @@ const Report = z
       state: z.string(),
       status: z.string(),
       path: z.string(),
-      reports: z
-        .number()
-        .int()
-        .openapi({ description: "Every report on this salon, this one included." }),
     }),
     reporter: z.object({
       id: z.string(),
@@ -84,6 +101,13 @@ function reportJson(row: ReportRow) {
     reason: report.reason,
     note: report.note,
     blocked: report.blocked,
+    about: report.about,
+    reports: row.reports,
+    job: row.job?.id ? { id: encodeId("job", row.job.id), title: row.job.title } : null,
+    job_seeker: row.reported?.id
+      ? { id: encodeId("user", row.reported.id), name: row.reported.name }
+      : null,
+    copy: report.copy,
     salon: {
       id: encodeId("salon", salon.id),
       name: salon.name,
@@ -91,7 +115,6 @@ function reportJson(row: ReportRow) {
       state: salon.state,
       status: salon.status,
       path: salonPath(salon),
-      reports: row.salonReports,
     },
     reporter: {
       id: encodeId("user", reporter.id),
@@ -116,9 +139,9 @@ admin.openapi(
   createRoute({
     method: "get",
     path: REPORTS,
-    summary: "Reports of salons' messages",
+    summary: "Reports",
     description:
-      "From job seekers, about a salon's messages to them (D-28). `open` (the default): not decided yet, oldest first. `all`: every one, newest first.",
+      "From job seekers about a salon's messages, from anyone signed in about a job ad or a salon's page, and from salons about a job seeker (D-28, D-81). `open` (the default): not decided yet, oldest first. `all`: every one, newest first.",
     tags: ["Admin"],
     request: {
       query: PaginationQuery.extend({ status: z.enum(["open", "all"]).default("open") }),
@@ -146,7 +169,7 @@ admin.openapi(
     path: `${REPORTS}/{id}/decision`,
     summary: "Decide a report",
     description:
-      "Records what staff did: `actioned` (the salon was warned, suspended or its team member banned, from their own pages) or `dismissed` (nothing needed). `note` says what and why. The job seeker isn't told.",
+      "Records what staff did: `actioned` (the ad was taken down, the salon warned or suspended, or someone banned, from their own pages) or `dismissed` (nothing needed). `note` says what and why. Whoever reported it isn't told.",
     tags: ["Admin"],
     request: {
       params: IdParams,

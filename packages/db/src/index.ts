@@ -79,6 +79,7 @@ export * from "./notifications";
 export * from "./profiles";
 export * from "./public-site";
 export * from "./push";
+export { adReports, type ReportInput, type SavedReport } from "./reports";
 export * from "./salon";
 export * from "./seeker";
 export * from "./sign-ins";

@@ -2018,6 +2018,7 @@
               "login",
               "salon_account",
               "applied",
+              "salon_blocked",
               "profile",
               "mobile",
               "qualification",
@@ -3027,9 +3028,13 @@
           "phoneAfterCheck": {
             "type": "boolean",
             "description": "They share their number, but your salon isn't checked yet (D-62): it shows once we've checked it. Say so where Show number would be."
+          },
+          "blocked": {
+            "type": "boolean",
+            "description": "Your salon blocked them (D-81): nobody writes until you unblock them (DELETE …/blocked-candidates/{userId})."
           }
         },
-        "required": ["message", "phone", "phoneAfterCheck"]
+        "required": ["message", "phone", "phoneAfterCheck", "blocked"]
       },
       "CandidatePhone": {
         "type": "object",
@@ -3625,14 +3630,13 @@
         "properties": {
           "reason": {
             "type": "string",
-            "enum": ["spam", "scam", "harassment", "discrimination", "not_a_job", "other"],
-            "description": "Why, from REPORT_REASONS: spam, scam, harassment, discrimination, not_a_job or other."
+            "enum": ["spam", "scam", "harassment", "discrimination", "not_a_job", "other"]
           },
           "note": {
             "type": "string",
             "maxLength": 1000,
             "default": "",
-            "description": "What happened, in your words. Needed for `other`."
+            "description": "What's wrong, in your words. Needed for `other`."
           },
           "block": {
             "type": "boolean",
@@ -3658,6 +3662,92 @@
             "required": ["conversationId"]
           }
         ]
+      },
+      "Reported": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "rpt_01k6q2x8h4f7tbn3m9vz5cdr0e"
+          },
+          "blocked": {
+            "type": "boolean",
+            "description": "Whether who you reported is now blocked."
+          }
+        },
+        "required": ["id", "blocked"]
+      },
+      "ReportJob": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": ["spam", "scam", "offensive", "discrimination", "not_a_job", "other"]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000,
+            "default": "",
+            "description": "What's wrong, in your words. Needed for `other`."
+          },
+          "block": {
+            "type": "boolean",
+            "default": false,
+            "description": "Also block the salon (job seekers only): it can't see your profile, message you or see your number. Default false."
+          }
+        },
+        "required": ["reason"]
+      },
+      "ReportSalonPage": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": ["spam", "scam", "offensive", "discrimination", "not_a_job", "other"]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000,
+            "default": "",
+            "description": "What's wrong, in your words. Needed for `other`."
+          },
+          "block": {
+            "type": "boolean",
+            "default": false,
+            "description": "Also block the salon (job seekers only): it can't see your profile, message you or see your number. Default false."
+          }
+        },
+        "required": ["reason"]
+      },
+      "ReportCandidate": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": ["spam", "scam", "harassment", "offensive", "fake_person", "other"]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000,
+            "default": "",
+            "description": "What's wrong, in your words. Needed for `other`."
+          },
+          "block": {
+            "type": "boolean",
+            "default": true,
+            "description": "Also block them: they can't write to your salon or apply for its jobs. Default true."
+          }
+        },
+        "required": ["reason"]
+      },
+      "CandidateBlocked": {
+        "type": "object",
+        "properties": {
+          "blocked": {
+            "type": "boolean"
+          }
+        },
+        "required": ["blocked"]
       },
       "AllSalonJobs": {
         "type": "object",
@@ -12269,6 +12359,401 @@
           },
           "409": {
             "description": "Already decided (hired or not progressing)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/jobs/{id}/report": {
+      "post": {
+        "summary": "Report a job ad",
+        "description": "Sends it to Salon Staff's staff with a copy of the ad's words (D-81). The salon isn't told who reported it. 10 reports a day, of any kind.",
+        "tags": ["Reports"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "job_01k6q2x8h4f7tbn3m9vz5cdr0e"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportJob"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Reported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reported"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many reports today",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/salons/{id}/report": {
+      "post": {
+        "summary": "Report a salon's page",
+        "description": "Its words or its photos: sends it to Salon Staff's staff with a copy of the page's words (D-81). The salon isn't told who reported it. 10 reports a day, of any kind.",
+        "tags": ["Reports"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "sln_01k6q2x8h4f7tbn3m9vz5cdr0e"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportSalonPage"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Reported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reported"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many reports today",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/employer/salons/{salonId}/candidates/{userId}/report": {
+      "post": {
+        "summary": "Report a job seeker",
+        "description": "Someone who applied, who you're talking to, or whose profile you can see. Sends it to Salon Staff's staff with a copy of your conversation's last 20 messages and their profile's words (D-81), and blocks them unless `block` is false. They aren't told who reported them. 10 reports a day, of any kind.",
+        "tags": ["Reports"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "sln_01k6q2x8h4f7tbn3m9vz5cdr0e"
+            },
+            "required": true,
+            "name": "salonId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "usr_01k6q2x8h4f7tbn3m9vz5cdr0e"
+            },
+            "required": true,
+            "name": "userId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportCandidate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Reported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reported"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed for this account",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many reports today",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/employer/salons/{salonId}/blocked-candidates/{userId}": {
+      "put": {
+        "summary": "Block a job seeker",
+        "description": "They can't write to your salon or apply for its jobs, and your team can't write to them, until someone on it unblocks them (D-81). They aren't told they're blocked: they see the salon isn't taking messages or applications from them. Blocking twice is fine.",
+        "tags": ["Reports"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "sln_01k6q2x8h4f7tbn3m9vz5cdr0e"
+            },
+            "required": true,
+            "name": "salonId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "usr_01k6q2x8h4f7tbn3m9vz5cdr0e"
+            },
+            "required": true,
+            "name": "userId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Blocked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateBlocked"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed for this account",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Unblock a job seeker",
+        "description": "They can write to your salon and apply for its jobs again (D-81).",
+        "tags": ["Reports"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "sln_01k6q2x8h4f7tbn3m9vz5cdr0e"
+            },
+            "required": true,
+            "name": "salonId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "usr_01k6q2x8h4f7tbn3m9vz5cdr0e"
+            },
+            "required": true,
+            "name": "userId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Unblocked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateBlocked"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed for this account",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
             "content": {
               "application/problem+json": {
                 "schema": {

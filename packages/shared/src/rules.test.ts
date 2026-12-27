@@ -167,12 +167,15 @@ describe("eligibilityOf", () => {
     hasMobile: true,
     qualification: "not_started" as const,
     alreadyApplied: false,
+    blockedBySalon: false,
     requireQualification: false,
   };
   it.each([
     [{ ...ready, signedIn: false }, "login"],
     [{ ...ready, salonAccount: true }, "salon_account"],
     [{ ...ready, alreadyApplied: true }, "applied"],
+    [{ ...ready, alreadyApplied: true, blockedBySalon: true }, "applied"],
+    [{ ...ready, blockedBySalon: true }, "salon_blocked"],
     [{ ...ready, hasProfile: false }, "profile"],
     [{ ...ready, hasMobile: false }, "mobile"],
     [{ ...ready, requireQualification: true }, "qualification"],
@@ -444,17 +447,26 @@ describe("salonAccessTo", () => {
     applied: false,
     hiddenFromSalon: false,
     blockedSalon: false,
+    blockedBySalon: false,
     contactBy: "both" as const,
     hasMobile: true,
     salonChecked: true,
   };
-  const all = { view: true, message: true, phone: true, phoneAfterCheck: false, needsCheck: false };
+  const all = {
+    view: true,
+    message: true,
+    phone: true,
+    phoneAfterCheck: false,
+    needsCheck: false,
+    blocked: false,
+  };
   const none = {
     view: false,
     message: false,
     phone: false,
     phoneAfterCheck: false,
     needsCheck: false,
+    blocked: false,
   };
   const unchecked = { ...none, needsCheck: true };
   it.each([
@@ -473,6 +485,16 @@ describe("salonAccessTo", () => {
       "blocked this salon, after applying",
       { ...base, blockedSalon: true, applied: true },
       { ...none, view: true },
+    ],
+    [
+      "blocked by this salon",
+      { ...base, blockedBySalon: true },
+      { ...none, view: true, blocked: true },
+    ],
+    [
+      "blocked by this salon, after applying",
+      { ...base, blockedBySalon: true, applied: true },
+      { ...none, view: true, blocked: true },
     ],
     ["salon not checked", { ...base, salonChecked: false }, unchecked],
     [
@@ -669,6 +691,11 @@ describe("messageBlockerOf", () => {
     ["seeker", { ...ok, closed: true }, "conversation_closed"],
     ["seeker", { ...ok, closed: true, blockedSalon: true }, "blocked_salon"],
     ["salon", { ...ok, closed: true }, null],
+    ["salon", { ...ok, blockedSeeker: true }, "blocked_job_seeker"],
+    ["salon", { ...ok, blockedSeeker: true, takesMessages: false }, "blocked_job_seeker"],
+    ["seeker", { ...ok, blockedSeeker: true }, "salon_not_taking"],
+    ["seeker", { ...ok, blockedSeeker: true, closed: true }, "salon_not_taking"],
+    ["seeker", { ...ok, blockedSeeker: true, blockedSalon: true }, "blocked_salon"],
   ] as const)("%s %j → %s", (side, input, blocker) =>
     expect(messageBlockerOf({ side, ...input })).toBe(blocker),
   );

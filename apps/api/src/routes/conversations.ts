@@ -9,16 +9,15 @@ import {
   conversationMessageSchema,
   encodeId,
   publicName,
-  REPORT_REASON_VALUES,
-  REPORT_REASONS,
   SALON_APPLICATION_STATUS_VALUES,
 } from "@salonstaff/shared";
 import type { AppEnv } from "../env";
 import { userActor } from "../lib/actor";
 import { connectLive, deliver, requireWebSocket } from "../lib/live";
 import { salonMessageNotice } from "../lib/message-notice";
-import { appUrl, notify, sendEmail } from "../lib/notify";
+import { appUrl, notify } from "../lib/notify";
 import { problemResponse } from "../lib/openapi";
+import { tellReviewers } from "../lib/report-alert";
 import { createRouter } from "../lib/router";
 import {
   CandidateConversationSchema,
@@ -48,6 +47,7 @@ import {
   salonConversationSummaryJson,
   sendStateJson,
 } from "../lib/views";
+import { reportBody } from "./reports";
 
 /**
  * Conversations (D-19): one between a salon's team and a job seeker, from an application or their
@@ -762,26 +762,6 @@ conversationRoutes.openapi(
   },
 );
 
-const ReportBody = z
-  .object({
-    reason: z.enum(REPORT_REASON_VALUES).openapi({
-      description:
-        "Why, from REPORT_REASONS: spam, scam, harassment, discrimination, not_a_job or other.",
-    }),
-    note: z.string().trim().max(1000).default("").openapi({
-      description: "What happened, in your words. Needed for `other`.",
-    }),
-    block: z.boolean().default(true).openapi({
-      description:
-        "Also block the salon: it can't message you or see your number, even if you applied. Default true.",
-    }),
-  })
-  .refine((b) => b.reason !== "other" || b.note.length >= 3, {
-    path: ["note"],
-    message: "Say what happened when the reason is other",
-  })
-  .openapi("ReportSalon");
-
 conversationRoutes.openapi(
   createRoute({
     method: "post",
@@ -790,7 +770,16 @@ conversationRoutes.openapi(
     description:
       "Sends the report to Salon Staff's staff with a copy of the conversation's last 20 messages (D-28), and emails the staff who review reports, and blocks the salon unless `block` is false. 10 reports a day.",
     tags: SEEKER_TAGS,
-    request: { params: MyConversationParams, ...jsonBody(ReportBody) },
+    request: {
+      params: MyConversationParams,
+      ...jsonBody(
+        reportBody(
+          "messages",
+          "ReportSalon",
+          "Also block the salon: it can't message you or see your number, even if you applied. Default true.",
+        ),
+      ),
+    },
     responses: {
       201: json(
         z
@@ -824,16 +813,7 @@ conversationRoutes.openapi(
       );
     }
     const report = await scope.report(id, input, userActor(c, session.user.id));
-    // Staff are told straight away, so it's looked at within 24 hours (D-28, the terms).
-    for (const reviewer of report.reviewers) {
-      sendEmail(c, reviewer, {
-        subject: `New report about ${report.salonName}`,
-        title: `A job seeker reported ${report.salonName}`,
-        body: `Reason: ${REPORT_REASONS.find((r) => r.value === input.reason)?.label ?? input.reason}. The report and the conversation's last messages are in the Reports queue. Look at it within 24 hours.`,
-        action: "Open the Reports queue",
-        url: `${c.env.ADMIN_ORIGIN}/reports`,
-      });
-    }
+    tellReviewers(c, report, { who: "A job seeker", reason: input.reason });
     return c.json({ id: encodeId("report", report.id), blocked: report.blocked }, 201);
   },
 );

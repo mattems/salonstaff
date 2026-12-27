@@ -3880,8 +3880,8 @@ export interface paths {
       cookie?: never;
     };
     /**
-     * Reports of salons' messages
-     * @description From job seekers, about a salon's messages to them (D-28). `open` (the default): not decided yet, oldest first. `all`: every one, newest first.
+     * Reports
+     * @description From job seekers about a salon's messages, from anyone signed in about a job ad or a salon's page, and from salons about a job seeker (D-28, D-81). `open` (the default): not decided yet, oldest first. `all`: every one, newest first.
      */
     get: {
       parameters: {
@@ -3940,7 +3940,7 @@ export interface paths {
     put?: never;
     /**
      * Decide a report
-     * @description Records what staff did: `actioned` (the salon was warned, suspended or its team member banned, from their own pages) or `dismissed` (nothing needed). `note` says what and why. The job seeker isn't told.
+     * @description Records what staff did: `actioned` (the ad was taken down, the salon warned or suspended, or someone banned, from their own pages) or `dismissed` (nothing needed). `note` says what and why. Whoever reported it isn't told.
      */
     post: {
       parameters: {
@@ -4980,6 +4980,7 @@ export interface components {
         | "login"
         | "salon_account"
         | "applied"
+        | "salon_blocked"
         | "profile"
         | "mobile"
         | "qualification"
@@ -5375,6 +5376,8 @@ export interface components {
       phone: boolean;
       /** @description They share their number, but your salon isn't checked yet (D-62): it shows once we've checked it. Say so where Show number would be. */
       phoneAfterCheck: boolean;
+      /** @description Your salon blocked them (D-81): nobody writes until you unblock them (DELETE …/blocked-candidates/{userId}). */
+      blocked: boolean;
     };
     CandidatePhone: {
       /** @example +61412345678 */
@@ -5618,13 +5621,10 @@ export interface components {
       blocked: boolean;
     };
     ReportSalon: {
-      /**
-       * @description Why, from REPORT_REASONS: spam, scam, harassment, discrimination, not_a_job or other.
-       * @enum {string}
-       */
+      /** @enum {string} */
       reason: "spam" | "scam" | "harassment" | "discrimination" | "not_a_job" | "other";
       /**
-       * @description What happened, in your words. Needed for `other`.
+       * @description What's wrong, in your words. Needed for `other`.
        * @default
        */
       note: string;
@@ -5637,6 +5637,57 @@ export interface components {
     MyApplicationDetail: components["schemas"]["MyApplication"] & {
       /** @description Your conversation with this salon (GET /v1/me/conversations/{id}), once they've written. `unreadMessages` counts its messages you haven't read. */
       conversationId: string | null;
+    };
+    Reported: {
+      /** @example rpt_01k6q2x8h4f7tbn3m9vz5cdr0e */
+      id: string;
+      /** @description Whether who you reported is now blocked. */
+      blocked: boolean;
+    };
+    ReportJob: {
+      /** @enum {string} */
+      reason: "spam" | "scam" | "offensive" | "discrimination" | "not_a_job" | "other";
+      /**
+       * @description What's wrong, in your words. Needed for `other`.
+       * @default
+       */
+      note: string;
+      /**
+       * @description Also block the salon (job seekers only): it can't see your profile, message you or see your number. Default false.
+       * @default false
+       */
+      block: boolean;
+    };
+    ReportSalonPage: {
+      /** @enum {string} */
+      reason: "spam" | "scam" | "offensive" | "discrimination" | "not_a_job" | "other";
+      /**
+       * @description What's wrong, in your words. Needed for `other`.
+       * @default
+       */
+      note: string;
+      /**
+       * @description Also block the salon (job seekers only): it can't see your profile, message you or see your number. Default false.
+       * @default false
+       */
+      block: boolean;
+    };
+    ReportCandidate: {
+      /** @enum {string} */
+      reason: "spam" | "scam" | "harassment" | "offensive" | "fake_person" | "other";
+      /**
+       * @description What's wrong, in your words. Needed for `other`.
+       * @default
+       */
+      note: string;
+      /**
+       * @description Also block them: they can't write to your salon or apply for its jobs. Default true.
+       * @default true
+       */
+      block: boolean;
+    };
+    CandidateBlocked: {
+      blocked: boolean;
     };
     AllSalonJobs: {
       items: components["schemas"]["SalonJob"][];
@@ -6835,12 +6886,42 @@ export interface components {
     AdminReport: {
       /** @example rpt_01k6q2x8h4f7tbn3m9vz5cdr0e */
       id: string;
+      /**
+       * @description What was reported: the salon's `messages`, a `job` ad, the `salon`'s page, or a `job_seeker` (reported by the salon).
+       * @enum {string}
+       */
+      about: "messages" | "job" | "salon" | "job_seeker";
       /** @enum {string} */
-      reason: "spam" | "scam" | "harassment" | "discrimination" | "not_a_job" | "other";
-      /** @description The job seeker's own words, if any. */
+      reason:
+        | "spam"
+        | "scam"
+        | "harassment"
+        | "offensive"
+        | "discrimination"
+        | "not_a_job"
+        | "fake_person"
+        | "other";
+      /** @description The reporter's own words, if any. */
       note: string;
-      /** @description They blocked the salon as they reported it. */
+      /** @description They blocked the salon, or the job seeker, as they reported it. */
       blocked: boolean;
+      /** @description Every report on the same salon, or the same job seeker, this one included. */
+      reports: number;
+      /** @description The ad, for `job`, while it exists. */
+      job: {
+        id: string;
+        title: string;
+      } | null;
+      /** @description Who was reported, for `job_seeker`. */
+      job_seeker: {
+        id: string;
+        name: string;
+      } | null;
+      /** @description The ad's, page's or profile's words when it was reported. Null for `messages`. */
+      copy: {
+        title: string;
+        text: string;
+      } | null;
       salon: {
         id: string;
         name: string;
@@ -6848,8 +6929,6 @@ export interface components {
         state: string;
         status: string;
         path: string;
-        /** @description Every report on this salon, this one included. */
-        reports: number;
       };
       reporter: {
         id: string;

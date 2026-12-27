@@ -122,6 +122,9 @@ by photos (D-80), add "a photo of their ID and a selfie holding it" to Photos or
 documents (seen by our staff, deleted once checked)" to Other Data Types.
 
 ### App Review Information
+**For the reply to Apple's "Information Needed" (2026-12), paste the notes in
+[app-review.md](app-review.md#5-the-notes-field-to-paste) instead of these.**
+
 Tick **Sign-in required**. User name: the review mobile (`APP_REVIEW_MOBILE`, `+61…`); password: the
 review code (`APP_REVIEW_CODE`). Contact: your name, mobile and email. Notes:
 ```
@@ -131,7 +134,7 @@ To look for work: tap Get started, then Looking for work. Enter the mobile from 
 
 To hire: sign out from the Profile tab, tap Get started, then Hiring for a salon. Enter appreview@salonstaff.com.au, tap Email me a code, then enter the same code. No text or email is sent for either account.
 
-Report and block (guideline 1.2): open a conversation with a salon and tap More (top right): Report and Block are there. Reports go to our staff, who look at them within 24 hours.
+Report and block (guideline 1.2): tap More (top right) on a job ad, a salon's page or a conversation. Salons can report and block job seekers the same way. Reports go to our staff, who look at them within 24 hours.
 
 Deleting an account (5.1.1(v)): Profile → Settings → Delete account.
 

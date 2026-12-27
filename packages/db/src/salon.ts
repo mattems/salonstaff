@@ -48,6 +48,7 @@ import {
   profileContacts,
   profileViews,
   type SalonRole,
+  salonBlockedSeekers,
   salonMembers,
   salons,
   seekerHiddenSalons,
@@ -156,12 +157,17 @@ export async function salonAccessOf(
       contactBy: seekerProfiles.contactBy,
       hidden: seekerHiddenSalons.salonId,
       blockedAt: seekerHiddenSalons.blockedAt,
+      blockedBySalon: salonBlockedSeekers.salonId,
     })
     .from(users)
     .innerJoin(seekerProfiles, eq(seekerProfiles.userId, users.id))
     .leftJoin(
       seekerHiddenSalons,
       and(eq(seekerHiddenSalons.userId, users.id), eq(seekerHiddenSalons.salonId, salonId)),
+    )
+    .leftJoin(
+      salonBlockedSeekers,
+      and(eq(salonBlockedSeekers.seekerId, users.id), eq(salonBlockedSeekers.salonId, salonId)),
     )
     .where(eq(users.id, userId));
   if (!person || person.suspendedAt) return null;
@@ -186,6 +192,7 @@ export async function salonAccessOf(
     applied: Boolean(applied),
     hiddenFromSalon: person.hidden !== null,
     blockedSalon: person.blockedAt !== null,
+    blockedBySalon: person.blockedBySalon !== null,
     contactBy: person.contactBy,
     hasMobile: Boolean(person.phoneNumber),
     salonChecked: Boolean(salon?.checkedAt),

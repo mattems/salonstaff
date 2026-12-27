@@ -36,6 +36,7 @@ import { useRequest } from '@/hooks/use-request';
 import { useTheme } from '@/hooks/use-theme';
 import { ApiProblem, api, errorMessage, type SeekerProfile } from '@/lib/api';
 import { useAuth, useUser } from '@/lib/auth';
+import { allowAiWriting } from '@/lib/ai-permission';
 import { countHint, handleFrom, isHandle } from '@/lib/profile-details';
 import { aboutDraftOfMyProfile } from '@/lib/profile-strength';
 
@@ -228,8 +229,10 @@ export default function EditProfileScreen() {
   }
 
   async function writeDraft() {
-    setWriting(true);
     setDraftError(null);
+    // The first time, they agree to what's sent to Anthropic.
+    if (!(await allowAiWriting(user.id))) return;
+    setWriting(true);
     try {
       const draft = await api.writeAboutDraft(aiStyle);
       set('headline', draft.headline);

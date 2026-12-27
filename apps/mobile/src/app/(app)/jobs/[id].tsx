@@ -116,6 +116,8 @@ function JobDetailView({
   const insets = useSafeAreaInsets();
   const savedIcon = useToolbarIcon('saved');
   const savedFillIcon = useToolbarIcon('savedFill');
+  const moreIcon = useToolbarIcon('more');
+  const reportIcon = useToolbarIcon('report');
   const job = ad.job;
   const viewer = viewerOf(ad);
   const [saving, setSaving] = useState(false);
@@ -166,16 +168,28 @@ function JobDetailView({
 
   return (
     <View style={styles.flex}>
-      {salonAccount ? null : (
-        <Stack.Toolbar placement="right">
+      <Stack.Toolbar placement="right">
+        {salonAccount ? null : (
           <Stack.Toolbar.Button
             icon={viewer.saved ? savedFillIcon : savedIcon}
             accessibilityLabel={viewer.saved ? 'Unsave' : 'Save'}
             disabled={saving}
             onPress={toggleSave}
           />
-        </Stack.Toolbar>
-      )}
+        )}
+        <Stack.Toolbar.Menu icon={moreIcon} accessibilityLabel="More">
+          <Stack.Toolbar.MenuAction
+            icon={reportIcon}
+            onPress={() =>
+              router.push({
+                pathname: '/inbox/report',
+                params: { about: 'job', id: job.id, name: job.salon.name },
+              })
+            }>
+            Report this job ad
+          </Stack.Toolbar.MenuAction>
+        </Stack.Toolbar.Menu>
+      </Stack.Toolbar>
       <CoverScrollView cover={job.salon.heroUrl} statusBar contentContainerStyle={styles.scroll}>
         <SalonCover
           cover={job.salon.heroUrl}

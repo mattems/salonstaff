@@ -531,7 +531,12 @@ describe("applicants", () => {
     expect(full.status).toBe(200);
     // Applying needs a mobile (D-08), and their settings let salons call or text it.
     // Not checked yet (D-62): their number shows once we've checked the salon.
-    expect(full.body.contact).toEqual({ message: true, phone: false, phoneAfterCheck: true });
+    expect(full.body.contact).toEqual({
+      message: true,
+      phone: false,
+      phoneAfterCheck: true,
+      blocked: false,
+    });
     for (const look of [
       `/candidates/${candidateId}/phone`,
       `/candidates/${candidateId}/phone?dry_run=true`,
@@ -546,7 +551,12 @@ describe("applicants", () => {
       "GET",
       a.owner.at(`/candidates/${candidateId}`),
     );
-    expect(checked.body.contact).toEqual({ message: true, phone: true, phoneAfterCheck: false });
+    expect(checked.body.contact).toEqual({
+      message: true,
+      phone: true,
+      phoneAfterCheck: false,
+      blocked: false,
+    });
     expect(full.body.verification.score).toBe(65);
     expect(JSON.stringify(full.body)).not.toContain(seeker.email);
     expect(full.body.applications.map((x) => x.jobId)).toEqual([jobA.id]);

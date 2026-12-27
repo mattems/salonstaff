@@ -11,6 +11,7 @@ import {
   type NotificationTopic,
   type PayPeriod,
   type ProfileVisibility,
+  type ReportAbout,
   type ReportOutcome,
   type ReportReason,
   type RightToWork,
@@ -414,6 +415,29 @@ export const seekerHiddenSalons = pgTable(
     createdAt: createdAt(),
   },
   (table) => [primaryKey({ columns: [table.userId, table.salonId] })],
+);
+
+/**
+ * Job seekers a salon has blocked (D-81): they can't write to it or apply for its jobs, and it
+ * can't write to them, until it unblocks them.
+ */
+export const salonBlockedSeekers = pgTable(
+  "salon_blocked_seekers",
+  {
+    salonId: uuid("salon_id")
+      .notNull()
+      .references(() => salons.id, { onDelete: "cascade" }),
+    seekerId: uuid("seeker_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** Who on the team did it. Null once their account is gone. */
+    blockedBy: uuid("blocked_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.salonId, table.seekerId] }),
+    index("salon_blocked_seekers_seeker_idx").on(table.seekerId),
+  ],
 );
 
 export type ProfileContactKind = "message" | "phone";
@@ -1153,9 +1177,17 @@ export interface ReportedMessage {
   createdAt: string;
 }
 
+/** The words of what was reported, as they were then (D-81): an ad, a salon's page or a profile. */
+export interface ReportedCopy {
+  title: string;
+  text: string;
+}
+
 /**
- * A job seeker's report of a salon's messages, for staff (D-28). It keeps a copy of the
- * conversation's last messages when it was sent, so it still stands if a message or account goes.
+ * A report to staff (D-28, D-81): from a job seeker about a salon's messages, from anyone signed in
+ * about a job ad or a salon's page, or from a salon's team about a job seeker. It keeps a copy of
+ * what was reported (the conversation's last messages, or the ad's or page's words), so it still
+ * stands if that changes.
  */
 export const conversationReports = pgTable(
   "conversation_reports",
@@ -1167,15 +1199,23 @@ export const conversationReports = pgTable(
     reporterId: uuid("reporter_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
+    /** What it's about. `salonId` is the salon reported, or the one reporting a job seeker. */
+    about: text("about").$type<ReportAbout>().notNull().default("messages"),
     conversationId: uuid("conversation_id").references(() => conversations.id, {
       onDelete: "set null",
     }),
+    /** For `job`: the ad. */
+    jobId: uuid("job_id").references(() => jobs.id, { onDelete: "set null" }),
+    /** For `job_seeker`: who was reported. The report goes with their account. */
+    seekerId: uuid("seeker_id").references(() => users.id, { onDelete: "cascade" }),
     reason: text("reason").$type<ReportReason>().notNull(),
-    /** The job seeker's own words (needed for `other`). */
+    /** The reporter's own words (needed for `other`). */
     note: text("note").notNull().default(""),
     /** The conversation's last messages when reported, oldest first. */
     messages: jsonb("messages").$type<ReportedMessage[]>().notNull().default([]),
-    /** They blocked the salon as they reported it. */
+    /** The ad's, page's or profile's words when reported; null for `messages`. */
+    copy: jsonb("copy").$type<ReportedCopy>(),
+    /** They blocked who they reported (the salon, or the job seeker) with it. */
     blocked: boolean("blocked").notNull().default(false),
     outcome: text("outcome").$type<ReportOutcome>(),
     /** Staff's note on what they did. */
@@ -1188,6 +1228,7 @@ export const conversationReports = pgTable(
     index("conversation_reports_open_idx").on(table.decidedAt, table.createdAt),
     index("conversation_reports_salon_idx").on(table.salonId, table.createdAt),
     index("conversation_reports_reporter_idx").on(table.reporterId, table.createdAt),
+    index("conversation_reports_seeker_idx").on(table.seekerId, table.createdAt),
   ],
 );
 

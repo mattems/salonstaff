@@ -18,14 +18,19 @@ import { Text } from '@/components/text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/lib/auth';
+import { useDeleteAccount } from '@/lib/delete-account';
 import { formatMobile } from '@/lib/format';
 import { type SetupStep, useSetup } from '@/lib/setup';
+
+/** The steps once their profile is saved: each can be skipped, and Settings has the ways out. */
+const AFTER_SAVING: SetupStep[] = ['photo', 'notifications', 'face-id'];
 
 /**
  * One step of setting up a job seeker (D-24): back, a bar per step filled in ink up to this one and
  * "3 of 8", the question in the display serif, what they answer it with, and the buttons kept at
- * the bottom (above the keyboard). The first step and the email step also say who is signed in,
- * with a way out: the wrong number would otherwise be stuck here (setup can't be swiped away).
+ * the bottom (above the keyboard). Until their profile is saved, each step also says who is signed
+ * in, with the ways out (sign out, or delete the account): the wrong number, or someone who changed
+ * their mind, would otherwise be stuck here (setup can't be swiped away).
  */
 export function SetupScreen({
   step,
@@ -45,7 +50,7 @@ export function SetupScreen({
     <SetupFrame
       progress={{ index, total: steps.length }}
       back={index > 0}
-      exit={step === 'name' || step === 'email'}
+      exit={!AFTER_SAVING.includes(step)}
       {...rest}
     />
   );
@@ -54,7 +59,7 @@ export function SetupScreen({
 /**
  * The look of a setup step, for any of them: a salon's setup (D-61) and adding a mobile use it too.
  * `progress` draws the bars ("2 of 4"); `back` shows Back (`onBack`, or back a screen); `exit` says
- * who is signed in, with "Not you? Sign out".
+ * who is signed in, with "Not you? Sign out" and "Delete account".
  */
 export function SetupFrame({
   progress,
@@ -79,6 +84,7 @@ export function SetupFrame({
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user, signOut } = useAuth();
+  const { deleting, confirmDelete } = useDeleteAccount();
   const signedInAs = user?.phoneNumber ? formatMobile(user.phoneNumber) : (user?.email ?? null);
   const other = user?.phoneNumber ? 'number' : 'account';
 
@@ -187,21 +193,33 @@ export function SetupFrame({
         </View>
         {children}
         {exit ? (
-          <Pressable
-            onPress={confirmSignOut}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={
-              signedInAs ? `Signed in as ${signedInAs}. Not you? Sign out` : 'Not you? Sign out'
-            }
-            style={({ pressed }) => [styles.exit, { opacity: pressed ? 0.6 : 1 }]}>
-            <Text variant="small" color="textSecondary">
-              {signedInAs ? `Signed in as ${signedInAs}. ` : null}
-              <Text variant="smallStrong" color="brand">
-                Not you? Sign out
+          <View style={styles.exits}>
+            <Pressable
+              onPress={confirmSignOut}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={
+                signedInAs ? `Signed in as ${signedInAs}. Not you? Sign out` : 'Not you? Sign out'
+              }
+              style={({ pressed }) => [styles.exit, { opacity: pressed ? 0.6 : 1 }]}>
+              <Text variant="small" color="textSecondary">
+                {signedInAs ? `Signed in as ${signedInAs}. ` : null}
+                <Text variant="smallStrong" color="brand">
+                  Not you? Sign out
+                </Text>
               </Text>
-            </Text>
-          </Pressable>
+            </Pressable>
+            <Pressable
+              onPress={confirmDelete}
+              disabled={deleting}
+              hitSlop={8}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.exit, { opacity: pressed || deleting ? 0.6 : 1 }]}>
+              <Text variant="smallStrong" color="danger">
+                {deleting ? 'Deleting…' : 'Delete account'}
+              </Text>
+            </Pressable>
+          </View>
         ) : null}
       </ScrollView>
 
@@ -238,6 +256,7 @@ const styles = StyleSheet.create({
   bar: { flex: 1, height: 3, borderRadius: Radius.pill },
   content: { padding: Spacing.five, paddingTop: Spacing.six, gap: Spacing.four },
   intro: { gap: Spacing.two + 2, marginBottom: Spacing.three },
+  exits: { gap: Spacing.one },
   exit: { alignSelf: 'flex-start', justifyContent: 'center', minHeight: 32 },
   footer: { paddingHorizontal: Spacing.five, paddingTop: Spacing.three, gap: Spacing.two },
 });

@@ -276,7 +276,7 @@ export const MOBILE_ONLY_MESSAGE =
 // ---------- Applying ----------
 
 export type ApplyBlocker =
-  "login" | "salon_account" | "applied" | "profile" | "mobile" | "qualification";
+  "login" | "salon_account" | "applied" | "salon_blocked" | "profile" | "mobile" | "qualification";
 
 export interface EligibilityInput {
   signedIn: boolean;
@@ -287,6 +287,8 @@ export interface EligibilityInput {
   hasMobile: boolean;
   qualification: VerificationStatus;
   alreadyApplied: boolean;
+  /** The salon blocked them (D-81). */
+  blockedBySalon: boolean;
   requireQualification: boolean;
 }
 
@@ -294,6 +296,7 @@ const BLOCKER_REASONS: Record<ApplyBlocker, string> = {
   login: "Sign in to apply",
   salon_account: "Job seekers apply with their own account",
   applied: "You've already applied",
+  salon_blocked: "This salon isn't taking applications from you",
   profile: "Complete your profile first",
   mobile: "Add your mobile number before applying",
   qualification: "This salon requires a verified qualification",
@@ -315,6 +318,7 @@ export function eligibilityOf(
   if (!input.signedIn) return no("login");
   if (input.salonAccount) return no("salon_account");
   if (input.alreadyApplied) return no("applied");
+  if (input.blockedBySalon) return no("salon_blocked");
   if (!input.hasProfile) return no("profile");
   if (!input.hasMobile) return no("mobile");
   if (input.requireQualification && input.qualification !== "verified") return no("qualification");
@@ -331,6 +335,8 @@ export interface SalonAccessInput {
   hiddenFromSalon: boolean;
   /** They blocked this salon (D-28): hidden, and no messages or number, even after applying. */
   blockedSalon: boolean;
+  /** The salon blocked them (D-81): it doesn't write to or call them until it unblocks them. */
+  blockedBySalon: boolean;
   contactBy: ContactBy;
   /** The account has a verified mobile to show. */
   hasMobile: boolean;
@@ -358,6 +364,8 @@ export interface SalonAccess {
    * whatever their profile's settings, so it tells an unchecked salon nothing about them.
    */
   needsCheck: boolean;
+  /** The salon blocked them (D-81): it can unblock them. */
+  blocked: boolean;
 }
 
 /**
@@ -365,13 +373,13 @@ export interface SalonAccess {
  * write to them; otherwise the salon must be checked (D-62), a hidden profile, or one hidden from
  * this salon, stays shut, and messages need "Messages" in how they take contact. Their number
  * shows only to a checked salon. A salon they blocked (D-28) sees only what they applied with: no
- * messages, no number.
+ * messages, no number. Nor for someone the salon blocked (D-81), whose profile it still sees.
  */
 export function salonAccessTo(input: SalonAccessInput): SalonAccess {
   const needsCheck = !input.applied && !input.salonChecked;
   const hidden = input.hiddenFromSalon || input.blockedSalon;
   const view = input.applied || (!needsCheck && input.visibility !== "hidden" && !hidden);
-  const contact = view && !input.blockedSalon;
+  const contact = view && !input.blockedSalon && !input.blockedBySalon;
   const sharesNumber = contact && input.contactBy !== "email" && input.hasMobile;
   return {
     view,
@@ -379,6 +387,7 @@ export function salonAccessTo(input: SalonAccessInput): SalonAccess {
     phone: sharesNumber && input.salonChecked,
     phoneAfterCheck: sharesNumber && !input.salonChecked,
     needsCheck,
+    blocked: input.blockedBySalon,
   };
 }
 
@@ -970,6 +979,8 @@ export type MessageBlocker =
   | "wait_for_salon"
   | "not_taking_messages"
   | "blocked_salon"
+  | "blocked_job_seeker"
+  | "salon_not_taking"
   | "conversation_closed";
 
 /**
@@ -986,11 +997,18 @@ export function messageBlockerOf(input: {
   takesMessages?: boolean;
   /** For the job seeker: they blocked this salon (D-28). The salon just sees `not_taking_messages`. */
   blockedSalon?: boolean;
+  /**
+   * The salon blocked this person (D-81): neither side writes until it unblocks them. The job
+   * seeker is only told the salon isn't taking messages.
+   */
+  blockedSeeker?: boolean;
   /** The salon closed the conversation (D-51). The salon writing reopens it, so only the job seeker is stopped. */
   closed?: boolean;
 }): MessageBlocker | null {
   if (input.side === "seeker" && input.blockedSalon) return "blocked_salon";
   if (!input.salonActive) return "salon_suspended";
+  if (input.blockedSeeker)
+    return input.side === "salon" ? "blocked_job_seeker" : "salon_not_taking";
   if (input.side === "seeker" && input.closed) return "conversation_closed";
   if (input.side === "salon" && input.takesMessages === false) return "not_taking_messages";
   if (input.side === "seeker" && !input.salonHasWritten) return "wait_for_salon";

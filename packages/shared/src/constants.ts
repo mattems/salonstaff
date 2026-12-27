@@ -765,28 +765,49 @@ export const CONTACT_LIMITS = {
 } as const;
 
 /**
- * Why a job seeker reports a salon's messages to staff (D-28). Staff see the label; the job seeker
- * picks from these, with their own words for `other`.
+ * What a report is about (D-28, D-81): a salon's messages, one of its job ads or its page, or a
+ * job seeker reported by a salon.
+ */
+export const REPORT_ABOUT = ["messages", "job", "salon", "job_seeker"] as const;
+export type ReportAbout = (typeof REPORT_ABOUT)[number];
+
+/**
+ * Why someone reports something to staff (D-28). Staff see the label; the person reporting picks
+ * from those for what it's `about` (`reportReasonsFor`), with their own words for `other`.
  */
 export const REPORT_REASONS = [
-  { value: "spam", label: "Spam or advertising" },
-  { value: "scam", label: "A scam, or asking for money or personal details" },
-  { value: "harassment", label: "Harassment or inappropriate messages" },
-  { value: "discrimination", label: "Discrimination" },
-  { value: "not_a_job", label: "Not a real job or salon" },
-  { value: "other", label: "Something else" },
-] as const;
+  { value: "spam", label: "Spam or advertising", about: REPORT_ABOUT },
+  { value: "scam", label: "A scam, or asking for money or personal details", about: REPORT_ABOUT },
+  {
+    value: "harassment",
+    label: "Harassment or inappropriate messages",
+    about: ["messages", "job_seeker"],
+  },
+  {
+    value: "offensive",
+    label: "Offensive or sexual words or photos",
+    about: ["job", "salon", "job_seeker"],
+  },
+  { value: "discrimination", label: "Discrimination", about: ["messages", "job", "salon"] },
+  { value: "not_a_job", label: "Not a real job or salon", about: ["messages", "job", "salon"] },
+  { value: "fake_person", label: "Not who they say they are", about: ["job_seeker"] },
+  { value: "other", label: "Something else", about: REPORT_ABOUT },
+] as const satisfies readonly { value: string; label: string; about: readonly ReportAbout[] }[];
 export type ReportReason = (typeof REPORT_REASONS)[number]["value"];
 export const REPORT_REASON_VALUES = REPORT_REASONS.map((r) => r.value) as [
   ReportReason,
   ...ReportReason[],
 ];
 
+/** The reasons to choose from for a report about this. */
+export const reportReasonsFor = (about: ReportAbout) =>
+  REPORT_REASONS.filter((r) => (r.about as readonly ReportAbout[]).includes(about));
+
 /** What staff decided about a report: they acted on it (warned, suspended…) or it needed nothing. */
 export const REPORT_OUTCOMES = ["actioned", "dismissed"] as const;
 export type ReportOutcome = (typeof REPORT_OUTCOMES)[number];
 
-/** Reports one job seeker may send in a day (D-28), so the queue can't be flooded. */
+/** Reports one person may send in a day (D-28), so the queue can't be flooded. */
 export const REPORTS_PER_DAY = 10;
 
 /**

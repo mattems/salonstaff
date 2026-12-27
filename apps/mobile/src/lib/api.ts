@@ -8,6 +8,8 @@ import type {
   AccountKind,
   ApplyInput,
   LiveSocket,
+  ReportAbout,
+  ReportReason,
   SalonApplicationStatus,
 } from '@salonstaff/shared';
 import { File, UploadType } from 'expo-file-system';
@@ -408,17 +410,46 @@ export const api = {
         body: applicationId ? { body, applicationId } : { body },
       }),
     ),
-  /** Reports a salon's messages to staff (D-28), and blocks it unless `block` is false. */
-  reportConversation: async (
-    conversationId: string,
-    body: { reason: Schemas['ReportSalon']['reason']; note: string; block: boolean },
-  ) =>
-    unwrap(
-      await client.POST('/v1/me/conversations/{id}/report', {
-        params: path(conversationId),
-        body,
-      }),
-    ),
+  /**
+   * Reports something to staff: a salon's messages (`id` is the conversation, D-28), a job ad, a
+   * salon's page, or a job seeker (from `salonId`, D-81). `block` also blocks who it's about.
+   */
+  report: async (
+    what: { about: ReportAbout; id: string; salonId?: string },
+    body: { reason: ReportReason; note: string; block: boolean },
+  ): Promise<Schemas['Reported']> => {
+    // The sheet offers only the reasons the API takes for each (`reportReasonsFor`).
+    switch (what.about) {
+      case 'messages':
+        return unwrap(
+          await client.POST('/v1/me/conversations/{id}/report', {
+            params: path(what.id),
+            body: body as Schemas['ReportSalon'],
+          }),
+        );
+      case 'job':
+        return unwrap(
+          await client.POST('/v1/jobs/{id}/report', {
+            params: path(what.id),
+            body: body as Schemas['ReportJob'],
+          }),
+        );
+      case 'salon':
+        return unwrap(
+          await client.POST('/v1/salons/{id}/report', {
+            params: path(what.id),
+            body: body as Schemas['ReportSalonPage'],
+          }),
+        );
+      case 'job_seeker':
+        return unwrap(
+          await client.POST('/v1/employer/salons/{salonId}/candidates/{userId}/report', {
+            params: { path: { salonId: what.salonId ?? '', userId: what.id } },
+            body: body as Schemas['ReportCandidate'],
+          }),
+        );
+    }
+  },
   application: async (id: string) =>
     unwrap(await client.GET('/v1/me/applications/{id}', { params: path(id) })),
   /** Takes an application back (D-27): the salon no longer sees it. */
@@ -864,6 +895,19 @@ export const api = {
               { params: { path: { salonId, userId } } },
             ),
       ),
+    /** Blocks a job seeker, so neither can write and they can't apply, or unblocks them (D-81). */
+    setBlocked: async (salonId: string, userId: string, blocked: boolean) => {
+      const params = { path: { salonId, userId } };
+      return unwrap(
+        blocked
+          ? await client.PUT('/v1/employer/salons/{salonId}/blocked-candidates/{userId}', {
+              params,
+            })
+          : await client.DELETE('/v1/employer/salons/{salonId}/blocked-candidates/{userId}', {
+              params,
+            }),
+      );
+    },
     candidate: async (salonId: string, userId: string) =>
       unwrap(
         await client.GET('/v1/employer/salons/{salonId}/candidates/{userId}', {

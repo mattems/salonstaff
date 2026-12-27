@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-26_
+_Last updated: 2026-12-27_
 
 ## Where things stand
 
@@ -10,7 +10,25 @@ The earlier Next.js version was replaced; its behaviour is being carried over.
 **Deployed 2026-12-21:** everything on `main` through the pentest fixes (#140), migrations
 included. The website still shows its holding page (D-37); the ID check is off (D-29).
 
+**App Store (2026-12-27):** Apple answered the first submission with "Information Needed" (2.1). The
+reply, the Notes text, the recording's shot list and the gaps to fix first are in
+[app-review.md](app-review.md). Nothing is sent yet. Four gaps are fixed in the code (below); the
+welcome video, the old test jobs and the ID check switch are left. Both review accounts are filled in
+in production: Salon Studio 372 (Moonee Ponds, four jobs) and Jess Harper. Found on the way: the ID check
+is on in production, not off as above; seven old test jobs are still live there; and the website's
+"This is how salons see you" shows the least pay you'd take, which salons aren't sent.
+
 ### Built
+- For App Review (2026-12-27, Matt), not deployed; migration 0039. **Deploy the API before uploading the
+  app.** API tests cover the reports, blocks and filter. The app's part was tried in the iOS Simulator as a
+  job seeker and a salon (light); not on a phone or Android.
+  - Report on job ads, salons' pages and job seekers, salons can block a job seeker, and a word filter
+    (D-81). The admin's Reports page shows every kind.
+  - Setup offers Delete account (a job seeker's steps until the profile is saved, a salon's first two),
+    and a salon can skip adding its salon.
+  - The app has no buttons to the holding page. Share on a salon's own job comes back by itself once the
+    website is open (`useSiteOpen`).
+  - "Write with AI" names Anthropic and asks first; "Catch me up" is off in the app (D-26, D-30).
 - New store screenshots (2026-12-26, Matt): a headline over the app in a plain frame, one brand
   colour a panel, after AppScreens' "Veya" template. Eight for each store in `apps/mobile/store/`
   (`ios-medium/`, `ios/`, `android/`), rendered from `screenshots.html` by

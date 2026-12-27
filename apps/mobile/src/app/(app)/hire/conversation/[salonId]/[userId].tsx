@@ -24,6 +24,13 @@ import { splitName } from '@/lib/format';
 import { useEnterSalon, useSalons } from '@/lib/salons';
 
 /**
+ * "Catch me up" (D-30) isn't offered in the app: it sends the job seeker's messages to Anthropic,
+ * and Apple wants them asked first (5.1.2(i)), which we don't do yet. The website still has it, and
+ * the catch-ups made there show here.
+ */
+const CATCH_UP_OFFERED = false;
+
+/**
  * Your salon's conversation with a job seeker (D-19), from an application or their profile: live
  * while open (D-18), with quick replies about their latest application, and the team's AI
  * catch-ups in the thread (D-30). Opening it reads it.
@@ -38,7 +45,11 @@ export default function SalonConversationScreen() {
     () => api.salon.conversation(salonId, userId),
     { key: `${salonId}/${userId}`, refetchOnFocus: true },
   );
+  const router = useRouter();
   const catchUpIcon = useToolbarIcon('sparkles');
+  const moreIcon = useToolbarIcon('more');
+  const blockIcon = useToolbarIcon('block');
+  const reportIcon = useToolbarIcon('report');
   // A catch-up being written, below the newest message; it joins the thread's own once it's back.
   const [asking, setAsking] = useState<string | null>(null);
   // The newest catch-up asked for here, to scroll down to it.
@@ -109,11 +120,32 @@ export default function SalonConversationScreen() {
     }
   }
 
+  async function setBlocked(blocked: boolean) {
+    try {
+      await api.salon.setBlocked(salonId, userId, blocked);
+      await reload();
+    } catch (err) {
+      Alert.alert(blocked ? 'Couldn’t block them' : 'Couldn’t unblock them', errorMessage(err));
+    }
+  }
+
+  function block(name: string) {
+    Alert.alert(
+      `Block ${name}?`,
+      'They won’t be able to write to your salon or apply for its jobs. Your team won’t be able to write to them either. You can unblock them from here.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Block', style: 'destructive', onPress: () => void setBlocked(true) },
+      ],
+    );
+  }
+
   if (loading && !data) return <LoadingView />;
   if (error && !data) return <ErrorView message={error} onRetry={reload} />;
   if (!data) return null;
 
   const firstName = data.name.split(' ')[0] || 'them';
+  const blocked = data.contact.blocked;
   // Each catch-up goes after the last message it covers (messages are never taken back).
   const after: Record<string, ReactNode[]> = {};
   for (const catchUp of data.catchUps) {
@@ -137,6 +169,7 @@ export default function SalonConversationScreen() {
   ].join(',');
   // Only when it's worth it: enough said, and enough new since the last one (D-30).
   const canCatchUp =
+    CATCH_UP_OFFERED &&
     catchUpBlocker({
       messages: data.messages,
       lastCovered: Math.max(0, ...data.catchUps.map((c) => c.messagesSummarised)),
@@ -157,16 +190,41 @@ export default function SalonConversationScreen() {
   return (
     <>
       <Stack.Screen options={{ title: data.name || 'Deleted account' }} />
-      {canCatchUp ? (
-        <Stack.Toolbar placement="right">
+      <Stack.Toolbar placement="right">
+        {canCatchUp ? (
           <Stack.Toolbar.Button
             icon={catchUpIcon}
             accessibilityLabel="Catch me up with AI"
             disabled={!!asking}
             onPress={() => void askForCatchUp()}
           />
-        </Stack.Toolbar>
-      ) : null}
+        ) : null}
+        {/* Each item's words are a plain string: Android's menu draws nothing else. */}
+        <Stack.Toolbar.Menu icon={moreIcon} accessibilityLabel="More">
+          <Stack.Toolbar.MenuAction
+            destructive={!blocked}
+            icon={blockIcon}
+            onPress={() => (blocked ? void setBlocked(false) : block(firstName))}>
+            {`${blocked ? 'Unblock' : 'Block'} ${firstName}`}
+          </Stack.Toolbar.MenuAction>
+          <Stack.Toolbar.MenuAction
+            icon={reportIcon}
+            onPress={() =>
+              router.push({
+                pathname: '/inbox/report',
+                params: {
+                  about: 'job_seeker',
+                  id: userId,
+                  salonId,
+                  name: firstName,
+                  blocked: blocked ? '1' : '0',
+                },
+              })
+            }>
+            {`Report ${firstName}`}
+          </Stack.Toolbar.MenuAction>
+        </Stack.Toolbar.Menu>
+      </Stack.Toolbar>
       <Chat
         me="salon"
         quickReplies={quickReplies}
@@ -305,7 +363,12 @@ function About({
           </Text>
         </Pressable>
       )}
-      {withdrew ? (
+      {thread.contact.blocked ? (
+        <Text variant="small" color="textSecondary">
+          Your salon blocked {firstName}. They can’t write to you or apply for your jobs. Unblock
+          them from the menu at the top.
+        </Text>
+      ) : withdrew ? (
         <Text variant="small" color="textSecondary">
           {firstName} withdrew their application. Close the conversation so they can’t write back?
         </Text>
@@ -314,7 +377,7 @@ function About({
           Closed: {firstName} can’t write back. Writing to them reopens it.
         </Text>
       ) : null}
-      {thread.messages.length ? (
+      {thread.messages.length && !thread.contact.blocked ? (
         <Button
           title={thread.closed ? 'Reopen' : withdrew ? 'Close it' : 'Close conversation'}
           variant={withdrew ? 'primary' : 'outline'}

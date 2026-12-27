@@ -269,7 +269,21 @@ function ThreadView({ salonId, thread }: { salonId: string; thread: Thread }) {
     void refresh();
   }, [thread.candidateId, salon?.unreadMessages, refresh]);
 
-  const banner = thread.closed ? (
+  const banner = thread.contact.blocked ? (
+    <Bar>
+      <span className="flex-1">
+        Your salon blocked {firstName}. They can't write to you or apply for your jobs.
+      </span>
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={closing.pending}
+        onClick={() => void closing.unblock()}
+      >
+        Unblock
+      </Button>
+    </Bar>
+  ) : thread.closed ? (
     <Bar>
       <LockIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
       <span className="flex-1">
@@ -449,7 +463,7 @@ function ThreadView({ salonId, thread }: { salonId: string; thread: Thread }) {
   );
 }
 
-/** A line just above the composer: that it's closed, or that they withdrew. */
+/** A line just above the composer: that they're blocked, that it's closed, or that they withdrew. */
 function Bar({ children }: { children: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center gap-3 border-b bg-muted/50 px-4 py-2 text-sm">
@@ -500,7 +514,10 @@ function Details({
   );
 }
 
-/** Closes or reopens the conversation (D-51), then reloads it. Closing can be undone at once. */
+/**
+ * Closes or reopens the conversation (D-51), then reloads it. Closing can be undone at once.
+ * `unblock` undoes a block made in the app (D-81).
+ */
 function useCloseConversation(salonId: string, userId: string) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -534,5 +551,21 @@ function useCloseConversation(salonId: string, userId: string) {
       setPending(false);
     }
   }
-  return { pending, run };
+  async function unblock() {
+    setPending(true);
+    try {
+      unwrap(
+        await api.DELETE("/v1/employer/salons/{salonId}/blocked-candidates/{userId}", {
+          params: { path: { salonId, userId } },
+        }),
+      );
+      await router.invalidate();
+      toast.success("Unblocked");
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setPending(false);
+    }
+  }
+  return { pending, run, unblock };
 }

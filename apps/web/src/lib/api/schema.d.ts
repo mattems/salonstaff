@@ -7054,6 +7054,381 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/jobs/{id}/report": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Report a job ad
+     * @description Sends it to Salon Staff's staff with a copy of the ad's words (D-81). The salon isn't told who reported it. 10 reports a day, of any kind.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": components["schemas"]["ReportJob"];
+        };
+      };
+      responses: {
+        /** @description Reported */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Reported"];
+          };
+        };
+        /** @description The request is not valid */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Not found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Too many reports today */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/salons/{id}/report": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Report a salon's page
+     * @description Its words or its photos: sends it to Salon Staff's staff with a copy of the page's words (D-81). The salon isn't told who reported it. 10 reports a day, of any kind.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": components["schemas"]["ReportSalonPage"];
+        };
+      };
+      responses: {
+        /** @description Reported */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Reported"];
+          };
+        };
+        /** @description The request is not valid */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Not found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Too many reports today */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/employer/salons/{salonId}/candidates/{userId}/report": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Report a job seeker
+     * @description Someone who applied, who you're talking to, or whose profile you can see. Sends it to Salon Staff's staff with a copy of your conversation's last 20 messages and their profile's words (D-81), and blocks them unless `block` is false. They aren't told who reported them. 10 reports a day, of any kind.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          salonId: string;
+          userId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": components["schemas"]["ReportCandidate"];
+        };
+      };
+      responses: {
+        /** @description Reported */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Reported"];
+          };
+        };
+        /** @description The request is not valid */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Not allowed for this account */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Not found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Too many reports today */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/employer/salons/{salonId}/blocked-candidates/{userId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Block a job seeker
+     * @description They can't write to your salon or apply for its jobs, and your team can't write to them, until someone on it unblocks them (D-81). They aren't told they're blocked: they see the salon isn't taking messages or applications from them. Blocking twice is fine.
+     */
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          salonId: string;
+          userId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Blocked */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["CandidateBlocked"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Not allowed for this account */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Not found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+    post?: never;
+    /**
+     * Unblock a job seeker
+     * @description They can write to your salon and apply for its jobs again (D-81).
+     */
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          salonId: string;
+          userId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Unblocked */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["CandidateBlocked"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Not allowed for this account */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+        /** @description Not found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/problem+json": components["schemas"]["Problem"];
+          };
+        };
+      };
+    };
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/employer/jobs": {
     parameters: {
       query?: never;
@@ -11335,6 +11710,7 @@ export interface components {
         | "login"
         | "salon_account"
         | "applied"
+        | "salon_blocked"
         | "profile"
         | "mobile"
         | "qualification"
@@ -11730,6 +12106,8 @@ export interface components {
       phone: boolean;
       /** @description They share their number, but your salon isn't checked yet (D-62): it shows once we've checked it. Say so where Show number would be. */
       phoneAfterCheck: boolean;
+      /** @description Your salon blocked them (D-81): nobody writes until you unblock them (DELETE …/blocked-candidates/{userId}). */
+      blocked: boolean;
     };
     CandidatePhone: {
       /** @example +61412345678 */
@@ -11973,13 +12351,10 @@ export interface components {
       blocked: boolean;
     };
     ReportSalon: {
-      /**
-       * @description Why, from REPORT_REASONS: spam, scam, harassment, discrimination, not_a_job or other.
-       * @enum {string}
-       */
+      /** @enum {string} */
       reason: "spam" | "scam" | "harassment" | "discrimination" | "not_a_job" | "other";
       /**
-       * @description What happened, in your words. Needed for `other`.
+       * @description What's wrong, in your words. Needed for `other`.
        * @default
        */
       note: string;
@@ -11992,6 +12367,57 @@ export interface components {
     MyApplicationDetail: components["schemas"]["MyApplication"] & {
       /** @description Your conversation with this salon (GET /v1/me/conversations/{id}), once they've written. `unreadMessages` counts its messages you haven't read. */
       conversationId: string | null;
+    };
+    Reported: {
+      /** @example rpt_01k6q2x8h4f7tbn3m9vz5cdr0e */
+      id: string;
+      /** @description Whether who you reported is now blocked. */
+      blocked: boolean;
+    };
+    ReportJob: {
+      /** @enum {string} */
+      reason: "spam" | "scam" | "offensive" | "discrimination" | "not_a_job" | "other";
+      /**
+       * @description What's wrong, in your words. Needed for `other`.
+       * @default
+       */
+      note: string;
+      /**
+       * @description Also block the salon (job seekers only): it can't see your profile, message you or see your number. Default false.
+       * @default false
+       */
+      block: boolean;
+    };
+    ReportSalonPage: {
+      /** @enum {string} */
+      reason: "spam" | "scam" | "offensive" | "discrimination" | "not_a_job" | "other";
+      /**
+       * @description What's wrong, in your words. Needed for `other`.
+       * @default
+       */
+      note: string;
+      /**
+       * @description Also block the salon (job seekers only): it can't see your profile, message you or see your number. Default false.
+       * @default false
+       */
+      block: boolean;
+    };
+    ReportCandidate: {
+      /** @enum {string} */
+      reason: "spam" | "scam" | "harassment" | "offensive" | "fake_person" | "other";
+      /**
+       * @description What's wrong, in your words. Needed for `other`.
+       * @default
+       */
+      note: string;
+      /**
+       * @description Also block them: they can't write to your salon or apply for its jobs. Default true.
+       * @default true
+       */
+      block: boolean;
+    };
+    CandidateBlocked: {
+      blocked: boolean;
     };
     AllSalonJobs: {
       items: components["schemas"]["SalonJob"][];

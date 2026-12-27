@@ -1,9 +1,10 @@
 import * as WebBrowser from 'expo-web-browser';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
+import { useToolbarIcon } from '@/components/header-items';
 import { Icon, type IconName } from '@/components/icon';
 import { JobCard } from '@/components/job-card';
 import { CoverScrollView, SalonCover } from '@/components/salon-cover';
@@ -36,6 +37,9 @@ const webUrl = (value: string) => (/^https?:\/\//i.test(value) ? value : `https:
  */
 export default function SalonScreen() {
   const { path } = useLocalSearchParams<{ id: string; path: string }>();
+  const router = useRouter();
+  const moreIcon = useToolbarIcon('more');
+  const reportIcon = useToolbarIcon('report');
   const { data: page, error, loading, reload } = useRequest(() => api.salonPage(path), {
     key: path,
   });
@@ -52,6 +56,20 @@ export default function SalonScreen() {
     <CoverScrollView cover={salon.heroUrl} statusBar contentContainerStyle={styles.scroll}>
       {/* The name is below, beside the logo: not in the header as well. */}
       <Stack.Screen options={{ title: '' }} />
+      <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Menu icon={moreIcon} accessibilityLabel="More">
+          <Stack.Toolbar.MenuAction
+            icon={reportIcon}
+            onPress={() =>
+              router.push({
+                pathname: '/inbox/report',
+                params: { about: 'salon', id: salon.id, name: salon.name },
+              })
+            }>
+            Report this salon
+          </Stack.Toolbar.MenuAction>
+        </Stack.Toolbar.Menu>
+      </Stack.Toolbar>
       <SalonCover
         cover={salon.heroUrl}
         logo={salon.logoUrl}

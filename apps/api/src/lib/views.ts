@@ -169,6 +169,7 @@ export const contactOptionsJson = (access: SalonAccess) => ({
   message: access.message,
   phone: access.phone,
   phoneAfterCheck: access.phoneAfterCheck,
+  blocked: access.blocked,
 });
 
 export const experienceJson = (row: Experience) => ({
@@ -575,6 +576,8 @@ const SEND_HINTS: Record<MessageBlocker, string> = {
   not_taking_messages:
     "They don't take messages from salons they haven't applied to. Call them instead, if their profile shows a number.",
   blocked_salon: "You blocked this salon. Unblock it to write to them again.",
+  blocked_job_seeker: "Your salon blocked them. Unblock them to write to them again.",
+  salon_not_taking: "This salon isn't taking messages from you.",
   conversation_closed:
     "The salon closed this conversation. Apply for another of their jobs to write again.",
 };
@@ -641,7 +644,7 @@ export const candidateConversationJson = (env: Env, thread: SalonThread) => ({
   applications: thread.applications.map(conversationApplicationJson),
   messages: thread.messages.map((m) => messageJson(env, m)),
   catchUps: thread.catchUps.map(catchUpJson),
-  contact: thread.contact,
+  contact: contactOptionsJson(thread.access),
   closed: thread.closed,
   ...sendStateJson(thread.blocker),
 });

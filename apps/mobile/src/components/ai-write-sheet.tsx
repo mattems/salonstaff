@@ -44,9 +44,9 @@ type AiWriteSheetProps = {
 
 /**
  * "Write with AI" for the headline and about (D-26), in the platform's own bottom sheet: what
- * happens (what's read from the profile, that it replaces both fields and saves nothing, once
- * every 24 hours), a choice of style, and the button that writes it. Until the profile is
- * complete, what's still to add instead, each a way to the screen that adds it.
+ * happens (what's read from the profile, that it goes to Anthropic, that it replaces both fields
+ * and saves nothing, once every 24 hours), a choice of style, and the button that writes it. Until
+ * the profile is complete, what's still to add instead, each a way to the screen that adds it.
  */
 export function AiWriteSheet({
   visible,
@@ -74,12 +74,16 @@ export function AiWriteSheet({
       text: 'It reads your roles, experience, skills, qualifications and what your referees wrote. Never your last name, contact details, pay or work rights.',
     },
     {
+      icon: 'sparkles',
+      text: 'Those details go to Anthropic, whose Claude AI writes the draft. We ask you first.',
+    },
+    {
       icon: 'edit',
-      text: `${replaces ? 'It replaces the headline and about you have now.' : 'It fills in your headline and about.'} Nothing is saved until you check it, change anything you like and save.`,
+      text: `${replaces ? 'It replaces your headline and about.' : 'It fills in your headline and about.'} Check it and change anything: nothing is saved until you save.`,
     },
     {
       icon: 'time',
-      text: `You can use it once every ${hours} hours, so choose a style you like.`,
+      text: `Once every ${hours} hours, so choose a style you like.`,
     },
   ];
 

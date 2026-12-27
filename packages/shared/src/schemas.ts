@@ -19,6 +19,7 @@ import {
   WEEKDAY_VALUES,
 } from "./constants";
 import { CONTACT_DETAIL_MESSAGES, contactDetailIn } from "./contact-details";
+import { isObjectionable, OBJECTIONABLE_MESSAGE } from "./objectionable";
 import { richTextPlain } from "./rich-text";
 
 // Friendlier messages for missing values than Zod's defaults ("expected string, received undefined").
@@ -36,6 +37,14 @@ const optionalText = (max: number) =>
   trimmed(max)
     .optional()
     .transform((v) => (v ? v : undefined));
+
+/** Text that passes the word filter (D-81): what everyone reads, and what one person is sent. */
+const okInPublic = (text: string | null | undefined) =>
+  !text || !isObjectionable(richTextPlain(text), "public");
+const okInPrivate = (text: string | null | undefined) => !text || !isObjectionable(text, "private");
+
+/** A portfolio photo's caption. */
+export const captionSchema = z.string().trim().max(140).refine(okInPublic, OBJECTIONABLE_MESSAGE);
 
 /** A blank form field ("", null, NaN) counts as left out. */
 const blankToUndefined = (value: unknown) =>
@@ -184,8 +193,8 @@ export const jobRoleValueSchema = z
 export const seekerProfileSchema = z.object({
   firstName: trimmed(60).min(1, "Required"),
   lastName: trimmed(60).min(1, "Required"),
-  headline: optionalText(120),
-  about: optionalText(2000),
+  headline: optionalText(120).refine(okInPublic, OBJECTIONABLE_MESSAGE),
+  about: optionalText(2000).refine(okInPublic, OBJECTIONABLE_MESSAGE),
   suburb: trimmed(80).min(1, "Required"),
   state: z.enum(AU_STATE_VALUES),
   postcode: postcodeSchema,
@@ -231,7 +240,7 @@ export type ProfileDetailsInput = z.infer<typeof profileDetailsSchema>;
 export const experienceSchema = z
   .object({
     salonName: z.string().trim().min(1, "Required").max(120),
-    title: z.string().trim().min(1, "Required").max(120),
+    title: z.string().trim().min(1, "Required").max(120).refine(okInPublic, OBJECTIONABLE_MESSAGE),
     location: z
       .string()
       .trim()
@@ -244,6 +253,7 @@ export const experienceSchema = z
       .string()
       .trim()
       .max(1000)
+      .refine(okInPublic, OBJECTIONABLE_MESSAGE)
       .optional()
       .transform((v) => v || undefined),
   })
@@ -359,7 +369,7 @@ export const endorsementRequestSchema = z.object({
   refereeName: trimmed(80).min(1, "Required"),
   refereeEmail: emailField.pipe(z.string().max(254)),
   /** A line from the job seeker, included in the email. */
-  note: optionalText(300),
+  note: optionalText(300).refine(okInPrivate, OBJECTIONABLE_MESSAGE),
 });
 export type EndorsementRequestInput = z.infer<typeof endorsementRequestSchema>;
 
@@ -372,7 +382,9 @@ export const endorsementSchema = z
     /** Where they worked together (or where the referee works). */
     salonName: trimmed(120).min(1, "Required"),
     relationship: z.enum(ENDORSEMENT_RELATIONSHIP_VALUES),
-    body: trimmed(1000).min(40, "Write at least a couple of sentences (40 characters)"),
+    body: trimmed(1000)
+      .min(40, "Write at least a couple of sentences (40 characters)")
+      .refine(okInPublic, OBJECTIONABLE_MESSAGE),
     /** Salons the job seeker applies to may contact them, by `phone` (required then) or email. */
     contactOk: z.boolean().default(false),
     /**
@@ -404,14 +416,14 @@ export type EndorsementInput = z.infer<typeof endorsementSchema>;
 /** A salon's message to a job seeker, emailed with reply-to the sender (D-13). */
 /** A message in the conversation between a salon and a job seeker (D-19). */
 export const conversationMessageSchema = z.object({
-  body: trimmed(2000).min(1, "Write a message"),
+  body: trimmed(2000).min(1, "Write a message").refine(okInPrivate, OBJECTIONABLE_MESSAGE),
   /** The application it's about (`app_…`), if any: one between the two of you. */
   applicationId: z.string().trim().max(40).optional(),
 });
 export type ConversationMessageInput = z.infer<typeof conversationMessageSchema>;
 
 export const applySchema = z.object({
-  coverNote: optionalText(1500),
+  coverNote: optionalText(1500).refine(okInPrivate, OBJECTIONABLE_MESSAGE),
   /** They confirm they live in Australia and have the right to work here (D-08): the apply form's tick box. */
   confirmsWorkRights: z.literal(true, {
     error: "Confirm you live in Australia and have the right to work here",
@@ -452,7 +464,7 @@ export function webAddress(value: string): string | null {
 const NOT_A_WEBSITE = "Enter a web address, like https://yoursalon.com.au";
 
 export const salonSchema = z.object({
-  name: trimmed(120).min(2, "Required"),
+  name: trimmed(120).min(2, "Required").refine(okInPublic, OBJECTIONABLE_MESSAGE),
   abn: z
     .string()
     .transform((v) => v.replace(/\s+/g, ""))
@@ -467,7 +479,7 @@ export const salonSchema = z.object({
   suburb: trimmed(80).min(1, "Required"),
   state: z.enum(AU_STATE_VALUES),
   postcode: postcodeSchema,
-  about: optionalText(2000),
+  about: optionalText(2000).refine(okInPublic, OBJECTIONABLE_MESSAGE),
 });
 export type SalonInput = z.infer<typeof salonSchema>;
 
@@ -485,7 +497,7 @@ export const salonUpdateSchema = salonSchema.partial().extend({
     .transform((v) => (v ? webAddress(v) : v)),
   instagram: clearableText(60),
   tiktok: clearableText(60),
-  about: clearableText(2000),
+  about: clearableText(2000).refine(okInPublic, OBJECTIONABLE_MESSAGE),
   /** Off: no page of its own, in the directory or anywhere; its jobs still show (D-38). */
   listed: z.boolean().optional(),
 });
@@ -532,6 +544,9 @@ export const jobInputSchema = z
       const kind = text ? contactDetailIn(richTextPlain(text)) : null;
       if (kind)
         ctx.addIssue({ code: "custom", message: CONTACT_DETAIL_MESSAGES[kind], path: [field] });
+      // And no offensive language (D-81).
+      else if (!okInPublic(text))
+        ctx.addIssue({ code: "custom", message: OBJECTIONABLE_MESSAGE, path: [field] });
     }
   });
 export type JobInput = z.infer<typeof jobInputSchema>;
@@ -541,7 +556,7 @@ export const applicationStatusSchema = z.object({
   /** Tell the applicant (D-51). Left out: yes for a status in `NOTIFIED_APPLICATION_STATUSES`. */
   notify: z.boolean().optional(),
   /** A message sent with the change, in the conversation; only when they're told. */
-  message: trimmed(2000).optional(),
+  message: trimmed(2000).refine(okInPrivate, OBJECTIONABLE_MESSAGE).optional(),
   /** Close the conversation with them, so they can't write back (D-51). */
   closeConversation: z.boolean().optional(),
 });

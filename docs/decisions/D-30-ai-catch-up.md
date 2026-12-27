@@ -45,3 +45,8 @@ to find the trial date or the open question is slow; a short catch-up gets them 
 **Privacy.** Unlike D-26, the job seeker doesn't press the button: their messages go to Anthropic
 when the salon asks, and the summary is kept for the salon's team. The privacy page says so, what's
 sent and how long it's kept.
+
+**Off in the app (2026-12-27).** Apple wants the person whose data is sent to agree first
+(5.1.2(i)), and the job seeker isn't asked, so the app no longer offers Catch me up
+(`CATCH_UP_OFFERED` in the salon's conversation screen). The website still does, and catch-ups made
+there show in the app.

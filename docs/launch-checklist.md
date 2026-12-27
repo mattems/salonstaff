@@ -30,6 +30,8 @@ STATUS.md.
       secrets; see testflight.md. **M:** set them before submitting, give them in the review notes.
 - [x] **Report and block in conversations** (D-28, App Review 1.2): in the app and on the website,
       with a Reports queue for staff. **M:** try it in the app before submitting.
+- [x] **Report job ads, salons' pages and job seekers, salons blocking, and a word filter** (D-81), in
+      the app. **M:** deploy the API first, then try them in the new build.
 - [x] **Terms of use and privacy policy** (`/terms`, `/privacy`), finished 2026-12-03 without a lawyer's
       review (Matt's decision); no "Draft" notices. Linked from the site's footer and sign-in, the app's
       sign-up line and Settings → About. The terms say 16 and over, no tolerance for objectionable

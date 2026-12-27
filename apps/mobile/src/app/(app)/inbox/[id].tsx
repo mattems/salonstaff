@@ -1,5 +1,4 @@
 import { APPLICATION_STATUSES, labelFor } from '@salonstaff/shared';
-import * as WebBrowser from 'expo-web-browser';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Fragment, useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
@@ -18,7 +17,6 @@ import { useRequest } from '@/hooks/use-request';
 import { useTheme } from '@/hooks/use-theme';
 import { api, type ConversationThread, errorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { siteUrl } from '@/lib/config';
 import { STATUS_TONES } from '@/lib/status';
 
 /**
@@ -31,7 +29,7 @@ export default function ConversationScreen() {
   const router = useRouter();
   const moreIcon = useToolbarIcon('more');
   const icons = {
-    web: useToolbarIcon('web'),
+    store: useToolbarIcon('store'),
     eye: useToolbarIcon('eye'),
     eyeSlash: useToolbarIcon('eyeSlash'),
     block: useToolbarIcon('block'),
@@ -107,8 +105,13 @@ export default function ConversationScreen() {
           {/* An unlisted salon (D-38) has no page to open. */}
           {salon.listed ? (
             <Stack.Toolbar.MenuAction
-              icon={icons.web}
-              onPress={() => void WebBrowser.openBrowserAsync(siteUrl(salon.path))}>
+              icon={icons.store}
+              onPress={() =>
+                router.push({
+                  pathname: '/salons/[id]',
+                  params: { id: salon.id, path: salon.path },
+                })
+              }>
               View salon
             </Stack.Toolbar.MenuAction>
           ) : null}

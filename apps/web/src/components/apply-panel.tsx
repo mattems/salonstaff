@@ -41,6 +41,7 @@ function nextStep(blocker: string, jobPath: string): { label: string; href: stri
     case "applied":
       return { label: "See your applications", href: "/applications" };
     case "closed":
+    case "salon_blocked":
       return null;
     default:
       return { label: "Go to your profile", href: "/account" };

@@ -224,6 +224,7 @@ const BLOCKED_BY: Record<
     hint: "This is a salon's account (D-61). Job seekers apply with their own account, signed in to with a code to their mobile.",
   },
   applied: { code: "conflict", hint: "See where it's up to with GET /v1/me/applications." },
+  salon_blocked: { code: "cannot_apply", hint: "Find other jobs with GET /v1/jobs." },
   profile: { code: "cannot_apply", hint: "Save your profile with PUT /v1/me/profile, then apply." },
   mobile: {
     code: "cannot_apply",
@@ -238,9 +239,10 @@ const BLOCKED_BY: Record<
 /** Whether the signed-in person could apply for this job, and if not, why. */
 async function eligibility(db: Db, session: CurrentSession, row: JobWithSalon) {
   const me = seeker(db, session.user.id);
-  const [state, profile, summary] = await Promise.all([
+  const [state, profile, blockedBySalon, summary] = await Promise.all([
     me.viewerState(row.job.id),
     me.profile(),
+    me.blockedBy(row.salon.id),
     checks(db).summaryFor(session.user.id),
   ]);
   const result = eligibilityOf({
@@ -250,6 +252,7 @@ async function eligibility(db: Db, session: CurrentSession, row: JobWithSalon) {
     hasMobile: hasVerifiedMobile(session.user),
     qualification: summary.qualification,
     alreadyApplied: state.applied,
+    blockedBySalon,
     requireQualification: row.job.requireQualification,
   });
   return { state, result };

@@ -59,9 +59,9 @@ function Terms() {
             it.
           </li>
           <li>
-            You can delete your account at any time: in the app (Profile, then Delete account) or on
-            the website (Account, then Security). It can't be undone. The privacy policy says what's
-            deleted.
+            You can delete your account at any time: in the app (Profile, Settings, then Delete
+            account) or on the website (Account, then Security). It can't be undone. The privacy
+            policy says what's deleted.
           </li>
         </ul>
       </DocSection>
@@ -110,8 +110,8 @@ function Terms() {
           <strong>Report it, block it.</strong> If a salon messages you in a way that breaks these
           terms, open the conversation's menu and choose <strong>Report</strong>, in the app or on
           the website. You can also choose <strong>Block</strong>: a blocked salon can't message you
-          or see your number. For anything else (a job ad, a profile, a salon page), email {support}
-          .
+          or see your number. In the app you can report a job ad or a salon's page from its menu
+          too, and salons can report or block a job seeker. For anything else, email {support}.
         </p>
         <p>
           <strong>We look at every report within 24 hours.</strong> We remove content that breaks
