@@ -24,7 +24,7 @@ import { Textarea } from "@salonstaff/ui/components/textarea";
 import { cn } from "@salonstaff/ui/lib/utils";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import {
   DetailList,
@@ -47,9 +47,23 @@ const OUTCOMES: Record<NonNullable<Report["outcome"]>, string> = {
   dismissed: "No action",
 };
 
+const ABOUT: Record<Report["about"], string> = {
+  messages: "Messages",
+  job: "Job ad",
+  salon: "Salon page",
+  job_seeker: "Job seeker",
+};
+
+/** Who or what was reported. */
+const subject = (report: Report) => {
+  if (report.about === "job_seeker") return report.job_seeker?.name || "A job seeker";
+  if (report.about === "job") return report.job?.title ?? report.copy?.title ?? "A job ad";
+  return report.salon.name;
+};
+
 const isOpen = (report: Report) => report.decided_at === null;
 
-/** Record what was done: act on the salon from its own page first, then mark it acted on. */
+/** Record what was done: act on it from its own page first, then mark it acted on. */
 function DecisionForm(props: { report: Report; onDecided: () => void }) {
   const { report } = props;
   const [note, setNote] = useState("");
@@ -102,8 +116,8 @@ function DecisionForm(props: { report: Report; onDecided: () => void }) {
         </Button>
       </div>
       <p className="text-xs text-muted-foreground">
-        This only records the decision. Suspend the salon from its page, or ban someone on its team
-        from theirs. The job seeker isn't told.
+        This only records the decision. Take a job ad down from Jobs, suspend the salon from its
+        page, or ban someone from theirs. Whoever reported it isn't told.
       </p>
     </SheetFooter>
   );
@@ -115,17 +129,19 @@ function Review(props: { report: Report; position: string | null; onDecided: () 
   return (
     <>
       <SheetHeader className="border-b">
-        <SheetTitle>{report.salon.name}</SheetTitle>
+        <SheetTitle>{subject(report)}</SheetTitle>
         <SheetDescription>
-          {REASONS[report.reason] ?? report.reason} · reported {formatDate(report.reported_at)}
+          {ABOUT[report.about]} · {REASONS[report.reason] ?? report.reason} · reported{" "}
+          {formatDate(report.reported_at)}
           {props.position ? ` · ${props.position}` : null}
         </SheetDescription>
       </SheetHeader>
       <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-4">
-        {report.salon.reports > 1 ? (
+        {report.reports > 1 ? (
           <Alert>
             <AlertDescription>
-              {report.salon.reports} reports on this salon in all.
+              {report.reports} reports on this{" "}
+              {report.about === "job_seeker" ? "job seeker" : "salon"} in all.
             </AlertDescription>
           </Alert>
         ) : null}
@@ -136,7 +152,25 @@ function Review(props: { report: Report; position: string | null; onDecided: () 
             items={[
               ["Reason", REASONS[report.reason] ?? report.reason],
               ["In their words", report.note || null],
-              ["Blocked the salon", report.blocked ? "Yes" : "No"],
+              [
+                report.about === "job_seeker" ? "Blocked them" : "Blocked the salon",
+                report.blocked ? "Yes" : "No",
+              ],
+              ...(report.job_seeker
+                ? ([
+                    [
+                      "Job seeker reported",
+                      <Link
+                        key="job-seeker"
+                        to="/users/$userId"
+                        params={{ userId: report.job_seeker.id }}
+                        className="underline underline-offset-4"
+                      >
+                        {report.job_seeker.name || "Their account"}
+                      </Link>,
+                    ],
+                  ] as [string, ReactNode][])
+                : []),
               [
                 "Reported by",
                 <Link
@@ -159,7 +193,9 @@ function Review(props: { report: Report; position: string | null; onDecided: () 
           />
         </div>
         <div className="flex flex-col gap-3">
-          <h3 className="text-sm font-medium">The salon</h3>
+          <h3 className="text-sm font-medium">
+            {report.about === "job_seeker" ? "The salon that reported them" : "The salon"}
+          </h3>
           <DetailList
             flush
             items={[
@@ -179,13 +215,25 @@ function Review(props: { report: Report; position: string | null; onDecided: () 
             ]}
           />
         </div>
-        <div className="flex flex-col gap-3">
-          <h3 className="text-sm font-medium">
-            The conversation when reported ({report.messages.length} messages)
-          </h3>
-          {report.messages.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No messages.</p>
-          ) : (
+        {report.copy ? (
+          <div className="flex flex-col gap-3">
+            <h3 className="text-sm font-medium">
+              {report.about === "job_seeker" ? "Their profile" : ABOUT[report.about]} when reported
+            </h3>
+            <div className="rounded-md border p-3 text-sm">
+              <p className="font-medium">{report.copy.title}</p>
+              <p className="mt-1 whitespace-pre-wrap">{report.copy.text || "No other words."}</p>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Photos aren't copied: look at them on the page itself.
+            </p>
+          </div>
+        ) : null}
+        {report.about === "messages" || report.messages.length > 0 ? (
+          <div className="flex flex-col gap-3">
+            <h3 className="text-sm font-medium">
+              The conversation when reported ({report.messages.length} messages)
+            </h3>
             <ol className="flex flex-col gap-2">
               {report.messages.map((message) => (
                 <li
@@ -205,8 +253,8 @@ function Review(props: { report: Report; position: string | null; onDecided: () 
                 </li>
               ))}
             </ol>
-          )}
-        </div>
+          </div>
+        ) : null}
       </div>
       {open ? <DecisionForm key={report.id} report={report} onDecided={props.onDecided} /> : null}
     </>
@@ -234,7 +282,7 @@ export function ReportsPage() {
     <>
       <PageHeader
         title="Reports"
-        description="Job seekers reporting a salon's messages to them. Each keeps a copy of the conversation's last messages."
+        description="What people report: a salon's messages, a job ad, a salon's page or a job seeker. Each keeps a copy of the words as they were."
       >
         <Button
           variant="outline"
@@ -253,7 +301,7 @@ export function ReportsPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Salon</TableHead>
+                <TableHead>Reported</TableHead>
                 <TableHead>Reason</TableHead>
                 <TableHead>Reported by</TableHead>
                 <TableHead>Sent</TableHead>
@@ -272,10 +320,12 @@ export function ReportsPage() {
                   onClick={() => setReviewing(report)}
                 >
                   <TableCell>
-                    <div className="font-medium">{report.salon.name}</div>
+                    <div className="font-medium">{subject(report)}</div>
                     <div className="text-xs text-muted-foreground">
-                      {report.salon.suburb}, {report.salon.state}
-                      {report.salon.reports > 1 ? ` · ${report.salon.reports} reports` : null}
+                      {ABOUT[report.about]}
+                      {report.about === "job" ? ` · ${report.salon.name}` : null}
+                      {report.about === "job_seeker" ? ` · by ${report.salon.name}` : null}
+                      {report.reports > 1 ? ` · ${report.reports} reports` : null}
                     </div>
                   </TableCell>
                   <TableCell>{REASONS[report.reason] ?? report.reason}</TableCell>

@@ -19,7 +19,7 @@ export const STAFF_PERMISSIONS = [
   "jobs:moderate",
   "checks:review",
   "claims:review",
-  // Job seekers' reports of salons' messages (D-28).
+  // Reports of salons, job ads and job seekers (D-28, D-81).
   "reports:review",
   "directory:import",
   "audit:read",

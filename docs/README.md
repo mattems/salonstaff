@@ -5,6 +5,7 @@
 | [STATUS.md](STATUS.md) | Where things stand: built, not built, next |
 | [launch-checklist.md](launch-checklist.md) | What's left to launch the job seeker side in the app (iOS and Android) |
 | [store-listing.md](store-listing.md) | The App Store and Google Play listings: words, age rating, privacy label, data safety, review notes |
+| [app-review.md](app-review.md) | Replying to Apple's "Information Needed" (2.1): the gaps to fix first, the reviewer's sign-in, the recording's shot list, the reply and the Notes field |
 | [architecture.md](architecture.md) | How it fits together: Workers, PlanetScale, R2, domains, auth, data rules |
 | [conventions.md](conventions.md) | The rules for each area of the code |
 | [decisions/](decisions/) | One short record per decision (D-01…) |

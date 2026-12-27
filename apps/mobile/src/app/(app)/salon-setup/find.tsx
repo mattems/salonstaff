@@ -20,7 +20,7 @@ import { useSalonSetup } from '@/lib/salon-setup';
  */
 export default function FindSalonScreen() {
   const router = useRouter();
-  const { progress, first, askName, query, found, businessId, setBusinessId, owned } =
+  const { progress, first, query, found, businessId, setBusinessId, owned } =
     useSalonSetup();
   const step = progress('find');
   const [name, setName] = useState(query?.name ?? '');
@@ -62,10 +62,22 @@ export default function FindSalonScreen() {
       progress={step}
       title="What’s your salon called?"
       subtitle="Most salons are already listed. We’ll find yours."
-      // The first salon has no way out but signing out; another can be left for later.
+      // Another salon can be left with Back; the first is put off with Skip for now.
       back={step.index > 0 || !first}
-      exit={first && !askName}
-      footer={<Button title="Find my salon" icon="search" loading={busy} onPress={find} />}>
+      exit={first}
+      footer={
+        <>
+          <Button title="Find my salon" icon="search" loading={busy} onPress={find} />
+          {first ? (
+            <Button
+              title="Skip for now"
+              variant="ghost"
+              disabled={busy}
+              onPress={() => router.dismissTo('/hiring')}
+            />
+          ) : null}
+        </>
+      }>
       <View style={styles.fields}>
         <TextField
           label="Salon name"

@@ -39,3 +39,7 @@ and the style helps it sound like them the first time.
 
 **Privacy.** The privacy page says what is sent to Anthropic, and only when someone presses the
 button.
+
+**In the app (2026-12-27).** It says the draft is written by Claude, from Anthropic, and asks before
+the first one (App Review 5.1.2(i)). A yes is remembered on that phone for that account. The website
+doesn't ask.

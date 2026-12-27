@@ -16,6 +16,7 @@ import { Switch } from '@/components/switch';
 import { Text } from '@/components/text';
 import { Spacing } from '@/constants/theme';
 import { useRequest } from '@/hooks/use-request';
+import { useSiteOpen } from '@/hooks/use-site-open';
 import { ApiProblem, api, errorMessage, type PaymentRequest, type SalonJob } from '@/lib/api';
 import { useUser } from '@/lib/auth';
 import { siteUrl } from '@/lib/config';
@@ -47,6 +48,7 @@ export default function SalonJobScreen() {
   useEnterSalon(salonId);
   const salon = allSalons.find((s) => s.id === salonId);
   const canPay = salon?.role === 'owner' || !!salon?.canPay;
+  const siteOpen = useSiteOpen();
   const [busy, setBusy] = useState(false);
   /** The switch's value while it saves, so it moves at once. */
   const [hidingPay, setHidingPay] = useState<boolean | null>(null);
@@ -229,7 +231,10 @@ export default function SalonJobScreen() {
         {live ? (
           <>
             <Button title="Edit" icon="edit" variant="outline" onPress={edit} style={styles.flex} />
-            <Button title="Share" icon="share" onPress={() => void share()} style={styles.flex} />
+            {/* Not while the website shows its holding page: the link would go nowhere. */}
+            {siteOpen ? (
+              <Button title="Share" icon="share" onPress={() => void share()} style={styles.flex} />
+            ) : null}
           </>
         ) : (
           <>

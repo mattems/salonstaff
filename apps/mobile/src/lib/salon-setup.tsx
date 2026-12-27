@@ -36,7 +36,7 @@ export type Listing = {
 type SalonSetupValue = {
   /** "2 of 4", for a step's bars. */
   progress: (step: SalonSetupStep) => { index: number; total: number };
-  /** The account's first salon: no way out but signing out (or putting it off). */
+  /** The account's first salon: put off with Skip for now, as there's no Back. */
   first: boolean;
   /** The account has no name of its own yet: the name step comes first. */
   askName: boolean;

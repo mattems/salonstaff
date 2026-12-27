@@ -210,7 +210,12 @@ describe("salons contacting a job seeker", () => {
       owner.at(`/candidates/${seekerId}`),
     );
     expect(candidate.status).toBe(200);
-    expect(candidate.body.contact).toEqual({ message: true, phone: true, phoneAfterCheck: false });
+    expect(candidate.body.contact).toEqual({
+      message: true,
+      phone: true,
+      phoneAfterCheck: false,
+      blocked: false,
+    });
     expect(candidate.body.applications).toEqual([]);
 
     expect((await write(" ")).status).toBe(400);
@@ -385,7 +390,7 @@ describe("salons contacting a job seeker", () => {
         id: salon.id,
         name: salon.name,
         candidateId: await idOf(seeker),
-        contact: { message: true, phone: false, phoneAfterCheck: false },
+        contact: { message: true, phone: false, phoneAfterCheck: false, blocked: false },
       },
     ]);
     // Another job seeker is just a visitor.

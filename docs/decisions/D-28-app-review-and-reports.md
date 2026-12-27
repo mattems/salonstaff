@@ -35,5 +35,5 @@ email (a salon's) and `APP_REVIEW_MOBILE` (a job seeker's), with the same fixed 
 message each other must let them report and block (guideline 1.2). Job seekers also need a way to
 stop a salon that's misbehaving, and staff need to hear about it.
 
-**Not done.** Salons can't report job seekers yet. No email to staff when a report comes in; the
-count in the portal is the signal.
+**Since.** D-81 (2026-12-27) adds reports of job ads, salons' pages and job seekers, and lets a salon
+block a job seeker. Staff who review reports are emailed when one comes in.

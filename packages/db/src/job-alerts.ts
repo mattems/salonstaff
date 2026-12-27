@@ -62,6 +62,7 @@ export function jobAlerts(db: Db) {
             sql`not exists (select 1 from notification_preferences n where n.user_id = ${seekerProfiles.userId} and n.topic = 'new_jobs' and n.push = false)`,
             sql`not exists (select 1 from salon_members m where m.user_id = ${seekerProfiles.userId} and m.salon_id = ${job.salonId})`,
             sql`not exists (select 1 from seeker_hidden_salons h where h.user_id = ${seekerProfiles.userId} and h.salon_id = ${job.salonId})`,
+            sql`not exists (select 1 from salon_blocked_seekers b where b.seeker_id = ${seekerProfiles.userId} and b.salon_id = ${job.salonId})`,
           ),
         )
         .orderBy(asc(distance))

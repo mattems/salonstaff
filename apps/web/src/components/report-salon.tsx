@@ -2,7 +2,7 @@
  * Reporting a salon's messages to Salon Staff (D-28), from a conversation in the job seeker's inbox.
  * Blocking the salon is ticked by default. Plain shadcn Dialog.
  */
-import { REPORT_REASONS, type ReportReason } from "@salonstaff/shared";
+import { reportReasonsFor } from "@salonstaff/shared";
 import { Button } from "@salonstaff/ui/components/button";
 import { Checkbox } from "@salonstaff/ui/components/checkbox";
 import {
@@ -19,6 +19,10 @@ import { Textarea } from "@salonstaff/ui/components/textarea";
 import { useId, useState } from "react";
 import { api, errorMessage, unwrap } from "@/lib/api";
 import { FormMessage } from "./form";
+
+const REASONS = reportReasonsFor("messages");
+/** What the API takes for a report of messages. */
+type Reason = "spam" | "scam" | "harassment" | "discrimination" | "not_a_job" | "other";
 
 export function ReportSalonDialog({
   open,
@@ -37,7 +41,7 @@ export function ReportSalonDialog({
   onReported: (message: string) => Promise<void>;
 }) {
   const id = useId();
-  const [reason, setReason] = useState<ReportReason | "">("");
+  const [reason, setReason] = useState<Reason | "">("");
   const [note, setNote] = useState("");
   const [block, setBlock] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -83,10 +87,10 @@ export function ReportSalonDialog({
         <div className="space-y-4">
           <RadioGroup
             value={reason}
-            onValueChange={(value) => setReason(value as ReportReason)}
+            onValueChange={(value) => setReason(value as Reason)}
             className="gap-2"
           >
-            {REPORT_REASONS.map((option) => (
+            {REASONS.map((option) => (
               <Label
                 key={option.value}
                 htmlFor={`${id}-${option.value}`}

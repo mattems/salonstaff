@@ -61,9 +61,15 @@ import {
   roomOf,
   setConversationClosed,
 } from "./conversation-rows";
-import { blockSalon, lastTextFromSql, seekerConversations, seekerUnreadSql } from "./conversations";
+import {
+  blockedBySalonSql,
+  lastTextFromSql,
+  seekerConversations,
+  seekerUnreadSql,
+} from "./conversations";
 import type { Db } from "./index";
 import { readJobRoles } from "./job-roles";
+import { blockSalon, isBlockedBySalon } from "./reports";
 import { type MySalon, salonsFor } from "./salon";
 import {
   applications,
@@ -659,6 +665,9 @@ export function seeker(db: Db, userId: string) {
         .orderBy(asc(salons.name));
       return rows.map((r) => ({ salon: r.salon, blocked: r.blockedAt !== null }));
     },
+
+    /** Whether this salon has blocked them (D-81): they can't apply for its jobs. */
+    blockedBy: (salonId: string): Promise<boolean> => isBlockedBySalon(db, salonId, userId),
 
     /** Blocks a salon or unblocks it (D-28; see `blockSalon`). False if there's no such salon. */
     block(salonId: string, blocked: boolean, actor: Actor): Promise<boolean> {
@@ -1324,7 +1333,7 @@ export function seeker(db: Db, userId: string) {
             ),
           ),
         // `awaitingReply` in SQL: the newest text message is the salon's, the salon is active and
-        // they haven't blocked it.
+        // neither has blocked the other.
         db
           .select({ n: count() })
           .from(conversations)
@@ -1341,6 +1350,7 @@ export function seeker(db: Db, userId: string) {
               eq(conversations.seekerId, userId),
               eq(salons.status, "active"),
               isNull(seekerHiddenSalons.blockedAt),
+              sql`not ${blockedBySalonSql}`,
               sql`${lastTextFromSql} = 'salon'`,
             ),
           ),

@@ -35,7 +35,7 @@ Short rules per area. `CLAUDE.md` has the ones that apply everywhere.
   referees' links), `seeker(db, userId)`, `signIns(db, userId)`, `salonScope(db, salonId)`,
   `businessScope(db, businessId)` (billing and requests to pay, D-76), `businessTeam(db, businessId)`,
   `salonTeam(db, salonId)`, `employerDesk(db, userId, businessId?)` (lists across the salons someone is
-  on, or one business's, D-20),
+  on, or one business's, D-20), `adReports(db, reporter)` (reporting an ad or a page, D-81),
   `invites`, `claims`, `checks`, `jobRoles` (reading the job roles, D-72), `backOffice` (behind
   `requireStaff` only), `housekeeping` (the cron only).
 - Job roles are rows in `job_roles` (D-72), never a list in code. A role's `value` is stored and
@@ -180,6 +180,10 @@ Short rules per area. `CLAUDE.md` has the ones that apply everywhere.
   messages go through us (reply-to the sender) and the number is revealed by request, both recorded.
 - A salon the job seeker blocked (D-28, `seeker_hidden_salons.blocked_at`) sees only their applications:
   `salonAccessTo` gives it no messages and no number. Showing the profile to it again unblocks it.
+- A job seeker the salon blocked (D-81, `salon_blocked_seekers`): neither writes and they can't apply.
+  Never tell the job seeker they're blocked.
+- Words people write go through the filter (D-81, `isObjectionable`) in their zod schema: a new field
+  everyone reads takes `okInPublic`, one sent to a person `okInPrivate`.
 - Share pages and anything they return leave out the surname, postcode, work rights, pay and contact details.
 - The number salons see is the account's verified mobile. `seeker_profiles.phone`, `pay_expectation`
   and `qualifications` are deprecated: never read or write them.

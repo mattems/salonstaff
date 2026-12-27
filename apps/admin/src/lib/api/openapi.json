@@ -2018,6 +2018,7 @@
               "login",
               "salon_account",
               "applied",
+              "salon_blocked",
               "profile",
               "mobile",
               "qualification",
@@ -3027,9 +3028,13 @@
           "phoneAfterCheck": {
             "type": "boolean",
             "description": "They share their number, but your salon isn't checked yet (D-62): it shows once we've checked it. Say so where Show number would be."
+          },
+          "blocked": {
+            "type": "boolean",
+            "description": "Your salon blocked them (D-81): nobody writes until you unblock them (DELETE …/blocked-candidates/{userId})."
           }
         },
-        "required": ["message", "phone", "phoneAfterCheck"]
+        "required": ["message", "phone", "phoneAfterCheck", "blocked"]
       },
       "CandidatePhone": {
         "type": "object",
@@ -3625,14 +3630,13 @@
         "properties": {
           "reason": {
             "type": "string",
-            "enum": ["spam", "scam", "harassment", "discrimination", "not_a_job", "other"],
-            "description": "Why, from REPORT_REASONS: spam, scam, harassment, discrimination, not_a_job or other."
+            "enum": ["spam", "scam", "harassment", "discrimination", "not_a_job", "other"]
           },
           "note": {
             "type": "string",
             "maxLength": 1000,
             "default": "",
-            "description": "What happened, in your words. Needed for `other`."
+            "description": "What's wrong, in your words. Needed for `other`."
           },
           "block": {
             "type": "boolean",
@@ -3658,6 +3662,92 @@
             "required": ["conversationId"]
           }
         ]
+      },
+      "Reported": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "rpt_01k6q2x8h4f7tbn3m9vz5cdr0e"
+          },
+          "blocked": {
+            "type": "boolean",
+            "description": "Whether who you reported is now blocked."
+          }
+        },
+        "required": ["id", "blocked"]
+      },
+      "ReportJob": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": ["spam", "scam", "offensive", "discrimination", "not_a_job", "other"]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000,
+            "default": "",
+            "description": "What's wrong, in your words. Needed for `other`."
+          },
+          "block": {
+            "type": "boolean",
+            "default": false,
+            "description": "Also block the salon (job seekers only): it can't see your profile, message you or see your number. Default false."
+          }
+        },
+        "required": ["reason"]
+      },
+      "ReportSalonPage": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": ["spam", "scam", "offensive", "discrimination", "not_a_job", "other"]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000,
+            "default": "",
+            "description": "What's wrong, in your words. Needed for `other`."
+          },
+          "block": {
+            "type": "boolean",
+            "default": false,
+            "description": "Also block the salon (job seekers only): it can't see your profile, message you or see your number. Default false."
+          }
+        },
+        "required": ["reason"]
+      },
+      "ReportCandidate": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": ["spam", "scam", "harassment", "offensive", "fake_person", "other"]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000,
+            "default": "",
+            "description": "What's wrong, in your words. Needed for `other`."
+          },
+          "block": {
+            "type": "boolean",
+            "default": true,
+            "description": "Also block them: they can't write to your salon or apply for its jobs. Default true."
+          }
+        },
+        "required": ["reason"]
+      },
+      "CandidateBlocked": {
+        "type": "object",
+        "properties": {
+          "blocked": {
+            "type": "boolean"
+          }
+        },
+        "required": ["blocked"]
       },
       "AllSalonJobs": {
         "type": "object",
@@ -6988,17 +7078,74 @@
             "type": "string",
             "example": "rpt_01k6q2x8h4f7tbn3m9vz5cdr0e"
           },
+          "about": {
+            "type": "string",
+            "enum": ["messages", "job", "salon", "job_seeker"],
+            "description": "What was reported: the salon's `messages`, a `job` ad, the `salon`'s page, or a `job_seeker` (reported by the salon)."
+          },
           "reason": {
             "type": "string",
-            "enum": ["spam", "scam", "harassment", "discrimination", "not_a_job", "other"]
+            "enum": [
+              "spam",
+              "scam",
+              "harassment",
+              "offensive",
+              "discrimination",
+              "not_a_job",
+              "fake_person",
+              "other"
+            ]
           },
           "note": {
             "type": "string",
-            "description": "The job seeker's own words, if any."
+            "description": "The reporter's own words, if any."
           },
           "blocked": {
             "type": "boolean",
-            "description": "They blocked the salon as they reported it."
+            "description": "They blocked the salon, or the job seeker, as they reported it."
+          },
+          "reports": {
+            "type": "integer",
+            "description": "Every report on the same salon, or the same job seeker, this one included."
+          },
+          "job": {
+            "type": ["object", "null"],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "title"],
+            "description": "The ad, for `job`, while it exists."
+          },
+          "job_seeker": {
+            "type": ["object", "null"],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "name"],
+            "description": "Who was reported, for `job_seeker`."
+          },
+          "copy": {
+            "type": ["object", "null"],
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": ["title", "text"],
+            "description": "The ad's, page's or profile's words when it was reported. Null for `messages`."
           },
           "salon": {
             "type": "object",
@@ -7020,13 +7167,9 @@
               },
               "path": {
                 "type": "string"
-              },
-              "reports": {
-                "type": "integer",
-                "description": "Every report on this salon, this one included."
               }
             },
-            "required": ["id", "name", "suburb", "state", "status", "path", "reports"]
+            "required": ["id", "name", "suburb", "state", "status", "path"]
           },
           "reporter": {
             "type": "object",
@@ -7085,9 +7228,14 @@
         },
         "required": [
           "id",
+          "about",
           "reason",
           "note",
           "blocked",
+          "reports",
+          "job",
+          "job_seeker",
+          "copy",
           "salon",
           "reporter",
           "messages",
@@ -11505,8 +11653,8 @@
     },
     "/admin/v1/reports": {
       "get": {
-        "summary": "Reports of salons' messages",
-        "description": "From job seekers, about a salon's messages to them (D-28). `open` (the default): not decided yet, oldest first. `all`: every one, newest first.",
+        "summary": "Reports",
+        "description": "From job seekers about a salon's messages, from anyone signed in about a job ad or a salon's page, and from salons about a job seeker (D-28, D-81). `open` (the default): not decided yet, oldest first. `all`: every one, newest first.",
         "tags": ["Admin"],
         "parameters": [
           {
@@ -11583,7 +11731,7 @@
     "/admin/v1/reports/{id}/decision": {
       "post": {
         "summary": "Decide a report",
-        "description": "Records what staff did: `actioned` (the salon was warned, suspended or its team member banned, from their own pages) or `dismissed` (nothing needed). `note` says what and why. The job seeker isn't told.",
+        "description": "Records what staff did: `actioned` (the ad was taken down, the salon warned or suspended, or someone banned, from their own pages) or `dismissed` (nothing needed). `note` says what and why. Whoever reported it isn't told.",
         "tags": ["Admin"],
         "parameters": [
           {

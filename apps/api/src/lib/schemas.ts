@@ -527,6 +527,7 @@ export const ApplyBlockerSchema = z.enum([
   "login",
   "salon_account",
   "applied",
+  "salon_blocked",
   "profile",
   "mobile",
   "qualification",
@@ -1075,6 +1076,10 @@ export const ContactOptionsSchema = z
     phoneAfterCheck: z.boolean().openapi({
       description:
         "They share their number, but your salon isn't checked yet (D-62): it shows once we've checked it. Say so where Show number would be.",
+    }),
+    blocked: z.boolean().openapi({
+      description:
+        "Your salon blocked them (D-81): nobody writes until you unblock them (DELETE …/blocked-candidates/{userId}).",
     }),
   })
   .openapi("ContactOptions");

@@ -298,7 +298,14 @@ function Privacy() {
           If you report a salon's messages, our staff see the reason you gave and a copy of your
           last 20 messages with that salon, kept with the report so we can look into it. The salon
           isn't told who reported it. If you block a salon, it isn't told: it just can't message you
-          or see your number. Our staff don't read conversations otherwise.
+          or see your number.
+        </p>
+        <p>
+          If you report a job ad or a salon's page, we keep a copy of its words with the report. If
+          a salon reports a job seeker, our staff see the reason, their last 20 messages with each
+          other and the headline and About on their profile. A salon can also block a job seeker,
+          who then can't message it or apply for its jobs. The person reported isn't told who
+          reported them. Our staff don't read conversations otherwise.
         </p>
       </DocSection>
 
@@ -428,7 +435,7 @@ function Privacy() {
         </p>
         <ul className={DOC_LIST}>
           <li>
-            <strong>In the app:</strong> Profile, then Delete account.
+            <strong>In the app:</strong> Profile, Settings, then Delete account.
           </li>
           <li>
             <strong>On the website:</strong> sign in (job seekers with their mobile), then{" "}

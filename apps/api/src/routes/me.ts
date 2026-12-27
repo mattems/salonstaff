@@ -10,6 +10,7 @@ import {
 } from "@salonstaff/db";
 import {
   ApiError,
+  captionSchema,
   decodeId,
   educationSchema,
   encodeId,
@@ -469,7 +470,7 @@ meRoutes.openapi(
     request: formBody(
       z.object({
         file: FileField,
-        caption: z.string().trim().max(140).optional(),
+        caption: captionSchema.optional(),
       }),
     ),
     responses: {
@@ -561,7 +562,7 @@ meRoutes.openapi(
     tags: TAGS,
     request: {
       params: ItemParams,
-      ...jsonBody(z.object({ caption: z.string().trim().max(140).nullable() })),
+      ...jsonBody(z.object({ caption: captionSchema.nullable() })),
     },
     responses: {
       200: json(PortfolioItemSchema, "The portfolio photo"),

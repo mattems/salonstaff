@@ -41,6 +41,7 @@ import {
   sql,
   sum,
 } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { type Actor, type Executor, recordAudit } from "./audit";
 import {
   awaitingDoubleCheckSql,
@@ -397,6 +398,9 @@ export interface BackOfficeOptions {
   /** App Review's job seeker account (D-61, `APP_REVIEW_MOBILE`), marked on staff's lists. */
   reviewMobile?: string | null | undefined;
 }
+
+/** The job seeker a report is about, beside whoever sent it. */
+const reported = alias(users, "reported");
 
 export function backOffice(db: Db, options: BackOfficeOptions = {}) {
   const reviewEmail = options.reviewEmail?.trim().toLowerCase() || null;
@@ -1844,7 +1848,7 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
       },
     },
 
-    // Job seekers' reports of salons' messages (D-28).
+    // Reports of salons' messages, ads and pages, and of job seekers (D-28, D-81).
     reports: {
       /** `open`: not decided yet, oldest first. `all`: every one, newest first. */
       list(options: {
@@ -1872,11 +1876,19 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
               email: users.email,
               phoneNumber: users.phoneNumber,
             },
-            /** Every report on this salon, this one included. */
-            salonReports: sql<number>`(select count(*)::int from ${conversationReports} r
-              where r.salon_id = ${conversationReports.salonId})`,
+            /** The ad reported, if it's about one that's still there. */
+            job: { id: jobs.id, title: jobs.title },
+            /** The job seeker reported, if it's about one. */
+            reported: { id: reported.id, name: reported.name },
+            /** Every report on the same salon, or the same job seeker, this one included. */
+            reports: sql<number>`(select count(*)::int from ${conversationReports} r
+              where case when ${conversationReports.about} = 'job_seeker'
+                then r.seeker_id = ${conversationReports.seekerId}
+                else r.salon_id = ${conversationReports.salonId} and r.about <> 'job_seeker' end)`,
           })
           .from(conversationReports)
+          .leftJoin(jobs, eq(jobs.id, conversationReports.jobId))
+          .leftJoin(reported, eq(reported.id, conversationReports.seekerId))
           .innerJoin(salons, eq(salons.id, conversationReports.salonId))
           .innerJoin(users, eq(users.id, conversationReports.reporterId))
           .where(
@@ -1910,12 +1922,15 @@ export function backOffice(db: Db, options: BackOfficeOptions = {}) {
               decidedAt: new Date(),
             })
             .where(and(eq(conversationReports.id, id), isNull(conversationReports.decidedAt)))
-            .returning({ salonId: conversationReports.salonId });
+            .returning({
+              salonId: conversationReports.salonId,
+              seekerId: conversationReports.seekerId,
+            });
           if (!row) return false;
           await recordAudit(tx, actor, {
             action: "report.decided",
-            targetType: "salon",
-            targetId: row.salonId,
+            targetType: row.seekerId ? "user" : "salon",
+            targetId: row.seekerId ?? row.salonId,
             after: { reportId: id, outcome: input.outcome, note: input.note.trim() || null },
           });
           return true;

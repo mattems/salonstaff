@@ -1,4 +1,3 @@
-import * as WebBrowser from 'expo-web-browser';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -13,14 +12,13 @@ import { Text } from '@/components/text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth, useUser } from '@/lib/auth';
-import { siteUrl } from '@/lib/config';
 import { splitName } from '@/lib/format';
 import { useSalons } from '@/lib/salons';
 
 /**
  * A salon account's Account tab (D-61): you and your salons. Each salon opens in the app: its
  * photos, details, directory listing and team. Another is added (found and claimed, or added) as
- * the first was. Billing is on the website. Someone on several businesses (D-76) sees the one
+ * the first was. Someone on several businesses (D-76) sees the one
  * they're working in, and switches here.
  */
 export default function SalonAccountScreen() {
@@ -133,12 +131,6 @@ export default function SalonAccountScreen() {
             onPress={() => router.push('/salon-setup')}
           />
         ) : null}
-        <MenuRow
-          icon="web"
-          title="Your salon area on the website"
-          subtitle="Everything here, on a bigger screen"
-          onPress={() => WebBrowser.openBrowserAsync(siteUrl('/employer'))}
-        />
       </MenuGroup>
 
       <MenuGroup label="You">

@@ -2,6 +2,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { StyleSheet } from 'react-native';
 
 import { Button } from '@/components/button';
+import { useToolbarIcon } from '@/components/header-items';
 import { ProfileView } from '@/components/profile-view';
 import { Screen } from '@/components/screen';
 import { ErrorView, LoadingView } from '@/components/state-views';
@@ -17,9 +18,11 @@ export default function CandidateScreen() {
   const { salonId, userId } = useLocalSearchParams<{ salonId: string; userId: string }>();
   useEnterSalon(salonId);
   const router = useRouter();
+  const moreIcon = useToolbarIcon('more');
+  const reportIcon = useToolbarIcon('report');
   const { data, error, loading, refreshing, reload, refresh } = useRequest(
     () => api.salon.candidate(salonId, userId),
-    { key: `${salonId}/${userId}` },
+    { key: `${salonId}/${userId}`, refetchOnFocus: true },
   );
 
   if (loading && !data) return <LoadingView />;
@@ -30,6 +33,26 @@ export default function CandidateScreen() {
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>
       <Stack.Screen options={{ title: `${p.firstName} ${p.lastName}` }} />
+      <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Menu icon={moreIcon} accessibilityLabel="More">
+          <Stack.Toolbar.MenuAction
+            icon={reportIcon}
+            onPress={() =>
+              router.push({
+                pathname: '/inbox/report',
+                params: {
+                  about: 'job_seeker',
+                  id: userId,
+                  salonId,
+                  name: p.firstName,
+                  blocked: data.contact.blocked ? '1' : '0',
+                },
+              })
+            }>
+            {data.contact.blocked ? `Report ${p.firstName}` : `Report or block ${p.firstName}`}
+          </Stack.Toolbar.MenuAction>
+        </Stack.Toolbar.Menu>
+      </Stack.Toolbar>
       <ProfileView
         full={data}
         action={

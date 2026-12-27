@@ -43,6 +43,7 @@ import { myProfileRoutes } from "./routes/my-profile";
 import { placesRoutes } from "./routes/places";
 import { profileRoutes } from "./routes/profiles";
 import { pushRoutes } from "./routes/push";
+import { reportRoutes } from "./routes/reports";
 import { root } from "./routes/root";
 import { securityRoutes } from "./routes/security";
 import { siteRoutes } from "./routes/site";
@@ -165,6 +166,7 @@ export function createApp(options: AppOptions = {}) {
   app.route("/", jobsRoutes);
   app.route("/", employerRoutes);
   app.route("/", conversationRoutes);
+  app.route("/", reportRoutes);
   app.route("/", deskRoutes);
   app.route("/", teamRoutes);
   app.route("/", directoryRoutes);
